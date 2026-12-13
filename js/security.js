@@ -108,7 +108,8 @@
     return {id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
       avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml:rich(c.bio_html),ratingType:c.rating_type,
       cardColor:/^#[0-9a-f]{6}$/i.test(c.card_color)?c.card_color:'#122D23',createdAt:c.created_at,updatedAt:c.updated_at,
-      isPublic:active,settings:{isPublic:active},status:active?'public':c.is_public?'scheduled':'private',
+      isPublic:active,settings:{isPublic:active,allowDownload:!!c.character_definitions?.allow_download,
+        showDefinition:!!c.character_definitions?.is_visible},status:active?'public':c.is_public?'scheduled':'private',
       scheduledPublishAt:c.publish_at,tags:(c.character_tags||[]).map(t=>t.tags?.name).filter(Boolean),
       definition:c.character_definitions||{},soundtrack:c.soundtrack,editorLayout:c.editor_layout};
   }
@@ -169,7 +170,8 @@
         if(rows.length<500)break;
       }
       if(chat.character_id){
-        const [c]=await db('characters?select=bio_html,character_definitions(personality,scenario,examples)&id=eq.'+chat.character_id);
+        const [c]=await db('characters?select=bio_html,soundtrack,character_definitions(personality,scenario,examples)&id=eq.'+chat.character_id);
+        chat.soundtrack=c?.soundtrack??null;
         chat.character_context=c?.character_definitions||{};
         chat.character_bio=rich(c?.bio_html);
       }
@@ -181,6 +183,10 @@
       if(method==='PATCH'){
         if(!uid||path!=='/profile/me')fail(403);
         const patch={display_name:b.displayName,bio:b.bio,pronouns:b.pronouns};
+        if('avatarUrl' in b){
+          if(b.avatarUrl&&!image(b.avatarUrl))fail(400);
+          patch.avatar_url=b.avatarUrl||null;
+        }
         if(b.avatar instanceof File){
           if(b.avatar.size>5242880)fail(413);
           patch.avatar_url=image(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b.avatar);}));
@@ -192,7 +198,7 @@
       const p=snap?.profile||first(await db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):'username=eq.'+enc(handle))));
       const own=!!snap||p.id===uid;
       const chars=snap?.characters||await db(cardQuery+'&user_id=eq.'+p.id);
-      const posts=snap?.posts||await db('posts?user_id=eq.'+p.id+'&order=created_at.desc');
+      const posts=snap?.posts||(uid?await db('posts?user_id=eq.'+p.id+'&order=created_at.desc'):[]);
       return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:rich(p.bio),pronouns:p.pronouns,
         joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,viewer:{isAuthenticated:!!uid,canInteract:!!uid},
         stats:{characters:chars.length},characters:chars.map(card),lorebooks:[],popularTags:[],eventMedals:[],
@@ -218,6 +224,13 @@
       if(!uid)fail(401);
       const filter='characters?id=eq.'+id+'&user_id=eq.'+uuid(uid);
       if(method==='DELETE')return first(await db(filter,'DELETE'));
+      if(method==='PATCH'&&id&&('allowDownload' in b||'showDefinition' in b)){
+        first(await db(filter+'&select=id'));
+        const flags={};
+        if('allowDownload' in b)flags.allow_download=!!b.allowDownload;
+        if('showDefinition' in b)flags.is_visible=!!b.showDefinition;
+        return first(await db('character_definitions?character_id=eq.'+id,'PATCH',flags));
+      }
       if(b.name&&b.definition)return {id:await rpc('rt_save_character',{cid:id,doc:b})};
       const patch={};
       if('isPublic' in b||'scheduledPublishAt' in b){
@@ -230,9 +243,15 @@
     fail(404);
   }
   // Restrict compatibility routing to local legacy API paths. No token is forwarded to arbitrary URLs.
+  let memberRequest;
   window.fetch=async (input,opts={})=>{
     if(typeof input!=='string'||!input.startsWith('/api/'))return send(input,opts);
     const url=new URL(input,location.origin);
+    if(url.pathname==='/api/auth/me'&&(!opts.method||opts.method==='GET')){
+      memberRequest??=route('/auth/me','GET',{},url.searchParams);
+      try{return Response.json(await memberRequest);}
+      catch(e){return Response.json({}, {status:e.status||503});}
+    }
     if(!/^\/api\/(auth\/me|reports|notifications|tags|profile\/me|profiles\/[^/]+|me\/(chats|characters)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/publish)?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);

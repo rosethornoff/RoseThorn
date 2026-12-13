@@ -71,6 +71,7 @@
       characterName = chat.character_name || chat.characterName || character.name || 'Character';
       personaName = chat.persona_name || chat.persona?.name || 'You';
       get('characterName').textContent = characterName;
+      window.RosethornMusic.attach(chat,characterName);
       document.title = characterName + ' · Rosethorn Chat';
       get('characterName').disabled=false;
       characterAvatar=chat.character_avatar || chat.characterAvatar || character.avatar || character.avatar_url || character.avatarUrl;

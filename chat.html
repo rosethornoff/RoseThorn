@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-members-only lang="en">
 <head>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
@@ -11,14 +11,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Jura:wght@400;600;700&family=Lexend:wght@400;600&family=Monoton&family=Poppins:ital,wght@0,400;0,600;1,400&family=Press+Start+2P&family=Rock+Salt&family=VT323&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/chat.css">
+  <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
   <script defer src="js/security.js"></script>
-  <script defer src="js/chat-store.js"></script>
-  <script defer src="js/chat-providers.js"></script>
-  <script defer src="js/chat-options.js"></script>
-  <script defer src="js/chat.js"></script>
+  <script type="application/json" data-member-src="js/chat-store.js"></script>
+  <script type="application/json" data-member-src="js/chat-providers.js"></script>
+  <script type="application/json" data-member-src="js/chat-options.js"></script>
+  <script type="application/json" data-member-src="js/chat-music.js"></script>
+  <script type="application/json" data-member-src="js/chat.js"></script>
   <script src="js/common.js"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
+  <link rel="stylesheet" href="css/access.css">
 </head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
@@ -34,7 +38,32 @@
   <header class="site-bar">
     <a class="secondary" id="back" href="my_chats.html">← Back</a>
     <button class="secondary" id="settingsButton">Chat settings</button>
+    <button class="secondary" type="button" id="musicButton" aria-controls="musicPanel" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>
+      Music
+    </button>
     <button class="secondary" id="appearanceButton">Customize</button>
+    <section id="musicPanel" aria-labelledby="musicTitle" hidden>
+      <div class="music-head">
+        <div><small id="musicPlatform"></small><h2 id="musicTitle">Soundtrack</h2></div>
+        <button type="button" id="musicStop" class="music-icon" aria-label="Stop and close player" title="Stop and close player"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" id="musicFold" class="music-icon" aria-label="Minimize player" title="Minimize player"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+      </div>
+      <div id="musicEmbed"></div>
+      <div id="musicExtras" hidden>
+        <div id="musicQueue" hidden>
+          <button type="button" id="musicPrev" class="music-icon" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12M16 4 7 10l9 6z"/></svg></button>
+          <button type="button" id="musicNext" class="music-icon" aria-label="Next track" title="Next track"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4v12M4 4l9 6-9 6z"/></svg></button>
+          <button type="button" id="musicShuffle" aria-pressed="false" title="Shuffle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h2c5 0 6 10 11 10h3m-3-3 3 3-3 3M2 15h2c2 0 3-1 4-2.5M12 7c1-1.5 2-2 3-2h3m-3-3 3 3-3 3"/></svg>Shuffle</button>
+        </div>
+        <div class="music-volume">
+          <button type="button" class="music-icon" aria-label="Mute" id="musicMute"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h3l5-4v14l-5-4H2z"/><path class="waves" d="M13 7q3 3 0 6m3-9q5 6 0 12"/><path class="silent" d="m13 8 5 5m0-5-5 5"/></svg></button>
+          <input type="range" min="0" max="100" step="1" id="musicVolume" aria-label="Volume">
+          <output id="musicLevel" for="musicVolume"></output>
+        </div>
+      </div>
+      <div class="music-foot"><span id="musicInfo" role="status"></span><a id="musicExternal" target="_blank" rel="noopener noreferrer"></a></div>
+    </section>
   </header>
   <main class="chat" aria-labelledby="characterName">
     <header class="chat-header">
@@ -290,5 +319,6 @@
     <footer><span id="optionStatus" role="status"></span><button class="send" type="submit">Save</button></footer>
   </form>
 </dialog>
+  <script defer src="js/access.js"></script>
 </body>
 </html>

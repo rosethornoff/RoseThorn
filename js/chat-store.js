@@ -65,6 +65,7 @@ window.RosethornChats = (() => {
     const chat = {
       id: 'local:' + newId(), character_id: character.id,
       character_bio: character.bioHtml || character.customBio || character.description || '',
+      soundtrack: character.soundtrack || null,
       character_context: { scenario: character.definition.scenario, personality: character.definition.personality, examples: character.definition.examples },
       character_name: character.name, character_avatar: character.avatarUrl,
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
