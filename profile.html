@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — creator profile, automatically aggregated character tags, event medals and rich community posts." />
   <title>Your Profile — Rosethorn</title>
-  <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="css/profile.css?v=profile-1">
   <link rel="stylesheet" href="css/site-layout.css">
   <script defer src="js/site-layout.js"></script>
   <link rel="stylesheet" href="css/header-menu.css">
@@ -105,7 +105,7 @@
         <div class="bio-actions">
           <div class="bio-copy" id="profileBio">Your bio will appear here after you complete your profile. Add a few words about your worlds, characters, and writing style.</div>
           <div class="action-row">
-            <button class="btn btn-primary" id="followButton" type="button" disabled>＋ Follow</button>
+            <button class="btn btn-primary" id="followButton" type="button" hidden disabled>＋ Follow</button>
           </div>
         </div>
       </div>
@@ -234,6 +234,7 @@
             </div>
           </div>
         </div>
+        <div class="edit-field full"><label for="editUsername">Username (@handle)</label><input id="editUsername" name="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="handleHelp" /><small id="handleHelp">3–24 letters (A–Z), numbers or underscores. Changing this changes your profile link.</small></div>
         <div class="edit-field full"><label for="editDisplayName">Display name</label><input id="editDisplayName" name="displayName" maxlength="40" placeholder="Your display name" /></div>
         <div class="edit-field full">
           <span class="edit-label">Account status (Creator or User)</span>
@@ -518,9 +519,9 @@
   <script src="js/core-tags.js"></script>
   <script src="js/post-content.js"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js"></script>
+  <script src="js/security.js?v=profile-1"></script>
   <script src="js/header-menu.js"></script>
-  <script src="js/profile.js"></script>
+  <script src="js/profile.js?v=profile-1"></script>
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>

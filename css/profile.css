@@ -1625,3 +1625,6 @@ html body [data-ui="edit-form-actions-margin-top-2"] { margin-top:16px; }
 #removeProfileAvatar { color:#ffa3ba; border-color:#87475c; }
 #removeProfileAvatar[hidden] {display:none!important}
 .edit-avatar-row > div:last-child {min-width:0}
+
+#followButton[hidden], #editProfileButton[hidden], #customizeStyleButton[hidden], #postComposer[hidden], #moreMenuWrap[hidden] {display:none!important}
+#handleHelp {color:var(--muted); font-size:12px}

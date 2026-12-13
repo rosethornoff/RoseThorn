@@ -127,9 +127,28 @@
       scheduledPublishAt:c.publish_at,tags:(c.character_tags||[]).map(t=>t.tags?.name).filter(Boolean),
       definition:c.character_definitions||{},soundtrack:c.soundtrack,editorLayout:c.editor_layout};
   }
-  const cardQuery='characters?select=*,profiles(username),character_tags(tags(name))';
+  const cardQuery='characters?select=*,profiles!characters_user_id_fkey(username),character_tags!character_tags_character_id_fkey(tags!character_tags_tag_id_fkey(name))';
   const first=a=>a?.[0]||fail(404);
   const uuid=s=>/^[a-f0-9-]{36}$/i.test(s)?s:fail(400);
+  function byHandle(raw){
+    const handle=decodeURIComponent(raw).replace(/^@/,'');
+    if(!/^[a-z0-9_]{3,24}$/i.test(handle))fail(400);
+    return 'username=ilike.'+enc(handle.replaceAll('_','\\_'));
+  }
+  async function allRows(path){
+    const rows=[];
+    for(;;){
+      const page=await db(path+'&limit=100&offset='+rows.length);
+      rows.push(...page);
+      if(page.length<100)return rows;
+    }
+  }
+  function profilePost(t){
+    const items=Array.isArray(t.attachments)?t.attachments.filter(Boolean):[];
+    return {id:t.id,title:t.title,contentHtml:rich(t.content),createdAt:t.created_at,
+      postTags:items.find(a=>a.kind==='tags')?.values||[],
+      attachments:items.filter(a=>image(a.url))};
+  }
   async function route(path,method,b,query){
     await ready;
     const uid=session?.id;
@@ -191,12 +210,44 @@
       }
       return {chat,messages};
     }
+    if(path.startsWith('/me/following')){
+      if(!uid)fail(401);
+      if(method==='GET'){
+        const rows=await allRows('follows?select=profiles!follows_creator_id_fkey(username)&user_id=eq.'+uuid(uid)+'&order=creator_id');
+        return rows.map(f=>f.profiles).filter(Boolean);
+      }
+      const target=first(await db('profiles?select=id&'+byHandle(path.split('/').pop())));
+      if(target.id===uid)fail(400);
+      if(method==='PUT')await db('follows','POST',{creator_id:target.id});
+      else if(method==='DELETE')await db('follows?user_id=eq.'+uuid(uid)+'&creator_id=eq.'+uuid(target.id),'DELETE');
+      else fail(405);
+      return {ok:true};
+    }
+    if((path.endsWith('/posts')&&path.split('/').length===4)||path.startsWith('/posts/')){
+      if(!uid)fail(401);
+      const creating=!path.startsWith('/posts/');
+      const target=creating?'posts':'posts?id=eq.'+uuid(path.split('/').pop())+'&user_id=eq.'+uuid(uid);
+      if(!creating&&method==='DELETE')return first(await db(target,'DELETE'));
+      if(method!==(creating?'POST':'PATCH'))fail(405);
+      const existing=creating?[]:first(await db(target)).attachments;
+      const attachments=Array.isArray(existing)?existing.filter(a=>a?.kind!=='tags'):[];
+      const tags=JSON.parse(b.postTags||'[]');
+      if(Array.isArray(tags)&&tags.length)attachments.push({kind:'tags',values:tags});
+      for(const file of b.files||[]){
+        if(file.size>5242880)fail(413);
+        const url=image(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file);}));
+        if(!url)fail(415);
+        attachments.push({url,mimeType:file.type,fileName:file.name});
+      }
+      return profilePost(first(await db(target,method,{content:rich(b.contentHtml),attachments,...(creating?{is_public:true}:{})})));
+    }
     if(path==='/profile/me'||/^\/profiles\/[^/]+$/.test(path)){
       const handle=decodeURIComponent(path.split('/').pop()).replace(/^@/,'');
       if(path==='/profile/me'&&!uid)fail(401);
       if(method==='PATCH'){
         if(!uid||path!=='/profile/me')fail(403);
-        const patch={display_name:b.displayName,bio:b.bio,pronouns:b.pronouns};
+        const patch={display_name:b.displayName,bio:b.bio,pronouns:b.pronouns,username:b.username,
+          customization:b.customization,account_status:b.accountStatus||undefined};
         if('avatarUrl' in b){
           if(b.avatarUrl&&!image(b.avatarUrl))fail(400);
           patch.avatar_url=b.avatarUrl||null;
@@ -207,16 +258,33 @@
         }
         first(await db('profiles?id=eq.'+uuid(uid)+'&select=id','PATCH',patch));
       }
-      if(!/^[a-z0-9_]{1,24}$/i.test(handle))fail(400);
       const snap=preview?await mod('preview','profiles',uuid(preview)):null;
-      const p=snap?.profile||first(await db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):'username=eq.'+enc(handle))));
+      const p=snap?.profile||first(await db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):byHandle(enc(handle)))));
       const own=!!snap||p.id===uid;
-      const chars=snap?.characters||await db(cardQuery+'&user_id=eq.'+p.id);
-      const posts=snap?.posts||(uid?await db('posts?user_id=eq.'+p.id+'&order=created_at.desc'):[]);
-      return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:rich(p.bio),pronouns:p.pronouns,
-        joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,viewer:{isAuthenticated:!!uid,canInteract:!!uid},
-        stats:{characters:chars.length},characters:chars.map(card),lorebooks:[],popularTags:[],eventMedals:[],
-        posts:posts.map(t=>({id:t.id,contentHtml:rich(t.content),createdAt:t.created_at,attachments:[]}))};
+      const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
+      const unavailable=[];
+      const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
+      const [stats,chars,books,posts]=await Promise.all([
+        section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
+        snap?.characters||section('characters',allRows(cardQuery+'&'+filter),[]),
+        section('lorebooks',allRows('scripts?script_type=eq.lorebook&'+filter),[]),
+        snap?.posts||(uid?section('posts',allRows('posts?'+filter),[]):[])
+      ]);
+      const counts=new Map();
+      const characters=chars.map(c=>{
+        const item=card({...c,profiles:p});
+        const t=document.createElement('template');t.innerHTML=item.bioHtml;
+        item.description=t.content.textContent;
+        if(!snap||item.isPublic)for(const tag of new Set(item.tags))counts.set(tag,(counts.get(tag)||0)+1);
+        return item;
+      });
+      const popularTags=Array.from(counts,([name,usageCount])=>({name,usageCount})).sort((a,b)=>b.usageCount-a.usageCount);
+      return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,
+        joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,statusLocked:stats.statusLocked,
+        customization:p.customization||{},theme:p.theme,unavailable,
+        viewer:{isAuthenticated:!!uid,isFollowing:stats.isFollowing,canInteract:!!uid&&(own||stats.isFollowing)},
+        stats,characters,popularTags,eventMedals:[],posts:posts.map(profilePost),
+        lorebooks:books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at}))};
     }
     if(path==='/me/characters'||path==='/characters'&&method==='GET'){
       const mine=path.startsWith('/me/');
@@ -266,12 +334,12 @@
       try{return Response.json(await memberRequest);}
       catch(e){return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|profile\/me|profiles\/[^/]+|me\/(chats|characters)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/publish)?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+|me\/(chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/publish)?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
     try{
-      const data=opts.body instanceof FormData?Object.fromEntries(opts.body):JSON.parse(opts.body||'{}');
+      const data=opts.body instanceof FormData?{...Object.fromEntries(opts.body),files:opts.body.getAll('attachments')}:JSON.parse(opts.body||'{}');
       return Response.json(await route(url.pathname.slice(4),opts.method||'GET',data,url.searchParams));
     }catch(e){return Response.json({error:'Request failed'},{status:e.status||503});}
   };
