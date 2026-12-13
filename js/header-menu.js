@@ -188,7 +188,8 @@
           ${item.unread ? '<span class="rt-notif-unread-dot" aria-label="Unread"></span>' : ''}
         `;
         btn.addEventListener('click', () => {
-          item.unread = false;
+          if(item.id)RT.read(item.id).catch(()=>{});
+      item.unread = false;
           renderNotifications();
           closeAllPopovers();
           if (item.targetCharId) {
@@ -251,10 +252,6 @@
       const authBtn = document.getElementById('rtPmAuthBtn');
       const authLabel = document.getElementById('rtPmAuthLabel');
 
-      try {
-        const saved = JSON.parse(localStorage.getItem('rosethorn_user') || 'null');
-        if (saved && saved.username) user = saved;
-      } catch (_) {}
 
       function renderUser(u) {
         applyAvatar(document.getElementById('rtAvatarTriggerImg'), document.getElementById('rtAvatarTriggerLabel'), u);
@@ -312,6 +309,7 @@
         closeAllPopovers();
         if (user) {
           user = null;
+          RT.logout();
           localStorage.removeItem('rosethorn_user');
           localStorage.setItem('rosethorn_logged_out', '1');
           renderUser(null);

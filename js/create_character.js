@@ -1742,7 +1742,7 @@ function saveDraft() {
 function loadDraft() {
   try {
     if (editingDraftId && !editingCharId) {
-      const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+      const drafts = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
       const found = drafts.find(d => String(d.id) === String(editingDraftId));
       if (found) {
         const def = found.definition || {};
@@ -1847,7 +1847,7 @@ async function loadExistingCharacterForEdit() {
 
   if (!record) {
     try {
-      const cached = JSON.parse(sessionStorage.getItem('rosethorn_active_bot') || 'null');
+      const cached = JSON.parse(sessionStorage.getItem(('rosethorn_active_bot:' + window.RT.owner())) || 'null');
       if (cached && cached.id === editingCharId) record = cached;
     } catch (_) {}
   }
@@ -1964,7 +1964,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
   } catch (err) {
     console.info('Character save API not connected yet:', err);
     try {
-      const draftsKey = 'rosethorn_character_drafts_v1';
+      const draftsKey = ('rosethorn_character_drafts_v1:' + window.RT.owner());
       const drafts = JSON.parse(localStorage.getItem(draftsKey) || '[]');
       const draftId = editingDraftId || editingCharId || `draft-${Date.now()}`;
       const existingIdx = drafts.findIndex(d => String(d.id) === String(draftId));

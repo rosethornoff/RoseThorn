@@ -15,7 +15,7 @@
   }
   async function list(p,signal){
     const address=new URL(p.endpoint);
-    if(!['https:','http:'].includes(address.protocol)||address.username||address.password)throw Error('Enter a valid endpoint.');
+    if(address.protocol!=='https:'||address.search||address.hash||address.username||address.password)throw Error('Enter a valid endpoint.');
     const vertex=p.provider==='Google Vertex AI',claude=p.provider==='Claude';
     address.pathname=vertex?'/v1beta1/publishers/google/models':address.pathname.replace(/(?:\/chat\/completions)?\/?$/,'/models');
     const headers={Accept:'application/json'};

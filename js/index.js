@@ -46,7 +46,7 @@ const AUTH_CONFIG = {
   forgotPasswordUrl: API.endpoints.forgotPassword ? API.endpoints.forgotPassword() : '/api/auth/forgot-password',
   googleOAuthUrl: API.endpoints.googleOAuth(),
   discordOAuthUrl: API.endpoints.discordOAuth(),
-  turnstileSiteKey: ''
+  turnstileSiteKey: window.ROSETHORN_API.turnstileSiteKey
 };
 
 const EVENT_TAG_THEMES = {
@@ -316,7 +316,7 @@ async function fetchAuthorPreviewFromDB(authorHandle) {
 function navigateToBotPage(char) {
   if (!char || !char.id) return;
   try {
-    sessionStorage.setItem('rosethorn_active_bot', JSON.stringify(char));
+    sessionStorage.setItem(('rosethorn_active_bot:' + window.RT.owner()), JSON.stringify(char));
   } catch (_) {}
   window.location.href = ROUTES.botPage(char.id);
 }
@@ -1037,12 +1037,13 @@ function renderNotifications() {
     btn.innerHTML = `
       <span class="notif-item-icon">${item.icon}</span>
       <span class="notif-item-body">
-        <p class="notif-item-text">${item.text}</p>
+        <p class="notif-item-text">${escapeHtml(item.text)}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>
       </span>
       ${item.unread ? '<span class="notif-unread-dot" aria-label="Unread"></span>' : ''}
     `;
     btn.addEventListener('click', () => {
+      if(item.id)RT.read(item.id).catch(()=>{});
       item.unread = false;
       renderNotifications();
       closeHeaderPopovers();
@@ -1130,6 +1131,7 @@ profileAuthActionBtn.addEventListener('click', () => {
   closeHeaderPopovers();
   if (currentUser) {
     currentUser = null;
+    RT.logout();
     refreshFollowedAuthors();
     localStorage.removeItem('rosethorn_user');
     localStorage.setItem('rosethorn_logged_out', '1');
@@ -1154,8 +1156,8 @@ document.addEventListener('click', event => {
 // AUTHENTICATION (GOOGLE, DISCORD, EMAIL+PASSWORD + CLOUDFLARE TURNSTILE)
 // =========================================================================
 let authMode = 'login';
-let cfVerified = false;
-let currentUser = JSON.parse(localStorage.getItem('rosethorn_user') || 'null');
+let captcha = '', widget;
+let currentUser = null;
 
 const authHeaderSlot = document.getElementById('authHeaderSlot');
 const authModalBox = document.getElementById('authModalBox');
@@ -1176,16 +1178,23 @@ const authSwitchTitle = document.getElementById('authSwitchTitle');
 const authSwitchHint = document.getElementById('authSwitchHint');
 const authSwitchBtn = document.getElementById('authSwitchBtn');
 const cfTurnstileBox = document.getElementById('cfTurnstileBox');
-const cfCheckBtn = document.getElementById('cfCheckBtn');
-const cfStatusText = document.getElementById('cfStatusText');
-const cfTurnstileToken = document.getElementById('cfTurnstileToken');
-
-function resetTurnstile() {
-  cfVerified = false;
-  cfTurnstileToken.value = '';
-  cfTurnstileBox.classList.remove('is-loading', 'is-verified');
-  cfCheckBtn.textContent = '';
-  cfStatusText.textContent = 'Verify you are human';
+function resetTurnstile(){
+  captcha='';
+  if (!AUTH_CONFIG.turnstileSiteKey){
+    cfTurnstileBox.textContent='Cloudflare is not configured. Email authentication is unavailable.';
+    return;
+  }
+  if(widget!==undefined){turnstile.reset(widget);return;}
+  if(window.turnstile){
+    widget=turnstile.render(cfTurnstileBox,{sitekey:AUTH_CONFIG.turnstileSiteKey,theme:'dark',size:'flexible',
+      callback:t=>captcha=t,'expired-callback':()=>captcha='','error-callback':()=>{captcha='';}});
+  }else if(!document.getElementById('turnstile-sdk')){
+    const script=document.createElement('script');
+    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.id='turnstile-sdk';script.onload=resetTurnstile;
+    script.onerror=()=>cfTurnstileBox.textContent='Could not load Cloudflare. Please reload.';
+    document.head.append(script);
+  }
 }
 
 function setAuthMode(mode) {
@@ -1350,112 +1359,32 @@ document.getElementById('togglePwBtn').addEventListener('click', () => {
   document.getElementById('togglePwBtn').textContent = hidden ? '🙈' : '👁';
 });
 
-cfCheckBtn.addEventListener('click', () => {
-  if (cfVerified || cfTurnstileBox.classList.contains('is-loading')) return;
-  cfTurnstileBox.classList.add('is-loading');
-  cfStatusText.textContent = 'Verifying security...';
-  setTimeout(() => {
-    cfTurnstileBox.classList.remove('is-loading');
-    cfTurnstileBox.classList.add('is-verified');
-    cfCheckBtn.textContent = '✓';
-    cfStatusText.textContent = 'Success! Verified by Cloudflare';
-    cfVerified = true;
-    cfTurnstileToken.value = `cf_turnstile_demo_${Date.now()}`;
-  }, 650);
-});
-
-document.getElementById('googleAuthBtn').addEventListener('click', () => {
-  if (AUTH_CONFIG.googleOAuthUrl) {
-    window.location.href = `${AUTH_CONFIG.googleOAuthUrl}?mode=${authMode}`;
-  } else {
-    showToast('Connect Google OAuth endpoint in db-config.js');
-  }
-});
-
-document.getElementById('discordAuthBtn').addEventListener('click', () => {
-  if (AUTH_CONFIG.discordOAuthUrl) {
-    window.location.href = `${AUTH_CONFIG.discordOAuthUrl}?mode=${authMode}`;
-  } else {
-    showToast('Connect Discord OAuth endpoint in db-config.js');
-  }
-});
-
-document.getElementById('authForm').addEventListener('submit', async event => {
+for(const provider of ['google','discord']){
+  document.getElementById(provider+'AuthBtn').addEventListener('click',async()=>{
+    if(authMode==='register'&&!authAgeCheck.checked)return showToast('Please confirm you are 18+');
+    try{await RT.oauth(provider);}catch{showToast('This sign-in provider is unavailable.');}
+  });
+}
+document.getElementById('authForm').addEventListener('submit',async event=>{
   event.preventDefault();
-  const email = authEmail.value.trim();
-  const password = authPassword.value;
-
-  if (!cfVerified) {
-    showToast('Please complete the Cloudflare security check first');
-    cfTurnstileBox.style.borderColor = 'var(--pink)';
-    setTimeout(() => { cfTurnstileBox.style.borderColor = ''; }, 1400);
-    return;
+  const username=authUsername.value.trim().replace(/^@/,'');
+  if(authMode==='register'){
+    if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return showToast('Username must be 3–24 letters, numbers or underscores.');
+    if(authPassword.value.length<12)return showToast('Use at least 12 characters.');
+    if(authPassword.value!==authPasswordConfirm.value)return showToast('Passwords do not match.');
+    if(!authAgeCheck.checked)return showToast('Please confirm you are 18+');
   }
-
-  if (authMode === 'forgot') {
-    if (AUTH_CONFIG.forgotPasswordUrl) {
-      try {
-        await fetch(AUTH_CONFIG.forgotPasswordUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, turnstileToken: cfTurnstileToken.value })
-        });
-      } catch (_) {}
+  if(!captcha)return showToast('Cloudflare verification is required.');
+  const mode=authMode;
+  try{
+    const proof=captcha;captcha='';
+    await RT.signin(mode,authEmail.value.trim(),authPassword.value,username,proof);
+    if(mode!=='login'){
+      event.target.reset();setAuthMode('login');
+      showToast('Check your email and open the link in the same browser.');
     }
-    showToast(`Password reset link sent to ${email}`);
-    setAuthMode('login');
-    return;
-  }
-
-  if (authMode === 'register') {
-    const username = authUsername.value.trim().replace(/^@/, '');
-    if (password !== authPasswordConfirm.value) {
-      showToast('Passwords do not match');
-      authPasswordConfirm.focus();
-      return;
-    }
-    if (!authAgeCheck.checked) {
-      showToast('Please confirm you are 18+');
-      return;
-    }
-    if (AUTH_CONFIG.registerUrl) {
-      try {
-        const res = await fetch(AUTH_CONFIG.registerUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, email, password, turnstileToken: cfTurnstileToken.value })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        completeAuthSession(data.user || { username, email, provider: 'email' });
-        showToast(`Welcome to Rosethorn, @${username}!`);
-      } catch (err) {
-        showToast('Registration failed. Please try again.');
-      }
-      return;
-    }
-    completeAuthSession({ username: username || email.split('@')[0], email, provider: 'email' });
-    showToast(`Account @${username || email.split('@')[0]} created!`);
-  } else {
-    if (AUTH_CONFIG.loginUrl) {
-      try {
-        const res = await fetch(AUTH_CONFIG.loginUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, turnstileToken: cfTurnstileToken.value })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        completeAuthSession(data.user || { username: email.split('@')[0], email, provider: 'email' });
-        showToast('Signed in successfully!');
-      } catch (err) {
-        showToast('Invalid email or password.');
-      }
-      return;
-    }
-    completeAuthSession({ username: email.split('@')[0], email, provider: 'email' });
-    showToast('Signed in with email!');
-  }
+  }catch{showToast('Unable to complete sign-in. Check your details or try later.');}
+  finally{resetTurnstile();}
 });
 
 let quickDraftAvatarDataUrl = '';
@@ -1515,9 +1444,9 @@ document.getElementById('createForm').addEventListener('submit', async event => 
 
   // Save to drafts list and prefill active editor draft for create_character.html
   try {
-    const list = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    const list = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
     list.unshift(draftRecord);
-    localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(list));
+    localStorage.setItem(('rosethorn_character_drafts_v1:' + window.RT.owner()), JSON.stringify(list));
 
     const existingEditorDraft = JSON.parse(localStorage.getItem('rosethorn_character_draft_v5') || '{}');
     localStorage.setItem('rosethorn_character_draft_v5', JSON.stringify({

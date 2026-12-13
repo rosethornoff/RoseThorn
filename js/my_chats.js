@@ -12,8 +12,8 @@ const API = window.ROSETHORN_API || {
     };
 
     const RECENT_LIMIT = 15;
-    const SETTINGS_KEY = 'rosethorn_chat_settings';
-    const FOLDERS_KEY = 'rosethorn_chat_folders';
+    const SETTINGS_KEY = ('rosethorn_chat_settings:' + window.RT.owner());
+    const FOLDERS_KEY = ('rosethorn_chat_folders:' + window.RT.owner());
 
     let allChats = [];
     let folders = [];

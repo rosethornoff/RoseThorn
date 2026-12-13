@@ -1,7 +1,7 @@
 // Shared chat links and persistence for the character page, chat, and My Chats.
 window.RosethornChats = (() => {
   const { endpoints, headers } = window.ROSETHORN_API;
-  const storageKey = 'rosethorn_local_chats_v1';
+  const storageKey = 'rosethorn_local_chats_v2:' + window.RT.owner();
   const idOf = chat => chat.id ?? chat.chat_id;
   const href = id => 'chat.html?' + new URLSearchParams({ id });
   const isLocal = id => String(id).startsWith('local:');
@@ -9,13 +9,13 @@ window.RosethornChats = (() => {
     byte => byte.toString(16).padStart(2, '0')).join('');
 
   function localChats() {
-    return JSON.parse(localStorage.getItem(storageKey) || '[]');
+    return JSON.parse(sessionStorage.getItem(storageKey) || '[]');
   }
 
   function saveLocal(chat, id = chat.id) {
     const remaining = localChats().filter(item => item.id !== id);
     if (chat) remaining.push(chat);
-    localStorage.setItem(storageKey, JSON.stringify(remaining));
+    sessionStorage.setItem(storageKey, JSON.stringify(remaining));
     return chat;
   }
 
@@ -45,7 +45,8 @@ window.RosethornChats = (() => {
       try {
         const data = await request(endpoints.createChat(), 'POST', {
           character_id: character.id, persona_id: persona?.id ?? null,
-          greeting_index: greetingIndex
+          greeting_index: greetingIndex,persona_name:persona?.name,persona_avatar:persona?.avatar||persona?.avatarUrl,
+          persona_description:persona?.appearance||persona?.desc
         });
         const id = idOf(data?.chat || data?.data || data || {});
         if (id == null || id === '') throw new Error('Chat ID missing.');

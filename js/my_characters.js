@@ -7,7 +7,7 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const DRAFTS_STORAGE_KEY = 'rosethorn_character_drafts_v1';
+const DRAFTS_STORAGE_KEY = ('rosethorn_character_drafts_v1:' + window.RT.owner());
 const PAGE_SIZE = 12;
 
 let allCharacters = [];

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#080F0D" />
@@ -411,18 +413,7 @@
           <span>I confirm I am at least 18 years old and agree to Rosethorn's Terms &amp; Community Guidelines.</span>
         </label>
 
-        <!-- Cloudflare Turnstile Security Check Slot (ready for real sitekey) -->
-        <div class="cf-turnstile-box" id="cfTurnstileBox" data-turnstile-mount>
-          <div class="cf-turnstile-left">
-            <button type="button" class="cf-check-btn" id="cfCheckBtn" aria-label="Verify you are human"></button>
-            <span class="cf-status-text" id="cfStatusText">Verify you are human</span>
-          </div>
-          <div class="cf-brand">
-            <strong>CLOUDFLARE</strong>
-            <span>Turnstile · Security</span>
-          </div>
-        </div>
-        <input type="hidden" id="cfTurnstileToken" name="cf-turnstile-response" value="" />
+        <div id="cfTurnstileBox" role="status"></div>
 
         <button class="btn btn-primary" id="authSubmitBtn" type="submit">Log In →</button>
       </form>
@@ -447,6 +438,7 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js"></script>
+  <script src="js/security.js"></script>
   <script src="js/rose.js"></script>
   <script src="js/index.js"></script>
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">

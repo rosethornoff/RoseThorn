@@ -110,7 +110,7 @@ let scWidget = null;
 // Author ownership check (strictly gates Author Studio, banner controls & comment deletion)
 function isCurrentUserAuthor() {
 
-  if (BOT_DATA.isLocalDraft) return true;
+  if (BOT_DATA.isLocalDraft || window.rtAuthorPreview) return true;
   return Boolean(CURRENT_USER && CURRENT_USER.id === BOT_DATA.authorId);
 }
 
@@ -1037,11 +1037,11 @@ function persistBannerLocally(id, bannerUrl, bannerPositionY) {
     localStorage.setItem(BANNER_STORAGE_KEY, JSON.stringify(map));
   } catch (_) {}
   try {
-    const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    const drafts = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
     const idx = drafts.findIndex(d => String(d.id) === String(id));
     if (idx >= 0) {
       drafts[idx] = { ...drafts[idx], bannerUrl, bannerPositionY };
-      localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(drafts));
+      localStorage.setItem(('rosethorn_character_drafts_v1:' + window.RT.owner()), JSON.stringify(drafts));
     }
   } catch (_) {}
 }
@@ -1332,7 +1332,6 @@ document.getElementById('submitCharModBtn')?.addEventListener('click', async () 
       targetUrl: location.href,
       reason: action.reason,
       details: action.details,
-      recipientEmail: window.ROSETHORN_API?.reportEmail || 'moderation@rosethorn.app',
       createdAt: new Date().toISOString()
     };
     try {
@@ -1343,12 +1342,7 @@ document.getElementById('submitCharModBtn')?.addEventListener('click', async () 
       if (!res.ok) throw new Error('Report failed');
       showToast('Report submitted to moderation.');
     } catch (_) {
-      try {
-        const list = JSON.parse(localStorage.getItem('rosethorn_pending_reports_v1') || '[]');
-        list.push(payload);
-        localStorage.setItem('rosethorn_pending_reports_v1', JSON.stringify(list));
-      } catch (_) {}
-      showToast('Report recorded for moderation.');
+      showToast('Report not sent. Sign in, check the target and try again later.');
     }
   } else if (action.type === 'block') {
     try {
@@ -1407,11 +1401,11 @@ function persistPublishStateLocally(id, patch) {
   } catch (_) {}
 
   try {
-    const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    const drafts = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
     const idx = drafts.findIndex(d => String(d.id) === String(id));
     if (idx >= 0) {
       drafts[idx] = { ...drafts[idx], ...patch, updatedAt: new Date().toISOString() };
-      localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(drafts));
+      localStorage.setItem(('rosethorn_character_drafts_v1:' + window.RT.owner()), JSON.stringify(drafts));
     }
   } catch (_) {}
 }
@@ -1886,7 +1880,7 @@ async function loadSessionAndPersonasFromDB() {
   }
   if (!PERSONAS.length) {
     try {
-      const cached = JSON.parse(localStorage.getItem('rosethorn_personas_v1') || '[]');
+      const cached = JSON.parse(localStorage.getItem(('rosethorn_personas_v1:' + window.RT.owner())) || '[]');
       if (Array.isArray(cached) && cached.length) {
         PERSONAS = cached.map(p => ({
           id: String(p.id),
@@ -1912,7 +1906,7 @@ async function loadCharacterFromDB() {
 
   if (requestedDraftId) {
     try {
-      const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+      const drafts = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
       const foundDraft = drafts.find(d => String(d.id) === String(requestedDraftId));
       if (foundDraft) {
         hydrateBotDataFromRecord(foundDraft, true);
@@ -1939,7 +1933,7 @@ async function loadCharacterFromDB() {
 
   if (!loaded && requestedId) {
     try {
-      const cached = JSON.parse(sessionStorage.getItem('rosethorn_active_bot') || 'null');
+      const cached = JSON.parse(sessionStorage.getItem(('rosethorn_active_bot:' + window.RT.owner())) || 'null');
       if (cached && cached.id === requestedId) {
         hydrateBotDataFromRecord(cached);
         loaded = true;

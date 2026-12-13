@@ -10,8 +10,8 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const PERSONAS_KEY = 'rosethorn_personas_v1';
-const GROUPS_KEY = 'rosethorn_persona_groups_v1';
+const PERSONAS_KEY = ('rosethorn_personas_v1:' + window.RT.owner());
+const GROUPS_KEY = ('rosethorn_persona_groups_v1:' + window.RT.owner());
 
 let personas = [];
 let groups = [];

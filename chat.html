@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="robots" content="noindex">
@@ -11,6 +13,7 @@
   <link rel="stylesheet" href="css/chat.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
+  <script defer src="js/security.js"></script>
   <script defer src="js/chat-store.js"></script>
   <script defer src="js/chat-providers.js"></script>
   <script defer src="js/chat-options.js"></script>
@@ -79,7 +82,7 @@
         <label><span id="credentialLabel">API key</span><input id="apiKey" type="password" autocomplete="off"></label>
         <div class="connection-actions"><button type="button" id="connectProvider">Connect</button><button type="button" id="disconnectProvider">Disconnect</button></div>
         <p id="connectionStatus" role="status"></p><label>Model<select id="modelName"></select></label>
-        <small>Messages and enabled instructions are sent directly to this endpoint. The key is saved in this browser.</small>
+        <small>Messages and enabled instructions are sent directly to this endpoint. Your key stays in memory until you leave this page. Use only a trusted HTTPS endpoint.</small>
       </fieldset>
       <section id="instructions"><div class="tabs"><button id="presetTab" type="button">Presets</button><button id="promptTab" type="button">Prompt</button></div>
         <div id="presets"><label>Import preset (.json)<input id="presetFile" type="file" accept=".json,application/json"></label>

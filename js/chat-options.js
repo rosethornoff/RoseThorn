@@ -13,6 +13,20 @@
   };
   let saved = structuredClone(defaults), editing, db, owner, wallURL, section;
   const dialog = el('optionsDialog');
+  function forStorage(data){
+    const value=structuredClone(data);
+    for(const entry of [value,...(value.profiles||[])]){
+      if(entry.apiKey)entry.proxyEnabled=false;
+      delete entry.apiKey;
+      if(entry.endpoint){
+        try{
+          const url=new URL(entry.endpoint);
+          if(url.search||url.hash||url.username||url.password||url.protocol!=='https:')entry.endpoint='';
+        }catch{entry.endpoint='';}
+      }
+    }
+    return value;
+  }
   async function initialize() {
     try {
       const res = await fetch(window.ROSETHORN_API.endpoints.me(), {credentials:'include'});
@@ -21,8 +35,12 @@
     } catch {}
     owner = owner == null ? 'device' : 'user:' + owner;
     db = await new Promise((resolve,reject) => {
-      const q = indexedDB.open('rosethorn-chat-preferences',1);
-      q.onupgradeneeded = () => q.result.createObjectStore('profiles');
+      const q = indexedDB.open('rosethorn-chat-preferences',2);
+      q.onupgradeneeded = () => {
+        if(!q.result.objectStoreNames.contains('profiles')){q.result.createObjectStore('profiles');return;}
+        const scan=q.transaction.objectStore('profiles').openCursor();
+        scan.onsuccess=()=>{const cursor=scan.result;if(cursor){cursor.update(forStorage(cursor.value));cursor.continue();}};
+      };
       q.onsuccess = () => resolve(q.result);
       q.onerror = () => reject(q.error);
     });
@@ -225,7 +243,7 @@
   }
   el('provider').onchange=()=>{el('apiKey').value='';editing.profileId='';profileList();updateEndpoint();};
   el('projectId').oninput=el('region').oninput=updateEndpoint;
-  el('endpoint').oninput=el('apiKey').oninput=invalidate;
+  el('endpoint').oninput=()=>{el('apiKey').value='';invalidate();};el('apiKey').oninput=invalidate;
   el('disconnectProvider').onclick=invalidate;
   el('connectProvider').onclick=async()=>{
     invalidate();
@@ -542,7 +560,7 @@
       for(const key of connectionFields)editing[key]=el(key).value;
       if(section==='settings' && editing.proxyEnabled) {
         const url=new URL(editing.endpoint);
-        if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!editing.modelName.trim())throw Error('Enter a valid HTTP(S) endpoint and model.');
+        if(url.protocol!=='https:'||url.search||url.hash||url.username||url.password||!editing.modelName.trim())throw Error('Enter a valid HTTPS endpoint without query parameters and model.');
       }
       if(editing.logitBias?.trim()){
         const bias=JSON.parse(editing.logitBias);
@@ -553,7 +571,7 @@
       if(!db)throw Error('Browser storage is unavailable.');
       await new Promise((resolve,reject)=>{
         const tx=db.transaction('profiles','readwrite');
-        tx.objectStore('profiles').put(editing,owner);
+        tx.objectStore('profiles').put(forStorage(editing),owner);
         tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
       });
       saved=structuredClone(editing);apply();closeDrawer();
@@ -630,6 +648,8 @@
       const headers={'Content-Type':'application/json'};
       if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
+      const checked=new URL(p.endpoint);
+      if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
       const response=await fetch(p.endpoint,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
       if(!response.ok)throw Error('Proxy returned HTTP '+response.status);
       if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){

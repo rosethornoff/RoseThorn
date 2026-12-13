@@ -6,8 +6,7 @@
  */
 window.ROSETHORN_API = {
   baseUrl: '/api',
-  // Email address where backend/mailer will forward submitted user reports
-  reportEmail: 'moderation@rosethorn.app',
+  turnstileSiteKey: '', // Public site key only. Configure the secret in Supabase Auth.
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json'

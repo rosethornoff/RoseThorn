@@ -2353,7 +2353,6 @@ document.getElementById('submitConfirmModAction').addEventListener('click', asyn
       targetUrl: location.href,
       reason: action.reason,
       details: action.details,
-      recipientEmail: window.ROSETHORN_API?.reportEmail || 'moderation@rosethorn.app',
       createdAt: new Date().toISOString()
     };
     try {
@@ -2367,12 +2366,7 @@ document.getElementById('submitConfirmModAction').addEventListener('click', asyn
       if (!res.ok) throw new Error(`Report HTTP ${res.status}`);
       showToast('Report submitted and queued for moderation email.');
     } catch (_) {
-      try {
-        const pending = JSON.parse(localStorage.getItem('rosethorn_pending_reports_v1') || '[]');
-        pending.push(reportPayload);
-        localStorage.setItem('rosethorn_pending_reports_v1', JSON.stringify(pending));
-      } catch (_) {}
-      showToast('Report recorded. It will be sent to your connected moderation email.');
+      showToast('Report not sent. Sign in, check the target and try again later.');
     }
   } else if (action.type === 'block') {
     const username = action.targetHandle.replace(/^@/, '');
