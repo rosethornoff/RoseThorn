@@ -6,7 +6,7 @@
  */
 window.ROSETHORN_API = {
   baseUrl: '/api',
-  turnstileSiteKey: '', // Public site key only. Configure the secret in Supabase Auth.
+  turnstileSiteKey: '0x4AAAAAAGtku9OdOFiUaRT_', // Public widget key. The secret stays in Supabase Auth.
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json'

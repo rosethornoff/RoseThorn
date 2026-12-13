@@ -1178,21 +1178,52 @@ const authSwitchTitle = document.getElementById('authSwitchTitle');
 const authSwitchHint = document.getElementById('authSwitchHint');
 const authSwitchBtn = document.getElementById('authSwitchBtn');
 const cfTurnstileBox = document.getElementById('cfTurnstileBox');
+const cfStatus = document.getElementById('cfTurnstileStatus');
+function verificationStatus(message){
+  cfStatus.textContent=message;
+  cfStatus.hidden=!message;
+}
+function verificationFailed(code){
+  captcha='';
+  if(String(code)==='110200'){
+    verificationStatus('Cloudflare has not authorized this domain: '+location.hostname);
+  }else if(['110100','110110'].includes(String(code))){
+    verificationStatus('The Cloudflare site key is invalid. Please contact support.');
+  }else{
+    verificationStatus('Verification failed. Check your connection and reopen the form.');
+  }
+}
+function renderVerification(){
+  if(!loginModal.classList.contains('open'))return;
+  verificationStatus('');
+  try{
+    if(widget!==undefined){window.turnstile.reset(widget);return;}
+    widget=window.turnstile.render(cfTurnstileBox,{
+      sitekey:AUTH_CONFIG.turnstileSiteKey,theme:'dark',size:'flexible',
+      callback:token=>{captcha=token;verificationStatus('');},
+      'expired-callback':()=>{captcha='';},
+      'error-callback':verificationFailed
+    });
+  }catch{verificationFailed();}
+}
 function resetTurnstile(){
   captcha='';
   if (!AUTH_CONFIG.turnstileSiteKey){
-    cfTurnstileBox.textContent='Cloudflare is not configured. Email authentication is unavailable.';
+    verificationStatus('Verification unavailable. Please contact support.');
     return;
   }
-  if(widget!==undefined){turnstile.reset(widget);return;}
   if(window.turnstile){
-    widget=turnstile.render(cfTurnstileBox,{sitekey:AUTH_CONFIG.turnstileSiteKey,theme:'dark',size:'flexible',
-      callback:t=>captcha=t,'expired-callback':()=>captcha='','error-callback':()=>{captcha='';}});
+    requestAnimationFrame(renderVerification);
   }else if(!document.getElementById('turnstile-sdk')){
+    verificationStatus('Loading security check…');
     const script=document.createElement('script');
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.id='turnstile-sdk';script.onload=resetTurnstile;
-    script.onerror=()=>cfTurnstileBox.textContent='Could not load Cloudflare. Please reload.';
+    script.id='turnstile-sdk';
+    script.onload=()=>window.turnstile.ready(renderVerification);
+    script.onerror=()=>{
+      script.remove();
+      verificationStatus('Could not load Cloudflare. Check your connection and reopen the form.');
+    };
     document.head.append(script);
   }
 }
@@ -1384,7 +1415,7 @@ document.getElementById('authForm').addEventListener('submit',async event=>{
       showToast('Check your email and open the link in the same browser.');
     }
   }catch{showToast('Unable to complete sign-in. Check your details or try later.');}
-  finally{resetTurnstile();}
+  finally{if(authMode===mode)resetTurnstile();}
 });
 
 let quickDraftAvatarDataUrl = '';
