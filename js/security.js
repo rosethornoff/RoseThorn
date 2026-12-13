@@ -25,7 +25,14 @@
     if(token)headers.Authorization='Bearer '+token;
     if(path.startsWith('/rest/')&&method!=='GET')headers.Prefer='return=representation';
     const response=await send(base+path,{method,headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store'});
-    if(!response.ok)fail(response.status);
+    if(!response.ok){
+      if(path.startsWith('/auth/v1/')){
+        const detail=await response.json().catch(()=>null);
+        const code=detail?.error_code||response.headers.get('x-sb-error-code')||detail?.code;
+        throw Object.assign(Error('Authentication failed'),{status:response.status,code});
+      }
+      fail(response.status);
+    }
     const raw=await response.text();
     return raw?JSON.parse(raw):null;
   }
@@ -57,6 +64,7 @@
   async function signin(mode,email,password,username,captcha){
     if(!captcha)fail(400);
     const data={email,gotrue_meta_security:{captcha_token:captcha}};
+    if(mode==='resend')return auth('resend?redirect_to='+enc(callback),{...data,type:'signup'});
     if(mode==='login'){
       save(await auth('token?grant_type=password',{...data,password}));
       location.replace('index.html');
@@ -66,6 +74,12 @@
       ...data,...await challenge(mode),...(mode==='register'?{password,data:{username}}:{})});
   }
   async function callbackFlow(){
+    const fragment=new URLSearchParams(location.hash.slice(1));
+    if(location.pathname.endsWith('/index.html')&&fragment.get('type')==='signup'&&fragment.has('access_token')){
+      // Discard implicit tokens. Ask for a fresh login after email verification.
+      history.replaceState(null,'','index.html?auth=login');
+      return;
+    }
     if(!params.has('code')||!location.pathname.endsWith('/index.html'))return;
     history.replaceState(null,'','index.html');
     const proof=JSON.parse(localStorage.getItem(verifier)||'null');

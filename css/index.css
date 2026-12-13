@@ -1198,3 +1198,8 @@ html body [data-ui="modal-head-align-items"] { align-items:flex-start; margin-bo
 #authConfirmField { display:none; }
 #authAgeField { display:none; }
 #authSubmitBtn { width:100%; margin-top:4px; }
+
+#authFeedback { margin:10px 0; padding:12px 14px; background:#0b211c; border:1px solid #784357; border-radius:12px; color:#ffe4ef; font-size:14px; line-height:1.45; }
+#resendConfirmation { margin-top:6px; border:0; background:none; color:#ff95c0; padding:4px 0; font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+#authFeedback[hidden],#resendConfirmation[hidden] {display:none!important}
+#authForm button:disabled { opacity:.65; cursor:wait; }

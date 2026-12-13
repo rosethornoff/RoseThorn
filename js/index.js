@@ -1228,7 +1228,44 @@ function resetTurnstile(){
   }
 }
 
+const resendConfirmation=document.getElementById('resendConfirmation');
+function authFeedback(message='',canResend=false){
+  document.getElementById('authFeedback').hidden=!message;
+  document.getElementById('authMessage').textContent=message;
+  resendConfirmation.hidden=!canResend;
+}
+authEmail.addEventListener('input',()=>authFeedback());
+function authFailure(error,canResend=false){
+  const messages={
+    email_not_confirmed:'Confirm your email before logging in. Check your inbox and spam folder for the confirmation link.',
+    invalid_credentials:'Incorrect email or password. Check both fields or use Forgot password.',
+    captcha_failed:'Security check failed. Complete the new Cloudflare check and try again.',
+    over_email_send_rate_limit:'Too many emails requested. Wait before requesting another.',
+    over_request_rate_limit:'Too many attempts. Please wait before trying again.',
+    weak_password:'Please choose a stronger password.',
+    signup_disabled:'Registration is currently unavailable.'
+  };
+  const code=error.code;
+  const fallback=error.status===429?messages.over_request_rate_limit:
+    error instanceof TypeError?'Could not reach the sign-in service. Check your connection.':
+    'Unable to complete this request. Please try again later.';
+  authFeedback(Object.hasOwn(messages,code)?messages[code]:fallback,canResend||code==='email_not_confirmed');
+}
+resendConfirmation.addEventListener('click',async()=>{
+  if(!authEmail.reportValidity()||resendConfirmation.disabled||authSubmitBtn.disabled)return;
+  if(!captcha)return showToast('Please complete the Cloudflare check first.');
+  const proof=captcha,email=authEmail.value.trim();
+  captcha='';
+  resendConfirmation.disabled=authSubmitBtn.disabled=true;
+  try{
+    await RT.signin('resend',email,null,null,proof);
+    if(authMode==='login'&&authEmail.value.trim()===email)
+      authFeedback('Check your inbox and spam folder. Open the newest confirmation link, then log in.');
+  }catch(error){authFailure(error,true);}
+  finally{resendConfirmation.disabled=authSubmitBtn.disabled=false;resetTurnstile();}
+});
 function setAuthMode(mode) {
+  authFeedback();
   authMode = mode;
   const isReg = mode === 'register';
   const isForgot = mode === 'forgot';
@@ -1398,6 +1435,7 @@ for(const provider of ['google','discord']){
 }
 document.getElementById('authForm').addEventListener('submit',async event=>{
   event.preventDefault();
+  if(authSubmitBtn.disabled)return;
   const username=authUsername.value.trim().replace(/^@/,'');
   if(authMode==='register'){
     if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return showToast('Username must be 3–24 letters, numbers or underscores.');
@@ -1407,15 +1445,18 @@ document.getElementById('authForm').addEventListener('submit',async event=>{
   }
   if(!captcha)return showToast('Cloudflare verification is required.');
   const mode=authMode;
+  authSubmitBtn.disabled=true;
+  authFeedback();
   try{
-    const proof=captcha;captcha='';
-    await RT.signin(mode,authEmail.value.trim(),authPassword.value,username,proof);
+    const proof=captcha,email=authEmail.value.trim();captcha='';
+    await RT.signin(mode,email,authPassword.value,username,proof);
     if(mode!=='login'){
       event.target.reset();setAuthMode('login');
-      showToast('Check your email and open the link in the same browser.');
+      authEmail.value=email;
+      authFeedback(mode==='register'?'Confirm your email before logging in. Open the link in the same browser and check your spam folder if needed.':'Check your email for a password reset link. Open it in the same browser.',mode==='register');
     }
-  }catch{showToast('Unable to complete sign-in. Check your details or try later.');}
-  finally{if(authMode===mode)resetTurnstile();}
+  }catch(error){authFailure(error);}
+  finally{authSubmitBtn.disabled=false;if(authMode===mode)resetTurnstile();}
 });
 
 let quickDraftAvatarDataUrl = '';

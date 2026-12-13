@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — a space to chat with AI characters and create your own stories." />
   <title>Rosethorn — Your World of Characters</title>
-  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/index.css?v=confirm-1">
   <link rel="stylesheet" href="css/site-layout.css">
   <script defer src="js/site-layout.js"></script>
   <script src="js/common.js"></script>
@@ -417,6 +417,10 @@
 
         <div id="cfTurnstileBox"></div>
         <div id="cfTurnstileStatus" role="status" hidden></div>
+        <div id="authFeedback" hidden>
+          <div role="status" id="authMessage"></div>
+          <button type="button" id="resendConfirmation" hidden>Resend confirmation email</button>
+        </div>
 
         <button class="btn btn-primary" id="authSubmitBtn" type="submit">Log In →</button>
       </form>
@@ -441,9 +445,9 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js?v=turnstile-1"></script>
-  <script src="js/security.js"></script>
+  <script src="js/security.js?v=confirm-1"></script>
   <script src="js/rose.js"></script>
-  <script src="js/index.js?v=turnstile-1"></script>
+  <script src="js/index.js?v=confirm-1"></script>
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>
