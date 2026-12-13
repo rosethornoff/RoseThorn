@@ -1628,3 +1628,6 @@ html body [data-ui="edit-form-actions-margin-top-2"] { margin-top:16px; }
 
 #followButton[hidden], #editProfileButton[hidden], #customizeStyleButton[hidden], #postComposer[hidden], #moreMenuWrap[hidden] {display:none!important}
 #handleHelp {color:var(--muted); font-size:12px}
+
+#editProfileForm .edit-field[hidden] {display:none!important}
+.status-badge.is-moderation {color:#58efbe;border:1px solid #58efbe66;background:#0a3029}
