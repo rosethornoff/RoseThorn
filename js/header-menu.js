@@ -122,6 +122,7 @@
       imgEl.onerror = () => { imgEl.classList.remove('visible'); labelEl.style.display = 'block'; };
       imgEl.src = url;
     } else {
+      imgEl.removeAttribute('src');
       imgEl.classList.remove('visible');
       labelEl.style.display = 'block';
     }
@@ -267,6 +268,11 @@
         }
       }
 
+      window.addEventListener('rt-avatar-changed',e=>{
+        if(user&&user.id===e.detail.id){
+          user.avatarUrl=e.detail.avatarUrl;user.avatar_url=e.detail.avatarUrl;renderUser(user);
+        }
+      });
       renderUser(user);
 
       btn.addEventListener('click', e => {

@@ -52,7 +52,8 @@ const editBackdrop = document.getElementById('editProfileBackdrop');
 const editForm = document.getElementById('editProfileForm');
 const deletePostBackdrop = document.getElementById('deletePostBackdrop');
 const DEMO_PROFILE_KEY = 'rosethorn-owner-profile-preview-v3';
-let selectedAvatarDataUrl = '';
+let selectedAvatarDataUrl = null;
+let avatarRevision = 0;
 let pendingDeletePostId = null;
 let toastTimer;
 let currentProfile = null;
@@ -771,18 +772,6 @@ function rerenderPostCommentsList(postCard, post) {
   persistDemoProfile();
 }
 
-function emptyOwnerPreview() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(DEMO_PROFILE_KEY) || '{}'); } catch { saved = {}; }
-  return {
-    displayName: '', username: '', avatarUrl: '', joinedAt: null, bio: '',
-    accountStatus: '', statusLocked: false, customization: {}, eventMedals: [], theme: 'emerald', verified: false, isOwner: true, isDemo: true,
-    viewer: { isAuthenticated: true, isFollowing: false, canInteract: false },
-    popularTags: [], stats: {}, characters: [], lorebooks: [], posts: [], ...saved,
-    isOwner: true, isDemo: true
-  };
-}
-
 function emptyPublicPreview(username) {
   const safeUsername = String(username || 'creator').replace(/^@/, '');
   return {
@@ -795,21 +784,18 @@ function emptyPublicPreview(username) {
 
 async function loadProfile() {
   try {
-    const response = await fetch(PROFILE_ENDPOINT, { credentials: 'include', headers: { 'Accept': 'application/json' } });
-    if (response.status === 401) {
-      if (!requestedUser) renderProfile(emptyOwnerPreview());
-      else renderProfile(emptyPublicPreview(requestedUser));
-      return;
+    const response=await fetch(PROFILE_ENDPOINT,{credentials:'include',headers:{Accept:'application/json'}});
+    if(!response.ok){
+      if(!requestedUser&&[401,403,404].includes(response.status)){
+        location.replace('index.html?auth=login');
+        return;
+      }
+      throw Error();
     }
-    if (response.status === 404) {
-      renderProfile(requestedUser ? emptyPublicPreview(requestedUser) : emptyOwnerPreview());
-      return;
-    }
-    if (!response.ok) throw new Error(`Profile request failed: ${response.status}`);
     renderProfile(await response.json());
-  } catch (error) {
-    console.info('Rosethorn profile API is not connected yet.', error);
-    renderProfile(requestedUser ? emptyPublicPreview(requestedUser) : emptyOwnerPreview());
+  }catch{
+    renderProfile(emptyPublicPreview(requestedUser||''));
+    showToast('Profile unavailable. Please try again later.');
   }
 }
 
@@ -1239,6 +1225,7 @@ async function submitComment(postCard, form) {
 function setEditAvatarPreview(src) {
   const preview = document.getElementById('editAvatarPreview');
   const safe = safeUrl(src);
+  document.getElementById('removeProfileAvatar').hidden=!safe;
   preview.innerHTML = safe ? `<img src="${escapeHTML(safe)}" alt="Avatar preview" />` : '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
 }
 
@@ -1263,7 +1250,9 @@ function openEditProfile() {
   editForm.elements.bio.value = currentProfile.bio || '';
   syncRolePickerUI(currentProfile.accountStatus || '');
   document.getElementById('editAvatarFile').value = '';
-  selectedAvatarDataUrl = '';
+  selectedAvatarDataUrl = null;
+  avatarRevision++;
+  document.getElementById('saveProfileButton').disabled=false;
   setEditAvatarPreview(currentProfile.avatarUrl || '');
   editBackdrop.classList.add('open');
   editBackdrop.setAttribute('aria-hidden', 'false');
@@ -1960,10 +1949,7 @@ async function saveProfileChanges(event) {
   event.preventDefault();
   if (!currentProfile?.isOwner) return;
   const button = document.getElementById('saveProfileButton');
-  const avatarFile = document.getElementById('editAvatarFile').files[0] || null;
-  if (avatarFile && (!avatarFile.type.startsWith('image/') || avatarFile.size > 5 * 1024 * 1024)) {
-    showToast('Choose an image under 5 MB.'); return;
-  }
+  if(button.disabled)return;
   const chosenStatus = editForm.elements.accountStatus.value.trim().toLowerCase();
   const patch = {
     displayName: editForm.elements.displayName.value.trim(),
@@ -1972,9 +1958,8 @@ async function saveProfileChanges(event) {
   };
   button.disabled = true; button.textContent = 'Saving…';
   try {
-    let avatarDataUrl = '';
-    if (avatarFile) avatarDataUrl = await readFileAsDataUrl(avatarFile);
-    const previewUpdate = { ...currentProfile, ...patch, ...(avatarDataUrl ? { avatarUrl: avatarDataUrl } : {}) };
+    if(selectedAvatarDataUrl!==null)patch.avatarUrl=selectedAvatarDataUrl;
+    const previewUpdate = { ...currentProfile, ...patch };
     if (currentProfile.isDemo) {
       currentProfile = previewUpdate;
       persistDemoProfile();
@@ -1983,11 +1968,12 @@ async function saveProfileChanges(event) {
     } else {
       const formData = new FormData();
       Object.entries(patch).forEach(([key, value]) => formData.append(key, value));
-      if (avatarFile) formData.append('avatar', avatarFile, avatarFile.name);
+
       const response = await fetch('/api/profile/me', { method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData });
       if (!response.ok) throw new Error(`Profile update failed: ${response.status}`);
       const updated = await response.json();
       renderProfile({ ...currentProfile, ...updated, isOwner: true });
+      window.dispatchEvent(new CustomEvent('rt-avatar-changed',{detail:updated}));
       showToast('Your profile has been updated.');
     }
     closeEditProfile();
@@ -2216,12 +2202,50 @@ document.addEventListener('keydown', event => {
 });
 
 editForm.addEventListener('submit', saveProfileChanges);
-document.getElementById('editAvatarFile').addEventListener('change', async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) { showToast('Choose an image under 5 MB.'); event.target.value = ''; return; }
-  try { selectedAvatarDataUrl = await readFileAsDataUrl(file); setEditAvatarPreview(selectedAvatarDataUrl); }
-  catch { showToast('Could not preview this image.'); }
+const removeProfileAvatar=document.getElementById('removeProfileAvatar');
+removeProfileAvatar.addEventListener('click',()=>{
+  avatarRevision++;
+  document.getElementById('editAvatarFile').value='';
+  selectedAvatarDataUrl='';
+  setEditAvatarPreview('');
+  document.getElementById('saveProfileButton').disabled=false;
+});
+async function prepareAvatar(file){
+  if(file.size>5*1024*1024)throw Error('Choose an image under 5 MB.');
+  if(!file.type.startsWith('image/'))throw Error('Choose an image file.');
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();
+    img.src=url;
+    await img.decode();
+    const w=img.naturalWidth,h=img.naturalHeight;
+    if(!w||!h)throw Error('Cannot read this image.');
+    // Preserve animation and transparency for directly supported formats.
+    if(['image/gif','image/webp','image/jpeg','image/png'].includes(file.type))return await readFileAsDataUrl(file);
+    const canvas=document.createElement('canvas');
+    const side=Math.min(w,h);
+    canvas.width=canvas.height=Math.min(1024,side);
+    const ctx=canvas.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,(w-side)/2,(h-side)/2,side,side,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/png');
+  }finally{URL.revokeObjectURL(url);}
+}
+document.getElementById('editAvatarFile').addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  if(!file)return;
+  const revision=++avatarRevision;
+  const save=document.getElementById('saveProfileButton');
+  save.disabled=true;
+  try{
+    const src=await prepareAvatar(file);
+    if(revision!==avatarRevision)return;
+    selectedAvatarDataUrl=src;setEditAvatarPreview(src);
+  }catch{
+    if(revision===avatarRevision)showToast('Choose a browser-supported image up to 5 MB.');
+  }finally{
+    if(revision===avatarRevision){save.disabled=false;event.target.value='';}
+  }
 });
 
 document.getElementById('shareButton').addEventListener('click', async () => {
@@ -2889,4 +2913,8 @@ async function hydrateHeaderUser() {
 }
 hydrateHeaderUser();
 loadProfile();
-if (location.hash === '#postsPanel') document.querySelector('[data-tab="postsPanel"]').click();
+if(location.hash==='#postsPanel') {
+  const openPosts=()=>document.querySelector('[data-tab="postsPanel"]').click();
+  if(document.documentElement.dataset.access)openPosts();
+  else window.addEventListener('rt-access-ready',openPosts,{once:true});
+}

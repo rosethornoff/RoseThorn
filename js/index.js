@@ -129,7 +129,7 @@ let activeTab = 'trending';
 let activePeriod = '24h';
 let activeSort = 'messages_desc';
 
-let favoriteIds = new Set(JSON.parse(localStorage.getItem('rosethorn_favorites') || '[]'));
+let favoriteIds = new Set(JSON.parse(localStorage.getItem(('rosethorn_favorites:' + RT.owner())) || '[]'));
 let selectedHomeTags = new Map(); // lowerKey -> { name, emoji }
 let siteDbTagsIndex = new Map();  // lowerKey -> { name, emoji, isCore, count }
 
@@ -333,7 +333,7 @@ async function createCharacterInDB(payload) {
 }
 
 function persistUserSets() {
-  localStorage.setItem('rosethorn_favorites', JSON.stringify([...favoriteIds]));
+  localStorage.setItem(('rosethorn_favorites:' + RT.owner()), JSON.stringify([...favoriteIds]));
 }
 
 // =========================================================================
@@ -1302,11 +1302,11 @@ function renderUserAvatar(imgEl, labelEl, user) {
 }
 
 function renderAuthHeader() {
-  // Keep notification bell & profile dropdown menu visible on the profile icon at all times
+
   authHeaderSlot.hidden = true;
   authHeaderSlot.innerHTML = '';
-  notifPopoverWrap.hidden = false;
-  avatarPopoverWrap.hidden = false;
+  notifPopoverWrap.hidden = !currentUser;
+  avatarPopoverWrap.hidden = !currentUser;
 
   if (currentUser) {
     avatarMenuBtn.classList.add('is-signed-in');

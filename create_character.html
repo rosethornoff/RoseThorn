@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html data-members-only lang="en"><head>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://w.soundcloud.com; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
   <meta charset="UTF-8">
@@ -12,6 +12,8 @@
   <script defer src="js/site-layout.js"></script>
   <link rel="stylesheet" href="css/header-menu.css">
   <script src="js/common.js"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
+  <link rel="stylesheet" href="css/access.css">
 </head>
 <body class="">
   <!-- ================= STICKY HEADER ================= -->
@@ -560,7 +562,7 @@
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
-  <script src="js/create_character.js"></script>
+  <script type="application/json" data-member-src="js/create_character.js"></script>
 
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
@@ -568,4 +570,5 @@
       </a>
     <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
   </footer>
+  <script defer src="js/access.js"></script>
 </body></html>

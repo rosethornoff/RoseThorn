@@ -1,0 +1,14 @@
+html[data-members-only]:not([data-access="member"]) body {display:none!important}
+html:not([data-access="member"]) :is(#rtNotifMount,#rtProfileMenuMount,#notifPopoverWrap,#avatarPopoverWrap,#postComposer,#postsPanel,#creatorPanel,#editProfileButton,#customizeStyleButton),
+html[data-access="member"] .guest-login {display:none!important}
+html:not([data-access]) .guest-login {visibility:hidden}
+.guest-login {
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ padding:0 20px;min-height:39px;border-radius:999px;background:#ff408c;
+ color:#210911!important;text-decoration:none;font:700 14px/1.2 system-ui;white-space:nowrap;cursor:pointer;
+}
+.guest-login:hover {background:#ff80b5}
+.guest-login:focus-visible {outline:3px solid #fff;outline-offset:3px}
+@media(max-width:600px){.guest-login{padding:0 13px;min-height:35px;font-size:13px}}
+
+html[data-profile-page]:not([data-access]) body{visibility:hidden}

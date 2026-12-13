@@ -474,7 +474,7 @@ function syncSettingsUI() {
   } else {
     disabledNotice.classList.remove('visible');
     commentForm.style.display = 'flex';
-    accessHint.textContent = s.commentPolicy === 'followed' ? 'Followed creators only' : 'Open to everyone';
+    accessHint.textContent = !CURRENT_USER ? 'Log in to comment' : s.commentPolicy === 'followed' ? 'Followed creators only' : 'Open to everyone';
   }
 
   // Status summary readout
@@ -1148,27 +1148,24 @@ if (togglePublicEl) togglePublicEl.addEventListener('change', e => {
   syncSettingsUI();
   showToast(e.target.checked ? 'Character set to Public' : 'Character set to Private');
 });
-document.getElementById('toggleShowDef').addEventListener('change', e => {
-  if (!isCurrentUserAuthor()) return;
-  BOT_DATA.settings.showDefinition = e.target.checked;
-  syncSettingsUI();
-});
-document.getElementById('toggleAllowDownload')?.addEventListener('change', async e => {
-  if (!isCurrentUserAuthor()) return;
-  BOT_DATA.settings.allowDownload = e.target.checked;
-  syncSettingsUI();
-  try {
-    if (BOT_DATA.id && !BOT_DATA.isLocalDraft) {
-      await fetch(API.endpoints.characterById(BOT_DATA.id), {
-        method: 'PATCH',
-        headers: DB_CONFIG.headers,
-        credentials: 'include',
-        body: JSON.stringify({ allowDownload: BOT_DATA.settings.allowDownload })
-      });
-    }
-  } catch (_) {}
-  showToast(e.target.checked ? 'Character card download enabled' : 'Character card download disabled');
-});
+for(const [id,key] of [['toggleShowDef','showDefinition'],['toggleAllowDownload','allowDownload']]){
+  document.getElementById(id)?.addEventListener('change',async e=>{
+    if(!isCurrentUserAuthor())return;
+    const input=e.target, value=input.checked;
+    input.disabled=true;
+    try{
+      if(!BOT_DATA.isLocalDraft){
+        const res=await fetch(API.endpoints.characterById(BOT_DATA.id),{
+          method:'PATCH',headers:DB_CONFIG.headers,body:JSON.stringify({[key]:value})
+        });
+        if(!res.ok)throw Error();
+      }
+      BOT_DATA.settings[key]=value;
+      showToast('Card settings updated.');
+    }catch{showToast('Could not save this setting.');}
+    finally{input.disabled=false;syncSettingsUI();}
+  });
+}
 
 document.getElementById('downloadCharCardBtn')?.addEventListener('click', () => {
   if (!BOT_DATA.settings.allowDownload) return;
