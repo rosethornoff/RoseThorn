@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Script & Lorebook Editor, character assignment, version history, and live test chat." />
+  <title>Script Editor — Rosethorn</title>
+  <link rel="stylesheet" href="css/script_editor.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <link rel="stylesheet" href="css/header-menu.css">
+  <link rel="stylesheet" href="css/script-configure.css">
+  <script src="js/common.js"></script>
+</head>
+<body class="rt-script-editor">
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+        <a class="nav-link active hide-mobile" href="scripts.html">Scripts</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace-shell" id="workspaceRoot">
+    <!-- Mobile Tabs -->
+    <div class="mobile-tabs" id="mobileTabs">
+      <button type="button" class="mobile-tab-btn active" data-mob-tab="editor">
+        <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+        Editor
+      </button>
+      <button type="button" class="mobile-tab-btn" data-mob-tab="character">
+        <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        Character
+      </button>
+      <button type="button" class="mobile-tab-btn" id="mobileTestTabBtn" data-mob-tab="test" disabled>
+        <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        Test
+      </button>
+    </div>
+
+    <div class="ide-layout" id="ideLayout" data-mobile-view="editor">
+      <!-- Left Collapsible Sidebar: My Scripts -->
+      <aside class="scripts-sidebar" id="scriptsSidebar" aria-label="My Scripts">
+        <div class="sidebar-head">
+          <h2>My Scripts</h2>
+          <button type="button" class="collapse-btn" id="collapseSidebarBtn" aria-label="Collapse panel" title="Collapse panel">
+            <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="18" height="18"><path d="m11 17-5-5 5-5"></path><path d="m18 17-5-5 5-5"></path></svg>
+          </button>
+        </div>
+
+        <div class="sidebar-new-wrap">
+          <a href="create_script.html" class="sidebar-new-btn">
+            <svg stroke="currentColor" fill="none" stroke-width="2.2" viewBox="0 0 24 24" width="15" height="15"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+            <span>New Script</span>
+          </a>
+        </div>
+
+        <div class="sidebar-list" id="sidebarList"></div>
+      </aside>
+
+      <!-- Center Panel: Script Code / Full Lorebook Editor -->
+      <section class="editor-pane" aria-label="Script and Lorebook Editor">
+        <div class="editor-toolbar">
+          <div class="editor-title-group">
+            <span class="editor-title-icon" id="editorTypeIcon"></span>
+            <h1 class="editor-title-text" id="editorTitle">Loading...</h1>
+            <span class="unsaved-dot" id="unsavedDot" title="Unsaved changes"></span>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" class="tool-btn" id="historyBtn" title="View version history">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+              <span>History</span>
+            </button>
+            <button type="button" class="tool-btn" id="scriptPageBtn" title="Preview script overview">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <span>Script Page</span>
+            </button>
+            <a href="create_script.html" class="tool-btn" id="configureBtn" title="Configure script details">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
+              <span>Configure</span>
+            </a>
+            <button type="button" class="publish-btn" id="publishBtn" title="Save and publish changes">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path></svg>
+              <span id="editorPublishLabel">Publish</span>
+            </button>
+            <button type="button" class="tool-btn" id="unpublishBtn" title="Hide (Make Private)">
+              <svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg>
+              <span>Hide</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Code Editor Stage (Advanced Script) -->
+        <div class="code-stage" id="codeStage">
+          <button type="button" class="copy-floating-btn" id="copyCodeBtn" title="Copy script to clipboard" aria-label="Copy script to clipboard">
+            <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+          </button>
+          <div class="code-gutter" id="codeGutter" aria-hidden="true">1</div>
+          <textarea id="codeEditor" class="code-textarea" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="// Write your JavaScript/TypeScript code here..."></textarea>
+        </div>
+
+        <!-- Full Lorebook Editor Stage (with drag-and-drop JSON / TXT / MD support) -->
+        <div class="lorebook-stage" id="lorebookStage" role="application" aria-label="Lorebook editor with file drag-and-drop">
+          <div class="lb-controls-bar">
+            <!-- View Toggle: Visual / Cards / JSON -->
+            <div class="lb-view-toggle" id="lbViewToggle" role="group" aria-label="Editor view mode">
+              <button type="button" class="lb-view-btn active" data-lb-view="visual" title="Visual Editor" aria-label="Visual Editor">
+                <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg>
+              </button>
+              <button type="button" class="lb-view-btn" data-lb-view="cards" title="Cards View" aria-label="Cards View">
+                <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
+              </button>
+              <button type="button" class="lb-view-btn" data-lb-view="json" title="JSON Editor" aria-label="JSON Editor">
+                <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+              </button>
+            </div>
+
+            <!-- Filter by Tag -->
+            <select id="lbTagFilter" class="lb-sort-select" aria-label="Filter by tag" title="Filter by tag">
+              <option value="all">Filter by tag: All</option>
+            </select>
+
+            <!-- Sort by -->
+            <label class="lb-sort-label">
+              <span>Sort by:</span>
+              <select id="lbSortSelect" class="lb-sort-select">
+                <option value="insertion_order">Priority</option>
+                <option value="keys">Keys (A–Z)</option>
+              </select>
+            </label>
+
+            <!-- Add Entry -->
+            <button type="button" class="lb-ctrl-btn add-primary" id="addLbEntryBtn">
+              <svg stroke="currentColor" fill="none" stroke-width="2.2" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+              <span>Add Entry</span>
+            </button>
+
+            <!-- Import JSON -->
+            <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+            <button type="button" class="lb-ctrl-btn" id="importJsonBtn" title="Import SillyTavern or Rosethorn JSON">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>
+              <span>Import JSON</span>
+            </button>
+
+            <!-- Upload Text (.txt / .md) -->
+            <input id="uploadTextInput" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple hidden />
+            <button type="button" class="lb-ctrl-btn" id="uploadTextBtn" title="Add .txt or .md files as lorebook entries">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>
+              <span>Upload Text</span>
+            </button>
+          </div>
+
+          <!-- Lorebook Checks Diagnostic Panel -->
+          <section class="lb-checks-panel" id="lbChecksPanel" aria-label="Lorebook Checks">
+            <h3 class="lb-checks-title">Lorebook Checks</h3>
+            <p class="lb-checks-desc">Notes on how bots currently read this lorebook. Nothing here modifies your entries.</p>
+            <p class="lb-checks-count" id="lbChecksCount">Entries with warnings: 0</p>
+            <ul class="lb-checks-list" id="lbChecksList"></ul>
+          </section>
+
+          <!-- Entries Mount (Visual / Cards / JSON) -->
+          <div id="lbEntriesMount"></div>
+
+          <div class="lb-priority-notice" id="lbPriorityNotice">
+            Entries are ordered by priority. Top entries have greater influence than those below.
+          </div>
+        </div>
+
+        <div class="editor-statusbar">
+          <span id="syntaxStatus" class="syntax-ok">● Ready</span>
+          <span id="editorStats">Lines: 1 · Depth: 3</span>
+        </div>
+      </section>
+
+      <!-- Drag Resize Divider -->
+      <div class="resize-handle" id="resizeHandle" role="separator" aria-orientation="vertical" tabindex="0"></div>
+
+      <!-- Right Panel: Character & Test Chat -->
+      <aside class="right-pane" id="rightPane" aria-label="Character assignment and test chat">
+        <div class="right-tabs">
+          <button type="button" class="right-tab active" id="tabCharacterBtn" data-right-tab="character">Character</button>
+          <button type="button" class="right-tab" id="tabTestBtn" data-right-tab="test" disabled>Test Chat</button>
+        </div>
+
+        <div class="right-body" id="rightCharacterView"></div>
+        <div class="right-body" id="rightTestView"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Assign Characters Modal -->
+  <div class="modal-backdrop" id="assignModal" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="assignModalTitle">Assign to your characters</h3>
+        <button type="button" class="modal-close" data-close-modal="assignModal" aria-label="Close">×</button>
+      </div>
+      <div id="assignModalList"></div>
+      <div data-ui="div-display">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="assignModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="saveAssignedBtn">Save Assignment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Version History Modal -->
+  <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="historyModalTitle">Version History</h3>
+        <button type="button" class="modal-close" data-close-modal="historyModal" aria-label="Close">×</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Script Overview / Page Modal -->
+  <div class="modal-backdrop" id="overviewModal" role="dialog" aria-modal="true" aria-labelledby="overviewModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="overviewModalTitle">Script Page Overview</h3>
+        <button type="button" class="modal-close" data-close-modal="overviewModal" aria-label="Close">×</button>
+      </div>
+      <div id="overviewBody"></div>
+    </div>
+  </div>
+
+  <!-- Publish / Hide Confirmation Modal -->
+  <div class="modal-backdrop" id="publishConfirmModal" role="dialog" aria-modal="true" aria-labelledby="sePubConfirmTitle">
+    <div class="modal" data-ui="modal-width">
+      <div class="modal-head">
+        <h3 id="sePubConfirmTitle">Publish Lorebook?</h3>
+        <button type="button" class="modal-close" data-close-modal="publishConfirmModal" aria-label="Close">×</button>
+      </div>
+      <p id="sePubConfirmText"></p>
+      <div data-ui="div-display">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="publishConfirmModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="sePubConfirmSubmit">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rt-toast" id="rtToast" role="status" aria-live="polite"></div>
+
+  <script src="js/db-config.js"></script>
+  <script src="js/header-menu.js"></script>
+  <script src="js/script-configure.js"></script>
+  <script src="js/script_editor.js"></script>
+  <script src="js/site-layout.js"></script>
+</body>
+</html>

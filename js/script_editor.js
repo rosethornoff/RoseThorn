@@ -1,0 +1,1337 @@
+const API = window.ROSETHORN_API || {
+  baseUrl: '/api',
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  endpoints: {
+    scripts: () => '/api/me/scripts',
+    scriptById: id => `/api/me/scripts/${encodeURIComponent(id)}`,
+    scriptVersions: id => `/api/me/scripts/${encodeURIComponent(id)}/versions`,
+    scriptCharacters: id => `/api/me/scripts/${encodeURIComponent(id)}/characters`,
+    myCharacters: () => '/api/me/characters'
+  }
+};
+
+const SCRIPTS_KEY = 'rosethorn_scripts_v1';
+const NAMED_THEMES = {
+  purple: '#C084FC', orange: '#FB923C', sunset: '#F472B6', midnight: '#818CF8',
+  red: '#FB7185', candy: '#FF2F87', forest: '#39FF9E', sky: '#38BDF8'
+};
+
+let scripts = [];
+let currentScript = null;
+let userCharacters = [];
+let activeTestCharId = null;
+let testMessages = [];
+let hasUnsaved = false;
+
+// Lorebook UI state
+let lbViewMode = 'visual'; // 'visual' | 'cards' | 'json'
+let lbTagFilterVal = 'all';
+let lbSortVal = 'insertion_order';
+let expandedEntryIds = new Set();
+let dragSourceIndex = null;
+
+const ideLayout = document.getElementById('ideLayout');
+const sidebarList = document.getElementById('sidebarList');
+const editorTitle = document.getElementById('editorTitle');
+const editorTypeIcon = document.getElementById('editorTypeIcon');
+const unsavedDot = document.getElementById('unsavedDot');
+const codeStage = document.getElementById('codeStage');
+const lorebookStage = document.getElementById('lorebookStage');
+const codeEditor = document.getElementById('codeEditor');
+const codeGutter = document.getElementById('codeGutter');
+const syntaxStatus = document.getElementById('syntaxStatus');
+const editorStats = document.getElementById('editorStats');
+const configureBtn = document.getElementById('configureBtn');
+
+const tabCharacterBtn = document.getElementById('tabCharacterBtn');
+const tabTestBtn = document.getElementById('tabTestBtn');
+const mobileTestTabBtn = document.getElementById('mobileTestTabBtn');
+const rightCharacterView = document.getElementById('rightCharacterView');
+const rightTestView = document.getElementById('rightTestView');
+
+window.showToast = function (msg) {
+  const el = document.getElementById('rtToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2600);
+};
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [192, 132, 252];
+  return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+}
+
+function resolveThemeHex(s) {
+  const raw = s?.themeColor || s?.theme || '#C084FC';
+  return NAMED_THEMES[raw] || (/^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#C084FC');
+}
+
+function estimateTokens(str) {
+  const txt = String(str || '').trim();
+  return txt ? Math.max(1, Math.ceil(txt.length / 4)) : 0;
+}
+
+function formatRelativeDate(iso) {
+  if (!iso) return 'Just now';
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return 'Just now';
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return 'Less than a minute ago';
+  const m = Math.floor(sec / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `~${h}h ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function defaultStarterCode(title) {
+  return `/**\n * ${title || 'Untitled Script'}\n *\n * Your custom script to modify character behavior\n */\n\n// Example: Modify character based on message count\nif (context.chat.message_count < 5) {\n    // New conversation - be more formal\n    context.character.personality += ", polite and formal";\n} else {\n    // Established conversation - be more casual\n    context.character.personality += ", relaxed and friendly";\n}\n\n// Example: React to last message\nif (context.chat.last_message.toLowerCase().includes('hello')) {\n    context.character.scenario += " They greet you warmly.";\n}`;
+}
+
+function normalizeLorebookEntry(raw, idx = 0) {
+  const kw = Array.isArray(raw.keywords) ? raw.keywords.join(', ')
+    : Array.isArray(raw.key) ? raw.key.join(', ')
+    : String(raw.keywords || raw.key || '');
+  const sec = Array.isArray(raw.secondaryKeys) ? raw.secondaryKeys.join(', ')
+    : Array.isArray(raw.keysecondary) ? raw.keysecondary.join(', ')
+    : String(raw.secondaryKeys || raw.keysecondary || '');
+  return {
+    id: String(raw.id || ('ent_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
+    title: String(raw.title || raw.comment || ''),
+    keywords: kw,
+    secondaryKeys: sec,
+    content: String(raw.content || ''),
+    tag: String(raw.tag || raw.category || ''),
+    active: raw.active !== undefined ? Boolean(raw.active) : (raw.disable !== undefined ? !raw.disable : true),
+    constant: Boolean(raw.constant),
+    caseSensitive: Boolean(raw.caseSensitive || raw.case_sensitive),
+    wholeWords: Boolean(raw.wholeWords || raw.match_whole_words),
+    order: Number(raw.order ?? raw.insertion_order ?? (100 - idx))
+  };
+}
+
+function normalizeScript(raw, idx = 0) {
+  const title = raw.title || 'Untitled Script';
+  const type = raw.type === 'advanced' ? 'advanced' : 'lorebook';
+  const hex = resolveThemeHex(raw);
+  const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
+  return {
+    id: String(raw.id || ('scr_' + Date.now() + '_' + idx)),
+    title,
+    type,
+    template: raw.template || 'basic',
+    theme: hex,
+    themeColor: hex,
+    description: raw.description || '',
+    thumbnailUrl: raw.thumbnailUrl || raw.thumbnail_url || '',
+    depth: Number(raw.settings?.depth ?? raw.depth ?? 3),
+    code: typeof raw.code === 'string' && raw.code.trim() ? raw.code : (type === 'advanced' ? defaultStarterCode(title) : ''),
+    entries: rawEntries.map((e, i) => normalizeLorebookEntry(e, i)),
+    versions: Array.isArray(raw.versions) ? raw.versions : [],
+    characters: Array.isArray(raw.characters) ? raw.characters : [],
+    isPublic: Boolean(raw.isPublic ?? raw.is_public ?? false),
+    allowCopyDownload: Boolean(raw.allowCopyDownload ?? raw.isCodePublic ?? raw.is_code_public ?? false),
+    allowComments: raw.allowComments !== undefined ? Boolean(raw.allowComments) : true,
+    messageCount: Number(raw.message_count ?? raw.messageCount ?? 0),
+    updatedAt: raw.updated_at || raw.updatedAt || new Date().toISOString(),
+    createdAt: raw.created_at || raw.createdAt || new Date().toISOString()
+  };
+}
+
+function persistLocal() {
+  try { localStorage.setItem(SCRIPTS_KEY, JSON.stringify(scripts)); } catch {}
+}
+
+function setUnsaved(flag) {
+  hasUnsaved = flag;
+  unsavedDot.classList.toggle('visible', flag);
+}
+
+function typeSvg(type, size = 14) {
+  if (type === 'advanced') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.75 4.25C7.15 4.25 6.4 5 6.4 6.55V9.5C6.4 10.95 5.75 11.7 4.25 12C5.75 12.3 6.4 13.05 6.4 14.5V17.45C6.4 19 7.15 19.75 8.75 19.75"></path><path d="M15.25 4.25C16.85 4.25 17.6 5 17.6 6.55V9.5C17.6 10.95 18.25 11.7 19.75 12C18.25 12.3 17.6 13.05 17.6 14.5V17.45C17.6 19 16.85 19.75 15.25 19.75"></path><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.2C10.1 5.75 7.55 5.1 4.25 5.25V17.9C7.55 17.75 10.1 18.4 12 19.85C13.9 18.4 16.45 17.75 19.75 17.9V5.25C16.45 5.1 13.9 5.75 12 7.2Z"></path><path d="M12 7.2V19.85"></path></svg>`;
+}
+
+// ================= SIDEBAR RENDER =================
+function renderSidebar() {
+  if (!scripts.length) {
+    sidebarList.innerHTML = `<div style="padding:20px 10px; text-align:center; color:var(--sage); font-size:13px;">No scripts yet.</div>`;
+    return;
+  }
+  sidebarList.innerHTML = scripts.map(s => {
+    const hex = resolveThemeHex(s);
+    const [r, g, b] = hexToRgb(hex);
+    const selected = currentScript && s.id === currentScript.id;
+    const typeLabel = s.type === 'advanced' ? 'Script' : 'Lorebook';
+    return `
+      <div class="sb-card ${selected ? 'selected' : ''}" data-select-script="${escapeHtml(s.id)}" style="--c-accent:${hex};--c-soft:rgba(${r},${g},${b},0.16);--c-border:rgba(${r},${g},${b},0.4);" role="button" tabindex="0">
+        <div class="sb-card-top">
+          <h3 class="sb-card-title">${escapeHtml(s.title)}</h3>
+          <span class="sb-type-pill">${typeSvg(s.type, 11)} ${typeLabel}</span>
+          <button type="button" class="sb-icon-btn danger" data-del-sb="${escapeHtml(s.id)}" title="Delete script" aria-label="Delete script">
+            <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="13" height="13"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+          </button>
+        </div>
+        <div class="sb-card-meta">
+          <span>${escapeHtml(formatRelativeDate(s.updatedAt))} · ${s.messageCount.toLocaleString()} msgs</span>
+          ${s.characters.length ? `<span class="sb-char-badge">${s.characters.length}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ================= CODE EDITOR GUTTER & SYNTAX =================
+function updateCodeGutterAndStats() {
+  const val = codeEditor.value || '';
+  const lines = val.split('\n').length;
+  let gutterHtml = '';
+  for (let i = 1; i <= lines; i++) gutterHtml += i + '\n';
+  codeGutter.textContent = gutterHtml;
+  editorStats.textContent = `Lines: ${lines} · Chars: ${val.length} · Depth: ${currentScript?.depth || 3}`;
+
+  try {
+    new Function('context', val);
+    syntaxStatus.className = 'syntax-ok';
+    syntaxStatus.textContent = '● JavaScript Valid';
+  } catch (err) {
+    syntaxStatus.className = 'syntax-err';
+    syntaxStatus.textContent = `▲ Syntax: ${err.message}`;
+  }
+}
+
+codeEditor.addEventListener('scroll', () => { codeGutter.scrollTop = codeEditor.scrollTop; });
+codeEditor.addEventListener('input', () => {
+  if (!currentScript) return;
+  currentScript.code = codeEditor.value;
+  setUnsaved(true);
+  updateCodeGutterAndStats();
+});
+codeEditor.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const start = codeEditor.selectionStart;
+    const end = codeEditor.selectionEnd;
+    codeEditor.value = codeEditor.value.substring(0, start) + '    ' + codeEditor.value.substring(end);
+    codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+    if (currentScript) {
+      currentScript.code = codeEditor.value;
+      setUnsaved(true);
+      updateCodeGutterAndStats();
+    }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    publishCurrentScript();
+  }
+});
+
+// ================= LOREBOOK DIAGNOSTICS & RENDERING =================
+function evaluateEntryWarnings(ent, allEntries) {
+  const warnings = [];
+  const keys = String(ent.keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+  if (!keys.length && !ent.constant) {
+    warnings.push('No keywords set (entry will not trigger unless marked Constant).');
+  }
+  if (!String(ent.content || '').trim()) {
+    warnings.push('Entry content is empty.');
+  }
+  if (estimateTokens(ent.content) > 800) {
+    warnings.push(`Large entry (~${estimateTokens(ent.content)} tokens) may consume significant context.`);
+  }
+  if (keys.length) {
+    const dup = allEntries.some(other => other.id !== ent.id && String(other.keywords || '').split(',').map(x => x.trim().toLowerCase()).some(k => keys.includes(k)));
+    if (dup) warnings.push('Shares one or more keywords with another entry.');
+  }
+  return warnings;
+}
+
+function updateLorebookChecksAndStats() {
+  if (!currentScript) return;
+  const entries = currentScript.entries || [];
+  const checksPanel = document.getElementById('lbChecksPanel');
+  const checksCount = document.getElementById('lbChecksCount');
+  const checksList = document.getElementById('lbChecksList');
+
+  let warnedEntriesCount = 0;
+  const notes = [];
+  entries.forEach((ent, idx) => {
+    const w = evaluateEntryWarnings(ent, entries);
+    if (w.length) {
+      warnedEntriesCount++;
+      const label = ent.title.trim() || (ent.keywords.trim() ? ent.keywords.split(',')[0].trim() : `Entry #${idx + 1}`);
+      notes.push(`<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(w[0])}</li>`);
+    }
+  });
+
+  checksCount.textContent = `Entries with warnings: ${warnedEntriesCount}`;
+  if (warnedEntriesCount > 0) {
+    checksPanel.classList.remove('all-clear');
+    checksList.style.display = 'flex';
+    checksList.innerHTML = notes.slice(0, 6).join('');
+  } else {
+    checksPanel.classList.add('all-clear');
+    checksList.style.display = 'none';
+    checksList.innerHTML = '';
+  }
+
+  const activeCount = entries.filter(e => e.active).length;
+  const totalTokens = entries.reduce((sum, e) => sum + estimateTokens(e.content), 0);
+  syntaxStatus.className = 'syntax-ok';
+  syntaxStatus.textContent = `● Lorebook Ready · ${activeCount}/${entries.length} active`;
+  editorStats.textContent = `Entries: ${entries.length} · ~${totalTokens.toLocaleString()} tokens · Depth: ${currentScript.depth || 3}`;
+}
+
+function syncTagFilterOptions() {
+  if (!currentScript) return;
+  const select = document.getElementById('lbTagFilter');
+  const tags = [...new Set((currentScript.entries || []).map(e => String(e.tag || '').trim()).filter(Boolean))];
+  const prev = lbTagFilterVal;
+  select.innerHTML = `<option value="all">Filter by tag: All</option>` +
+    tags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  if (tags.includes(prev)) {
+    select.value = prev;
+  } else {
+    lbTagFilterVal = 'all';
+    select.value = 'all';
+  }
+}
+
+function getVisibleLorebookEntries() {
+  if (!currentScript) return [];
+  let list = currentScript.entries.map((ent, originalIndex) => ({ ent, originalIndex }));
+  if (lbTagFilterVal !== 'all') {
+    list = list.filter(item => String(item.ent.tag || '').trim() === lbTagFilterVal);
+  }
+  if (lbSortVal === 'keys') {
+    list.sort((a, b) => (a.ent.keywords || a.ent.title || '\uffff').localeCompare(b.ent.keywords || b.ent.title || '\uffff'));
+  }
+  return list;
+}
+
+function renderLorebookEditor() {
+  if (!currentScript) return;
+  syncTagFilterOptions();
+  updateLorebookChecksAndStats();
+
+  const mount = document.getElementById('lbEntriesMount');
+  const priorityNotice = document.getElementById('lbPriorityNotice');
+  const total = currentScript.entries.length;
+
+  if (lbViewMode === 'json') {
+    priorityNotice.style.display = 'none';
+    const jsonPayload = JSON.stringify({ entries: currentScript.entries }, null, 2);
+    mount.innerHTML = `
+      <div class="lb-json-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span style="font-size:12.5px; color:var(--sage);">Edit raw Lorebook JSON directly (auto-syncs with Visual &amp; Cards views).</span>
+          <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">Export JSON</button>
+        </div>
+        <textarea id="lbRawJsonEditor" class="lb-json-textarea" spellcheck="false">${escapeHtml(jsonPayload)}</textarea>
+      </div>
+    `;
+    return;
+  }
+
+  priorityNotice.style.display = 'block';
+  const visible = getVisibleLorebookEntries();
+
+  if (!visible.length) {
+    mount.innerHTML = `
+      <div style="padding:32px 20px; text-align:center; border-radius:16px; border:1px dashed var(--line); color:var(--sage);">
+        ${total === 0 ? 'No entries yet. Click <strong>+ Add Entry</strong> or drop a <code>.json</code> / <code>.txt</code> file here.' : 'No entries match the selected tag filter.'}
+      </div>
+    `;
+    return;
+  }
+
+  if (lbViewMode === 'cards') {
+    mount.innerHTML = `
+      <div class="lb-cards-grid">
+        ${visible.map(({ ent, originalIndex }) => {
+          const warns = evaluateEntryWarnings(ent, currentScript.entries);
+          const kwText = ent.keywords.trim() || ent.title.trim() || '(no keywords)';
+          return `
+            <div class="lb-grid-card" data-card-open-entry="${escapeHtml(ent.id)}">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">#${originalIndex + 1}</span>
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+                ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+              </div>
+              <div style="font-weight:720; color:#fff; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(kwText)}</div>
+              <div style="font-size:12.5px; color:var(--muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">
+                ${escapeHtml(ent.content || 'Empty content...')}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  // Default: Visual Accordion View
+  mount.innerHTML = `
+    <div class="lb-entries-list">
+      ${visible.map(({ ent, originalIndex }) => {
+        const isExpanded = expandedEntryIds.has(ent.id);
+        const warns = evaluateEntryWarnings(ent, currentScript.entries);
+        const kwDisplay = ent.keywords.trim()
+          ? `<span class="lb-kw-preview">${escapeHtml(ent.keywords)}</span>`
+          : `<span class="lb-kw-preview"><span class="lb-no-kw">(no keywords)</span></span>`;
+
+        return `
+          <div class="lb-entry-item ${isExpanded ? 'is-expanded' : ''} ${!ent.active ? 'is-inactive' : ''}" data-entry-id="${escapeHtml(ent.id)}" data-entry-idx="${originalIndex}" draggable="true">
+            <div class="lb-entry-header" role="button" tabindex="0" aria-expanded="${isExpanded}">
+              <div class="lb-reorder-group">
+                <div class="lb-arrows">
+                  <button type="button" class="sb-icon-btn" data-move-entry="up" ${originalIndex === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>
+                  </button>
+                  <button type="button" class="sb-icon-btn" data-move-entry="down" ${originalIndex === total - 1 ? 'disabled' : ''} title="Move down" aria-label="Move down">
+                    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>
+                  </button>
+                </div>
+                <div class="lb-pos-wrap">
+                  <input type="number" class="lb-pos-input" data-pos-input="true" min="1" max="${total}" value="${originalIndex + 1}" aria-label="Position" title="Position ${originalIndex + 1} of ${total}" />
+                  <span>/${total}</span>
+                </div>
+              </div>
+
+              <span class="lb-drag-grip" title="Drag to reorder" aria-hidden="true">
+                <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="17" height="17"><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg>
+              </span>
+
+              <div class="lb-entry-summary">
+                ${kwDisplay}
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+                ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
+                ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+              </div>
+
+              <div class="lb-entry-actions">
+                <label class="lb-active-label" title="Toggle entry active">
+                  <input type="checkbox" data-toggle-active="true" ${ent.active ? 'checked' : ''} />
+                  <span>Active</span>
+                </label>
+                <button type="button" class="sb-icon-btn danger" data-delete-entry="true" title="Delete entry" aria-label="Delete entry">
+                  <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            ${isExpanded ? `
+              <div class="lb-entry-body">
+                <div class="lb-grid-2">
+                  <div class="lb-field">
+                    <label>Keywords (comma-separated)</label>
+                    <input type="text" class="lb-input" data-ent-field="keywords" value="${escapeHtml(ent.keywords)}" placeholder="e.g. resort, mountain, winter, lodge" />
+                  </div>
+                  <div class="lb-field">
+                    <label>Secondary / Optional Keys</label>
+                    <input type="text" class="lb-input" data-ent-field="secondaryKeys" value="${escapeHtml(ent.secondaryKeys)}" placeholder="Optional filter keywords..." />
+                  </div>
+                </div>
+
+                <div class="lb-field">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <label>Entry Content</label>
+                    <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">~${estimateTokens(ent.content)} tokens</span>
+                  </div>
+                  <textarea class="lb-textarea" data-ent-field="content" placeholder="Lore injected into character context when keywords match...">${escapeHtml(ent.content)}</textarea>
+                </div>
+
+                <div class="lb-grid-2">
+                  <div class="lb-field">
+                    <label>Entry Note / Title</label>
+                    <input type="text" class="lb-input" data-ent-field="title" value="${escapeHtml(ent.title)}" placeholder="Optional label for organization" />
+                  </div>
+                  <div class="lb-field">
+                    <label>Category Tag</label>
+                    <input type="text" class="lb-input" data-ent-field="tag" value="${escapeHtml(ent.tag)}" placeholder="e.g. Locations, NPCs, Magic" />
+                  </div>
+                </div>
+
+                <div class="lb-flags-row">
+                  <label><input type="checkbox" data-ent-bool="constant" ${ent.constant ? 'checked' : ''} /> Constant (Always active)</label>
+                  <label><input type="checkbox" data-ent-bool="caseSensitive" ${ent.caseSensitive ? 'checked' : ''} /> Case-sensitive</label>
+                  <label><input type="checkbox" data-ent-bool="wholeWords" ${ent.wholeWords ? 'checked' : ''} /> Match whole words</label>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+// Lorebook Controls Events
+document.getElementById('lbViewToggle').addEventListener('click', e => {
+  const btn = e.target.closest('[data-lb-view]');
+  if (!btn) return;
+  lbViewMode = btn.dataset.lbView;
+  document.querySelectorAll('#lbViewToggle .lb-view-btn').forEach(b => b.classList.toggle('active', b === btn));
+  renderLorebookEditor();
+});
+
+document.getElementById('lbTagFilter').addEventListener('change', e => {
+  lbTagFilterVal = e.target.value;
+  renderLorebookEditor();
+});
+
+document.getElementById('lbSortSelect').addEventListener('change', e => {
+  lbSortVal = e.target.value;
+  renderLorebookEditor();
+});
+
+document.getElementById('addLbEntryBtn').addEventListener('click', () => {
+  if (!currentScript) return;
+  const newEnt = normalizeLorebookEntry({ title: '', keywords: '', content: '' }, currentScript.entries.length);
+  currentScript.entries.push(newEnt);
+  expandedEntryIds.add(newEnt.id);
+  if (lbViewMode === 'json') lbViewMode = 'visual';
+  setUnsaved(true);
+  renderLorebookEditor();
+});
+
+// Import JSON (supports SillyTavern & Rosethorn formats)
+const importJsonInput = document.getElementById('importJsonInput');
+document.getElementById('importJsonBtn').addEventListener('click', () => importJsonInput.click());
+
+async function handleImportedFiles(fileList) {
+  if (!currentScript || !fileList?.length) return;
+  let added = 0;
+
+  for (const file of fileList) {
+    const text = await file.text();
+    if (file.name.toLowerCase().endsWith('.json')) {
+      try {
+        const parsed = JSON.parse(text);
+        let rawItems = [];
+        if (Array.isArray(parsed)) {
+          rawItems = parsed;
+        } else if (parsed && Array.isArray(parsed.entries)) {
+          rawItems = parsed.entries;
+        } else if (parsed && parsed.entries && typeof parsed.entries === 'object') {
+          rawItems = Object.values(parsed.entries);
+        }
+        rawItems.forEach((item, i) => {
+          const ent = normalizeLorebookEntry(item, currentScript.entries.length + i);
+          currentScript.entries.push(ent);
+          added++;
+        });
+      } catch {
+        window.showToast(`Invalid JSON in ${file.name}`);
+      }
+    } else {
+      const baseName = file.name.replace(/\.(txt|md|markdown)$/i, '').replace(/[_-]+/g, ' ').trim();
+      const ent = normalizeLorebookEntry({
+        title: baseName,
+        keywords: baseName.toLowerCase(),
+        content: text.trim()
+      }, currentScript.entries.length);
+      currentScript.entries.push(ent);
+      added++;
+    }
+  }
+
+  if (added > 0) {
+    setUnsaved(true);
+    renderLorebookEditor();
+    window.showToast(`Imported ${added} lorebook ${added === 1 ? 'entry' : 'entries'}`);
+  }
+}
+
+importJsonInput.addEventListener('change', async e => {
+  await handleImportedFiles(e.target.files);
+  e.target.value = '';
+});
+
+const uploadTextInput = document.getElementById('uploadTextInput');
+document.getElementById('uploadTextBtn').addEventListener('click', () => uploadTextInput.click());
+uploadTextInput.addEventListener('change', async e => {
+  await handleImportedFiles(e.target.files);
+  e.target.value = '';
+});
+
+// Drag & Drop files onto Lorebook Stage
+lorebookStage.addEventListener('dragover', e => {
+  if (e.dataTransfer?.types?.includes('Files')) {
+    e.preventDefault();
+    lorebookStage.classList.add('drag-over');
+  }
+});
+lorebookStage.addEventListener('dragleave', e => {
+  if (e.target === lorebookStage) lorebookStage.classList.remove('drag-over');
+});
+lorebookStage.addEventListener('drop', async e => {
+  if (e.dataTransfer?.files?.length) {
+    e.preventDefault();
+    lorebookStage.classList.remove('drag-over');
+    await handleImportedFiles(e.dataTransfer.files);
+  }
+});
+
+// Entries Mount Interactions (expand, move, position input, active toggle, field edits, drag-reorder, JSON edit)
+const lbEntriesMount = document.getElementById('lbEntriesMount');
+
+lbEntriesMount.addEventListener('click', e => {
+  if (!currentScript) return;
+
+  if (e.target.id === 'exportJsonBtn') {
+    const blob = new Blob([JSON.stringify({ title: currentScript.title, entries: currentScript.entries }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(currentScript.title || 'lorebook').replace(/[^a-z0-9_-]+/gi, '_')}.json`;
+    a.click();
+    return;
+  }
+
+  const cardOpen = e.target.closest('[data-card-open-entry]');
+  if (cardOpen) {
+    expandedEntryIds.add(cardOpen.dataset.cardOpenEntry);
+    lbViewMode = 'visual';
+    document.querySelectorAll('#lbViewToggle .lb-view-btn').forEach(b => b.classList.toggle('active', b.dataset.lbView === 'visual'));
+    renderLorebookEditor();
+    return;
+  }
+
+  const item = e.target.closest('[data-entry-id]');
+  if (!item) return;
+  const idx = Number(item.dataset.entryIdx);
+  const entId = item.dataset.entryId;
+
+  if (e.target.closest('[data-pos-input]') || e.target.closest('[data-toggle-active]')) {
+    e.stopPropagation();
+    return;
+  }
+
+  const moveBtn = e.target.closest('[data-move-entry]');
+  if (moveBtn) {
+    e.stopPropagation();
+    const dir = moveBtn.dataset.moveEntry;
+    const targetIdx = dir === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx >= 0 && targetIdx < currentScript.entries.length) {
+      const [moved] = currentScript.entries.splice(idx, 1);
+      currentScript.entries.splice(targetIdx, 0, moved);
+      setUnsaved(true);
+      renderLorebookEditor();
+    }
+    return;
+  }
+
+  if (e.target.closest('[data-delete-entry]')) {
+    e.stopPropagation();
+    currentScript.entries.splice(idx, 1);
+    expandedEntryIds.delete(entId);
+    setUnsaved(true);
+    renderLorebookEditor();
+    return;
+  }
+
+  if (e.target.closest('.lb-entry-header')) {
+    if (expandedEntryIds.has(entId)) expandedEntryIds.delete(entId);
+    else expandedEntryIds.add(entId);
+    renderLorebookEditor();
+  }
+});
+
+lbEntriesMount.addEventListener('change', e => {
+  if (!currentScript) return;
+  const item = e.target.closest('[data-entry-id]');
+  if (!item) return;
+  const idx = Number(item.dataset.entryIdx);
+  const ent = currentScript.entries[idx];
+  if (!ent) return;
+
+  if (e.target.dataset.toggleActive) {
+    ent.active = e.target.checked;
+    setUnsaved(true);
+    renderLorebookEditor();
+    return;
+  }
+
+  if (e.target.dataset.posInput) {
+    const total = currentScript.entries.length;
+    const newPos = Math.min(total, Math.max(1, Number(e.target.value) || 1)) - 1;
+    if (newPos !== idx) {
+      const [moved] = currentScript.entries.splice(idx, 1);
+      currentScript.entries.splice(newPos, 0, moved);
+      setUnsaved(true);
+    }
+    renderLorebookEditor();
+    return;
+  }
+
+  if (e.target.dataset.entBool) {
+    ent[e.target.dataset.entBool] = e.target.checked;
+    setUnsaved(true);
+    renderLorebookEditor();
+  }
+});
+
+lbEntriesMount.addEventListener('input', e => {
+  if (!currentScript) return;
+
+  if (e.target.id === 'lbRawJsonEditor') {
+    try {
+      const parsed = JSON.parse(e.target.value);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.entries) ? parsed.entries : Object.values(parsed.entries || {}));
+      currentScript.entries = arr.map((x, i) => normalizeLorebookEntry(x, i));
+      setUnsaved(true);
+      updateLorebookChecksAndStats();
+    } catch (err) {
+      syntaxStatus.className = 'syntax-err';
+      syntaxStatus.textContent = `▲ JSON: ${err.message}`;
+    }
+    return;
+  }
+
+  const item = e.target.closest('[data-entry-id]');
+  if (!item) return;
+  const idx = Number(item.dataset.entryIdx);
+  const ent = currentScript.entries[idx];
+  const field = e.target.dataset.entField;
+  if (ent && field) {
+    ent[field] = e.target.value;
+    setUnsaved(true);
+    updateLorebookChecksAndStats();
+    // Live update header keyword/tag preview without collapsing input focus
+    const header = item.querySelector('.lb-entry-summary');
+    if (header) {
+      const warns = evaluateEntryWarnings(ent, currentScript.entries);
+      header.innerHTML = `
+        ${ent.keywords.trim() ? `<span class="lb-kw-preview">${escapeHtml(ent.keywords)}</span>` : `<span class="lb-kw-preview"><span class="lb-no-kw">(no keywords)</span></span>`}
+        ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+        ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
+        ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+      `;
+    }
+    const tokenBadge = item.querySelector('.lb-entry-body span[style*="monospace"]');
+    if (tokenBadge) tokenBadge.textContent = `~${estimateTokens(ent.content)} tokens`;
+  }
+});
+
+// Drag-and-drop entry reordering
+lbEntriesMount.addEventListener('dragstart', e => {
+  const item = e.target.closest('.lb-entry-item');
+  if (!item) return;
+  dragSourceIndex = Number(item.dataset.entryIdx);
+  e.dataTransfer.effectAllowed = 'move';
+});
+lbEntriesMount.addEventListener('dragover', e => {
+  if (dragSourceIndex !== null && e.target.closest('.lb-entry-item')) {
+    e.preventDefault();
+  }
+});
+lbEntriesMount.addEventListener('drop', e => {
+  const targetItem = e.target.closest('.lb-entry-item');
+  if (dragSourceIndex === null || !targetItem || !currentScript) return;
+  e.preventDefault();
+  const targetIdx = Number(targetItem.dataset.entryIdx);
+  if (dragSourceIndex !== targetIdx) {
+    const [moved] = currentScript.entries.splice(dragSourceIndex, 1);
+    currentScript.entries.splice(targetIdx, 0, moved);
+    setUnsaved(true);
+    renderLorebookEditor();
+  }
+  dragSourceIndex = null;
+});
+
+// ================= LOAD SCRIPT INTO WORKSPACE =================
+function selectScript(id) {
+  const found = scripts.find(s => s.id === String(id)) || scripts[0];
+  if (!found) {
+    editorTitle.textContent = 'No Script Selected';
+    codeEditor.value = '';
+    renderSidebar();
+    renderRightPanel();
+    return;
+  }
+  currentScript = found;
+  setUnsaved(false);
+
+  const url = new URL(window.location.href);
+  url.searchParams.set('id', found.id);
+  window.history.replaceState({}, '', url);
+
+  document.title = `${found.title} — Script Editor — Rosethorn`;
+  const hex = resolveThemeHex(found);
+  const [r, g, b] = hexToRgb(hex);
+  document.documentElement.style.setProperty('--accent', hex);
+  document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.18)`);
+  document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.44)`);
+
+  editorTitle.textContent = found.title;
+  editorTypeIcon.innerHTML = typeSvg(found.type, 17);
+  configureBtn.href = `create_script.html?id=${encodeURIComponent(found.id)}`;
+
+  if (found.type === 'advanced') {
+    codeStage.style.display = 'flex';
+    lorebookStage.style.display = 'none';
+    codeEditor.value = found.code || defaultStarterCode(found.title);
+    updateCodeGutterAndStats();
+  } else {
+    codeStage.style.display = 'none';
+    lorebookStage.style.display = 'flex';
+    lbViewMode = 'visual';
+    document.querySelectorAll('#lbViewToggle .lb-view-btn').forEach(b => b.classList.toggle('active', b.dataset.lbView === 'visual'));
+    renderLorebookEditor();
+  }
+
+  if (found.characters.length && !found.characters.some(c => String(c.id) === String(activeTestCharId))) {
+    activeTestCharId = String(found.characters[0].id);
+  } else if (!found.characters.length) {
+    activeTestCharId = null;
+  }
+
+  testMessages = [];
+  syncEditorPublishButtons();
+  renderSidebar();
+  renderRightPanel();
+}
+
+// ================= RIGHT PANEL: CHARACTERS & TEST CHAT =================
+function renderRightPanel() {
+  const chars = currentScript ? currentScript.characters : [];
+  const hasChars = chars.length > 0;
+  tabTestBtn.disabled = !hasChars;
+  mobileTestTabBtn.disabled = !hasChars;
+  if (!hasChars && rightTestView.style.display !== 'none') {
+    switchRightTab('character');
+  }
+
+  if (!hasChars) {
+    rightCharacterView.innerHTML = `
+      <div class="assign-empty">
+        <button type="button" class="btn btn-outline" id="openAssignBtn">Assign to your characters</button>
+        <p>Start by assigning this script to some of your characters.</p>
+      </div>
+    `;
+  } else {
+    rightCharacterView.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span style="font-size:12.5px; font-weight:700; color:var(--rose); text-transform:uppercase; letter-spacing:.08em;">Assigned (${chars.length})</span>
+        <button type="button" class="btn btn-outline btn-sm" id="openAssignBtn">Manage</button>
+      </div>
+      <div class="assigned-list">
+        ${chars.map(ch => {
+          const isSelected = String(ch.id) === String(activeTestCharId);
+          return `
+            <div class="assigned-char-card ${isSelected ? 'active-test' : ''}" data-pick-test-char="${escapeHtml(ch.id)}">
+              ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml((ch.name || 'C').charAt(0).toUpperCase())}</span>`}
+              <div class="assigned-info">
+                <div class="assigned-name">${escapeHtml(ch.name || 'Character')}</div>
+                <div class="assigned-sub">${isSelected ? 'Active for Test Chat' : 'Click to test with'}</div>
+              </div>
+              <button type="button" class="sb-icon-btn danger" data-unassign-char="${escapeHtml(ch.id)}" title="Remove">×</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <button type="button" class="btn btn-mint btn-sm" id="jumpToTestBtn">Open Test Chat →</button>
+    `;
+  }
+
+  renderTestChatView();
+}
+
+function renderTestChatView() {
+  if (!currentScript || !currentScript.characters.length) {
+    rightTestView.innerHTML = `<div class="assign-empty"><p>Assign a character first to run Test Chat.</p></div>`;
+    return;
+  }
+  const ch = currentScript.characters.find(c => String(c.id) === String(activeTestCharId)) || currentScript.characters[0];
+  rightTestView.innerHTML = `
+    <div class="test-chat-wrap">
+      <div style="font-size:12.5px; color:var(--sage);">
+        Testing with <strong style="color:#fff;">${escapeHtml(ch.name)}</strong> · Depth: ${currentScript.depth || 3}
+      </div>
+      <div class="test-messages" id="testMessagesBox">
+        ${testMessages.length ? testMessages.map(m => `
+          <div class="test-msg ${m.kind}">
+            ${m.label ? `<div class="test-msg-label">${escapeHtml(m.label)}</div>` : ''}
+            <div>${escapeHtml(m.text)}</div>
+          </div>
+        `).join('') : `<div style="margin:auto; text-align:center; color:var(--sage); font-size:12.5px;">Send a sample message below to test how your ${currentScript.type === 'advanced' ? 'script' : 'lorebook'} triggers.</div>`}
+      </div>
+      <form class="test-form" id="testChatForm">
+        <input type="text" id="testMsgInput" class="test-input" placeholder="Send a test message..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-sm">Run</button>
+      </form>
+    </div>
+  `;
+  const box = document.getElementById('testMessagesBox');
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function runScriptSandbox(userText) {
+  if (!currentScript) return;
+  const ch = currentScript.characters.find(c => String(c.id) === String(activeTestCharId)) || currentScript.characters[0];
+  testMessages.push({ kind: 'user', text: userText });
+
+  const userHistory = testMessages.filter(m => m.kind === 'user').map(m => ({ message: m.text }));
+  const depth = Math.min(10, Math.max(1, currentScript.depth || 3));
+  const recentSlice = userHistory.slice(-depth).reverse();
+
+  const context = {
+    chat: {
+      message_count: userHistory.length,
+      last_message: userText,
+      last_messages: recentSlice
+    },
+    character: {
+      name: ch?.name || 'Character',
+      personality: ch?.personality || 'Base personality',
+      scenario: ch?.scenario || 'Base scenario'
+    }
+  };
+
+  if (currentScript.type === 'advanced') {
+    try {
+      const fn = new Function('context', currentScript.code || '');
+      fn(context);
+      const diff = [];
+      if (context.character.personality !== (ch?.personality || 'Base personality')) {
+        diff.push(`Personality: ${context.character.personality}`);
+      }
+      if (context.character.scenario !== (ch?.scenario || 'Base scenario')) {
+        diff.push(`Scenario: ${context.character.scenario}`);
+      }
+      testMessages.push({
+        kind: 'result',
+        label: 'Script Executed Successfully',
+        text: diff.length ? diff.join('\n') : 'No context changes triggered by this message.'
+      });
+    } catch (err) {
+      testMessages.push({
+        kind: 'error',
+        label: 'Runtime Error',
+        text: err.message
+      });
+    }
+  } else {
+    const recentText = recentSlice.map(m => m.message).join('\n');
+    const matched = (currentScript.entries || []).filter(ent => {
+      if (!ent.active) return false;
+      if (ent.constant) return true;
+      const keys = String(ent.keywords || '').split(',').map(k => k.trim()).filter(Boolean);
+      if (!keys.length) return false;
+      return keys.some(k => {
+        const hay = ent.caseSensitive ? recentText : recentText.toLowerCase();
+        const needle = ent.caseSensitive ? k : k.toLowerCase();
+        if (ent.wholeWords) {
+          const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`\\b${escaped}\\b`).test(hay);
+        }
+        return hay.includes(needle);
+      });
+    });
+    testMessages.push({
+      kind: 'result',
+      label: `Lorebook Matches (${matched.length})`,
+      text: matched.length
+        ? matched.map((m, i) => `${i + 1}. [${m.title || m.keywords || 'Entry'}]: ${m.content || '(empty)'}`).join('\n')
+        : 'No active Lorebook entries matched in recent messages.'
+    });
+  }
+
+  renderTestChatView();
+}
+
+function switchRightTab(tab) {
+  const isTest = tab === 'test';
+  tabCharacterBtn.classList.toggle('active', !isTest);
+  tabTestBtn.classList.toggle('active', isTest);
+  rightCharacterView.style.display = isTest ? 'none' : 'flex';
+  rightTestView.style.display = isTest ? 'flex' : 'none';
+}
+
+tabCharacterBtn.addEventListener('click', () => switchRightTab('character'));
+tabTestBtn.addEventListener('click', () => { if (!tabTestBtn.disabled) switchRightTab('test'); });
+
+rightCharacterView.addEventListener('click', e => {
+  if (e.target.closest('#openAssignBtn')) { openAssignModal(); return; }
+  if (e.target.closest('#jumpToTestBtn')) { switchRightTab('test'); return; }
+  const rmBtn = e.target.closest('[data-unassign-char]');
+  if (rmBtn && currentScript) {
+    e.stopPropagation();
+    const cid = rmBtn.dataset.unassignChar;
+    currentScript.characters = currentScript.characters.filter(c => String(c.id) !== String(cid));
+    persistLocal();
+    saveAssignedCharactersToDb();
+    renderSidebar();
+    renderRightPanel();
+    window.showToast('Character unassigned');
+    return;
+  }
+  const card = e.target.closest('[data-pick-test-char]');
+  if (card) {
+    activeTestCharId = card.dataset.pickTestChar;
+    renderRightPanel();
+  }
+});
+
+rightTestView.addEventListener('submit', e => {
+  if (e.target.id !== 'testChatForm') return;
+  e.preventDefault();
+  const input = document.getElementById('testMsgInput');
+  const txt = input.value.trim();
+  if (!txt) return;
+  input.value = '';
+  runScriptSandbox(txt);
+});
+
+// Mobile tab switcher
+document.getElementById('mobileTabs').addEventListener('click', e => {
+  const btn = e.target.closest('[data-mob-tab]');
+  if (!btn || btn.disabled) return;
+  const view = btn.dataset.mobTab;
+  ideLayout.dataset.mobileView = view;
+  document.querySelectorAll('.mobile-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+  if (view === 'character') switchRightTab('character');
+  if (view === 'test') switchRightTab('test');
+});
+
+// ================= MODALS =================
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+  document.body.classList.add('no-scroll');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  document.body.classList.remove('no-scroll');
+}
+document.querySelectorAll('[data-close-modal]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+});
+document.querySelectorAll('.modal-backdrop').forEach(bg => {
+  bg.addEventListener('click', e => { if (e.target === bg) closeModal(bg.id); });
+});
+
+async function loadUserCharacters() {
+  const collected = [];
+  const seen = new Set();
+  function addChar(c) {
+    if (!c || !c.name) return;
+    const id = String(c.id || c.name);
+    if (seen.has(id)) return;
+    seen.add(id);
+    collected.push({
+      id,
+      name: c.name,
+      avatar: c.avatar || c.image || '',
+      personality: c.personality || '',
+      scenario: c.scenario || ''
+    });
+  }
+
+  try {
+    const res = await fetch(API.endpoints.myCharacters(), { credentials: 'include', headers: API.headers });
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.characters || data.data || []);
+      list.forEach(addChar);
+    }
+  } catch {}
+
+  for (const k of ['rosethorn_my_characters_v1', 'rosethorn_drafts_v1', 'rosethorn_characters_v1']) {
+    try {
+      const arr = JSON.parse(localStorage.getItem(k) || '[]');
+      if (Array.isArray(arr)) arr.forEach(addChar);
+    } catch {}
+  }
+  userCharacters = collected;
+}
+
+async function openAssignModal() {
+  await loadUserCharacters();
+  const mount = document.getElementById('assignModalList');
+  const assignedIds = new Set((currentScript?.characters || []).map(c => String(c.id)));
+
+  if (!userCharacters.length) {
+    mount.innerHTML = `
+      <div style="padding:20px; text-align:center; color:var(--sage); font-size:13.5px;">
+        You don't have any characters created yet.<br/>
+        <a href="create_character.html" class="btn btn-primary btn-sm" style="margin-top:12px;">Create Character</a>
+      </div>
+    `;
+  } else {
+    mount.innerHTML = userCharacters.map(ch => `
+      <label class="assign-check-row">
+        <input type="checkbox" value="${escapeHtml(ch.id)}" ${assignedIds.has(String(ch.id)) ? 'checked' : ''} />
+        ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml(ch.name.charAt(0).toUpperCase())}</span>`}
+        <span style="font-weight:650; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(ch.name)}</span>
+      </label>
+    `).join('');
+  }
+  openModal('assignModal');
+}
+
+async function saveAssignedCharactersToDb() {
+  if (!currentScript) return;
+  try {
+    const endpoint = API.endpoints.scriptCharacters ? API.endpoints.scriptCharacters(currentScript.id) : API.endpoints.scriptById(currentScript.id);
+    await fetch(endpoint, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: API.headers,
+      body: JSON.stringify({ characterIds: currentScript.characters.map(c => c.id) })
+    });
+  } catch {}
+}
+
+document.getElementById('saveAssignedBtn').addEventListener('click', async () => {
+  if (!currentScript) return;
+  const checkedIds = [...document.querySelectorAll('#assignModalList input[type="checkbox"]:checked')].map(el => el.value);
+  currentScript.characters = userCharacters.filter(c => checkedIds.includes(String(c.id)));
+  if (currentScript.characters.length && !activeTestCharId) {
+    activeTestCharId = String(currentScript.characters[0].id);
+  }
+  persistLocal();
+  await saveAssignedCharactersToDb();
+  closeModal('assignModal');
+  renderSidebar();
+  renderRightPanel();
+  window.showToast('Assigned characters updated');
+});
+
+document.getElementById('historyBtn').addEventListener('click', () => {
+  const mount = document.getElementById('historyList');
+  const versions = currentScript?.versions || [];
+  if (!versions.length) {
+    mount.innerHTML = `<div style="padding:18px; text-align:center; color:var(--sage); font-size:13.5px;">No saved snapshots yet. Click <strong>Publish</strong> to record a version.</div>`;
+  } else {
+    mount.innerHTML = versions.map((v, idx) => `
+      <div class="history-item">
+        <div class="history-meta">
+          <strong>Version ${versions.length - idx}</strong>
+          <span>${escapeHtml(new Date(v.savedAt).toLocaleString())}</span>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-restore-ver="${idx}">Restore</button>
+      </div>
+    `).join('');
+  }
+  openModal('historyModal');
+});
+
+document.getElementById('historyList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-restore-ver]');
+  if (!btn || !currentScript) return;
+  const v = currentScript.versions[Number(btn.dataset.restoreVer)];
+  if (!v) return;
+  if (currentScript.type === 'advanced') {
+    currentScript.code = v.code || '';
+    codeEditor.value = currentScript.code;
+    updateCodeGutterAndStats();
+  } else {
+    currentScript.entries = Array.isArray(v.entries) ? v.entries.map((x, i) => normalizeLorebookEntry(x, i)) : [];
+    renderLorebookEditor();
+  }
+  setUnsaved(true);
+  closeModal('historyModal');
+  window.showToast('Restored version snapshot');
+});
+
+document.getElementById('scriptPageBtn').addEventListener('click', () => {
+  if (!currentScript) return;
+  persistLocal();
+  window.location.href = `script.html?id=${encodeURIComponent(currentScript.id)}`;
+});
+
+configureBtn.addEventListener('click', e => {
+  if (!currentScript || !window.RosethornScriptConfigModal) return;
+  e.preventDefault();
+  window.RosethornScriptConfigModal.open(currentScript, async patch => {
+    Object.assign(currentScript, patch);
+    persistLocal();
+    selectScript(currentScript.id);
+    try {
+      await fetch(API.endpoints.scriptById(currentScript.id), {
+        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(patch)
+      });
+    } catch {}
+    window.showToast('Settings saved');
+  });
+});
+
+// ================= PUBLISH / COPY / SIDEBAR ACTIONS =================
+function syncEditorPublishButtons() {
+  const lbl = document.getElementById('editorPublishLabel');
+  const unpubBtn = document.getElementById('unpublishBtn');
+  const isPub = Boolean(currentScript?.isPublic);
+  if (lbl) lbl.textContent = isPub ? 'Publish Updates' : 'Publish';
+  if (unpubBtn) unpubBtn.style.display = isPub ? 'inline-flex' : 'none';
+}
+
+async function publishCurrentScript(makePublic = true) {
+  if (!currentScript) return;
+  if (makePublic !== null) currentScript.isPublic = Boolean(makePublic);
+  currentScript.updatedAt = new Date().toISOString();
+  currentScript.versions.unshift({
+    savedAt: currentScript.updatedAt,
+    code: currentScript.code,
+    entries: (currentScript.entries || []).map(e => ({ ...e }))
+  });
+  if (currentScript.versions.length > 20) currentScript.versions = currentScript.versions.slice(0, 20);
+
+  persistLocal();
+  setUnsaved(false);
+  syncEditorPublishButtons();
+  renderSidebar();
+
+  try {
+    await fetch(API.endpoints.scriptById(currentScript.id), {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: API.headers,
+      body: JSON.stringify({
+        code: currentScript.code,
+        entries: currentScript.entries,
+        isPublic: Boolean(currentScript.isPublic),
+        updatedAt: currentScript.updatedAt
+      })
+    });
+  } catch {}
+
+  window.showToast(
+    makePublic === true ? 'Saved & published!' : (makePublic === false ? 'Hidden (Private)' : 'Saved!')
+  );
+}
+
+let pendingEditorPubAction = null;
+function openEditorPublishConfirm(action) {
+  if (!currentScript) return;
+  pendingEditorPubAction = action;
+  const kind = currentScript.type === 'advanced' ? 'Script' : 'Lorebook';
+  const titleEl = document.getElementById('sePubConfirmTitle');
+  const textEl = document.getElementById('sePubConfirmText');
+  const submitEl = document.getElementById('sePubConfirmSubmit');
+  if (action === 'unpublish') {
+    titleEl.textContent = `Hide ${kind} (Make Private)?`;
+    textEl.innerHTML = `Are you sure you want to hide <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>? It will become Private and no longer visible to other users.`;
+    submitEl.textContent = 'Yes, Make Private';
+  } else {
+    titleEl.textContent = currentScript.isPublic ? `Publish ${kind} Updates?` : `Publish ${kind}?`;
+    textEl.innerHTML = `Are you sure you want to save and publish <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>?`;
+    submitEl.textContent = 'Confirm Publish';
+  }
+  openModal('publishConfirmModal');
+}
+
+document.getElementById('publishBtn').addEventListener('click', () => openEditorPublishConfirm('publish'));
+document.getElementById('unpublishBtn')?.addEventListener('click', () => openEditorPublishConfirm('unpublish'));
+document.getElementById('sePubConfirmSubmit').addEventListener('click', () => {
+  const act = pendingEditorPubAction;
+  pendingEditorPubAction = null;
+  closeModal('publishConfirmModal');
+  if (act === 'publish') publishCurrentScript(true);
+  else if (act === 'unpublish') publishCurrentScript(false);
+});
+
+document.getElementById('copyCodeBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(codeEditor.value || '');
+    window.showToast('Script copied to clipboard');
+  } catch {
+    window.showToast('Copy failed');
+  }
+});
+
+document.getElementById('collapseSidebarBtn').addEventListener('click', () => {
+  document.getElementById('scriptsSidebar').classList.toggle('collapsed');
+});
+
+sidebarList.addEventListener('click', async e => {
+  const delBtn = e.target.closest('[data-del-sb]');
+  if (delBtn) {
+    e.stopPropagation();
+    const id = delBtn.dataset.delSb;
+    scripts = scripts.filter(s => s.id !== id);
+    persistLocal();
+    try {
+      await fetch(API.endpoints.scriptById(id), { method: 'DELETE', credentials: 'include', headers: API.headers });
+    } catch {}
+    window.showToast('Deleted');
+    if (currentScript && currentScript.id === id) {
+      selectScript(scripts[0]?.id || null);
+    } else {
+      renderSidebar();
+    }
+    return;
+  }
+  const card = e.target.closest('[data-select-script]');
+  if (card) selectScript(card.dataset.selectScript);
+});
+
+// ================= RESIZABLE RIGHT PANE =================
+const resizeHandle = document.getElementById('resizeHandle');
+const rightPane = document.getElementById('rightPane');
+let resizing = false;
+
+resizeHandle.addEventListener('pointerdown', e => {
+  resizing = true;
+  resizeHandle.classList.add('dragging');
+  resizeHandle.setPointerCapture(e.pointerId);
+});
+resizeHandle.addEventListener('pointermove', e => {
+  if (!resizing) return;
+  const newWidth = Math.min(560, Math.max(260, window.innerWidth - e.clientX));
+  rightPane.style.width = `${newWidth}px`;
+});
+resizeHandle.addEventListener('pointerup', () => {
+  resizing = false;
+  resizeHandle.classList.remove('dragging');
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') ['assignModal', 'historyModal', 'overviewModal', 'publishConfirmModal'].forEach(closeModal);
+});
+
+// ================= INITIALIZE =================
+async function initEditor() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(SCRIPTS_KEY) || '[]');
+    if (Array.isArray(cached)) scripts = cached.map((s, i) => normalizeScript(s, i));
+  } catch {}
+
+  try {
+    const res = await fetch(API.endpoints.scripts(), { credentials: 'include', headers: API.headers });
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.scripts || data.data || []);
+      if (list.length) {
+        scripts = list.map((s, i) => normalizeScript(s, i));
+        persistLocal();
+      }
+    }
+  } catch {}
+
+  const targetId = new URLSearchParams(window.location.search).get('id');
+  if (scripts.length) {
+    selectScript(targetId || scripts[0].id);
+  } else {
+    const starter = normalizeScript({
+      title: 'New Lorebook',
+      type: 'lorebook',
+      themeColor: '#C084FC',
+      entries: [{ title: '', keywords: '', content: '', active: true }]
+    });
+    scripts.push(starter);
+    persistLocal();
+    selectScript(starter.id);
+  }
+}
+
+initEditor();

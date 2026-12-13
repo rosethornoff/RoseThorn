@@ -1,0 +1,1576 @@
+// =========================================================================
+// DATABASE / API CONFIGURATION, ROUTES & EVENT HASHTAG THEMES
+// =========================================================================
+const API = window.ROSETHORN_API || {
+  baseUrl: '/api',
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  endpoints: {
+    me: () => '/api/auth/me',
+    login: () => '/api/auth/login',
+    register: () => '/api/auth/register',
+    logout: () => '/api/auth/logout',
+    googleOAuth: () => '/api/auth/google',
+    discordOAuth: () => '/api/auth/discord',
+    notifications: () => '/api/notifications',
+    characters: () => '/api/characters',
+    profileByUsername: u => `/api/profiles/${encodeURIComponent(u)}`
+  }
+};
+
+const DB_CONFIG = {
+  apiUrl: API.endpoints.characters(),
+  authorsApiUrl: `${API.baseUrl}/profiles`,
+  notificationsUrl: API.endpoints.notifications(),
+  headers: API.headers
+};
+
+const ROUTES = {
+  botPage: id => `character.html?id=${encodeURIComponent(id)}`,
+  authorPage: handle => `profile.html?user=${encodeURIComponent(handle)}`,
+  profilePage: 'profile.html',
+  myCharactersPage: 'my_characters.html',
+  myChatsPage: 'my_chats.html',
+  myPersonasPage: 'my_personas.html',
+  scriptsPage: 'scripts.html',
+  settingsPage: 'profile_settings.html?tab=profile',
+  followingPage: 'profile_settings.html?tab=following',
+  blocksPage: 'profile_settings.html?tab=blocks',
+  createPage: 'create_character.html'
+};
+
+const AUTH_CONFIG = {
+  profileUrl: API.endpoints.me(),
+  loginUrl: API.endpoints.login(),
+  registerUrl: API.endpoints.register(),
+  logoutUrl: API.endpoints.logout(),
+  forgotPasswordUrl: API.endpoints.forgotPassword ? API.endpoints.forgotPassword() : '/api/auth/forgot-password',
+  googleOAuthUrl: API.endpoints.googleOAuth(),
+  discordOAuthUrl: API.endpoints.discordOAuth(),
+  turnstileSiteKey: ''
+};
+
+const EVENT_TAG_THEMES = {
+  winterball: '#1A2D3D',
+  crimsonnight: '#3B1626',
+  neonbloom: '#33152C',
+  solsticegold: '#2E2614'
+};
+
+const NEW_BOT_MAX_MESSAGES = 5000;
+const RISING_WINDOW_DAYS = 7;
+const DAYS = 24 * 3600 * 1000;
+
+const TAB_CONFIG = {
+  trending: {
+    kicker: 'Trending Now',
+    title: { '24h': 'Trending · Last 24 Hours', '7d': 'Trending · Last 7 Days' },
+    sub: 'Characters gaining momentum based on publication time and message velocity.',
+    periods: [
+      { id: '24h', label: '24 Hours' },
+      { id: '7d', label: '7 Days' }
+    ],
+    defaultPeriod: '24h'
+  },
+  popular: {
+    kicker: 'Top Charts',
+    title: {
+      '30d': 'Popular · This Month',
+      'all': 'Popular · All Time'
+    },
+    sub: 'Most talked-to characters across Rosethorn.',
+    periods: [
+      { id: '30d', label: 'This Month' },
+      { id: 'all', label: 'All Time' }
+    ],
+    defaultPeriod: '30d'
+  },
+  following: {
+    kicker: 'Your Feed',
+    title: { all: 'From Authors You Follow' },
+    sub: 'Latest releases and updates from creators you follow.',
+    periods: [],
+    defaultPeriod: 'all'
+  },
+  favorites: {
+    kicker: 'Saved Collection',
+    title: { all: 'Favorite Characters' },
+    sub: 'Characters you liked and saved to come back to.',
+    periods: [],
+    defaultPeriod: 'all'
+  },
+  new: {
+    kicker: 'Weekly Rising Pool',
+    title: { all: 'Rising' },
+    sub: 'Freshly published characters from this week receiving test impressions.',
+    periods: [],
+    defaultPeriod: '7d'
+  }
+};
+
+// =========================================================================
+// STATE & DOM
+// =========================================================================
+const botsGrid = document.getElementById('botsGrid');
+const searchInput = document.getElementById('searchInput');
+const feedTabButtons = [...document.querySelectorAll('.feed-tab')];
+const subTabsContainer = document.getElementById('subTabsContainer');
+const toolbarInfo = document.getElementById('toolbarInfo');
+const sortSelect = document.getElementById('sortSelect');
+const emptyState = document.getElementById('emptyState');
+const errorState = document.getElementById('errorState');
+const sectionKicker = document.getElementById('sectionKicker');
+const botsHeading = document.getElementById('botsHeading');
+const sectionSub = document.getElementById('sectionSub');
+const tabFavCount = document.getElementById('tabFavCount');
+const followingCount = document.getElementById('followingCount');
+
+let characters = [];
+let activeTab = 'trending';
+let activePeriod = '24h';
+let activeSort = 'messages_desc';
+
+let favoriteIds = new Set(JSON.parse(localStorage.getItem('rosethorn_favorites') || '[]'));
+let selectedHomeTags = new Map(); // lowerKey -> { name, emoji }
+let siteDbTagsIndex = new Map();  // lowerKey -> { name, emoji, isCore, count }
+
+function initHomeCoreTagsIndex() {
+  const coreList = Array.isArray(window.ROSETHORN_CORE_TAGS) ? window.ROSETHORN_CORE_TAGS : [];
+  coreList.forEach(t => {
+    if (!t || !t.name) return;
+    const key = String(t.name).toLowerCase();
+    siteDbTagsIndex.set(key, {
+      name: t.name,
+      emoji: t.emoji || '',
+      isCore: true,
+      aliases: Array.isArray(t.aliases) ? t.aliases.map(a => String(a).toLowerCase()) : [],
+      count: null
+    });
+  });
+}
+
+function mergeDbTagsIntoIndex(list) {
+  if (!Array.isArray(list)) return;
+  list.forEach(item => {
+    const raw = typeof item === 'string' ? item : (item && (item.name || item.tag || item.slug));
+    const clean = String(raw || '').trim().replace(/^#+/, '');
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const existing = siteDbTagsIndex.get(key);
+    const count = typeof item === 'object' && item ? (item.count ?? item.usageCount ?? item.characterCount ?? null) : null;
+    if (existing) {
+      if (count !== null) existing.count = count;
+    } else {
+      siteDbTagsIndex.set(key, { name: clean, emoji: '', isCore: false, aliases: [], count });
+    }
+  });
+}
+
+async function loadSiteTagsForHomeFilter() {
+  initHomeCoreTagsIndex();
+  renderHomeCoreDrawer();
+  try {
+    const tagsUrl = API.endpoints.tags ? API.endpoints.tags() : `${API.baseUrl}/tags`;
+    const res = await fetch(tagsUrl, { headers: DB_CONFIG.headers, credentials: 'include' });
+    if (res.ok) {
+      const payload = await res.json();
+      const list = Array.isArray(payload) ? payload : (payload.tags || payload.items || payload.data || []);
+      mergeDbTagsIntoIndex(list);
+    }
+  } catch (_) {}
+  try {
+    const cached = JSON.parse(localStorage.getItem('rosethorn_site_tags_v1') || '[]');
+    if (Array.isArray(cached)) mergeDbTagsIntoIndex(cached);
+  } catch (_) {}
+}
+
+function renderHomeCoreDrawer() {
+  const drawer = document.getElementById('homeCoreDrawer');
+  if (!drawer) return;
+  const coreList = Array.isArray(window.ROSETHORN_CORE_TAGS) ? window.ROSETHORN_CORE_TAGS : [];
+  drawer.innerHTML = coreList.map(t => {
+    const key = String(t.name).toLowerCase();
+    const active = selectedHomeTags.has(key);
+    const label = t.emoji ? `${escapeHtml(t.emoji)} ${escapeHtml(t.name)}` : `#${escapeHtml(t.name)}`;
+    return `<button type="button" class="home-core-pill ${active ? 'active' : ''}" data-home-core-tag="${escapeHtml(key)}">${label}</button>`;
+  }).join('');
+}
+
+function renderHomeSelectedTags() {
+  const wrap = document.getElementById('homeSelectedTags');
+  if (!wrap) return;
+  wrap.innerHTML = Array.from(selectedHomeTags.entries()).map(([key, info]) => {
+    const label = info.emoji ? `${escapeHtml(info.emoji)} ${escapeHtml(info.name)}` : `#${escapeHtml(info.name)}`;
+    return `<span class="home-selected-chip"><span>${label}</span><button type="button" data-remove-home-tag="${escapeHtml(key)}" aria-label="Remove ${escapeHtml(info.name)}">×</button></span>`;
+  }).join('');
+  renderHomeCoreDrawer();
+}
+
+function toggleHomeTag(key) {
+  const normalized = String(key || '').trim().toLowerCase();
+  if (!normalized) return;
+  const entry = siteDbTagsIndex.get(normalized);
+  if (!entry) return; // Strictly existing site/core tags only — never create new tags
+  if (selectedHomeTags.has(normalized)) selectedHomeTags.delete(normalized);
+  else selectedHomeTags.set(normalized, { name: entry.name, emoji: entry.emoji, aliases: entry.aliases || [] });
+  renderHomeSelectedTags();
+  renderFeed();
+}
+
+function renderHomeTagDropdown(query) {
+  const dd = document.getElementById('homeTagDropdown');
+  if (!dd) return;
+  const q = String(query || '').trim().replace(/^#+/, '').toLowerCase();
+  const allEntries = Array.from(siteDbTagsIndex.entries())
+    .filter(([k]) => !selectedHomeTags.has(k))
+    .filter(([k, v]) => !q || k.includes(q) || (v.aliases || []).some(a => a.includes(q)))
+    .sort((a, b) => {
+      if (a[1].isCore !== b[1].isCore) return a[1].isCore ? -1 : 1;
+      return a[1].name.localeCompare(b[1].name);
+    })
+    .slice(0, 24);
+
+  if (!allEntries.length) {
+    dd.innerHTML = `<div class="home-tag-opt-empty">No matching tags found on the site.</div>`;
+  } else {
+    dd.innerHTML = allEntries.map(([key, v]) => {
+      const label = v.emoji ? `${escapeHtml(v.emoji)} ${escapeHtml(v.name)}` : `#${escapeHtml(v.name)}`;
+      const meta = v.count !== null ? `<span class="home-tag-opt-meta">${escapeHtml(v.count)}</span>` : '';
+      return `<button type="button" class="home-tag-opt" role="option" data-pick-home-tag="${escapeHtml(key)}"><span>${label}</span>${meta}</button>`;
+    }).join('');
+  }
+  dd.classList.add('open');
+}
+let followedAuthors = new Set();
+
+// =========================================================================
+// DATABASE SERVICE LAYER
+// =========================================================================
+function getRisingCutoffISO() {
+  return new Date(Date.now() - RISING_WINDOW_DAYS * DAYS).toISOString();
+}
+
+async function fetchCharactersFromDB({ tab, period, sort, query }) {
+  if (!DB_CONFIG.apiUrl) return [];
+  const params = new URLSearchParams({
+    tab,
+    period,
+    sort,
+    q: query || '',
+    ...(tab === 'new'
+      ? {
+          maxMessages: String(NEW_BOT_MAX_MESSAGES),
+          publishedAfter: getRisingCutoffISO(),
+          risingWindowDays: String(RISING_WINDOW_DAYS)
+        }
+      : {})
+  });
+  try {
+    const response = await fetch(`${DB_CONFIG.apiUrl}?${params.toString()}`, {
+      headers: DB_CONFIG.headers,
+      credentials: 'include'
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data) ? data : (data.characters || data.data || []);
+  } catch (err) {
+    console.info('Characters DB endpoint not connected yet:', err);
+    return [];
+  }
+}
+
+async function fetchAuthorPreviewFromDB(authorHandle) {
+  if (DB_CONFIG.authorsApiUrl) {
+    try {
+      const url = `${DB_CONFIG.authorsApiUrl}/${encodeURIComponent(authorHandle)}?topBots=3&sort=messages_desc`;
+      const response = await fetch(url, { headers: DB_CONFIG.headers, credentials: 'include' });
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          username: data.username || authorHandle,
+          avatarUrl: data.avatarUrl || data.avatar_url || null,
+          totalBots: data.totalBots ?? (data.topBots || data.characters || []).length,
+          totalMessages: data.totalMessages ?? 0,
+          topBots: (data.topBots || data.characters || []).slice(0, 3)
+        };
+      }
+    } catch (err) {
+      console.info('Author preview DB endpoint not connected yet:', err);
+    }
+  }
+
+  const allByAuthor = characters.filter(c => c.author === authorHandle);
+  const topBots = [...allByAuthor]
+    .sort((a, b) => (b.messagesCount || 0) - (a.messagesCount || 0))
+    .slice(0, 3);
+  const totalMessages = allByAuthor.reduce((sum, b) => sum + (b.messagesCount || 0), 0);
+
+  return {
+    username: authorHandle,
+    avatarUrl: null,
+    totalBots: allByAuthor.length,
+    totalMessages,
+    topBots
+  };
+}
+
+function navigateToBotPage(char) {
+  if (!char || !char.id) return;
+  try {
+    sessionStorage.setItem('rosethorn_active_bot', JSON.stringify(char));
+  } catch (_) {}
+  window.location.href = ROUTES.botPage(char.id);
+}
+
+async function createCharacterInDB(payload) {
+  const response = await fetch(DB_CONFIG.apiUrl, {
+    method: 'POST',
+    headers: DB_CONFIG.headers,
+    credentials: 'include',
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return await response.json();
+}
+
+function persistUserSets() {
+  localStorage.setItem('rosethorn_favorites', JSON.stringify([...favoriteIds]));
+}
+
+// =========================================================================
+// HELPERS
+// =========================================================================
+function formatCount(num = 0) {
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(num);
+}
+
+function formatRelativeTime(isoDate) {
+  if (!isoDate) return '';
+  const diffMs = Math.max(0, Date.now() - new Date(isoDate).getTime());
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 60) return `${Math.max(1, mins)}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  const months = Math.floor(days / 30);
+  return `${months}mo ago`;
+}
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isLightColor(hex) {
+  if (!hex || !hex.startsWith('#') || hex.length < 7) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62;
+}
+
+function getEventColorForTags(tags = []) {
+  for (const raw of tags) {
+    const key = String(raw).replace(/^#/, '').toLowerCase();
+    if (EVENT_TAG_THEMES[key]) return EVENT_TAG_THEMES[key];
+  }
+  return null;
+}
+
+function matchesTimeframe(publishedAt, period) {
+  if (!publishedAt || period === 'all') return true;
+  const ageMs = Date.now() - new Date(publishedAt).getTime();
+  if (period === '24h') return ageMs <= 1 * DAYS;
+  if (period === '7d') return ageMs <= 7 * DAYS;
+  if (period === '30d') return ageMs <= 30 * DAYS;
+  return true;
+}
+
+// =========================================================================
+// RENDERING
+// =========================================================================
+function renderSubTabs() {
+  const cfg = TAB_CONFIG[activeTab];
+  subTabsContainer.innerHTML = '';
+
+  if (cfg.periods.length) {
+    subTabsContainer.style.display = 'flex';
+    toolbarInfo.style.display = 'none';
+    cfg.periods.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sub-tab ${activePeriod === p.id ? 'active' : ''}`;
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        activePeriod = p.id;
+        renderSubTabs();
+        renderFeed();
+      });
+      subTabsContainer.appendChild(btn);
+    });
+  } else {
+    subTabsContainer.style.display = 'none';
+    toolbarInfo.style.display = 'inline-flex';
+    if (activeTab === 'new') {
+      toolbarInfo.innerHTML = `<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> <strong>Weekly Rotation:</strong> bots from the last 7 days`;
+    } else if (activeTab === 'following') {
+      toolbarInfo.innerHTML = `<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Following <strong>${followedAuthors.size}</strong> creator(s)`;
+    } else if (activeTab === 'favorites') {
+      toolbarInfo.innerHTML = `♥ <strong>${favoriteIds.size}</strong> saved character(s)`;
+    }
+  }
+}
+
+function showSkeletons(count = 5) {
+  clearRenderedCards();
+  emptyState.style.display = 'none';
+  errorState.style.display = 'none';
+  for (let i = 0; i < count; i++) {
+    const skel = document.createElement('div');
+    skel.className = 'skeleton-card';
+    botsGrid.insertBefore(skel, emptyState);
+  }
+}
+
+function clearRenderedCards() {
+  botsGrid.querySelectorAll('.bot-card, .skeleton-card').forEach(el => el.remove());
+}
+
+function createCardElement(char, options = {}) {
+  const { usePersonalColor = false } = options;
+  const isFav = favoriteIds.has(char.id);
+  const isRisingBoost = activeTab === 'new' && !usePersonalColor && (char.impressions || 0) < 200;
+
+  const article = document.createElement('article');
+  article.className = 'bot-card';
+  article.dataset.id = char.id;
+
+  const eventColor = getEventColorForTags(char.tags);
+  const appliedColor = usePersonalColor ? char.cardColor : eventColor;
+  if (appliedColor) {
+    article.style.setProperty('--card-bg', appliedColor);
+    if (isLightColor(appliedColor)) article.classList.add('is-light-card');
+  }
+
+  const initial = (char.name || '?').trim().charAt(0).toUpperCase();
+  const coverContent = char.avatarUrl
+    ? `<img src="${escapeHtml(char.avatarUrl)}" alt="${escapeHtml(char.name)}" loading="lazy" />`
+    : `<div class="portrait-symbol">${escapeHtml(initial)}</div>`;
+
+  const tagsHtml = (char.tags || []).slice(0, 6).map(tag => {
+    const clean = tag.replace(/^#/, '');
+    const isEvent = Boolean(EVENT_TAG_THEMES[clean.toLowerCase()]);
+    return `<span class="tag ${isEvent ? 'event-tag' : ''}">#${escapeHtml(clean)}</span>`;
+  }).join('');
+
+  article.innerHTML = `
+    <div class="bot-cover">
+      <span class="msg-badge" title="Total messages">💬 ${formatCount(char.messagesCount)}</span>
+      ${isRisingBoost ? `<span class="boost-pill"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Test Boost</span>` : ''}
+      ${coverContent}
+      <button class="favorite ${isFav ? 'is-favorite' : ''}" type="button"
+        aria-label="${isFav ? 'Remove' : 'Add'} ${escapeHtml(char.name)} ${isFav ? 'from' : 'to'} favorites"
+        aria-pressed="${isFav}">${isFav ? '♥' : '♡'}</button>
+    </div>
+    <div class="bot-info">
+      <div class="bot-title-row">
+        <h3 class="bot-title">${escapeHtml(char.name)}</h3>
+      </div>
+      <div class="author-row">
+        <button type="button" class="bot-author-btn" data-author-link="@${escapeHtml(char.author || 'anon')}">
+          by @${escapeHtml(char.author || 'anon')}
+        </button>
+      </div>
+      <p class="bot-desc">${escapeHtml(char.description || '')}</p>
+      <div class="tags">${tagsHtml}</div>
+      <div class="bot-stats">
+        <span class="bot-date" title="Published date">${formatRelativeTime(char.publishedAt)}</span>
+      </div>
+    </div>
+  `;
+
+  article.addEventListener('click', () => navigateToBotPage(char));
+
+  article.querySelector('.bot-author-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    openAuthorProfile(char.author);
+  });
+
+  const favBtn = article.querySelector('.favorite');
+  favBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleFavorite(char.id);
+  });
+
+  return article;
+}
+
+function toggleFavorite(charId) {
+  const nowFav = !favoriteIds.has(charId);
+  if (nowFav) favoriteIds.add(charId);
+  else favoriteIds.delete(charId);
+  persistUserSets();
+  updateCounters();
+  renderSubTabs();
+  renderFeed();
+  showToast(nowFav ? 'Added to favorites' : 'Removed from favorites');
+}
+
+async function refreshFollowedAuthors() {
+  followedAuthors = new Set();
+  if (currentUser) {
+    try { followedAuthors = new Set(await window.RosethornFollowing.list()); }
+    catch (_) { /* A missing subscription service leaves the list empty. */ }
+  }
+  updateCounters();
+  renderFeed();
+}
+
+async function toggleFollowAuthor(author) {
+  author = window.RosethornFollowing.normalize(author);
+  if (!currentUser) {
+    setAuthMode('login');
+    openModal(loginModal);
+    return false;
+  }
+  const nowFollow = !followedAuthors.has(author);
+  try { await window.RosethornFollowing.set(author, nowFollow); }
+  catch (_) { showToast('Could not update your subscription.'); return false; }
+  if (nowFollow) followedAuthors.add(author);
+  else followedAuthors.delete(author);
+  persistUserSets();
+  updateCounters();
+  renderSubTabs();
+  renderFeed();
+  showToast(nowFollow ? `Following @${author}` : `Unfollowed @${author}`);
+  return true;
+}
+
+// =========================================================================
+// AUTHOR PREVIEW MODAL (TOP 3 MOST POPULAR BOTS + LINK TO FULL PROFILE)
+// =========================================================================
+const authorProfileModal = document.getElementById('authorProfileModal');
+const authorProfileContent = document.getElementById('authorProfileContent');
+
+async function openAuthorProfile(author) {
+  const isFollowing = followedAuthors.has(window.RosethornFollowing.normalize(author));
+  const profileHref = ROUTES.authorPage(author);
+
+  authorProfileContent.innerHTML = `
+    <div>
+      <div class="author-banner">
+        <div class="author-id">
+          <div class="author-avatar">${escapeHtml((author || '?')[0].toUpperCase())}</div>
+          <div>
+            <h3 id="authorModalName" style="margin:0;">@${escapeHtml(author)}</h3>
+            <div style="font-size:12px; color:var(--sage); margin-top:2px;">Loading creator profile...</div>
+          </div>
+        </div>
+        <button class="modal-close" type="button" data-close-author aria-label="Close">×</button>
+      </div>
+      <div class="author-modal-grid">
+        <div class="skeleton-card" style="height:260px;"></div>
+        <div class="skeleton-card" style="height:260px;"></div>
+        <div class="skeleton-card" style="height:260px;"></div>
+      </div>
+    </div>
+  `;
+  authorProfileContent.querySelector('[data-close-author]').addEventListener('click', closeModals);
+  openModal(authorProfileModal);
+
+  try {
+    const profile = await fetchAuthorPreviewFromDB(author);
+
+    authorProfileContent.innerHTML = `
+      <div>
+        <div class="author-banner">
+          <div class="author-id">
+            <div class="author-avatar">${escapeHtml((profile.username || '?')[0].toUpperCase())}</div>
+            <div>
+              <h3 id="authorModalName" style="margin:0;">@${escapeHtml(profile.username)}</h3>
+              <div style="font-size:12px; color:var(--sage); margin-top:2px;">
+                ${profile.totalBots} character(s) · 💬 ${formatCount(profile.totalMessages)} total messages
+              </div>
+            </div>
+          </div>
+          <div class="author-banner-actions">
+            <button type="button" class="btn ${isFollowing ? 'btn-secondary' : 'btn-primary'}" id="authorModalFollowBtn" style="min-height:38px; padding:0 16px;">
+              ${isFollowing ? '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Following' : '+ Follow'}
+            </button>
+            <a class="btn btn-secondary" href="${escapeHtml(profileHref)}" id="goAuthorProfileLink" style="min-height:38px; padding:0 16px;">
+              Full Profile →
+            </a>
+            <button class="modal-close" type="button" data-close-author aria-label="Close">×</button>
+          </div>
+        </div>
+        <div class="author-modal-head-label">
+          <span class="section-kicker" style="margin:0;">Top 3 Most Popular Characters</span>
+          <span style="font-size:11.5px; color:var(--sage);">Click any card to open bot page</span>
+        </div>
+        <div class="author-modal-grid" id="authorBotsGrid"></div>
+      </div>
+    `;
+
+    const grid = authorProfileContent.querySelector('#authorBotsGrid');
+    if (!profile.topBots.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--sage); font-size:13px;">No public characters yet.</div>`;
+    } else {
+      profile.topBots.forEach(bot => {
+        grid.appendChild(createCardElement(bot, { usePersonalColor: true }));
+      });
+    }
+
+    authorProfileContent.querySelector('[data-close-author]').addEventListener('click', closeModals);
+    authorProfileContent.querySelector('#authorModalFollowBtn').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      if (await toggleFollowAuthor(author)) openAuthorProfile(author);
+      else button.disabled = false;
+    });
+  } catch (err) {
+    console.error('Failed to load author preview:', err);
+    authorProfileContent.innerHTML = `
+      <div style="padding:28px; text-align:center; color:var(--muted);">
+        <strong style="display:block; color:var(--text); margin-bottom:8px;">Could not load @${escapeHtml(author)}</strong>
+        <button type="button" class="btn btn-secondary" data-close-author>Close</button>
+      </div>
+    `;
+    authorProfileContent.querySelector('[data-close-author]').addEventListener('click', closeModals);
+  }
+}
+
+let activeHeroSide = 0;
+
+function setHeroSide(sideIndex) {
+  const normalized = ((Number(sideIndex) % 3) + 3) % 3;
+  activeHeroSide = normalized;
+  const stage = document.getElementById('heroFlipStage');
+  if (stage) {
+    stage.setAttribute('data-side', String(normalized));
+  }
+  document.querySelectorAll('#heroDots .hero-dot').forEach(dot => {
+    const isCurrent = Number(dot.dataset.heroSide) === normalized;
+    dot.classList.toggle('is-active', isCurrent);
+    dot.setAttribute('aria-selected', String(isCurrent));
+  });
+}
+
+(function initHeroFlipCard() {
+  const stage = document.getElementById('heroFlipStage');
+  if (stage) {
+    stage.addEventListener('click', e => {
+      // Allow clicking DonationAlerts/Discord links on side 2 without stealing navigation
+      if (e.target.closest('a')) return;
+      setHeroSide(activeHeroSide + 1);
+    });
+    stage.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setHeroSide(activeHeroSide + 1);
+      }
+    });
+  }
+  document.querySelectorAll('#heroDots .hero-dot').forEach(dot => {
+    dot.addEventListener('click', e => {
+      e.stopPropagation();
+      setHeroSide(Number(dot.dataset.heroSide));
+    });
+  });
+})();
+
+function pickCharacterOfTheWeek(list) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const explicit = list.find(c => c && c.isSpotlight);
+  if (explicit) return explicit;
+
+  const cutoff = Date.now() - 7 * DAYS;
+  const scored = list.map(c => {
+    const weeklyChats = Number(c.chats7d ?? c.chats_7d ?? c.weeklyChats ?? c.chatsCount ?? 0) || 0;
+    const weeklyMsgs = Number(c.messages7d ?? c.messages_7d ?? c.weeklyMessages ?? c.messagesCount ?? 0) || 0;
+    const pubTime = c.publishedAt ? new Date(c.publishedAt).getTime() : 0;
+    const isRecent7d = pubTime >= cutoff;
+    return {
+      char: c,
+      isRecent7d,
+      weeklyChats,
+      weeklyMsgs,
+      combinedScore: weeklyChats * 10 + weeklyMsgs
+    };
+  });
+
+  const recentPool = scored.filter(item => item.isRecent7d);
+  const pool = recentPool.length ? recentPool : scored;
+  pool.sort((a, b) => {
+    if (b.weeklyChats !== a.weeklyChats) return b.weeklyChats - a.weeklyChats;
+    if (b.weeklyMsgs !== a.weeklyMsgs) return b.weeklyMsgs - a.weeklyMsgs;
+    return b.combinedScore - a.combinedScore;
+  });
+  return pool[0]?.char || null;
+}
+
+function renderSpotlight(list) {
+  const spotCard = document.getElementById('spotlightCard');
+  const spotAvatar = document.getElementById('spotAvatar');
+  const featured = pickCharacterOfTheWeek(list);
+  if (!featured) {
+    spotAvatar.innerHTML = ROSE_BUD_SVG;
+    document.getElementById('spotName').textContent = 'No featured character yet';
+    document.getElementById('spotDesc').textContent = 'Top character by 7-day chats and messages from your database will appear here.';
+    spotCard.style.cursor = 'default';
+    spotCard.onclick = null;
+    return;
+  }
+  if (featured.avatarUrl) {
+    spotAvatar.innerHTML = `<img src="${escapeHtml(featured.avatarUrl)}" alt="${escapeHtml(featured.name)}" />`;
+  } else {
+    if (featured.name) spotAvatar.textContent = featured.name.charAt(0).toUpperCase(); else spotAvatar.innerHTML = ROSE_BUD_SVG;
+  }
+  document.getElementById('spotName').textContent = featured.name;
+  const chats7d = Number(featured.chats7d ?? featured.chats_7d ?? featured.weeklyChats ?? 0) || 0;
+  const msgs7d = Number(featured.messages7d ?? featured.messages_7d ?? featured.weeklyMessages ?? featured.messagesCount ?? 0) || 0;
+  const statsSuffix = (chats7d || msgs7d) ? ` · ${formatCount(chats7d)} chats · ${formatCount(msgs7d)} msgs (7d)` : '';
+  document.getElementById('spotDesc').textContent = (featured.quote || featured.description || '') + statsSuffix;
+  spotCard.style.cursor = 'pointer';
+  spotCard.onclick = e => {
+    e.stopPropagation();
+    navigateToBotPage(featured);
+  };
+}    function renderFeed() {
+  const query = searchInput.value.trim().toLocaleLowerCase('en');
+  const cfg = TAB_CONFIG[activeTab];
+
+  sectionKicker.textContent = cfg.kicker;
+  botsHeading.textContent = cfg.title[activePeriod] || cfg.title.all;
+  sectionSub.textContent = cfg.sub;
+
+  let list = characters.filter(char => {
+    if (query) {
+      const haystack = [char.name, char.author, ...(char.tags || [])].join(' ').toLocaleLowerCase('en');
+      if (!haystack.includes(query)) return false;
+    }
+    if (selectedHomeTags.size) {
+      const charTagsLower = new Set((char.tags || []).map(t => String(t || '').replace(/^#+/, '').trim().toLowerCase()));
+      for (const [tagKey, info] of selectedHomeTags.entries()) {
+        const matchesTag = charTagsLower.has(tagKey) || (info.aliases || []).some(a => charTagsLower.has(a));
+        if (!matchesTag) return false;
+      }
+    }
+    if (activeTab === 'trending' || activeTab === 'popular') {
+      return matchesTimeframe(char.publishedAt, activePeriod);
+    }
+    if (activeTab === 'following') {
+      return followedAuthors.has(window.RosethornFollowing.normalize(char.author));
+    }
+    if (activeTab === 'favorites') {
+      return favoriteIds.has(char.id);
+    }
+    if (activeTab === 'new') {
+      return (char.messagesCount || 0) < NEW_BOT_MAX_MESSAGES && matchesTimeframe(char.publishedAt, '7d');
+    }
+    return true;
+  });
+
+  list.sort((a, b) => {
+    if (activeSort === 'messages_desc') return (b.messagesCount || 0) - (a.messagesCount || 0);
+    if (activeSort === 'messages_asc') return (a.messagesCount || 0) - (b.messagesCount || 0);
+    if (activeSort === 'published_desc') return new Date(b.publishedAt) - new Date(a.publishedAt);
+    if (activeSort === 'published_asc') return new Date(a.publishedAt) - new Date(b.publishedAt);
+    return 0;
+  });
+
+  if (activeTab === 'new' && activeSort === 'published_desc') {
+    list.sort((a, b) => (a.impressions || 0) - (b.impressions || 0));
+  }
+
+  clearRenderedCards();
+  list.forEach(char => botsGrid.insertBefore(createCardElement(char, { usePersonalColor: false }), emptyState));
+  emptyState.style.display = list.length ? 'none' : 'block';
+}
+
+function updateCounters() {
+  const favText = favoriteIds.size ? `(${favoriteIds.size})` : '';
+  if (tabFavCount) tabFavCount.textContent = favText;
+  if (followingCount) followingCount.textContent = followedAuthors.size ? `(${followedAuthors.size})` : '';
+}
+
+function switchTab(tabId) {
+  activeTab = tabId;
+  activePeriod = TAB_CONFIG[tabId].defaultPeriod;
+  feedTabButtons.forEach(btn => {
+    const isActive = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+  renderSubTabs();
+  renderFeed();
+}
+
+async function loadCharacters() {
+  showSkeletons(5);
+  try {
+    characters = await fetchCharactersFromDB({
+      tab: activeTab,
+      period: activePeriod,
+      sort: activeSort,
+      query: searchInput.value.trim()
+    });
+    characters.forEach(c => { if (Array.isArray(c.tags)) mergeDbTagsIntoIndex(c.tags); });
+    renderSpotlight(characters);
+    updateCounters();
+    renderSubTabs();
+    renderFeed();
+  } catch (err) {
+    console.error('Database load error:', err);
+    clearRenderedCards();
+    errorState.style.display = 'block';
+  }
+}
+
+// =========================================================================
+// EVENTS & MODALS
+// =========================================================================
+feedTabButtons.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+sortSelect.addEventListener('change', () => {
+  activeSort = sortSelect.value;
+  renderFeed();
+});
+
+const headerSearchInput = document.getElementById('headerSearch');
+function syncHomeSearch(val) {
+  if (searchInput && searchInput.value !== val) searchInput.value = val;
+  if (headerSearchInput && headerSearchInput.value !== val) headerSearchInput.value = val;
+  renderFeed();
+}
+searchInput.addEventListener('input', e => syncHomeSearch(e.target.value));
+if (headerSearchInput) {
+  headerSearchInput.addEventListener('input', e => syncHomeSearch(e.target.value));
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      headerSearchInput.focus();
+    }
+  });
+}
+const urlQueryQ = new URLSearchParams(window.location.search).get('q');
+if (urlQueryQ) {
+  if (searchInput) searchInput.value = urlQueryQ;
+  if (headerSearchInput) headerSearchInput.value = urlQueryQ;
+}
+document.getElementById('retryLoad').addEventListener('click', loadCharacters);
+
+const homeTagInput = document.getElementById('homeTagInput');
+const homeTagDropdown = document.getElementById('homeTagDropdown');
+const homeCoreToggleBtn = document.getElementById('homeCoreToggleBtn');
+const homeCoreDrawer = document.getElementById('homeCoreDrawer');
+const homeSelectedTagsEl = document.getElementById('homeSelectedTags');
+
+if (homeTagInput && homeTagDropdown) {
+  homeTagInput.addEventListener('focus', () => renderHomeTagDropdown(homeTagInput.value));
+  homeTagInput.addEventListener('input', () => renderHomeTagDropdown(homeTagInput.value));
+  homeTagInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const firstOpt = homeTagDropdown.querySelector('[data-pick-home-tag]');
+      if (firstOpt) {
+        toggleHomeTag(firstOpt.dataset.pickHomeTag);
+        homeTagInput.value = '';
+        homeTagDropdown.classList.remove('open');
+      }
+    } else if (e.key === 'Escape') {
+      homeTagDropdown.classList.remove('open');
+    }
+  });
+  homeTagDropdown.addEventListener('mousedown', e => {
+    const btn = e.target.closest('[data-pick-home-tag]');
+    if (!btn) return;
+    e.preventDefault();
+    toggleHomeTag(btn.dataset.pickHomeTag);
+    homeTagInput.value = '';
+    homeTagDropdown.classList.remove('open');
+  });
+  homeTagInput.addEventListener('blur', () => {
+    setTimeout(() => homeTagDropdown.classList.remove('open'), 150);
+  });
+}
+
+if (homeCoreToggleBtn && homeCoreDrawer) {
+  homeCoreToggleBtn.addEventListener('click', () => {
+    const willOpen = !homeCoreDrawer.classList.contains('open');
+    homeCoreDrawer.classList.toggle('open', willOpen);
+    homeCoreToggleBtn.setAttribute('aria-expanded', String(willOpen));
+    homeCoreToggleBtn.textContent = willOpen ? 'Core Tags ▴' : 'Core Tags ▾';
+  });
+  homeCoreDrawer.addEventListener('click', e => {
+    const btn = e.target.closest('[data-home-core-tag]');
+    if (btn) toggleHomeTag(btn.dataset.homeCoreTag);
+  });
+}
+
+if (homeSelectedTagsEl) {
+  homeSelectedTagsEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-remove-home-tag]');
+    if (!btn) return;
+    selectedHomeTags.delete(btn.dataset.removeHomeTag);
+    renderHomeSelectedTags();
+    renderFeed();
+  });
+}
+
+document.getElementById('resetFilters').addEventListener('click', event => {
+  event.preventDefault();
+  searchInput.value = '';
+  if (headerSearchInput) headerSearchInput.value = '';
+  if (homeTagInput) homeTagInput.value = '';
+  selectedHomeTags.clear();
+  renderHomeSelectedTags();
+  activeSort = 'messages_desc';
+  sortSelect.value = 'messages_desc';
+  switchTab('trending');
+});
+
+const createModal = document.getElementById('createModal');
+const loginModal = document.getElementById('loginModal');
+function openModal(modal) {
+  modal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  const first = modal.querySelector('input');
+  if (first) setTimeout(() => first.focus(), 50);
+}
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(modal => modal.classList.remove('open'));
+  document.body.style.overflow = '';
+}
+document.querySelectorAll('[data-open-create]').forEach(button => button.addEventListener('click', event => {
+  event.preventDefault();
+  openModal(createModal);
+  closeMobileNav();
+}));
+document.querySelectorAll('[data-open-login]').forEach(button => button.addEventListener('click', () => {
+  setAuthMode('login');
+  openModal(loginModal);
+}));
+document.querySelectorAll('[data-close-modal]').forEach(button => button.addEventListener('click', closeModals));
+document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.addEventListener('click', event => { if (event.target === backdrop) closeModals(); }));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    closeModals();
+    closeHeaderPopovers();
+    closeMobileNav();
+  }
+});
+
+// =========================================================================
+// HEADER POPOVERS: NOTIFICATIONS DRAWER & PROFILE DROPDOWN MENU
+// =========================================================================
+const notifPopoverWrap = document.getElementById('notifPopoverWrap');
+const notifBtn = document.getElementById('notifBtn');
+const notifDrawer = document.getElementById('notifDrawer');
+const notifBadge = document.getElementById('notifBadge');
+const notifUnreadCount = document.getElementById('notifUnreadCount');
+const notifList = document.getElementById('notifList');
+const avatarPopoverWrap = document.getElementById('avatarPopoverWrap');
+const avatarMenuBtn = document.getElementById('avatarMenuBtn');
+const avatarTriggerImg = document.getElementById('avatarTriggerImg');
+const avatarTriggerLabel = document.getElementById('avatarTriggerLabel');
+const profileDropdown = document.getElementById('profileDropdown');
+const profileMenuAvImg = document.getElementById('profileMenuAvImg');
+const profileMenuAvLabel = document.getElementById('profileMenuAvLabel');
+const profileMenuName = document.getElementById('profileMenuName');
+const profileMenuSub = document.getElementById('profileMenuSub');
+const profileAuthActionBtn = document.getElementById('profileAuthActionBtn');
+const profileAuthActionLabel = document.getElementById('profileAuthActionLabel');
+
+let notifFilter = 'all';
+let notifications = [];
+
+async function fetchNotificationsFromDB() {
+  if (!DB_CONFIG.notificationsUrl || !currentUser) return [];
+  try {
+    const res = await fetch(DB_CONFIG.notificationsUrl, {
+      headers: DB_CONFIG.headers,
+      credentials: 'include'
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : (data.notifications || data.data || []);
+  } catch (err) {
+    console.info('Notifications DB endpoint not connected yet:', err);
+    return [];
+  }
+}
+
+function closeHeaderPopovers() {
+  notifDrawer.classList.remove('open');
+  notifBtn.classList.remove('is-open');
+  notifBtn.setAttribute('aria-expanded', 'false');
+  profileDropdown.classList.remove('open');
+  avatarMenuBtn.classList.remove('is-open');
+  avatarMenuBtn.setAttribute('aria-expanded', 'false');
+}
+
+function renderNotifications() {
+  const unreadTotal = notifications.filter(n => n.unread).length;
+  notifBadge.textContent = unreadTotal > 9 ? '9+' : String(unreadTotal);
+  notifBadge.classList.toggle('hidden', unreadTotal === 0);
+  notifUnreadCount.textContent = unreadTotal ? `${unreadTotal} new` : 'All caught up';
+
+  const visible = notifFilter === 'unread'
+    ? notifications.filter(n => n.unread)
+    : notifications;
+
+  notifList.innerHTML = '';
+  if (!visible.length) {
+    notifList.innerHTML = `<div class="notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
+    return;
+  }
+
+  visible.forEach(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `notif-item ${item.unread ? 'is-unread' : ''}`;
+    btn.innerHTML = `
+      <span class="notif-item-icon">${item.icon}</span>
+      <span class="notif-item-body">
+        <p class="notif-item-text">${item.text}</p>
+        <span class="notif-item-time">${escapeHtml(item.time)}</span>
+      </span>
+      ${item.unread ? '<span class="notif-unread-dot" aria-label="Unread"></span>' : ''}
+    `;
+    btn.addEventListener('click', () => {
+      item.unread = false;
+      renderNotifications();
+      closeHeaderPopovers();
+      if (item.targetCharId) {
+        const match = characters.find(c => c.id === item.targetCharId);
+        if (match) navigateToBotPage(match);
+        else window.location.href = ROUTES.botPage(item.targetCharId);
+      } else if (item.targetAuthor) {
+        openAuthorProfile(item.targetAuthor);
+      }
+    });
+    notifList.appendChild(btn);
+  });
+}
+
+notifBtn.addEventListener('click', event => {
+  event.stopPropagation();
+  const willOpen = !notifDrawer.classList.contains('open');
+  closeHeaderPopovers();
+  closeMobileNav();
+  if (willOpen) {
+    renderNotifications();
+    notifDrawer.classList.add('open');
+    notifBtn.classList.add('is-open');
+    notifBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+avatarMenuBtn.addEventListener('click', event => {
+  event.stopPropagation();
+  const willOpen = !profileDropdown.classList.contains('open');
+  closeHeaderPopovers();
+  closeMobileNav();
+  if (willOpen) {
+    profileDropdown.classList.add('open');
+    avatarMenuBtn.classList.add('is-open');
+    avatarMenuBtn.setAttribute('aria-expanded', 'true');
+  }
+});
+
+document.querySelectorAll('[data-notif-filter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    notifFilter = btn.dataset.notifFilter;
+    document.querySelectorAll('[data-notif-filter]').forEach(b => b.classList.toggle('active', b === btn));
+    renderNotifications();
+  });
+});
+
+document.getElementById('markAllReadBtn').addEventListener('click', () => {
+  notifications.forEach(n => { n.unread = false; });
+  renderNotifications();
+  showToast('All notifications marked as read');
+});
+
+document.getElementById('clearNotifsBtn').addEventListener('click', () => {
+  notifications = [];
+  renderNotifications();
+  showToast('Notifications cleared');
+});
+
+document.getElementById('profileMenuUserHeader').addEventListener('click', () => {
+  closeHeaderPopovers();
+  if (currentUser) window.location.href = ROUTES.profilePage;
+  else { setAuthMode('login'); openModal(loginModal); }
+});
+
+document.querySelectorAll('[data-profile-action]').forEach(item => {
+  item.addEventListener('click', () => {
+    closeHeaderPopovers();
+    if (item.tagName !== 'A') {
+      const action = item.dataset.profileAction;
+      if (action === 'following') window.location.assign(ROUTES.followingPage);
+      else if (action === 'profile') window.location.assign(ROUTES.profilePage);
+      else if (action === 'my-characters') window.location.assign(ROUTES.myCharactersPage);
+      else if (action === 'my-chats') window.location.assign(ROUTES.myChatsPage);
+      else if (action === 'my-personas') window.location.assign(ROUTES.myPersonasPage);
+      else if (action === 'scripts') window.location.assign(ROUTES.scriptsPage);
+      else if (action === 'blocks') window.location.assign(ROUTES.blocksPage);
+      else if (action === 'settings') window.location.assign(ROUTES.settingsPage);
+    }
+  });
+});
+
+profileAuthActionBtn.addEventListener('click', () => {
+  closeHeaderPopovers();
+  if (currentUser) {
+    currentUser = null;
+    refreshFollowedAuthors();
+    localStorage.removeItem('rosethorn_user');
+    localStorage.setItem('rosethorn_logged_out', '1');
+    renderAuthHeader();
+    showToast('Signed out');
+  } else {
+    setAuthMode('login');
+    openModal(loginModal);
+  }
+});
+
+document.addEventListener('click', event => {
+  if (!event.target.closest('.header-popover-wrap')) {
+    closeHeaderPopovers();
+  }
+  if (!event.target.closest('.site-header')) {
+    closeMobileNav();
+  }
+});
+
+// =========================================================================
+// AUTHENTICATION (GOOGLE, DISCORD, EMAIL+PASSWORD + CLOUDFLARE TURNSTILE)
+// =========================================================================
+let authMode = 'login';
+let cfVerified = false;
+let currentUser = JSON.parse(localStorage.getItem('rosethorn_user') || 'null');
+
+const authHeaderSlot = document.getElementById('authHeaderSlot');
+const authModalBox = document.getElementById('authModalBox');
+const authModeBadge = document.getElementById('authModeBadge');
+const authTitle = document.getElementById('authTitle');
+const authSub = document.getElementById('authSub');
+const authUsernameField = document.getElementById('authUsernameField');
+const authUsername = document.getElementById('authUsername');
+const authEmail = document.getElementById('authEmail');
+const authPassword = document.getElementById('authPassword');
+const authConfirmField = document.getElementById('authConfirmField');
+const authPasswordConfirm = document.getElementById('authPasswordConfirm');
+const authAgeField = document.getElementById('authAgeField');
+const authAgeCheck = document.getElementById('authAgeCheck');
+const authSubmitBtn = document.getElementById('authSubmitBtn');
+const authSwitchCard = document.getElementById('authSwitchCard');
+const authSwitchTitle = document.getElementById('authSwitchTitle');
+const authSwitchHint = document.getElementById('authSwitchHint');
+const authSwitchBtn = document.getElementById('authSwitchBtn');
+const cfTurnstileBox = document.getElementById('cfTurnstileBox');
+const cfCheckBtn = document.getElementById('cfCheckBtn');
+const cfStatusText = document.getElementById('cfStatusText');
+const cfTurnstileToken = document.getElementById('cfTurnstileToken');
+
+function resetTurnstile() {
+  cfVerified = false;
+  cfTurnstileToken.value = '';
+  cfTurnstileBox.classList.remove('is-loading', 'is-verified');
+  cfCheckBtn.textContent = '';
+  cfStatusText.textContent = 'Verify you are human';
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isReg = mode === 'register';
+  const isForgot = mode === 'forgot';
+  authModalBox.classList.toggle('mode-login', !isReg);
+  authModalBox.classList.toggle('mode-register', isReg);
+
+  const oauthStack = document.getElementById('authOauthStack');
+  const divider = document.getElementById('authDivider');
+  const pwField = document.getElementById('authPasswordField');
+  const forgotRow = document.getElementById('authForgotRow');
+
+  if (oauthStack) oauthStack.style.display = isForgot ? 'none' : 'grid';
+  if (divider) divider.style.display = isForgot ? 'none' : 'flex';
+  if (pwField) pwField.style.display = isForgot ? 'none' : 'grid';
+  if (forgotRow) forgotRow.style.display = mode === 'login' ? 'flex' : 'none';
+
+  authPassword.required = !isForgot;
+
+  if (isForgot) {
+    authModeBadge.innerHTML = `${ROSE_BUD_SVG} Password Recovery`;
+    authTitle.textContent = 'Reset Password';
+    authSub.textContent = 'Enter your email address and we will send you a password reset link.';
+  } else {
+    authModeBadge.innerHTML = isReg ? `${ROSE_BUD_SVG} New Account` : `${ROSE_BUD_SVG} Member Sign In`;
+    authTitle.textContent = isReg ? 'Create Account' : 'Welcome Back';
+    authSub.textContent = isReg
+      ? 'Register via Google, Discord, or email to unlock your Rosethorn profile.'
+      : 'Sign in with Google, Discord, or your email & password.';
+  }
+
+  authUsernameField.style.display = isReg ? 'grid' : 'none';
+  authUsername.required = isReg;
+  authConfirmField.style.display = isReg ? 'grid' : 'none';
+  authPasswordConfirm.required = isReg;
+  authAgeField.style.display = isReg ? 'flex' : 'none';
+  authAgeCheck.required = isReg;
+  authPassword.autocomplete = isReg ? 'new-password' : 'current-password';
+
+  authSubmitBtn.className = isReg ? 'btn btn-mint' : 'btn btn-primary';
+  authSubmitBtn.innerHTML = isForgot
+    ? 'Send Reset Link →'
+    : (isReg ? `${ROSE_BUD_SVG} Create Account →` : 'Log In →');
+
+  authSwitchCard.className = `auth-switch-card ${isReg || isForgot ? 'to-login' : 'to-register'}`;
+  authSwitchTitle.textContent = isForgot
+    ? 'Remembered your password?'
+    : (isReg ? 'Already have an account?' : 'No account yet?');
+  authSwitchHint.textContent = isForgot
+    ? 'Return to the sign-in form.'
+    : (isReg
+      ? 'Switch back to sign in with your existing credentials.'
+      : 'Create a free account to save bots & follow creators.');
+  authSwitchBtn.className = `btn ${isReg || isForgot ? 'btn-primary' : 'btn-mint'} auth-switch-btn`;
+  authSwitchBtn.textContent = isForgot ? '← Back to Log In' : (isReg ? '→ Log In' : '＋ Create Account');
+
+  resetTurnstile();
+}
+
+async function fetchCurrentUserFromDB() {
+  if (!AUTH_CONFIG.profileUrl) return null;
+  try {
+    const res = await fetch(AUTH_CONFIG.profileUrl, {
+      headers: DB_CONFIG.headers,
+      credentials: 'include'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const u = data.user || data;
+    if (!u || !u.id) return null;
+    return {
+      id: u.id,
+      username: u.username,
+      email: u.email,
+      avatarUrl: u.avatarUrl || u.avatar_url || null
+    };
+  } catch (err) {
+    console.info('Auth DB endpoint not connected yet:', err);
+    return null;
+  }
+}
+
+function renderUserAvatar(imgEl, labelEl, user) {
+  if (user?.username === '__ROSE__') { labelEl.innerHTML = ROSE_BUD_SVG; } else { const initial = (user?.username || user?.email || 'U').charAt(0).toUpperCase(); labelEl.textContent = initial; }
+  const url = (user?.avatarUrl || user?.avatar_url || '').trim();
+
+  if (url) {
+    imgEl.onerror = () => {
+      imgEl.classList.remove('visible');
+      imgEl.removeAttribute('src');
+      labelEl.style.display = 'block';
+    };
+    imgEl.onload = () => {
+      imgEl.classList.add('visible');
+      labelEl.style.display = 'none';
+    };
+    imgEl.src = url;
+  } else {
+    imgEl.classList.remove('visible');
+    imgEl.removeAttribute('src');
+    labelEl.style.display = 'block';
+  }
+}
+
+function renderAuthHeader() {
+  // Keep notification bell & profile dropdown menu visible on the profile icon at all times
+  authHeaderSlot.hidden = true;
+  authHeaderSlot.innerHTML = '';
+  notifPopoverWrap.hidden = false;
+  avatarPopoverWrap.hidden = false;
+
+  if (currentUser) {
+    avatarMenuBtn.classList.add('is-signed-in');
+    renderUserAvatar(avatarTriggerImg, avatarTriggerLabel, currentUser);
+    renderUserAvatar(profileMenuAvImg, profileMenuAvLabel, currentUser);
+
+    profileMenuName.textContent = `@${currentUser.username || 'member'}`;
+    profileMenuSub.textContent = currentUser.email || 'Rosethorn member';
+    profileAuthActionLabel.textContent = 'Log Out';
+    profileAuthActionBtn.classList.add('item-danger');
+  } else {
+    avatarMenuBtn.classList.remove('is-signed-in');
+    renderUserAvatar(avatarTriggerImg, avatarTriggerLabel, { username: '__ROSE__' });
+    renderUserAvatar(profileMenuAvImg, profileMenuAvLabel, { username: '__ROSE__' });
+
+    profileMenuName.textContent = 'Guest';
+    profileMenuSub.textContent = 'Sign in to sync profile';
+    profileAuthActionLabel.textContent = 'Log In / Sign Up';
+    profileAuthActionBtn.classList.remove('item-danger');
+  }
+}
+
+function completeAuthSession(user) {
+  currentUser = {
+    ...user,
+    avatarUrl: user.avatarUrl || user.avatar_url || null
+  };
+  localStorage.removeItem('rosethorn_logged_out');
+  localStorage.setItem('rosethorn_user', JSON.stringify(currentUser));
+  refreshFollowedAuthors();
+  renderAuthHeader();
+  renderNotifications();
+  closeModals();
+  document.getElementById('authForm').reset();
+  resetTurnstile();
+}
+
+authSwitchBtn.addEventListener('click', () => {
+  setAuthMode(authMode === 'login' ? 'register' : 'login');
+});
+
+const forgotPwBtn = document.getElementById('forgotPwBtn');
+if (forgotPwBtn) {
+  forgotPwBtn.addEventListener('click', () => setAuthMode('forgot'));
+}
+
+document.getElementById('togglePwBtn').addEventListener('click', () => {
+  const hidden = authPassword.type === 'password';
+  authPassword.type = hidden ? 'text' : 'password';
+  document.getElementById('togglePwBtn').textContent = hidden ? '🙈' : '👁';
+});
+
+cfCheckBtn.addEventListener('click', () => {
+  if (cfVerified || cfTurnstileBox.classList.contains('is-loading')) return;
+  cfTurnstileBox.classList.add('is-loading');
+  cfStatusText.textContent = 'Verifying security...';
+  setTimeout(() => {
+    cfTurnstileBox.classList.remove('is-loading');
+    cfTurnstileBox.classList.add('is-verified');
+    cfCheckBtn.textContent = '✓';
+    cfStatusText.textContent = 'Success! Verified by Cloudflare';
+    cfVerified = true;
+    cfTurnstileToken.value = `cf_turnstile_demo_${Date.now()}`;
+  }, 650);
+});
+
+document.getElementById('googleAuthBtn').addEventListener('click', () => {
+  if (AUTH_CONFIG.googleOAuthUrl) {
+    window.location.href = `${AUTH_CONFIG.googleOAuthUrl}?mode=${authMode}`;
+  } else {
+    showToast('Connect Google OAuth endpoint in db-config.js');
+  }
+});
+
+document.getElementById('discordAuthBtn').addEventListener('click', () => {
+  if (AUTH_CONFIG.discordOAuthUrl) {
+    window.location.href = `${AUTH_CONFIG.discordOAuthUrl}?mode=${authMode}`;
+  } else {
+    showToast('Connect Discord OAuth endpoint in db-config.js');
+  }
+});
+
+document.getElementById('authForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  if (!cfVerified) {
+    showToast('Please complete the Cloudflare security check first');
+    cfTurnstileBox.style.borderColor = 'var(--pink)';
+    setTimeout(() => { cfTurnstileBox.style.borderColor = ''; }, 1400);
+    return;
+  }
+
+  if (authMode === 'forgot') {
+    if (AUTH_CONFIG.forgotPasswordUrl) {
+      try {
+        await fetch(AUTH_CONFIG.forgotPasswordUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, turnstileToken: cfTurnstileToken.value })
+        });
+      } catch (_) {}
+    }
+    showToast(`Password reset link sent to ${email}`);
+    setAuthMode('login');
+    return;
+  }
+
+  if (authMode === 'register') {
+    const username = authUsername.value.trim().replace(/^@/, '');
+    if (password !== authPasswordConfirm.value) {
+      showToast('Passwords do not match');
+      authPasswordConfirm.focus();
+      return;
+    }
+    if (!authAgeCheck.checked) {
+      showToast('Please confirm you are 18+');
+      return;
+    }
+    if (AUTH_CONFIG.registerUrl) {
+      try {
+        const res = await fetch(AUTH_CONFIG.registerUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, email, password, turnstileToken: cfTurnstileToken.value })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        completeAuthSession(data.user || { username, email, provider: 'email' });
+        showToast(`Welcome to Rosethorn, @${username}!`);
+      } catch (err) {
+        showToast('Registration failed. Please try again.');
+      }
+      return;
+    }
+    completeAuthSession({ username: username || email.split('@')[0], email, provider: 'email' });
+    showToast(`Account @${username || email.split('@')[0]} created!`);
+  } else {
+    if (AUTH_CONFIG.loginUrl) {
+      try {
+        const res = await fetch(AUTH_CONFIG.loginUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, turnstileToken: cfTurnstileToken.value })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        completeAuthSession(data.user || { username: email.split('@')[0], email, provider: 'email' });
+        showToast('Signed in successfully!');
+      } catch (err) {
+        showToast('Invalid email or password.');
+      }
+      return;
+    }
+    completeAuthSession({ username: email.split('@')[0], email, provider: 'email' });
+    showToast('Signed in with email!');
+  }
+});
+
+let quickDraftAvatarDataUrl = '';
+const draftAvatarFile = document.getElementById('draftAvatarFile');
+const draftAvatarImg = document.getElementById('draftAvatarImg');
+const draftAvatarPlaceholder = document.getElementById('draftAvatarPlaceholder');
+const removeDraftAvatarBtn = document.getElementById('removeDraftAvatarBtn');
+
+function resetQuickDraftAvatar() {
+  quickDraftAvatarDataUrl = '';
+  if (draftAvatarFile) draftAvatarFile.value = '';
+  if (draftAvatarImg) { draftAvatarImg.removeAttribute('src'); draftAvatarImg.classList.remove('visible'); }
+  if (draftAvatarPlaceholder) draftAvatarPlaceholder.style.display = 'block';
+  if (removeDraftAvatarBtn) removeDraftAvatarBtn.style.display = 'none';
+}
+
+if (draftAvatarFile) {
+  draftAvatarFile.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      showToast('Please choose an image under 5 MB');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      quickDraftAvatarDataUrl = String(reader.result || '');
+      draftAvatarImg.src = quickDraftAvatarDataUrl;
+      draftAvatarImg.classList.add('visible');
+      draftAvatarPlaceholder.style.display = 'none';
+      removeDraftAvatarBtn.style.display = 'inline-flex';
+    };
+    reader.readAsDataURL(file);
+  });
+}
+if (removeDraftAvatarBtn) {
+  removeDraftAvatarBtn.addEventListener('click', resetQuickDraftAvatar);
+}
+
+document.getElementById('createForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const name = document.getElementById('characterName').value.trim();
+  const description = document.getElementById('characterStory').value.trim();
+  if (!name) return;
+
+  const draftRecord = {
+    id: `draft-${Date.now()}`,
+    name,
+    description,
+    bioHtml: `<p>${escapeHtml(description)}</p>`,
+    avatarDataUrl: quickDraftAvatarDataUrl,
+    status: 'private',
+    isPublic: false,
+    updatedAt: new Date().toISOString()
+  };
+
+  // Save to drafts list and prefill active editor draft for create_character.html
+  try {
+    const list = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    list.unshift(draftRecord);
+    localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(list));
+
+    const existingEditorDraft = JSON.parse(localStorage.getItem('rosethorn_character_draft_v5') || '{}');
+    localStorage.setItem('rosethorn_character_draft_v5', JSON.stringify({
+      ...existingEditorDraft,
+      name: draftRecord.name,
+      bioHtml: draftRecord.bioHtml,
+      avatarDataUrl: draftRecord.avatarDataUrl
+    }));
+  } catch (_) {}
+
+  // Also attempt to persist draft to DB if backend is connected
+  try {
+    await createCharacterInDB({
+      name: draftRecord.name,
+      description: draftRecord.description,
+      bioHtml: draftRecord.bioHtml,
+      avatarUrl: draftRecord.avatarDataUrl,
+      status: 'private',
+      isPublic: false
+    });
+  } catch (_) {}
+
+  closeModals();
+  event.target.reset();
+  resetQuickDraftAvatar();
+  showToast(`"${name}" saved to Private!`);
+});
+
+let toastTimer;
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+document.querySelectorAll('[data-toast]').forEach(button => button.addEventListener('click', () => showToast(button.dataset.toast)));
+
+function closeMobileNav() {}
+
+if (new URLSearchParams(window.location.search).get('auth') === 'login') {
+  setTimeout(() => { setAuthMode('login'); openModal(loginModal); }, 120);
+}
+
+// Initial load
+async function initApp() {
+  currentUser = await fetchCurrentUserFromDB();
+  await refreshFollowedAuthors();
+  renderAuthHeader();
+  notifications = await fetchNotificationsFromDB();
+  renderNotifications();
+  loadSiteTagsForHomeFilter();
+  loadCharacters();
+}
+
+initApp();

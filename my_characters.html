@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Browse, search, and manage your created characters and drafts." />
+  <title>My Characters — Rosethorn</title>
+  <link rel="stylesheet" href="css/my_characters.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <script defer src="js/site-layout.js"></script>
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <!-- Sticky Header (identical across all Rosethorn pages) -->
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-shell rt-my-characters">
+    <div class="page-top">
+      <h1 class="page-title">My <em>Characters</em></h1>
+    </div>
+
+    <div class="my-chars-grid">
+      <!-- Left Filter Sidebar -->
+      <aside class="filter-sidebar" aria-label="Character filters">
+        <div class="filter-group">
+          <label class="filter-heading" for="filterSearch">Search</label>
+          <input id="filterSearch" class="filter-input" type="search" placeholder="Search characters..." autocomplete="off" />
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-heading" for="filterSort">Sort by</label>
+          <select id="filterSort" class="filter-select">
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="chats_desc">Most Chats</option>
+            <option value="messages_desc">Most Messages</option>
+            <option value="name_asc">Name (A → Z)</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-heading">Privacy</span>
+          <div class="privacy-list" role="radiogroup" aria-label="Filter by privacy">
+            <label class="privacy-option active">
+              <input type="radio" name="privacyFilter" value="all" checked />
+              <span>All</span>
+              <span class="privacy-count" id="countAll">0</span>
+            </label>
+            <label class="privacy-option">
+              <input type="radio" name="privacyFilter" value="public" />
+              <span data-ui="span-display"><svg width="13" height="13" viewBox="0 0 72 72" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M58.818,13.181C52.725,7.087,44.621,3.73,36.002,3.73C18.208,3.73,3.731,18.207,3.73,36c0.001,17.793,14.478,32.27,32.272,32.27c8.619,0,16.723-3.357,22.816-9.453C64.915,52.723,68.271,44.619,68.27,36C68.271,27.381,64.914,19.277,58.818,13.181z M53.851,47.952c0.817-3.186,1.319-6.634,1.439-10.245h8.924c-0.309,5.214-2.029,10.155-4.976,14.389C58.105,50.524,56.254,49.117,53.851,47.952z M41.529,63.731c-1.414,0.279-2.859,0.448-4.324,0.509V46.491c5.469,0.126,10.487,1.1,14.28,2.598C49.451,55.936,45.874,61.251,41.529,63.731z M20.517,49.088c3.887-1.535,9.062-2.518,14.688-2.603v17.764c-1.621-0.045-3.21-0.222-4.752-0.529C26.117,61.233,22.548,55.924,20.517,49.088z M12.771,52.083c-2.869-4.13-4.665-9.056-4.984-14.376h8.925c0.121,3.61,0.623,7.059,1.44,10.244C15.754,49.113,13.905,50.516,12.771,52.083z M7.737,35.707c0.058-5.603,1.753-10.818,4.631-15.194c1.033,1.756,2.944,3.33,5.519,4.618c-0.758,3.3-1.18,6.862-1.201,10.576H7.737z M18.713,37.707h2.607c0.553,0,1-0.447,1-1c0-0.553-0.447-1-1-1h-2.634c0.02-3.42,0.386-6.703,1.046-9.749c4.116,1.66,9.492,2.683,15.474,2.767v6.982H26.32c-0.553,0-1,0.447-1,1c0,0.553,0.447,1,1,1h8.885v6.778c-5.857,0.082-11.133,1.063-15.215,2.664C19.271,44.21,18.827,41.033,18.713,37.707z M30.452,8.28c1.543-0.309,3.132-0.485,4.753-0.53v18.975c-5.774-0.087-11.076-1.119-14.996-2.724C22.175,16.643,25.888,10.897,30.452,8.28z M51.792,24.001c-3.826,1.567-8.972,2.589-14.587,2.718V7.759c1.465,0.061,2.91,0.229,4.325,0.509C46.103,10.879,49.823,16.631,51.792,24.001z M37.205,28.72c5.818-0.124,11.043-1.139,15.065-2.762c0.66,3.046,1.025,6.329,1.046,9.749H37.205V28.72z M37.205,44.49v-6.783h16.084c-0.114,3.326-0.559,6.504-1.277,9.443C48.024,45.587,42.899,44.611,37.205,44.49z M55.315,35.707c-0.021-3.714-0.442-7.276-1.2-10.576c2.583-1.293,4.498-2.873,5.529-4.637c2.955,4.486,4.563,9.725,4.618,15.212H55.315z M58.313,18.647c-0.542,1.676-2.222,3.228-4.702,4.514c-1.541-5.514-4.04-10.177-7.153-13.435c3.527,1.403,6.768,3.519,9.533,6.284C56.826,16.846,57.596,17.73,58.313,18.647z M25.52,9.753c-3.102,3.256-5.591,7.909-7.128,13.408c-2.472-1.282-4.149-2.827-4.697-4.497C16.755,14.735,20.828,11.634,25.52,9.753z M14.034,53.768c0.792-1.439,2.421-2.765,4.665-3.879c1.552,5.042,3.919,9.311,6.821,12.357C21,60.436,17.054,57.493,14.034,53.768z M46.457,62.273c2.914-3.049,5.29-7.327,6.846-12.383c2.25,1.117,3.883,2.448,4.672,3.893c-0.621,0.763-1.281,1.5-1.986,2.205C53.224,58.754,49.984,60.87,46.457,62.273z"/></svg><span>Public</span></span>
+              <span class="privacy-count" id="countPublic">0</span>
+            </label>
+            <label class="privacy-option">
+              <input type="radio" name="privacyFilter" value="private" />
+              <span data-ui="span-display"><svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg><span>Private</span></span>
+              <span class="privacy-count" id="countPrivate">0</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-heading" for="availableTagsList">Tags</label>
+          <select id="availableTagsList" class="filter-input" aria-label="Core tags"></select>
+          <form id="customTagFilter" class="rt-tag-form">
+            <input id="tagFilterInput" class="filter-input" type="search" placeholder="#Custom tag" autocomplete="off" />
+            <button type="submit" class="btn btn-outline">Add</button>
+          </form>
+          <div class="selected-tags-row" id="selectedTagsRow"></div>
+        </div>
+
+        <button type="button" class="btn btn-outline" id="resetFiltersBtn">Reset Filters</button>
+      </aside>
+
+      <!-- Main Characters List Panel -->
+      <section class="list-panel" aria-label="Created characters list">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head-title">
+              <span>Created Characters</span>
+              <span class="count-badge" id="totalCharsBadge">(0)</span>
+            </h2>
+            <p class="panel-head-sub">Browse, search, and manage the characters you've created.</p>
+          </div>
+          <a class="btn btn-primary" href="create_character.html">＋ New Character</a>
+        </div>
+
+        <!-- Dynamic Grid (populated strictly from Database + local drafts, ZERO hardcoded bots) -->
+        <div class="cards-grid" id="myCharsGrid"></div>
+
+        <a class="bottom-create-card" href="create_character.html">
+          <span data-ui="span-font-size">＋</span>
+          <span>Create Character</span>
+        </a>
+
+        <div class="pagination-bar" id="paginationBar" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="deleteModalTitle">Delete character?</h3>
+        <button type="button" class="modal-close" id="closeDeleteModal" aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin">
+        Are you sure you want to permanently delete <strong id="deleteTargetName">this character</strong>? This action cannot be undone.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core-tags.js"></script>
+  <script src="js/db-config.js"></script>
+  <script src="js/header-menu.js"></script>
+  <script src="js/my_characters.js"></script>
+  <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+    <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
+  </footer>
+</body>
+</html>

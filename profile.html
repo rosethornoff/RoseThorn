@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — creator profile, automatically aggregated character tags, event medals and rich community posts." />
+  <title>Your Profile — Rosethorn</title>
+  <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <script defer src="js/site-layout.js"></script>
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <div class="profile-bg-layer" id="profileBgLayer" aria-hidden="true"></div>
+  <div class="bg-dim-layer" id="profileBgDimLayer" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+      <label class="nav-search"><span>⌕</span><input id="quickSearch" type="search" placeholder="Search" aria-label="Search characters or creators" /></label>
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page" id="top">
+
+    <section class="profile-panel theme-emerald" id="profilePanel" aria-labelledby="profileName">
+      <aside class="profile-aside">
+        <div class="avatar-wrap avatar-empty" id="avatarWrap">
+          <img id="profileAvatar" alt="Creator avatar" hidden />
+          <div class="avatar-placeholder" id="avatarPlaceholder"><span><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><small>YOUR AVATAR</small></div>
+        </div>
+
+        <div class="tag-title">Most used character tags <span class="tag-auto-note">AUTO</span></div>
+        <div class="creator-tags-list" id="creatorTags" aria-label="Most used character tags">
+          <span class="tag-empty">Tags will appear automatically as you publish characters.</span>
+        </div>
+      </aside>
+
+      <div class="profile-main">
+        <div class="profile-title-row">
+          <div>
+            <div class="creator-overline"><span class="verified" id="creatorStatus" hidden><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> VERIFIED CREATOR</span></div>
+            <h1 id="profileName">Your creator name</h1>
+            <div class="handle" id="profileHandle">@username</div>
+          </div>
+          <div class="profile-actions-mini">
+            <button class="btn btn-primary edit-profile-btn" id="editProfileButton" type="button" hidden>✎ Edit profile</button>
+            <button class="btn btn-outline customize-btn" id="customizeStyleButton" type="button" hidden>🎨 Customize</button>
+            <button class="circle-action" type="button" aria-label="Share profile" id="shareButton" title="Share profile"><svg width="16" height="16" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="none" fill-rule="evenodd" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 4)"><path d="m5.5 7.5c.96940983 1.36718798 3.01111566 1.12727011 4.01111565 0l1.98888435-2c1.1243486-1.22807966 1.1641276-2.81388365 0-4-1.135619-1.15706921-2.86438099-1.15706947-4 0l-2 2"/><path d="m7.5 6.56977319c-.96940983-1.36718798-3-1.1970433-4-.06977319l-2 1.97487373c-1.12434863 1.22807966-1.16412758 2.83900987 0 4.02512627 1.13561901 1.1570692 2.86438099 1.1570695 4 0l2-2"/></g></svg></button>
+            <div class="more-menu-wrap" id="moreMenuWrap">
+              <button class="circle-action" type="button" aria-label="More profile options" aria-haspopup="menu" aria-expanded="false" id="moreButton" title="More options">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="2.2"></circle>
+                  <circle cx="12" cy="12" r="2.2"></circle>
+                  <circle cx="19" cy="12" r="2.2"></circle>
+                </svg>
+              </button>
+              <div class="more-dropdown" id="moreDropdown" role="menu" aria-label="Profile options">
+                <button type="button" class="more-dropdown-item" id="openReportProfileBtn" role="menuitem"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 1024 1024" fill="none" aria-hidden="true" data-ui="svg-display"><path d="M868.352 911.36H155.648a98.7136 98.7136 0 0 1-85.4528-147.968l356.352-617.1648a98.6624 98.6624 0 0 1 170.9056 0l356.352 617.1648A98.7136 98.7136 0 0 1 868.352 911.36zM512 158.3104a36.6592 36.6592 0 0 0-32.256 18.6368L123.4432 794.112A37.2736 37.2736 0 0 0 155.648 849.92h712.704a37.2736 37.2736 0 0 0 32.2048-55.8592L544.256 176.9472a36.6592 36.6592 0 0 0-32.256-18.6368z" fill="currentColor"/><path d="M511.2832 663.3984a30.72 30.72 0 0 1-30.72-30.72v-256a30.72 30.72 0 0 1 61.44 0v256a30.72 30.72 0 0 1-30.72 30.72z" fill="currentColor"/><path d="M511.2832 741.0688m-37.632 0a37.632 37.632 0 1 0 75.264 0 37.632 37.632 0 1 0-75.264 0Z" fill="currentColor"/></svg><span>Report</span></button>
+                <button type="button" class="more-dropdown-item danger" id="openBlockProfileBtn" role="menuitem"><svg fill="currentColor" width="14" height="14" viewBox="0 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M16 0c-8.836 0-16 7.163-16 16s7.163 16 16 16c8.837 0 16-7.163 16-16S24.837 0 16 0zM2 16c0-3.508 1.3-6.717 3.441-9.177l19.745 19.745c-2.46 2.152-5.673 3.463-9.186 3.463C8.28 30.031 2 23.719 2 16zM26.594 25.15L6.856 5.412C9.312 3.289 12.507 2 15.999 2c7.72 0 14 6.28 14 14 0 3.489-1.286 6.689-3.405 9.15z"/></svg><span>Block</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="creator-meta">
+          <span>Member since <strong id="joinedAt">—</strong></span>
+        </div>
+
+        <!-- Status (Creator / User) + Event Medals slot -->
+        <div class="rank-row single-col" id="rankRow">
+          <div class="rank-box medals-box" id="eventMedalsBox" role="button" tabindex="0" aria-haspopup="dialog" aria-label="View all event medals and badges" title="Click to view all badges">
+            <span class="rank-label" id="accountStatusLabel"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> USER</span>
+            <div class="medals-list" id="eventMedalsList" aria-label="Event badges and medals">
+              <span class="tag-empty">🏅 Event medals &amp; badges will appear here</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-grid" aria-label="Creator statistics">
+          <div class="stat"><strong id="followerCount">—</strong><span>Followers</span></div>
+          <div class="stat"><strong id="characterCount">—</strong><span>Characters</span></div>
+          <div class="stat"><strong id="chatCount">—</strong><span>Chats</span></div>
+          <div class="stat"><strong id="messageCount">—</strong><span>Messages</span></div>
+        </div>
+
+        <div class="bio-actions">
+          <div class="bio-copy" id="profileBio">Your bio will appear here after you complete your profile. Add a few words about your worlds, characters, and writing style.</div>
+          <div class="action-row">
+            <button class="btn btn-primary" id="followButton" type="button" disabled>＋ Follow</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="post-composer owner-composer" id="postComposer" hidden>
+      <div class="composer-avatar" id="composerAvatar"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></div>
+      <div class="composer-main">
+        <div class="composer-heading"><strong id="composer-heading-title">Create a post</strong><span>Only you can publish on your profile</span></div>
+        <div class="rich-toolbar" role="toolbar" aria-label="Post formatting">
+          <button class="tool-button" type="button" data-format="bold" title="Bold"><b>B</b></button>
+          <button class="tool-button italic-tool" type="button" data-format="italic" title="Italic">I</button>
+          <button class="tool-button underline-tool" type="button" data-format="underline" title="Underline">U</button>
+          <button class="tool-button strike-tool" type="button" data-format="strikeThrough" title="Strikethrough">S</button>
+          <span class="toolbar-divider"></span>
+          <label class="color-tool" title="Apply color to selected text">A <input id="postTextColor" type="color" value="#F7E6EE" aria-label="Choose color for selected post text"></label>
+          <button class="tool-button" type="button" data-format="insertUnorderedList" title="Bulleted list">☷</button>
+          <button class="tool-button" type="button" data-format="insertOrderedList" title="Numbered list">1.</button>
+          <span class="toolbar-divider"></span>
+          <div class="rt-toolbar-right">
+            <button class="tool-button tags-tool" type="button" id="postTagsToggleBtn" aria-expanded="false" aria-haspopup="true" title="Add tags to post">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span>Tags</span>
+              <span class="tags-tool-count" id="postTagsBtnCount" hidden>0</span>
+            </button>
+            <button class="tool-button attach-tool" type="button" id="attachButton" title="Attach images, GIFs or video">＋ <span>Attach</span></button>
+          </div>
+          <input id="postFiles" type="file" accept="image/*,video/*" multiple hidden />
+        </div>
+        <div id="postEditor" class="rich-editor" contenteditable="true" role="textbox" aria-label="Post text" aria-multiline="true" data-placeholder="Share an update, a thought, or a little piece of your world…"></div>
+        <div class="rt-selected-post-tags-tray" id="postSelectedTagsTray" aria-label="Selected post tags"></div>
+        <div class="attachment-tray" id="attachmentTray" hidden></div>
+        <div class="rt-post-tags-dropdown" id="postTagsDropdown" role="dialog" aria-label="Choose post tags">
+          <div class="rt-composer-flairs-head">
+            <span>Post tags</span>
+            <span id="postFlairCount">0 / 8</span>
+          </div>
+          <div class="rt-composer-flairs-core" id="postCoreFlairsRow"></div>
+          <div class="rt-composer-custom-tag-row">
+            <input type="text" id="postCustomTagInput" maxlength="28" placeholder="Add custom post tag…" aria-label="Add custom post tag" autocomplete="off" />
+            <button type="button" id="addPostCustomTagBtn">＋ Add</button>
+          </div>
+          <div class="rt-composer-custom-chips" id="postCustomFlairsRow"></div>
+        </div>
+        <div class="composer-footer"><span id="postComposerHint">Your post will appear in the Posts tab.</span><div class="composer-footer-actions"><button class="btn btn-primary" id="publishPost" type="button" disabled>＋ Publish post</button></div></div>
+        <div class="post-owner-note" id="postOwnerNote">You can format text, change text color, and attach images, GIFs or videos. Paste media directly from your clipboard.</div>
+      </div>
+    </div>
+
+    <section class="content-section" id="creator-content">
+      <div class="section-heading">
+        <div><div class="eyebrow">A glimpse into your universe</div><h2 id="contentHeading">Your corner of Rosethorn</h2><p class="section-sub">Your characters, lorebooks, and posts will live here.</p></div>
+        <div class="tabs" role="tablist" aria-label="Creator content">
+          <button class="tab active" role="tab" aria-selected="true" data-tab="charactersPanel">Characters <span id="charactersTabCount">—</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="lorebookPanel">Lorebook</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="postsPanel">Post</button>
+        </div>
+      </div>
+
+      <div class="panel-view active" id="charactersPanel" role="tabpanel">
+        <div class="bot-toolbar">
+          <span class="result-count" id="charactersResult">Your published characters will appear here.</span>
+          <div class="bot-toolbar-controls">
+            <button type="button" class="profile-filter-trigger" id="openProfileFilterBtn" aria-haspopup="dialog" aria-controls="profileFilterBackdrop">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+              <span>Filters</span>
+              <span class="profile-filter-badge" id="profileFilterBadge" hidden>0</span>
+            </button>
+            <select class="sort-select" aria-label="Sort characters" id="characterSort"><option value="featured">Featured first</option><option value="popular">Most popular</option><option value="updated">Recently updated</option><option value="created">Recently created</option></select>
+          </div>
+        </div>
+        <div class="bot-grid" id="charactersGrid">
+          <div class="empty-state"><span class="empty-icon"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><strong>No characters yet</strong><span>Your published bots will appear here after you create your first character.</span></div>
+        </div>
+      </div>
+
+      <div class="panel-view" id="lorebookPanel" role="tabpanel">
+        <div class="panel-intro"><span class="panel-intro-icon">⌘</span><div><strong>Your Lorebook</strong><p>Worldbuilding notes, character connections, locations, and details you want to keep consistent across stories.</p></div></div>
+        <div class="lorebook-grid" id="lorebookGrid">
+          <div class="empty-state"><span class="empty-icon"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><strong>No lorebooks yet</strong><span>When you create lorebooks, they will be collected here.</span></div>
+        </div>
+      </div>
+
+      <div class="panel-view" id="postsPanel" role="tabpanel">
+        <div class="post-viewer-hint" id="postViewerHint" hidden>Posts can be liked and commented on by signed-in followers of this creator.</div>
+        <div class="rt-post-filters-row" id="profilePostFilterBar">
+          <select id="profilePostSort" aria-label="Sort posts">
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+            <option value="popular">Most popular</option>
+            <option value="likes">Most liked</option>
+            <option value="comments">Most discussed</option>
+          </select>
+          <select id="profilePostTagSelect" aria-label="Filter posts by tag">
+            <option value="all">All tags</option>
+          </select>
+        </div>
+        <div class="posts-feed" id="postsFeed">
+          <div class="empty-state"><span class="empty-icon">✎</span><strong>No posts yet</strong><span>Creator updates, announcements and discussions will appear here.</span></div>
+        </div>
+      </div>
+    </section>
+
+    
+  </main>
+
+  <!-- Edit Profile Modal (Aura removed; event medals are granted automatically by events/DB) -->
+  <div class="modal-backdrop" id="editProfileBackdrop" aria-hidden="true">
+    <form class="modal edit-profile-modal" id="editProfileForm" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+      <div class="modal-head">
+        <div><h3 id="editProfileTitle">Customize your profile</h3><p>Make your Rosethorn corner feel like yours.</p></div>
+        <button class="modal-close" type="button" id="closeEditProfile" aria-label="Close">×</button>
+      </div>
+      <div class="edit-grid">
+        <div class="edit-field full">
+          <span class="edit-label">Profile avatar</span>
+          <div class="edit-avatar-row">
+            <div class="edit-avatar-preview" id="editAvatarPreview"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></div>
+            <div data-ui="div-display">
+              <label class="btn btn-outline" for="editAvatarFile">＋ Choose image</label>
+              <input id="editAvatarFile" name="avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+              <p class="edit-help">PNG, JPG, WEBP or GIF. Recommended: square image, up to 5 MB.</p>
+            </div>
+          </div>
+        </div>
+        <div class="edit-field full"><label for="editDisplayName">Display name</label><input id="editDisplayName" name="displayName" maxlength="40" placeholder="Your display name" /></div>
+        <div class="edit-field full">
+          <span class="edit-label">Account status (Creator or User)</span>
+          <div class="role-choice-grid" id="roleChoiceGrid">
+            <button type="button" class="role-choice-btn" data-role="creator">
+              <strong><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Creator</strong>
+              <span>Publish bots, lorebooks &amp; updates. Shows Creator badge on comments.</span>
+            </button>
+            <button type="button" class="role-choice-btn" data-role="user">
+              <strong><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> User</strong>
+              <span>Chat with characters &amp; leave reviews. Shows User badge on comments.</span>
+            </button>
+          </div>
+          <input type="hidden" id="editAccountStatus" name="accountStatus" value="" />
+          <p class="edit-help" id="roleHelpText">You can change your status anytime (with confirmation). It is synced from the database and shown next to your name on bot and post comments.</p>
+        </div>
+        <div class="edit-field full"><label for="editBio">About you</label><textarea id="editBio" name="bio" maxlength="500" placeholder="Tell visitors about your stories, characters, and creative style…"></textarea><p class="edit-help">Up to 500 characters. Character tags and event medals are assigned automatically.</p></div>
+      </div>
+      <div class="edit-form-actions">
+        <button class="btn btn-outline" type="button" id="cancelEditProfile">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="saveProfileButton">Save changes</button>
+      </div>
+    </form>
+  </div>
+
+
+  <!-- Profile Characters Filter Modal -->
+  <div class="modal-backdrop" id="profileFilterBackdrop" aria-hidden="true">
+    <section class="modal pf-modal-card" role="dialog" aria-modal="true" aria-labelledby="pfModalTitle">
+      <header class="pf-modal-head">
+        <h3 id="pfModalTitle">Filters</h3>
+        <button class="modal-close" type="button" id="closeProfileFilter" aria-label="Close">×</button>
+      </header>
+      <div class="pf-modal-body">
+        <div class="pf-search-wrap">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" id="profileCharSearch" class="pf-search-input" placeholder="Search author's characters by name…" aria-label="Search characters by name" />
+        </div>
+        <div>
+          <div class="pf-tags-section-head">
+            <h4 class="pf-tags-heading">Tags</h4>
+            <span class="pf-tags-selected-count" id="pfSelectedCount"></span>
+          </div>
+          <div class="pf-tags-grid" id="profileFilterTagsGrid"></div>
+          <button type="button" class="pf-expand-btn" id="profileFilterExpandBtn" aria-label="Show all tags" aria-expanded="false">
+            <span id="profileFilterExpandLabel">Show all tags</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="8" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6 6-6"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div class="pf-modal-foot">
+        <button type="button" class="btn btn-outline" id="resetProfileFilterBtn">Reset</button>
+        <button type="button" class="btn btn-primary" id="applyProfileFilterBtn">Apply</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirm Account Status Modal (Prevents accidental selection / locks status) -->
+  <div class="modal-backdrop" id="confirmStatusBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmStatusTitle">
+      <div class="modal-head">
+        <h3 id="confirmStatusTitle">Confirm your status?</h3>
+        <button class="modal-close" type="button" id="closeConfirmStatus" aria-label="Close">×</button>
+      </div>
+      <p id="confirmStatusCopy">Are you sure you want to set your status? Once confirmed, it will be locked and shown next to your name on comments across posts and characters.</p>
+      <div class="edit-form-actions" data-ui="edit-form-actions-margin-top">
+        <button class="btn btn-outline" type="button" id="cancelConfirmStatus">Cancel</button>
+        <button class="btn btn-primary" type="button" id="applyConfirmStatus">Yes, Set Status</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner-Only Customize Appearance Modal (3-Tab Wheel + Whole Profile Style) -->
+  <div class="modal-backdrop" id="customizeStyleBackdrop" aria-hidden="true">
+    <form class="modal edit-profile-modal" id="customizeStyleForm" role="dialog" aria-modal="true" aria-labelledby="customizeStyleTitle">
+      <div class="modal-head">
+        <div><h3 id="customizeStyleTitle">Customize profile style</h3><p>Customize card, buttons, page background colors/gradients, and overall profile look.</p></div>
+        <button class="modal-close" type="button" id="closeCustomizeStyle" aria-label="Close">×</button>
+      </div>
+      <div class="edit-grid">
+        <!-- 1. Three-Tab Unified Color Wheel (Solid 1 Color or 2-3 Color Gradient + Direction) -->
+        <div class="edit-field full">
+          <div class="style-color-tabs" id="styleColorTabs" role="tablist" aria-label="Color target">
+            <button type="button" class="style-color-tab active" role="tab" aria-selected="true" data-color-tab="card">
+              <span>Profile card color</span>
+            </button>
+            <button type="button" class="style-color-tab" role="tab" aria-selected="false" data-color-tab="buttons">
+              <span>Profile buttons color</span>
+              <small>(Follow, Edit, Publish)</small>
+            </button>
+            <button type="button" class="style-color-tab" role="tab" aria-selected="false" data-color-tab="background">
+              <span>Page background color</span>
+            </button>
+          </div>
+
+          <div data-ui="div-display-2">
+            <span class="edit-label"><span id="activeColorTabTitle">Profile card color</span> <span id="cardFillModeHint">(Solid · 1 color)</span></span>
+          </div>
+
+          <div class="wheel-panel">
+            <div class="wheel-wrap" id="profileWheelWrap" aria-label="Profile color wheel">
+              <canvas id="profileColorWheel" width="148" height="148"></canvas>
+              <div class="wheel-handle" id="profileWheelHandle"></div>
+            </div>
+            <div class="wheel-controls">
+              <div class="stops-row" id="gradientStopsRow">
+                <button type="button" class="stop-pill active" data-stop-idx="0"><span class="stop-dot" id="stopDot0"></span> Color 1</button>
+                <button type="button" class="stop-pill" data-stop-idx="1" id="stopBtn1" hidden><span class="stop-dot" id="stopDot1"></span> Color 2 <span class="stop-remove" data-remove-stop="1" title="Remove color 2">×</span></button>
+                <button type="button" class="stop-pill" data-stop-idx="2" id="stopBtn2" hidden><span class="stop-dot" id="stopDot2"></span> Color 3 <span class="stop-remove" data-remove-stop="2" title="Remove color 3">×</span></button>
+                <button type="button" class="btn btn-outline" id="addColorStopBtn">＋ Add Color</button>
+              </div>
+
+              <div class="range-row">
+                <div class="range-head"><span>Color brightness</span><strong id="wheelLightVal">16%</strong></div>
+                <input type="range" id="wheelLightSlider" class="rt-range" min="6" max="92" value="16" />
+              </div>
+
+              <div data-ui="div-display-3">
+                <input type="text" id="wheelHexInput" maxlength="7" value="#10281F" aria-label="HEX color" />
+                <button type="button" class="btn btn-outline" id="resetCardFillBtn">Reset</button>
+              </div>
+
+              <div id="gradientDirectionGroup" hidden>
+                <label for="gradientDirSelect" class="edit-label" data-ui="edit-label-display">Gradient direction</label>
+                <select id="gradientDirSelect">
+                  <option value="135deg">↘ Diagonal (Top-Left → Bottom-Right)</option>
+                  <option value="90deg">→ Horizontal (Left → Right)</option>
+                  <option value="180deg">↓ Vertical (Top → Bottom)</option>
+                  <option value="45deg">↗ Diagonal (Bottom-Left → Top-Right)</option>
+                  <option value="225deg">↙ Diagonal (Top-Right → Bottom-Left)</option>
+                  <option value="radial">◉ Radial (Center Out)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Background Image controls (shown inside Page background color tab) -->
+        <div class="edit-field full" id="customBgImageGroup" hidden>
+          <label for="customBgUrlInput">Background image (optional — URL or upload)</label>
+          <input id="customBgUrlInput" type="url" placeholder="https://example.com/background.jpg" />
+          <div data-ui="div-display-4">
+            <label class="btn btn-outline" for="customBgFileInput" data-ui="btn-min-height">＋ Upload image</label>
+            <button type="button" class="btn btn-outline" id="clearBgImageBtn">× Remove image</button>
+            <input id="customBgFileInput" type="file" accept="image/*" hidden />
+            <span class="edit-help">Up to 5 MB. Leave empty to use your solid/gradient background color.</span>
+          </div>
+          <div id="customBgSlidersBox">
+            <div class="range-row">
+              <div class="range-head"><span>Image brightness</span><strong id="bgBrightVal">100%</strong></div>
+              <input type="range" id="bgBrightSlider" class="rt-range" min="20" max="150" value="100" />
+            </div>
+            <div class="range-row">
+              <div class="range-head"><span>Dimming / fade overlay</span><strong id="bgDimVal">55%</strong></div>
+              <input type="range" id="bgDimSlider" class="rt-range" min="0" max="90" value="55" />
+            </div>
+            <div class="range-row">
+              <div class="range-head"><span>Image opacity</span><strong id="bgOpacityVal">100%</strong></div>
+              <input type="range" id="bgOpacitySlider" class="rt-range" min="10" max="100" value="100" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Whole Profile Style (Default, Liquid Glass, Chrome, No Containers) -->
+        <div class="edit-field full">
+          <label for="profileStylePreset">Profile style</label>
+          <select id="profileStylePreset">
+            <option value="default">Default</option>
+            <option value="liquid-glass">Liquid Glass</option>
+            <option value="chrome">Chrome</option>
+            <option value="no-containers">No Containers (Buttons &amp; Text Only)</option>
+          </select>
+          <p class="edit-help">Applies across the entire profile. Liquid Glass and Chrome layer cleanly on top of your chosen profile colors.</p>
+        </div>
+        <div class="edit-field full" id="profileEffectIntensityGroup" hidden>
+          <div class="range-row">
+            <div class="range-head"><span id="profileEffectIntensityLabel">Effect intensity</span><strong id="profileEffectIntensityValue">72%</strong></div>
+            <input type="range" id="profileEffectIntensitySlider" class="rt-range" min="0" max="100" value="72" aria-label="Profile effect intensity" />
+            <p class="edit-help" id="profileEffectIntensityHelp">Adjust how strongly the surface reflects light and refracts the background.</p>
+          </div>
+        </div>
+      </div>
+      <div class="edit-form-actions">
+        <button class="btn btn-outline" type="button" id="resetStyleButton">Reset defaults</button>
+        <button class="btn btn-outline" type="button" id="cancelCustomizeStyle">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="saveStyleButton">Save style</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Custom Delete Post Confirmation Modal (no window.confirm) -->
+  <div class="modal-backdrop" id="deletePostBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deletePostTitle">
+      <div class="modal-head">
+        <h3 id="deletePostTitle">Delete post?</h3>
+        <button class="modal-close" type="button" id="closeDeletePost" aria-label="Close">×</button>
+      </div>
+      <p>Are you sure you want to permanently delete this post? This action cannot be undone.</p>
+      <div class="edit-form-actions" data-ui="edit-form-actions-margin-top">
+        <button class="btn btn-outline" type="button" id="cancelDeletePost">Cancel</button>
+        <button class="btn btn-danger" type="button" id="confirmDeletePost">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GIF / Emoji Picker -->
+  <div class="comment-emoji-picker" id="commentEmojiPicker" role="dialog" aria-label="GIF and emoji picker" hidden>
+    <div class="expression-picker-heading">
+      <div><span class="expression-picker-mark"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><strong>Choose an expression</strong></div>
+      <button class="emoji-picker-close" id="closeCommentEmoji" type="button" aria-label="Close picker">×</button>
+    </div>
+    <div class="expression-picker-tabs" role="tablist" aria-label="Expression type">
+      <button class="expression-tab" type="button" data-expression-tab="emoji" role="tab" aria-selected="false">Emoji</button>
+      <button class="expression-tab" type="button" data-expression-tab="gif" role="tab" aria-selected="true">GIFs</button>
+    </div>
+    <section class="expression-picker-panel" id="emojiExpressionPanel" role="tabpanel">
+      <emoji-picker id="commentEmojiWebComponent" class="dark" locale="en" emoji-version="18.0" data-source="https://cdn.jsdelivr.net/npm/emoji-picker-element-data@^1/en/emojibase/data.json"></emoji-picker>
+    </section>
+    <section class="expression-picker-panel" id="gifExpressionPanel" role="tabpanel" hidden>
+      <div class="gif-results" id="gifResults" aria-live="polite">
+        <div class="gif-picker-empty" id="gifPickerEmpty"><span class="gif-empty-icon">▧</span><strong>Your GIF collection is empty</strong><p>Upload a GIF from your gallery or paste one directly from your clipboard (Ctrl+V).</p></div>
+      </div>
+      <div class="gif-picker-footer"><small>Your saved GIFs</small><div class="gif-picker-footer-actions"><input id="commentGifFile" type="file" accept="image/gif,.gif" /><button class="gif-tool-button" id="commentGifUpload" type="button">＋ Upload from Gallery</button></div></div>
+      
+    </section>
+  </div>
+
+  <!-- Steam-style Badges & Event Medals Showcase Modal -->
+  <div class="modal-backdrop" id="badgesShowcaseBackdrop" aria-hidden="true">
+    <div class="modal badges-modal" role="dialog" aria-modal="true" aria-labelledby="badgesShowcaseTitle">
+      <div class="badges-modal-head">
+        <div class="badges-modal-title-wrap">
+          <h3 id="badgesShowcaseTitle">🏅 Event Medals &amp; Badges</h3>
+          <span class="badges-count-pill" id="badgesModalCount">0 earned</span>
+        </div>
+        <button class="modal-close" type="button" id="closeBadgesShowcase" aria-label="Close">×</button>
+      </div>
+      <div class="badges-modal-body" id="badgesShowcaseBody"></div>
+    </div>
+  </div>
+
+  <!-- Report Profile Modal -->
+  <div class="modal-backdrop" id="reportProfileBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reportProfileTitle">
+      <div class="modal-head">
+        <h3 id="reportProfileTitle">Report profile</h3>
+        <button class="modal-close" type="button" id="closeReportProfile" aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin">Select the reason for your report. Reports are forwarded to our moderation email once connected.</p>
+      <div class="report-reasons-list" id="reportReasonsList">
+        <label class="report-reason-opt"><input type="radio" name="profileReportReason" value="Spam or scam" /><span>Spam or scam</span></label>
+        <label class="report-reason-opt"><input type="radio" name="profileReportReason" value="Harassment or hate speech" /><span>Harassment or hate speech</span></label>
+        <label class="report-reason-opt"><input type="radio" name="profileReportReason" value="Inappropriate or prohibited content" /><span>Inappropriate or prohibited content</span></label>
+        <label class="report-reason-opt"><input type="radio" name="profileReportReason" value="Impersonation or stolen work" /><span>Impersonation or stolen work</span></label>
+        <label class="report-reason-opt"><input type="radio" name="profileReportReason" value="Other" /><span>Other</span></label>
+      </div>
+      <textarea id="reportOtherInput" class="report-other-textarea" maxlength="600" placeholder="Please describe the reason for your report..."></textarea>
+      <div class="edit-form-actions" data-ui="edit-form-actions-margin-top">
+        <button class="btn btn-outline" type="button" id="cancelReportProfile">Cancel</button>
+        <button class="btn btn-primary" type="button" id="continueReportProfile">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Report & Block -->
+  <div class="modal-backdrop" id="confirmModActionBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModActionTitle">
+      <div class="modal-head">
+        <h3 id="confirmModActionTitle">Confirm action</h3>
+        <button class="modal-close" type="button" id="closeConfirmModAction" aria-label="Close">×</button>
+      </div>
+      <p id="confirmModActionText"></p>
+      <div class="edit-form-actions" data-ui="edit-form-actions-margin-top-2">
+        <button class="btn btn-outline" type="button" id="cancelConfirmModAction">Cancel</button>
+        <button class="btn btn-danger" type="button" id="submitConfirmModAction">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core-tags.js"></script>
+  <script src="js/post-content.js"></script>
+  <script src="js/db-config.js"></script>
+  <script src="js/header-menu.js"></script>
+  <script src="js/profile.js"></script>
+  <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+    <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex">
+  <title>Chat · Rosethorn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Jura:wght@400;600;700&family=Lexend:wght@400;600&family=Monoton&family=Poppins:ital,wght@0,400;0,600;1,400&family=Press+Start+2P&family=Rock+Salt&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/chat.css">
+  <script defer src="js/site-layout.js"></script>
+  <script defer src="js/db-config.js"></script>
+  <script defer src="js/chat-store.js"></script>
+  <script defer src="js/chat-providers.js"></script>
+  <script defer src="js/chat-options.js"></script>
+  <script defer src="js/chat.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+<div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
+<div class="chat-wallpaper-dim" id="chatWallpaperDim" aria-hidden="true"></div>
+<svg aria-hidden="true" focusable="false" class="rose-wall" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><g id="bloom">
+<path d="M502.774 221.7c0-109.2-88.53-197.729-197.729-197.729-43.089 0-82.928 13.83-115.412 37.225 63.915 4.943 131.847 38.619 184.149 97.488 53.544 60.28 73.426 136.009 63.839 215.107 40.748-38.343 65.153-99.787 65.153-152.091z"/>
+<path d="M173.399 386.897c-41.275-49.044-64.884-121.098-59.561-199.669 5.445-80.44 57.733-156.186 124.848-184.945C178.763-7.309 105.882 14.155 68.335 51.067c-77.869 76.56-78.937 201.752-2.391 279.626 30.216 30.726 68 49.436 107.455 56.204z"/>
+<path d="M246.736 405.277c-78.978 16.225-163.847-12.311-204.594-50.662 4.792 59.923 39.929 104.532 85.531 130.86 94.568 54.604 215.501 22.197 270.1-72.368 21.545-37.323 29.492-78.74 25.474-118.567-36.242 52.879-99.374 94.877-176.511 110.737z"/>
+<path d="M176.363 95.756c-23.968 9.584-40.743 81.495-31.16 119.838 67.111-100.661 179.764-50.331 179.764-50.331C296.208 122.12 210.262 82.195 176.363 95.756zM194.885 372.307c20.289 15.966 90.944-5.462 119.368-32.943-120.74-7.777-133.48-130.502-133.48-130.502-22.974 46.478-14.579 140.872 14.112 163.445zM247.259 294.657c45.951 19.738 130.476 7.071 146.428-21.536 11.283-20.212-19.484-86.849-49.016-112.729 12.189 116.046-97.412 134.265-97.412 134.265zM255.465 174.856c-45.544 4.791-50.339 64.714-23.971 83.89 26.363 19.167 55.13-11.988 43.143-31.164-23.972 4.792-28.764-16.78-9.593-26.362 19.18-9.584 35.96 7.187 28.764 33.56 21.576-26.374 7.196-64.717-38.343-59.924z"/>
+</g><g id="bud"><path d="M75 178Q35 152 71 117Q129 20 189 16Q233 8 255 33Q227 28 210 42Q174 30 157 74Q149 107 130 98Q90 82 106 131L128 186Z M175 203Q183 172 149 146Q172 181 155 206L135 193L113 132Q106 106 133 111Q222 161 310 113Q301 166 232 209L205 236Z M221 244Q224 227 260 195Q339 132 318 91Q311 63 336 81Q355 97 338 145Q324 184 273 207Q241 219 221 244Z M231 255Q254 217 326 185Q345 187 341 241Q337 288 307 286Q279 283 231 255Z M54 219Q102 216 164 249Q129 207 37 199Q75 159 154 211Q257 286 323 299Q358 303 327 347Q310 364 289 371Q298 440 295 479L254 477Q258 428 248 380Q136 364 54 219Z M340 289Q367 250 398 194Q413 155 448 184L490 238Q432 257 381 301L353 325Q360 303 340 289Z M261 58Q257 21 319 24Q388 26 423 50Q459 91 419 145Q380 196 357 256Q340 224 380 155Q419 101 393 81Q418 123 380 159Q358 188 349 199Q325 158 350 123Q375 71 332 58Q373 44 397 72Q354 29 302 51Q280 62 261 58Z"/></g><pattern id="roseTile" width="510" height="370" patternUnits="userSpaceOnUse" fill="currentColor">
+<use xlink:href="#bloom" transform="translate(45 32) rotate(-17) scale(.084)"/><use xlink:href="#bud" transform="translate(250 45) rotate(18) scale(.112)"/><use xlink:href="#bloom" transform="translate(436 131) rotate(21) scale(.053)"/><use xlink:href="#bud" transform="translate(66 214) rotate(-24) scale(.096)"/><use xlink:href="#bloom" transform="translate(277 253) rotate(-9) scale(.073)"/>
+</pattern></defs><rect width="100%" height="100%" fill="url(#roseTile)"/></svg>
+  <header class="site-bar">
+    <a class="secondary" id="back" href="my_chats.html">← Back</a>
+    <button class="secondary" id="settingsButton">Chat settings</button>
+    <button class="secondary" id="appearanceButton">Customize</button>
+  </header>
+  <main class="chat" aria-labelledby="characterName">
+    <header class="chat-header">
+      <h1><button id="characterName" type="button" aria-haspopup="dialog" disabled>Chat</button></h1>
+    </header>
+    <section class="conversation" id="conversation" aria-label="Conversation" tabindex="0">
+      <div class="chat-state" id="chatState">
+        <p id="loadStatus" role="status">Loading conversation…</p>
+        <button type="button" class="secondary" id="retryLoad" hidden>Try again</button>
+        <a class="back-link" id="signIn" href="index.html?auth=login" hidden>Sign in</a>
+      </div>
+      <ol class="messages" id="messages" aria-label="Messages"></ol>
+    </section>
+    <form class="composer" id="composer" hidden>
+      <p class="send-status" id="sendStatus" role="status"></p>
+      <div class="composer-row">
+        <button type="button" class="portrait" id="personaPick" aria-label="Change persona"></button>
+        <button type="button" class="secondary" id="toolsButton" popovertarget="toolsMenu" aria-label="Writing tools">&#9776;</button>
+        <textarea id="draft" aria-label="Message" placeholder="Write a message…" rows="2" required></textarea>
+        <button type="submit" class="send" id="send" disabled>Send</button>
+      </div>
+    </form>
+  </main>
+<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="summary">Summarize chat</button></div>
+<dialog id="bioDialog" aria-labelledby="bioName"><header><h2 id="bioName"></h2><button type="button" aria-label="Close biography" data-close-dialog>×</button></header><article id="bioText"></article></dialog>
+<dialog id="blockDialog" aria-labelledby="editorHeading"><form id="blockForm"><header><h2 id="editorHeading">Edit prompt</h2></header>
+<div class="block-fields"><label>Name<input id="editName" required></label><label>Role<select id="editRole"><option>system</option><option>user</option><option>assistant</option></select></label>
+<label>Trigger<select id="editTrigger"><option value="">Always</option><option value="reply">Character reply</option><option value="improve">Improve draft</option><option value="write">Write for me</option><option value="summary">Summarize chat</option></select></label>
+<label>Injection position<select id="editPosition"><option value="relative">Preset order</option><option value="depth">At chat depth</option></select></label>
+<label id="depthLabel">Messages from end<input id="editDepth" type="number" min="0" step="1" value="0" required></label></div>
+<label>Prompt<textarea id="editContent" rows="12"></textarea></label><footer><button type="button" data-close-dialog>Cancel</button><button class="send">Apply</button></footer></form></dialog>
+<dialog id="personaDialog"><h2>Choose persona</h2><div id="personaList"></div><a href="my_personas.html">Manage personas</a><button type="button" data-close-dialog>Close</button></dialog>
+<details id="summaryBox" hidden><summary>Conversation summary</summary><p id="summaryText"></p></details>
+<dialog id="optionsDialog" aria-labelledby="dialogTitle">
+  <form id="optionsForm">
+    <header><h2 id="dialogTitle"></h2><button type="button" id="closeOptions" aria-label="Close">×</button></header>
+    <div class="options-scroll">
+      <fieldset id="connection"><legend>Connection</legend>
+        <label>Provider<select id="provider"></select></label>
+        <div id="vertexFields" hidden><label>Google Cloud project<input id="projectId"></label><label>Location<input id="region" value="global"></label></div>
+        <label>Connection profile<select id="profileList"></select></label>
+        <button type="button" id="saveProfile">Save connection as profile</button>
+        <button type="button" id="removeProfile">Remove profile</button>
+        <label>Chat completions endpoint<input id="endpoint" type="url" placeholder="https://your-proxy.example/v1/chat/completions"></label>
+        <label><span id="credentialLabel">API key</span><input id="apiKey" type="password" autocomplete="off"></label>
+        <div class="connection-actions"><button type="button" id="connectProvider">Connect</button><button type="button" id="disconnectProvider">Disconnect</button></div>
+        <p id="connectionStatus" role="status"></p><label>Model<select id="modelName"></select></label>
+        <small>Messages and enabled instructions are sent directly to this endpoint. The key is saved in this browser.</small>
+      </fieldset>
+      <section id="instructions"><div class="tabs"><button id="presetTab" type="button">Presets</button><button id="promptTab" type="button">Prompt</button></div>
+        <div id="presets"><label>Import preset (.json)<input id="presetFile" type="file" accept=".json,application/json"></label>
+        <label>Active preset<select id="presetChoice"></select></label><div class="preset-actions"><button type="button" id="newPreset">New preset</button><button type="button" id="exportPreset">Export</button><button type="button" id="addBlock">Add instruction</button><button type="button" id="deletePreset">Delete preset</button></div><input id="blockSearch" placeholder="Find instruction" aria-label="Find instruction"><div id="blocks"></div></div>
+        <label id="promptPanel">Custom system prompt<textarea id="systemPrompt" rows="8"></textarea></label>
+        <div id="promptExtra"><label>Proxy instructions<textarea id="proxyPrompt"></textarea></label><label>Assistant prefill<input id="prefill"></label><label>Words to avoid (comma separated)<input id="banned"></label></div>
+        <label>Response delivery<select id="delivery"><option value="">Complete response</option><option value="stream">Stream text</option></select></label>
+        <label>Merge adjacent system messages<select id="mergeSystem"><option value="">Off</option><option value="on">On</option></select></label>
+        <label>Logit bias (token ID to bias, JSON)<textarea id="logitBias" rows="2" placeholder='{"123": -5}'></textarea></label>
+        <label>Temperature<input type="number" id="temperature" step="0.01" min="0" max="2"></label>
+        <label>Maximum reply tokens<input type="number" id="maxTokens" min="1" step="1" placeholder="Provider default"></label>
+      <details><summary>Advanced generation</summary><div id="advancedFields"></div></details>
+      </section>
+      <fieldset id="appearance"><legend>Appearance</legend>
+        <div class="chat-color-card" data-grad-group="canvas">
+          <div class="chat-color-head">
+            <span>Conversation background</span>
+            <span class="chat-color-mode" id="canvasModeTag">Solid</span>
+          </div>
+          <div class="chat-color-bar" id="canvasPreviewBar"></div>
+          <div class="chat-stops-row" id="canvasStopsRow"></div>
+          <div class="chat-dir-row" id="canvasDirRow" hidden>
+            <label>Direction
+              <select id="canvasDir">
+                <option value="135deg">↘ Diagonal (Top-Left → Bottom-Right)</option>
+                <option value="90deg">→ Horizontal (Left → Right)</option>
+                <option value="180deg">↓ Vertical (Top → Bottom)</option>
+                <option value="45deg">↗ Diagonal (Bottom-Left → Top-Right)</option>
+                <option value="225deg">↙ Diagonal (Top-Right → Bottom-Left)</option>
+                <option value="radial">◉ Radial (Center Out)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="chat-color-card" data-grad-group="character">
+          <div class="chat-color-head">
+            <span>Character messages</span>
+            <span class="chat-color-mode" id="characterModeTag">Solid</span>
+          </div>
+          <div class="chat-color-bar" id="characterPreviewBar"></div>
+          <div class="chat-stops-row" id="characterStopsRow"></div>
+          <div class="chat-dir-row" id="characterDirRow" hidden>
+            <label>Direction
+              <select id="characterDir">
+                <option value="135deg">↘ Diagonal (Top-Left → Bottom-Right)</option>
+                <option value="90deg">→ Horizontal (Left → Right)</option>
+                <option value="180deg">↓ Vertical (Top → Bottom)</option>
+                <option value="45deg">↗ Diagonal (Bottom-Left → Top-Right)</option>
+                <option value="225deg">↙ Diagonal (Top-Right → Bottom-Left)</option>
+                <option value="radial">◉ Radial (Center Out)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="chat-color-card" data-grad-group="user">
+          <div class="chat-color-head">
+            <span>Your messages</span>
+            <span class="chat-color-mode" id="userModeTag">Solid</span>
+          </div>
+          <div class="chat-color-bar" id="userPreviewBar"></div>
+          <div class="chat-stops-row" id="userStopsRow"></div>
+          <div class="chat-dir-row" id="userDirRow" hidden>
+            <label>Direction
+              <select id="userDir">
+                <option value="135deg">↘ Diagonal (Top-Left → Bottom-Right)</option>
+                <option value="90deg">→ Horizontal (Left → Right)</option>
+                <option value="180deg">↓ Vertical (Top → Bottom)</option>
+                <option value="45deg">↗ Diagonal (Bottom-Left → Top-Right)</option>
+                <option value="225deg">↙ Diagonal (Top-Right → Bottom-Left)</option>
+                <option value="radial">◉ Radial (Center Out)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="chat-wallpaper-card">
+          <label>Background image<input type="file" id="backgroundFile" accept="image/png,image/jpeg,image/webp"></label>
+          <button type="button" id="removeImage">Remove image</button>
+          <div class="chat-sliders-stack" id="wallpaperSliders">
+            <div class="rt-slider-field">
+              <div class="rt-slider-head"><span>Blur</span><strong id="bgBlurVal">0px</strong></div>
+              <input type="range" id="bgBlur" class="rt-chat-range" min="0" max="20" step="1" value="0">
+            </div>
+            <div class="rt-slider-field">
+              <div class="rt-slider-head"><span>Dimming</span><strong id="bgDimVal">35%</strong></div>
+              <input type="range" id="bgDim" class="rt-chat-range" min="0" max="90" step="1" value="35">
+            </div>
+            <div class="rt-slider-field">
+              <div class="rt-slider-head"><span>Brightness</span><strong id="bgBrightnessVal">100%</strong></div>
+              <input type="range" id="bgBrightness" class="rt-chat-range" min="20" max="150" step="1" value="100">
+            </div>
+          </div>
+        </div>
+
+        <!-- Text Settings (Adapted to Rosethorn) -->
+        <div class="chat-text-settings" id="textSettingsZone">
+          <div class="chat-text-head">
+            <h3>Text settings</h3>
+            <button type="button" id="resetTextSettings" class="chat-inline-reset">Reset text</button>
+          </div>
+
+          <div class="chat-text-preview-box">
+            <div class="chat-text-preview-tag">Preview</div>
+            <div class="chat-text-preview-content" id="textPreviewContent">
+              Regular text. <em id="prevItalic">Italic text.</em> <strong id="prevBold">Bold text.</strong> <code id="prevCode">code</code> <span id="prevDialogue">«dialogue»</span> <span id="prevEdited">[edited]</span>
+            </div>
+          </div>
+
+          <div class="rt-slider-field">
+            <div class="rt-slider-head">
+              <span>Font size</span>
+              <input type="text" id="fontSizeValue" class="chat-size-input" aria-label="Font size value" inputmode="decimal" value="16px">
+            </div>
+            <input type="range" id="fontSizeSlider" class="rt-chat-range" min="8" max="24" step="1" value="16">
+          </div>
+
+          <label>Font family
+            <select id="fontFamilySelect">
+              <option value="inherit" data-ui="option-font-family">Default</option>
+              <option value="&quot;Lexend&quot;, -apple-system, sans-serif" data-ui="option-font-family-2">Lexend (Eye-Friendly)</option>
+              <option value="Arial, sans-serif" data-ui="option-font-family-3">Arial</option>
+              <option value="&quot;Courier New&quot;, monospace" data-ui="option-font-family-4">Courier New</option>
+              <option value="Georgia, serif" data-ui="option-font-family-5">Georgia</option>
+              <option value="&quot;Comic Sans MS&quot;, cursive" data-ui="option-font-family-6">Comic Sans</option>
+              <option value="Impact, sans-serif" data-ui="option-font-family-7">Impact</option>
+              <option value="&quot;Trebuchet MS&quot;, sans-serif" data-ui="option-font-family-8">Trebuchet MS</option>
+              <option value="&quot;Crimson Text&quot;, serif" data-ui="option-font-family-9">Crimson Text</option>
+              <option value="&quot;Poppins&quot;, sans-serif" data-ui="option-font-family-10">Poppins</option>
+              <option value="&quot;Jura&quot;, sans-serif" data-ui="option-font-family-11">Jura</option>
+              <option value="&quot;Dancing Script&quot;, cursive" data-ui="option-font-family-12">Dancing Script</option>
+              <option value="&quot;Berkshire Swash&quot;, cursive" data-ui="option-font-family-13">Berkshire Swash</option>
+              <option value="&quot;Rock Salt&quot;, cursive" data-ui="option-font-family-14">Rock Salt</option>
+              <option value="&quot;VT323&quot;, monospace" data-ui="option-font-family-15">VT323 (Retro)</option>
+              <option value="&quot;Press Start 2P&quot;, monospace" data-ui="option-font-family-16">Press Start 2P (Pixel)</option>
+              <option value="&quot;Monoton&quot;, cursive" data-ui="option-font-family-17">Monoton</option>
+            </select>
+          </label>
+
+          <div class="chat-text-colors" id="textColorsAccordion">
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="textColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_textColor"></span><span>Text color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_textColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="textColor" value="#f7e6ee"><span id="tcHex_textColor">#F7E6EE</span></label>
+              </div>
+            </div>
+
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="italicColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_italicColor"></span><span>Italic text color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_italicColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="italicColor" value="#b8a8b2"><span id="tcHex_italicColor">#B8A8B2</span></label>
+              </div>
+            </div>
+
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="editedColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_editedColor"></span><span>Edited text color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_editedColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="editedColor" value="#c2b3ff"><span id="tcHex_editedColor">#C2B3FF</span></label>
+              </div>
+            </div>
+
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="boldColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_boldColor"></span><span>Bold text color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_boldColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="boldColor" value="#ffffff"><span id="tcHex_boldColor">#FFFFFF</span></label>
+              </div>
+            </div>
+
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="codeColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_codeColor"></span><span>Code color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_codeColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="codeColor" value="#39ff9e"><span id="tcHex_codeColor">#39FF9E</span></label>
+              </div>
+            </div>
+
+            <div class="text-color-row">
+              <button type="button" class="text-color-toggle" data-tc-toggle="dialogueColor">
+                <span class="tc-left"><span class="tc-dot" id="tcDot_dialogueColor"></span><span>Dialogue color</span></span>
+                <span class="tc-arrow">▾</span>
+              </button>
+              <div class="text-color-body" id="tcBody_dialogueColor" hidden>
+                <label class="tc-picker-pill"><input type="color" id="dialogueColor" value="#ffd6e8"><span id="tcHex_dialogueColor">#FFD6E8</span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+    </div>
+    <footer><span id="optionStatus" role="status"></span><button class="send" type="submit">Save</button></footer>
+  </form>
+</dialog>
+</body>
+</html>

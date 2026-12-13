@@ -1,0 +1,2001 @@
+// =========================================================================
+// DATABASE-DRIVEN CHARACTER DATA & CURRENT USER SESSION
+// All character info, author info, personas, and comments load from DB API.
+// =========================================================================
+const API = window.ROSETHORN_API || {
+  baseUrl: '/api',
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  endpoints: {
+    me: () => '/api/auth/me',
+    personas: () => '/api/me/personas',
+    characters: () => '/api/characters',
+    characterById: id => `/api/characters/${encodeURIComponent(id)}`,
+    characterPublish: id => `/api/characters/${encodeURIComponent(id)}/publish`,
+    characterLike: id => `/api/characters/${encodeURIComponent(id)}/like`,
+    characterComments: id => `/api/characters/${encodeURIComponent(id)}/comments`,
+    characterCommentById: (id, cid) => `/api/characters/${encodeURIComponent(id)}/comments/${encodeURIComponent(cid)}`
+  }
+};
+
+const DB_CONFIG = {
+  apiUrl: API.endpoints.characters(),
+  meUrl: API.endpoints.me(),
+  personasUrl: API.endpoints.personas(),
+  headers: API.headers
+};
+
+const ROUTES = {
+  homePage: 'index.html',
+  authorPage: handle => `profile.html?user=${encodeURIComponent(handle)}`
+};
+
+// Populated from GET /api/auth/me
+let CURRENT_USER = null;
+
+const EVENT_TAG_THEMES = {
+  winterball: '#1A2D3D',
+  crimsonnight: '#3B1626',
+  neonbloom: '#33152C',
+  solsticegold: '#2E2614'
+};
+
+function createEmptyBotData() {
+  return {
+    id: '',
+    authorId: '',
+    name: 'Character not loaded',
+    author: 'unknown',
+    ratingType: null,
+    cardColor: '#131F1B',
+    bannerUrl: '',
+    bannerPositionY: 35,
+    avatarUrl: '',
+    status: 'published',
+    scheduledPublishAt: null,
+    isLocalDraft: false,
+    createdAt: '—',
+    updatedText: '—',
+    publishedAt: '—',
+    stats: {
+      messages: 0,
+      chats: 0,
+      likes: 0
+    },
+    tags: [],
+    soundtrack: null,
+    lorebook: null,
+    settings: {
+      isPublic: null,
+      showDefinition: true,
+      allowDownload: false,
+      allowProxy: null,
+      allowPublishedChats: null,
+      commentPolicy: 'open'
+    },
+    bioHtml: '',
+    definition: {
+      tokenCounts: null,
+      scenario: '',
+      personality: '',
+      greetings: [],
+      examples: ''
+    }
+  };
+}
+
+let BOT_DATA = createEmptyBotData();
+let PERSONAS = [];
+let INITIAL_COMMENTS = [];
+
+// =========================================================================
+// RUNTIME STATE
+// =========================================================================
+
+let isFavorited = false;
+let isFollowingCreator = false;
+let showAllTags = false;
+let activeGreetingIdx = 0;
+let activePersonaId = '';
+let pendingDeleteCommentId = null;
+let comments = [...INITIAL_COMMENTS];
+
+// Soundtrack state
+let isMusicPlaying = false;
+let isMusicMuted = false;
+let isMusicLoop = false;
+let musicVolume = 65;
+let lastNonZeroVol = 65;
+let scWidget = null;
+
+// Author ownership check (strictly gates Author Studio, banner controls & comment deletion)
+function isCurrentUserAuthor() {
+
+  if (BOT_DATA.isLocalDraft) return true;
+  return Boolean(CURRENT_USER && CURRENT_USER.id === BOT_DATA.authorId);
+}
+
+// =========================================================================
+// HELPERS
+// =========================================================================
+function formatNum(n) {
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+}
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function stripHtml(html = '') {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+}
+
+// Actual token counter computed from written text (matches DB / create_character.html logic)
+function estimateTokens(htmlOrText) {
+  const plain = stripHtml(htmlOrText);
+  if (!plain) return 0;
+  return Math.max(1, Math.round(plain.length / 4));
+}
+
+function computeDefinitionTokens(def) {
+  const dbCounts = def.tokenCounts || {};
+  const scenario = typeof dbCounts.scenario === 'number' ? dbCounts.scenario : estimateTokens(def.scenario);
+  const personality = typeof dbCounts.personality === 'number' ? dbCounts.personality : estimateTokens(def.personality);
+  const activeGreetingText = (def.greetings && def.greetings[activeGreetingIdx]) || '';
+  const greetings = typeof dbCounts.greetings === 'number' ? dbCounts.greetings : estimateTokens(activeGreetingText);
+  const examples = typeof dbCounts.examples === 'number' ? dbCounts.examples : estimateTokens(def.examples);
+  const permanent = scenario + personality;
+  const total = permanent + greetings + examples;
+  return { scenario, personality, greetings, examples, permanent, total };
+}
+
+function isLightColor(hex) {
+  if (!hex || !hex.startsWith('#') || hex.length < 7) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58;
+}
+
+let toastTimer;
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+function copyTextFallback(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (_) {}
+  document.body.removeChild(ta);
+}
+
+// =========================================================================
+// BANNER, HEADER IDENTITY & TAGS RENDERING
+// =========================================================================
+const bannerCustomImg = document.getElementById('bannerCustomImg');
+const defaultBannerSvg = document.getElementById('defaultBannerSvg');
+const bannerPosControl = document.getElementById('bannerPosControl');
+const bannerPosSlider = document.getElementById('bannerPosSlider');
+let bannerFocusOpen = false;
+const resetBannerBtn = document.getElementById('resetBannerBtn');
+
+function renderBanner() {
+  const hasCustom = Boolean(BOT_DATA.bannerUrl && BOT_DATA.bannerUrl.trim());
+  if (hasCustom) {
+    bannerCustomImg.src = BOT_DATA.bannerUrl;
+    bannerCustomImg.style.objectPosition = `center ${BOT_DATA.bannerPositionY ?? 35}%`;
+    bannerCustomImg.classList.add('visible');
+    defaultBannerSvg.style.opacity = '0';
+    const toggleFocusBtn = document.getElementById('toggleBannerFocusBtn');
+    bannerPosSlider.value = BOT_DATA.bannerPositionY ?? 35;
+    bannerPosSlider.style.setProperty('--pos-pct', `${BOT_DATA.bannerPositionY ?? 35}%`);
+    const pctEl = document.getElementById('bannerPosPct'); if (pctEl) pctEl.textContent = `${BOT_DATA.bannerPositionY ?? 35}%`;
+    if (bannerFocusOpen) {
+      bannerPosControl.classList.add('visible');
+      if (toggleFocusBtn) { toggleFocusBtn.style.display = 'none'; toggleFocusBtn.setAttribute('aria-expanded', 'true'); }
+    } else {
+      bannerPosControl.classList.remove('visible');
+      if (toggleFocusBtn) { toggleFocusBtn.style.display = 'inline-flex'; toggleFocusBtn.setAttribute('aria-expanded', 'false'); }
+    }
+    resetBannerBtn.style.display = 'inline-flex';
+  } else {
+    const toggleFocusBtn = document.getElementById('toggleBannerFocusBtn');
+    bannerFocusOpen = false;
+    bannerCustomImg.removeAttribute('src');
+    bannerCustomImg.classList.remove('visible');
+    defaultBannerSvg.style.opacity = '.68';
+    bannerPosControl.classList.remove('visible');
+    if (toggleFocusBtn) { toggleFocusBtn.style.display = 'none'; toggleFocusBtn.setAttribute('aria-expanded', 'false'); }
+    resetBannerBtn.style.display = 'none';
+  }
+
+  // Sync hero title, creator, rating, and avatar
+  const initial = (BOT_DATA.name || '?').trim().charAt(0).toUpperCase();
+  document.getElementById('heroCharName').textContent = BOT_DATA.name;
+  document.title = `Rosethorn — ${BOT_DATA.name}`;
+  const rating = document.getElementById('heroRatingPill');
+  rating.hidden = !BOT_DATA.ratingType;
+  rating.textContent = BOT_DATA.ratingType || '';
+  document.getElementById('heroCreatorName').textContent = BOT_DATA.author;
+  document.getElementById('heroCreatorLink').href = ROUTES.authorPage(BOT_DATA.author);
+  document.getElementById('heroCreatorAvatar').textContent = (BOT_DATA.author || '?').charAt(0).toUpperCase();
+  document.getElementById('heroUpdatedText').textContent = BOT_DATA.updatedText;
+  document.getElementById('heroAvatarMonogram').textContent = initial;
+  document.getElementById('lightboxTitle').textContent = BOT_DATA.name;
+  const delName = document.getElementById('deleteCharName');
+  if (delName) delName.textContent = BOT_DATA.name;
+  const editLink = document.getElementById('editCharacterLink');
+  if (editLink) {
+    editLink.href = BOT_DATA.isLocalDraft
+      ? `create_character.html?draft=${encodeURIComponent(BOT_DATA.id)}`
+      : (BOT_DATA.id ? `create_character.html?id=${encodeURIComponent(BOT_DATA.id)}` : 'create_character.html');
+  }
+  document.getElementById('lightboxMonogram').textContent = initial;
+
+  const heroAvatarImg = document.getElementById('heroAvatarImg');
+  const lightboxImg = document.getElementById('lightboxImg');
+  if (BOT_DATA.avatarUrl) {
+    heroAvatarImg.src = BOT_DATA.avatarUrl;
+    heroAvatarImg.classList.add('visible');
+    document.getElementById('heroAvatarMonogram').style.display = 'none';
+    lightboxImg.src = BOT_DATA.avatarUrl;
+    lightboxImg.style.display = 'block';
+    document.getElementById('lightboxMonogram').style.display = 'none';
+  } else {
+    heroAvatarImg.classList.remove('visible');
+    document.getElementById('heroAvatarMonogram').style.display = 'block';
+    lightboxImg.style.display = 'none';
+    document.getElementById('lightboxMonogram').style.display = 'block';
+  }
+}
+
+function renderHeroTags() {
+  const row = document.getElementById('heroTagsRow');
+  row.innerHTML = '';
+  const allTags = BOT_DATA.tags || [];
+  const limit = showAllTags ? allTags.length : 7;
+
+  allTags.slice(0, limit).forEach(rawTag => {
+    const clean = String(rawTag).replace(/^#/, '');
+    const key = clean.toLowerCase();
+    const span = document.createElement('span');
+    const isEvent = Boolean(EVENT_TAG_THEMES[key]);
+    const isAccent = ['smut', 'dead dove', 'angst'].includes(key);
+    span.className = `hero-tag ${isEvent ? 'tag-event' : isAccent ? 'tag-accent' : ''}`;
+    span.textContent = isEvent ? `#${clean}` : clean;
+    row.appendChild(span);
+  });
+
+  if (allTags.length > 7) {
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'hero-tag-more';
+    moreBtn.title = showAllTags ? 'Show fewer tags' : `Show all ${allTags.length} tags`;
+    moreBtn.textContent = showAllTags ? '−' : '+';
+    moreBtn.addEventListener('click', () => {
+      showAllTags = !showAllTags;
+      renderHeroTags();
+    });
+    row.appendChild(moreBtn);
+  }
+}
+
+function renderHeroStats() {
+  document.getElementById('statMessages').textContent = formatNum(BOT_DATA.stats.messages);
+  document.getElementById('statChats').textContent = formatNum(BOT_DATA.stats.chats);
+  document.getElementById('statFavorites').textContent = formatNum(BOT_DATA.stats.likes);
+}
+
+function renderBioAndDefinition() {
+  const bioCard = document.getElementById('bioCard');
+  bioCard.style.setProperty('--bio-bg', BOT_DATA.cardColor);
+  bioCard.classList.toggle('is-light-bio', isLightColor(BOT_DATA.cardColor));
+
+  const rawBio = (BOT_DATA.bioHtml || '').trim();
+  document.getElementById('bioRichContent').innerHTML = rawBio
+    ? rawBio
+    : '<p class="bio-empty-state">No bio provided by the creator yet.</p>';
+
+  document.getElementById('metaCreated').textContent = BOT_DATA.createdAt;
+  document.getElementById('metaUpdated').textContent = BOT_DATA.updatedText.replace(/^Updated\s+/i, '');
+  document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
+
+  // Definition contents
+  document.getElementById('defScenarioBody').innerHTML = BOT_DATA.definition.scenario || '<p><em>Empty</em></p>';
+  document.getElementById('defPersonalityBody').innerHTML = BOT_DATA.definition.personality || '<p><em>Empty</em></p>';
+  document.getElementById('defExamplesBody').innerHTML = BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>';
+  renderGreetings();
+  updateDefinitionTokenUI();
+}
+
+function updateDefinitionTokenUI() {
+  const counts = computeDefinitionTokens(BOT_DATA.definition);
+  document.getElementById('defTotalHeading').textContent =
+    `${counts.total.toLocaleString()} total tokens · ${counts.permanent.toLocaleString()} permanent`;
+  document.getElementById('defScenarioTokens').textContent = `${counts.scenario.toLocaleString()} tokens`;
+  document.getElementById('defPersonalityTokens').textContent = `${counts.personality.toLocaleString()} tokens`;
+  document.getElementById('defGreetingsTokens').textContent = `${counts.greetings.toLocaleString()} tokens`;
+  document.getElementById('defExamplesTokens').textContent = `${counts.examples.toLocaleString()} tokens`;
+}
+
+function renderGreetings() {
+  const switcher = document.getElementById('greetingSwitcher');
+  switcher.innerHTML = '';
+  (BOT_DATA.definition.greetings || []).forEach((_, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `greeting-pill ${idx === activeGreetingIdx ? 'active' : ''}`;
+    btn.textContent = `Intro ${idx + 1}`;
+    btn.addEventListener('click', () => {
+      activeGreetingIdx = idx;
+      renderGreetings();
+      updateDefinitionTokenUI();
+    });
+    switcher.appendChild(btn);
+  });
+  document.getElementById('defGreetingContent').innerHTML = (BOT_DATA.definition.greetings || [])[activeGreetingIdx] || '';
+}
+
+// =========================================================================
+// CONDITIONAL SOUNDTRACK & LOREBOOK RENDERING
+// =========================================================================
+function renderSoundtrack() {
+  const card = document.getElementById('soundtrackCard');
+  const st = BOT_DATA.soundtrack;
+
+  if (!st || !st.url || !st.url.trim()) {
+    card.classList.add('hidden');
+    document.getElementById('soundtrackEmbedBox').innerHTML = '';
+    scWidget = null;
+    return;
+  }
+
+  const url = st.url.trim();
+  let iframeHtml = '';
+  let platformLabel = '';
+  let isSoundCloud = false;
+
+  const spotifyMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode)\/([a-zA-Z0-9]+)/i);
+  if (spotifyMatch) {
+    const type = spotifyMatch[1].toLowerCase();
+    const id = spotifyMatch[2];
+    const height = type === 'playlist' || type === 'album' ? 180 : 152;
+    platformLabel = 'Spotify';
+    iframeHtml = `<iframe id="soundtrackIframe" src="https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" style="width:100%; display:block; border:none;" loading="lazy"></iframe>`;
+  } else if (/^https?:\/\/(www\.|m\.)?soundcloud\.com\/[^/\s]+/i.test(url)) {
+    isSoundCloud = true;
+    platformLabel = 'SoundCloud';
+    const encoded = encodeURIComponent(url);
+    iframeHtml = `<iframe id="soundtrackIframe" height="120" scrolling="no" allow="autoplay" title="Character soundtrack" style="width:100%; display:block; border:none;" src="https://w.soundcloud.com/player/?url=${encoded}&color=%23FF2F87&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe>`;
+  } else {
+    card.classList.add('hidden');
+    return;
+  }
+
+  card.classList.remove('hidden');
+  document.getElementById('soundtrackTitle').textContent = st.title || `${platformLabel} Soundtrack`;
+  document.getElementById('soundtrackPlatformBadge').textContent = platformLabel;
+  document.getElementById('soundtrackControls').style.display = isSoundCloud ? 'flex' : 'none';
+  document.getElementById('soundtrackEmbedBox').innerHTML = iframeHtml;
+
+  if (isSoundCloud && window.SC && window.SC.Widget) {
+    initSoundCloudWidget();
+  }
+}
+
+function renderLorebook() {
+  const btn = document.getElementById('openLorebookBtn');
+  const lb = BOT_DATA.lorebook;
+
+  if (!lb || !lb.title) {
+    btn.classList.add('hidden');
+    return;
+  }
+
+  btn.classList.remove('hidden');
+  const entries = Array.isArray(lb.entries) ? lb.entries : [];
+  document.getElementById('lorebookTitle').textContent = lb.title;
+  document.getElementById('lorebookMeta').textContent =
+    `${entries.length} world entries · Updated ${lb.updatedAt || 'recently'} · ${Number(lb.chatsCount || 0).toLocaleString()} chats`;
+
+  document.getElementById('lorebookModalTitle').textContent = `📖 ${lb.title}`;
+  document.getElementById('lorebookEntriesList').innerHTML = entries.map(entry => `
+    <div style="padding:12px; border-radius:12px; background:rgba(8,15,13,.6); border:1px solid var(--line);">
+      <strong style="color:var(--rose);">${escapeHtml(entry.title)}</strong>
+      <p style="margin:4px 0 0; color:var(--muted);">${escapeHtml(entry.body)}</p>
+    </div>
+  `).join('');
+}
+
+// =========================================================================
+// VISIBILITY, AUTHOR-ONLY STUDIO & MODERATION SETTINGS SYNC
+// =========================================================================
+function syncSettingsUI() {
+  const s = BOT_DATA.settings;
+  const authorAccess = isCurrentUserAuthor();
+
+  // Banner visibility pill
+  const visPill = document.getElementById('heroVisibilityPill');
+  const PUBLIC_GLOBE_SVG = '<svg width="13" height="13" viewBox="0 0 72 72" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M58.818,13.181C52.725,7.087,44.621,3.73,36.002,3.73C18.208,3.73,3.731,18.207,3.73,36c0.001,17.793,14.478,32.27,32.272,32.27c8.619,0,16.723-3.357,22.816-9.453C64.915,52.723,68.271,44.619,68.27,36C68.271,27.381,64.914,19.277,58.818,13.181z M53.851,47.952c0.817-3.186,1.319-6.634,1.439-10.245h8.924c-0.309,5.214-2.029,10.155-4.976,14.389C58.105,50.524,56.254,49.117,53.851,47.952z M41.529,63.731c-1.414,0.279-2.859,0.448-4.324,0.509V46.491c5.469,0.126,10.487,1.1,14.28,2.598C49.451,55.936,45.874,61.251,41.529,63.731z M20.517,49.088c3.887-1.535,9.062-2.518,14.688-2.603v17.764c-1.621-0.045-3.21-0.222-4.752-0.529C26.117,61.233,22.548,55.924,20.517,49.088z M12.771,52.083c-2.869-4.13-4.665-9.056-4.984-14.376h8.925c0.121,3.61,0.623,7.059,1.44,10.244C15.754,49.113,13.905,50.516,12.771,52.083z M7.737,35.707c0.058-5.603,1.753-10.818,4.631-15.194c1.033,1.756,2.944,3.33,5.519,4.618c-0.758,3.3-1.18,6.862-1.201,10.576H7.737z M18.713,37.707h2.607c0.553,0,1-0.447,1-1c0-0.553-0.447-1-1-1h-2.634c0.02-3.42,0.386-6.703,1.046-9.749c4.116,1.66,9.492,2.683,15.474,2.767v6.982H26.32c-0.553,0-1,0.447-1,1c0,0.553,0.447,1,1,1h8.885v6.778c-5.857,0.082-11.133,1.063-15.215,2.664C19.271,44.21,18.827,41.033,18.713,37.707z M30.452,8.28c1.543-0.309,3.132-0.485,4.753-0.53v18.975c-5.774-0.087-11.076-1.119-14.996-2.724C22.175,16.643,25.888,10.897,30.452,8.28z M51.792,24.001c-3.826,1.567-8.972,2.589-14.587,2.718V7.759c1.465,0.061,2.91,0.229,4.325,0.509C46.103,10.879,49.823,16.631,51.792,24.001z M37.205,28.72c5.818-0.124,11.043-1.139,15.065-2.762c0.66,3.046,1.025,6.329,1.046,9.749H37.205V28.72z M37.205,44.49v-6.783h16.084c-0.114,3.326-0.559,6.504-1.277,9.443C48.024,45.587,42.899,44.611,37.205,44.49z M55.315,35.707c-0.021-3.714-0.442-7.276-1.2-10.576c2.583-1.293,4.498-2.873,5.529-4.637c2.955,4.486,4.563,9.725,4.618,15.212H55.315z M58.313,18.647c-0.542,1.676-2.222,3.228-4.702,4.514c-1.541-5.514-4.04-10.177-7.153-13.435c3.527,1.403,6.768,3.519,9.533,6.284C56.826,16.846,57.596,17.73,58.313,18.647z M25.52,9.753c-3.102,3.256-5.591,7.909-7.128,13.408c-2.472-1.282-4.149-2.827-4.697-4.497C16.755,14.735,20.828,11.634,25.52,9.753z M14.034,53.768c0.792-1.439,2.421-2.765,4.665-3.879c1.552,5.042,3.919,9.311,6.821,12.357C21,60.436,17.054,57.493,14.034,53.768z M46.457,62.273c2.914-3.049,5.29-7.327,6.846-12.383c2.25,1.117,3.883,2.448,4.672,3.893c-0.621,0.763-1.281,1.5-1.986,2.205C53.224,58.754,49.984,60.87,46.457,62.273z"/></svg>';
+  if (BOT_DATA.status === 'scheduled' && BOT_DATA.scheduledPublishAt) {
+    visPill.textContent = '⏳ Scheduled';
+    visPill.classList.add('pill-private');
+  } else if (BOT_DATA.status === 'draft' || BOT_DATA.status === 'private' || !s.isPublic) {
+    visPill.innerHTML = '<svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg><span>Private</span>';
+    visPill.classList.add('pill-private');
+  } else {
+    visPill.innerHTML = `${PUBLIC_GLOBE_SVG}<span>Public</span>`;
+    visPill.classList.remove('pill-private');
+  }
+  visPill.hidden = typeof s.isPublic !== 'boolean' && !['draft','scheduled'].includes(BOT_DATA.status);
+  syncPublishStudioUI();
+
+  // Definition visibility
+  const defList = document.getElementById('defAccordionList');
+  const defLocked = document.getElementById('defLockedNotice');
+  const defBadge = document.getElementById('defVisibilityBadge');
+  const canSeeDef = s.showDefinition || authorAccess;
+  defList.style.display = canSeeDef ? 'flex' : 'none';
+  defLocked.classList.toggle('visible', !canSeeDef);
+  defBadge.textContent = s.showDefinition ? 'Visible' : (authorAccess ? 'Hidden (Author Preview)' : 'Hidden');
+
+  for (const [id, key] of Object.entries({
+    togglePublic: 'isPublic', toggleShowDef: 'showDefinition', toggleAllowDownload: 'allowDownload'
+  })) {
+    const el = document.getElementById(id);
+    if (el) el.checked = BOT_DATA.settings[key] === true;
+  }
+
+  const dlBtn = document.getElementById('downloadCharCardBtn');
+  if (dlBtn) dlBtn.hidden = !Boolean(s.allowDownload);
+
+
+
+  // Comment policy
+  const disabledNotice = document.getElementById('commentsDisabledNotice');
+  const commentForm = document.getElementById('commentForm');
+  const accessHint = document.getElementById('commentAccessHint');
+  if (s.commentPolicy === 'disabled') {
+    disabledNotice.classList.add('visible');
+    commentForm.style.display = 'none';
+    accessHint.textContent = 'Comments disabled by creator';
+  } else {
+    disabledNotice.classList.remove('visible');
+    commentForm.style.display = 'flex';
+    accessHint.textContent = s.commentPolicy === 'followed' ? 'Followed creators only' : 'Open to everyone';
+  }
+
+  // Status summary readout
+  document.getElementById('sumVis').textContent = s.isPublic ? 'public' : 'private';
+  document.getElementById('sumDef').textContent = s.showDefinition ? 'visible' : 'hidden';
+  document.getElementById('sumCom').textContent = s.commentPolicy;
+  const sumDl = document.getElementById('sumDl');
+  if (sumDl) sumDl.textContent = s.allowDownload ? 'allowed' : 'off';
+
+  // Author-only panels (Author Studio & Banner upload controls strictly visible only to the author)
+  document.getElementById('creatorPanel').classList.toggle('hidden', !authorAccess);
+  const visitorModPanel = document.getElementById('visitorModPanel');
+  if (visitorModPanel) visitorModPanel.classList.toggle('hidden', authorAccess);
+  document.getElementById('bannerCreatorTools').style.display = authorAccess ? 'flex' : 'none';
+
+
+}
+
+// =========================================================================
+// COMMENTS & THREADED REPLIES (AUTHOR-ONLY DELETE WITH CONFIRMATION)
+// =========================================================================
+const COMMENT_REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '🌹', '✨'];
+const MAX_REACTIONS_PER_COMMENT = 4;
+const SVG_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>';
+const SVG_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>';
+const SVG_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+const SVG_REACT_ADD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>';
+
+function getCurrentCommentAuthor() {
+  if (CURRENT_USER && CURRENT_USER.username) return String(CURRENT_USER.username).replace(/^@/, '');
+  if (isCurrentUserAuthor() && BOT_DATA.author) return String(BOT_DATA.author).replace(/^@/, '');
+  return 'guest';
+}
+
+function hasUserAlreadyCommented() {
+  const me = getCurrentCommentAuthor().toLowerCase();
+  return comments.some(c => String(c.author || '').replace(/^@/, '').toLowerCase() === me);
+}
+
+function syncCommentComposerLimit() {
+  const form = document.getElementById('commentForm');
+  const notice = document.getElementById('commentsDisabledNotice');
+  const input = document.getElementById('commentInput');
+  const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+  if (!form || BOT_DATA.settings.commentPolicy === 'disabled') return;
+  const already = hasUserAlreadyCommented();
+  if (input) {
+    input.disabled = already;
+    input.placeholder = already
+      ? 'You already left a comment. Use Reply on your comment to add more!'
+      : 'Write a comment or review about this character...';
+  }
+  if (submitBtn) submitBtn.disabled = already;
+}
+
+function ensureCommentReactions(c) {
+  if (!c.reactions || typeof c.reactions !== 'object') {
+    c.reactions = {};
+    if ((c.likes || 0) > 0 || c.liked) {
+      c.reactions['👍'] = { count: Math.max(c.likes || 0, c.liked ? 1 : 0), active: Boolean(c.liked) };
+    }
+  }
+  return c.reactions;
+}
+
+function totalCommentReactions(c) {
+  const r = ensureCommentReactions(c);
+  return Object.values(r).reduce((sum, item) => sum + (item.count || 0), 0);
+}
+
+function toggleCommentReaction(c, emoji) {
+  const r = ensureCommentReactions(c);
+  const prevEntry = Object.entries(r).find(([, v]) => v && v.active);
+  const prevEmoji = prevEntry ? prevEntry[0] : null;
+
+  // Clicking the same active reaction removes it
+  if (prevEmoji === emoji) {
+    r[emoji].active = false;
+    r[emoji].count = Math.max(0, r[emoji].count - 1);
+    if (r[emoji].count === 0) delete r[emoji];
+    c.likes = totalCommentReactions(c);
+    c.liked = false;
+    renderComments();
+    return;
+  }
+
+  // Check 4-reaction-type limit per comment (accounting for removal of previous emoji if its count drops to 0)
+  const activeKeys = Object.keys(r).filter(k => r[k] && r[k].count > 0);
+  const willDropPrevKey = prevEmoji && r[prevEmoji] && r[prevEmoji].count <= 1;
+  const effectiveDistinctCount = activeKeys.length - (willDropPrevKey ? 1 : 0);
+  const isNewEmojiForComment = !r[emoji] || r[emoji].count === 0;
+
+  if (isNewEmojiForComment && effectiveDistinctCount >= MAX_REACTIONS_PER_COMMENT) {
+    showToast(`Maximum ${MAX_REACTIONS_PER_COMMENT} reactions per comment`);
+    return;
+  }
+
+  // Remove user's previous reaction (1 reaction per user per comment)
+  if (prevEmoji && r[prevEmoji]) {
+    r[prevEmoji].active = false;
+    r[prevEmoji].count = Math.max(0, r[prevEmoji].count - 1);
+    if (r[prevEmoji].count === 0) delete r[prevEmoji];
+  }
+
+  // Add new reaction
+  if (!r[emoji]) r[emoji] = { count: 0, active: false };
+  r[emoji].active = true;
+  r[emoji].count += 1;
+
+  c.likes = totalCommentReactions(c);
+  c.liked = true;
+  renderComments();
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.comment-react-wrap')) {
+    document.querySelectorAll('.tg-react-popup.open').forEach(p => p.classList.remove('open'));
+  }
+});
+
+function renderComments() {
+  const authorAccess = isCurrentUserAuthor();
+  const sortMode = document.getElementById('commentSortSelect').value;
+  const sorted = [...comments].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (sortMode === 'likes') return totalCommentReactions(b) - totalCommentReactions(a);
+    return 0;
+  });
+
+  document.getElementById('commentsCountPill').textContent = String(comments.length);
+  const listEl = document.getElementById('commentsList');
+  listEl.innerHTML = '';
+
+  sorted.forEach(c => {
+    const reactions = ensureCommentReactions(c);
+    const li = document.createElement('li');
+    li.className = `comment-card ${c.pinned ? 'pinned' : ''}`;
+
+    const repliesHtml = (c.replies || []).map(r => {
+      const rReacts = ensureCommentReactions(r);
+      const rPills = Object.entries(rReacts)
+        .filter(([, v]) => v && v.count > 0)
+        .map(([emoji, v]) => `
+          <button type="button" class="c-react-pill ${v.active ? 'active' : ''}" data-reply-react-pill="${escapeHtml(r.id)}" data-emoji="${escapeHtml(emoji)}" title="Toggle ${escapeHtml(emoji)}">
+            <span>${emoji}</span><span>${v.count}</span>
+          </button>
+        `).join('');
+      const rPopup = COMMENT_REACTION_EMOJIS.map(emoji => {
+        const isActive = Boolean(rReacts[emoji]?.active);
+        return `<button type="button" class="tg-react-emoji ${isActive ? 'active' : ''}" data-reply-pick-react="${escapeHtml(r.id)}" data-emoji="${emoji}" aria-label="React ${emoji}">${emoji}</button>`;
+      }).join('');
+      const replyToHtml = r.replyTo ? `<span class="reply-mention">@${escapeHtml(r.replyTo)}</span> ` : '';
+      return `
+      <div class="reply-box" data-reply-id="${escapeHtml(r.id)}">
+        <div class="comment-author-row">
+          <span class="comment-author ${r.isCreator ? 'is-creator' : ''}">@${escapeHtml(r.author)}</span>
+          ${r.isCreator ? '<span class="pin-tag">Creator</span>' : ''}
+          <span class="comment-time">${escapeHtml(r.time)}</span>
+        </div>
+        <p class="comment-text" style="margin:0;">${replyToHtml}${escapeHtml(r.text)}</p>
+        <div class="reply-actions">
+          <div class="comment-react-wrap">
+            ${rPills}
+            <button type="button" class="c-act-btn" data-reply-react-trigger="${escapeHtml(r.id)}" aria-label="Add reaction" title="Add reaction">
+              ${SVG_REACT_ADD} <span>React</span>
+            </button>
+            <div class="tg-react-popup" data-reply-react-popup="${escapeHtml(r.id)}" role="menu" aria-label="Choose reaction">
+              ${rPopup}
+            </div>
+          </div>
+          <button type="button" class="c-act-btn" data-reply-to-reply="${escapeHtml(r.id)}" data-reply-author="${escapeHtml(r.author)}">${SVG_REPLY} <span>Reply</span></button>
+        </div>
+      </div>`;
+    }).join('');
+
+    const activeReactionPills = Object.entries(reactions)
+      .filter(([, v]) => v && v.count > 0)
+      .map(([emoji, v]) => `
+        <button type="button" class="c-react-pill ${v.active ? 'active' : ''}" data-react-pill="${escapeHtml(emoji)}" title="Toggle ${escapeHtml(emoji)}">
+          <span>${emoji}</span><span>${v.count}</span>
+        </button>
+      `).join('');
+
+    const popupEmojisHtml = COMMENT_REACTION_EMOJIS.map(emoji => {
+      const isActive = Boolean(reactions[emoji]?.active);
+      return `<button type="button" class="tg-react-emoji ${isActive ? 'active' : ''}" data-pick-react="${emoji}" aria-label="React ${emoji}">${emoji}</button>`;
+    }).join('');
+
+    li.innerHTML = `
+      <div class="comment-top">
+        <div class="comment-avatar" style="background:${c.color}">${escapeHtml(c.author[0].toUpperCase())}</div>
+        <div class="comment-main">
+          <div class="comment-author-row">
+            <span class="comment-author ${c.isCreator ? 'is-creator' : ''}">@${escapeHtml(c.author)}</span>
+            ${(c.authorStatus || (c.isCreator ? 'creator' : 'user')).toLowerCase() === 'creator'
+              ? '<span class="role-badge is-creator"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Creator</span>'
+              : '<span class="role-badge is-user"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> User</span>'}
+            ${c.pinned ? `<span class="pin-tag">${SVG_PIN} Pinned</span>` : ''}
+            <span class="comment-time">${escapeHtml(c.time)}</span>
+          </div>
+          <p class="comment-text">${escapeHtml(c.text)}</p>
+          <div class="comment-actions">
+            <div class="comment-react-wrap">
+              ${activeReactionPills}
+              <button type="button" class="c-act-btn" data-react-trigger="${c.id}" aria-label="Add reaction" title="Add reaction">
+                ${SVG_REACT_ADD} <span>React</span>
+              </button>
+              <div class="tg-react-popup" data-react-popup="${c.id}" role="menu" aria-label="Choose reaction">
+                ${popupEmojisHtml}
+              </div>
+            </div>
+            <button type="button" class="c-act-btn" data-reply-toggle="${c.id}">${SVG_REPLY} <span>Reply</span></button>
+            ${authorAccess ? `<button type="button" class="c-act-btn" data-pin-id="${c.id}">${SVG_PIN} <span>${c.pinned ? 'Unpin' : 'Pin'}</span></button>` : ''}
+            ${authorAccess ? `<button type="button" class="c-act-btn" data-del-id="${c.id}" style="color:var(--rose);">${SVG_TRASH} <span>Delete</span></button>` : ''}
+          </div>
+        </div>
+      </div>
+      ${repliesHtml ? `<div class="comment-replies">${repliesHtml}</div>` : ''}
+      <form class="reply-form" data-reply-form="${c.id}">
+        <input type="text" placeholder="Write a reply..." required maxlength="300" />
+        <button type="submit" class="btn btn-primary" style="min-height:36px; padding:0 14px; font-size:12px;">Reply</button>
+      </form>
+    `;
+
+    const reactTrigger = li.querySelector(`[data-react-trigger="${c.id}"]`);
+    const reactPopup = li.querySelector(`[data-react-popup="${c.id}"]`);
+    reactTrigger.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = !reactPopup.classList.contains('open');
+      document.querySelectorAll('.tg-react-popup.open').forEach(p => p.classList.remove('open'));
+      if (willOpen) reactPopup.classList.add('open');
+    });
+
+    li.querySelectorAll('[data-pick-react]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        reactPopup.classList.remove('open');
+        toggleCommentReaction(c, btn.dataset.pickReact);
+      });
+    });
+
+    li.querySelectorAll('[data-react-pill]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        toggleCommentReaction(c, btn.dataset.reactPill);
+      });
+    });
+
+    li.querySelector(`[data-reply-toggle="${c.id}"]`).addEventListener('click', () => {
+      const rf = li.querySelector(`[data-reply-form="${c.id}"]`);
+      rf.classList.toggle('open');
+      if (rf.classList.contains('open')) rf.querySelector('input').focus();
+    });
+
+    li.querySelectorAll('[data-reply-react-trigger]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const rid = btn.dataset.replyReactTrigger;
+        const popup = li.querySelector(`[data-reply-react-popup="${rid}"]`);
+        if (!popup) return;
+        const willOpen = !popup.classList.contains('open');
+        document.querySelectorAll('.tg-react-popup.open').forEach(p => p.classList.remove('open'));
+        if (willOpen) popup.classList.add('open');
+      });
+    });
+
+    li.querySelectorAll('[data-reply-pick-react]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const rid = btn.dataset.replyPickReact;
+        const targetReply = (c.replies || []).find(item => String(item.id) === String(rid));
+        document.querySelectorAll('.tg-react-popup.open').forEach(p => p.classList.remove('open'));
+        if (targetReply) toggleCommentReaction(targetReply, btn.dataset.emoji);
+      });
+    });
+
+    li.querySelectorAll('[data-reply-react-pill]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const rid = btn.dataset.replyReactPill;
+        const targetReply = (c.replies || []).find(item => String(item.id) === String(rid));
+        if (targetReply) toggleCommentReaction(targetReply, btn.dataset.emoji);
+      });
+    });
+
+    li.querySelectorAll('[data-reply-to-reply]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rf = li.querySelector(`[data-reply-form="${c.id}"]`);
+        if (!rf) return;
+        const targetAuthor = btn.dataset.replyAuthor || '';
+        rf.dataset.replyToAuthor = targetAuthor;
+        rf.classList.add('open');
+        const inp = rf.querySelector('input');
+        inp.placeholder = targetAuthor ? `Reply to @${targetAuthor}...` : 'Write a reply...';
+        inp.focus();
+      });
+    });
+
+    li.querySelector(`[data-reply-form="${c.id}"]`).addEventListener('submit', e => {
+      e.preventDefault();
+      const rf = e.currentTarget;
+      const inp = rf.querySelector('input');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const replyTo = rf.dataset.replyToAuthor || '';
+      delete rf.dataset.replyToAuthor;
+      c.replies.push({
+        id: `r-${Date.now()}`,
+        author: getCurrentCommentAuthor(),
+        replyTo,
+        isCreator: authorAccess,
+        color: '#FF2F87',
+        text: txt,
+        likes: 0,
+        liked: false,
+        reactions: {},
+        time: 'Just now'
+      });
+      renderComments();
+      showToast('Reply posted');
+    });
+
+    const pinBtn = li.querySelector(`[data-pin-id="${c.id}"]`);
+    if (pinBtn) {
+      pinBtn.addEventListener('click', () => {
+        if (!isCurrentUserAuthor()) return;
+        c.pinned = !c.pinned;
+        renderComments();
+        showToast(c.pinned ? 'Comment pinned' : 'Comment unpinned');
+      });
+    }
+
+    const delBtn = li.querySelector(`[data-del-id="${c.id}"]`);
+    if (delBtn) {
+      delBtn.addEventListener('click', () => {
+        if (!isCurrentUserAuthor()) return;
+        pendingDeleteCommentId = c.id;
+        document.getElementById('deleteCommentPreview').textContent = `@${c.author}: "${c.text}"`;
+        openModal('deleteCommentModal');
+      });
+    }
+
+    listEl.appendChild(li);
+  });
+  syncCommentComposerLimit();
+}
+
+// =========================================================================
+// PERSONA MODAL
+// =========================================================================
+function renderPersonas() {
+  const list = document.getElementById('personaList');
+  list.innerHTML = '';
+  if (!PERSONAS.length) {
+    document.getElementById('activePersonaAvatar').innerHTML = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
+    document.getElementById('activePersonaName').textContent = 'Default Persona';
+    list.innerHTML = '<p style="margin:0; font-size:13px; color:var(--sage);">No personas loaded from the database yet.</p>';
+    return;
+  }
+  const active = PERSONAS.find(p => p.id === activePersonaId) || PERSONAS[0];
+  activePersonaId = active.id;
+  document.getElementById('activePersonaAvatar').textContent = active.name[0].toUpperCase();
+  document.getElementById('activePersonaName').textContent = active.pronouns ? `${active.name} (${active.pronouns})` : active.name;
+
+  PERSONAS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `persona-option ${p.id === activePersonaId ? 'active' : ''}`;
+    btn.innerHTML = `
+      <div class="persona-avatar">${escapeHtml(p.name[0])}</div>
+      <div>
+        <div style="font-weight:700; font-size:14px;">${escapeHtml(p.name)} <span style="font-weight:400; color:var(--sage); font-size:12px;">(${escapeHtml(p.pronouns)})</span></div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(p.desc)}</div>
+      </div>
+    `;
+    btn.addEventListener('click', () => {
+      activePersonaId = p.id;
+      renderPersonas();
+      closeModals();
+      showToast(`Playing as ${p.name}`);
+    });
+    list.appendChild(btn);
+  });
+}
+
+// =========================================================================
+// SOUNDTRACK PLAYER CONTROLS (SOUNDCLOUD WIDGET API)
+// =========================================================================
+function initSoundCloudWidget() {
+  const iframe = document.getElementById('soundtrackIframe');
+  if (!iframe || !window.SC || !window.SC.Widget) return;
+  try {
+    scWidget = window.SC.Widget(iframe);
+    scWidget.bind(window.SC.Widget.Events.READY, () => {
+      scWidget.setVolume(isMusicMuted ? 0 : musicVolume);
+    });
+    scWidget.bind(window.SC.Widget.Events.PLAY, () => {
+      isMusicPlaying = true;
+      document.getElementById('musicPlayBtn').textContent = '❚❚';
+    });
+    scWidget.bind(window.SC.Widget.Events.PAUSE, () => {
+      isMusicPlaying = false;
+      document.getElementById('musicPlayBtn').textContent = '▶';
+    });
+    scWidget.bind(window.SC.Widget.Events.FINISH, () => {
+      if (isMusicLoop && scWidget) {
+        scWidget.seekTo(0);
+        scWidget.play();
+      } else {
+        isMusicPlaying = false;
+        document.getElementById('musicPlayBtn').textContent = '▶';
+      }
+    });
+  } catch (_) {}
+}
+
+function sendScCmd(method, value) {
+  const iframe = document.getElementById('soundtrackIframe');
+  if (!iframe || !iframe.contentWindow) return;
+  try {
+    const msg = value !== undefined ? { method, value } : { method };
+    iframe.contentWindow.postMessage(JSON.stringify(msg), 'https://w.soundcloud.com');
+  } catch (_) {}
+}
+
+function updateVolume(val) {
+  musicVolume = Math.max(0, Math.min(100, Math.round(val)));
+  if (musicVolume > 0) {
+    lastNonZeroVol = musicVolume;
+    isMusicMuted = false;
+  } else {
+    isMusicMuted = true;
+  }
+  document.getElementById('musicVolSlider').value = musicVolume;
+  document.getElementById('musicVolLabel').textContent = `${musicVolume}%`;
+  document.getElementById('musicMuteBtn').textContent = musicVolume === 0 ? '🔇' : musicVolume < 45 ? '🔉' : '🔊';
+  if (scWidget) {
+    try { scWidget.setVolume(musicVolume); } catch (_) {}
+  } else {
+    sendScCmd('setVolume', musicVolume);
+  }
+}
+
+document.getElementById('musicPlayBtn').addEventListener('click', () => {
+  if (!scWidget && window.SC && window.SC.Widget) initSoundCloudWidget();
+  isMusicPlaying = !isMusicPlaying;
+  document.getElementById('musicPlayBtn').textContent = isMusicPlaying ? '❚❚' : '▶';
+  if (scWidget) {
+    try {
+      scWidget.setVolume(isMusicMuted ? 0 : musicVolume);
+      if (isMusicPlaying) scWidget.play(); else scWidget.pause();
+    } catch (_) {}
+  } else {
+    sendScCmd('setVolume', isMusicMuted ? 0 : musicVolume);
+    sendScCmd(isMusicPlaying ? 'play' : 'pause');
+  }
+});
+
+document.getElementById('musicVolSlider').addEventListener('input', e => updateVolume(Number(e.target.value)));
+document.getElementById('musicMuteBtn').addEventListener('click', () => {
+  updateVolume(isMusicMuted || musicVolume === 0 ? (lastNonZeroVol || 65) : 0);
+});
+document.getElementById('musicLoopBtn').addEventListener('click', e => {
+  isMusicLoop = !isMusicLoop;
+  e.currentTarget.classList.toggle('active', isMusicLoop);
+  e.currentTarget.setAttribute('aria-pressed', String(isMusicLoop));
+  showToast(isMusicLoop ? 'Loop enabled' : 'Loop disabled');
+});
+
+// =========================================================================
+// MODALS & INTERACTIONS
+// =========================================================================
+function openModal(id) {
+  const m = document.getElementById(id);
+  if (!m) return;
+  m.classList.add('open');
+  document.body.classList.add('no-scroll');
+}
+
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  document.body.classList.remove('no-scroll');
+}
+
+document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', closeModals));
+document.querySelectorAll('.modal-backdrop').forEach(bd => {
+  bd.addEventListener('click', e => { if (e.target === bd) closeModals(); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModals();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    document.getElementById('headerSearch').focus();
+  }
+});
+
+// Banner upload (file, drag-and-drop, or URL)
+const bannerDropzone = document.getElementById('bannerDropzone');
+const bannerFileInput = document.getElementById('bannerFileInput');
+
+function handleBannerFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please select a valid image file');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    BOT_DATA.bannerUrl = String(reader.result || '');
+    bannerFocusOpen = true;
+    renderBanner();
+    markBannerDirty(true);
+    closeModals();
+    showToast('Banner updated — adjust focus and click Save!');
+  };
+  reader.readAsDataURL(file);
+}
+
+document.getElementById('openBannerModalBtn').addEventListener('click', () => openModal('bannerModal'));
+bannerDropzone.addEventListener('click', () => bannerFileInput.click());
+bannerFileInput.addEventListener('change', e => { if (e.target.files[0]) handleBannerFile(e.target.files[0]); });
+bannerDropzone.addEventListener('dragover', e => { e.preventDefault(); bannerDropzone.classList.add('dragover'); });
+bannerDropzone.addEventListener('dragleave', () => bannerDropzone.classList.remove('dragover'));
+bannerDropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  bannerDropzone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleBannerFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('applyBannerUrlBtn').addEventListener('click', () => {
+  const url = document.getElementById('bannerUrlInput').value.trim();
+  if (!url) { showToast('Please paste a valid image URL'); return; }
+  BOT_DATA.bannerUrl = url;
+  bannerFocusOpen = true;
+  renderBanner();
+  markBannerDirty(true);
+  closeModals();
+  showToast('Banner URL applied — click Save to keep changes');
+});
+
+const BANNER_STORAGE_KEY = 'rosethorn_character_banner_v1';
+const saveBannerBtn = document.getElementById('saveBannerBtn');
+const bannerPosPct = document.getElementById('bannerPosPct');
+
+function syncBannerSliderVisual() {
+  const val = Number(BOT_DATA.bannerPositionY ?? 35);
+  bannerPosSlider.value = val;
+  bannerPosSlider.style.setProperty('--pos-pct', `${val}%`);
+  if (bannerPosPct) bannerPosPct.textContent = `${val}%`;
+}
+
+function markBannerDirty(dirty = true) {
+  if (saveBannerBtn) saveBannerBtn.style.display = dirty ? 'inline-flex' : 'none';
+}
+
+function persistBannerLocally(id, bannerUrl, bannerPositionY) {
+  if (!id) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(BANNER_STORAGE_KEY) || '{}');
+    map[id] = { bannerUrl, bannerPositionY };
+    localStorage.setItem(BANNER_STORAGE_KEY, JSON.stringify(map));
+  } catch (_) {}
+  try {
+    const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    const idx = drafts.findIndex(d => String(d.id) === String(id));
+    if (idx >= 0) {
+      drafts[idx] = { ...drafts[idx], bannerUrl, bannerPositionY };
+      localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(drafts));
+    }
+  } catch (_) {}
+}
+
+async function saveBannerChanges() {
+  const payload = {
+    bannerUrl: BOT_DATA.bannerUrl || '',
+    bannerPositionY: Number(BOT_DATA.bannerPositionY ?? 35)
+  };
+  persistBannerLocally(BOT_DATA.id, payload.bannerUrl, payload.bannerPositionY);
+  if (BOT_DATA.id && !BOT_DATA.isLocalDraft) {
+    try {
+      await fetch(API.endpoints.characterById(BOT_DATA.id), {
+        method: 'PATCH',
+        headers: DB_CONFIG.headers,
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.info('Banner save API not connected yet (saved locally):', err);
+    }
+  }
+  bannerFocusOpen = false;
+  markBannerDirty(false);
+  renderBanner();
+  showToast('Banner changes saved!');
+}
+
+if (saveBannerBtn) saveBannerBtn.addEventListener('click', saveBannerChanges);
+document.getElementById('toggleBannerFocusBtn')?.addEventListener('click', () => {
+  bannerFocusOpen = true;
+  renderBanner();
+});
+
+bannerPosSlider.addEventListener('input', () => {
+  BOT_DATA.bannerPositionY = Number(bannerPosSlider.value);
+  bannerCustomImg.style.objectPosition = `center ${BOT_DATA.bannerPositionY}%`;
+  syncBannerSliderVisual();
+  markBannerDirty(true);
+});
+
+resetBannerBtn.addEventListener('click', () => {
+  BOT_DATA.bannerUrl = '';
+  BOT_DATA.bannerPositionY = 35;
+  renderBanner();
+  syncBannerSliderVisual();
+  markBannerDirty(true);
+  showToast('Restored default banner — click Save to keep changes');
+});
+
+// Like toggle
+function toggleFavorite() {
+  isFavorited = !isFavorited;
+  BOT_DATA.stats.likes += isFavorited ? 1 : -1;
+  document.getElementById('statFavorites').textContent = formatNum(BOT_DATA.stats.likes);
+  document.getElementById('statFavIcon').textContent = isFavorited ? '♥' : '♡';
+  document.getElementById('statFavBtn').classList.toggle('is-liked', isFavorited);
+  document.getElementById('statFavBtn').setAttribute('aria-pressed', String(isFavorited));
+  document.getElementById('sideFavBtn').textContent = isFavorited ? '♥ Liked' : '♡ Like';
+  showToast(isFavorited ? `Liked ${BOT_DATA.name} ♥` : 'Removed like');
+}
+
+document.getElementById('statFavBtn').addEventListener('click', toggleFavorite);
+document.getElementById('sideFavBtn').addEventListener('click', toggleFavorite);
+
+const creatorFollowButton = document.getElementById('followCreatorBtn');
+function renderCreatorFollow() {
+  creatorFollowButton.classList.toggle('following', isFollowingCreator);
+  creatorFollowButton.textContent = isFollowingCreator ? 'Following' : '+ Follow';
+  creatorFollowButton.setAttribute('aria-pressed', String(isFollowingCreator));
+}
+
+creatorFollowButton.disabled = true;
+creatorFollowButton.addEventListener('click', async () => {
+  creatorFollowButton.disabled = true;
+  try {
+    await window.RosethornFollowing.set(BOT_DATA.author, !isFollowingCreator);
+    isFollowingCreator = !isFollowingCreator;
+    renderCreatorFollow();
+  } catch (error) {
+    if (error.status === 401) location.href = 'index.html?auth=login';
+    else showToast('Could not update your subscription.');
+  } finally {
+    creatorFollowButton.disabled = false;
+  }
+});
+
+// Accordions
+document.querySelectorAll('[data-acc]').forEach(item => {
+  const btn = item.querySelector('.acc-trigger');
+  btn.addEventListener('click', () => {
+    const open = item.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
+  });
+});
+
+
+
+// Settings switches (guarded for author only)
+const togglePublicEl = document.getElementById('togglePublic');
+if (togglePublicEl) togglePublicEl.addEventListener('change', e => {
+  if (!isCurrentUserAuthor()) return;
+  BOT_DATA.settings.isPublic = e.target.checked;
+  syncSettingsUI();
+  showToast(e.target.checked ? 'Character set to Public' : 'Character set to Private');
+});
+document.getElementById('toggleShowDef').addEventListener('change', e => {
+  if (!isCurrentUserAuthor()) return;
+  BOT_DATA.settings.showDefinition = e.target.checked;
+  syncSettingsUI();
+});
+document.getElementById('toggleAllowDownload')?.addEventListener('change', async e => {
+  if (!isCurrentUserAuthor()) return;
+  BOT_DATA.settings.allowDownload = e.target.checked;
+  syncSettingsUI();
+  try {
+    if (BOT_DATA.id && !BOT_DATA.isLocalDraft) {
+      await fetch(API.endpoints.characterById(BOT_DATA.id), {
+        method: 'PATCH',
+        headers: DB_CONFIG.headers,
+        credentials: 'include',
+        body: JSON.stringify({ allowDownload: BOT_DATA.settings.allowDownload })
+      });
+    }
+  } catch (_) {}
+  showToast(e.target.checked ? 'Character card download enabled' : 'Character card download disabled');
+});
+
+document.getElementById('downloadCharCardBtn')?.addEventListener('click', () => {
+  if (!BOT_DATA.settings.allowDownload) return;
+  const def = BOT_DATA.definition || {};
+  const greetings = Array.isArray(def.greetings)
+    ? def.greetings.map(g => stripHtml(g)).filter(Boolean)
+    : [];
+  const cardPayload = {
+    name: BOT_DATA.name || 'Character',
+    scenario: stripHtml(def.scenario || ''),
+    personality: stripHtml(def.personality || ''),
+    first_messages: greetings,
+    example_dialogs: stripHtml(def.examples || '')
+  };
+  const blob = new Blob([JSON.stringify(cardPayload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const safeName = (BOT_DATA.name || 'character').replace(/[^a-z0-9_-]+/gi, '_');
+  a.download = `${safeName}_card.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast('Character card downloaded!');
+});
+
+document.getElementById('commentModSelect').addEventListener('change', e => {
+  if (!isCurrentUserAuthor()) return;
+  BOT_DATA.settings.commentPolicy = e.target.value;
+  syncSettingsUI();
+});
+
+// Confirm Comment Delete (Author-only)
+document.getElementById('confirmDeleteCommentBtn').addEventListener('click', () => {
+  if (!isCurrentUserAuthor() || !pendingDeleteCommentId) return;
+  comments = comments.filter(item => item.id !== pendingDeleteCommentId);
+  pendingDeleteCommentId = null;
+  closeModals();
+  renderComments();
+  showToast('Comment deleted');
+});
+
+// Comments submit (1 top-level comment per user; extra thoughts can be added as replies)
+document.getElementById('commentForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (hasUserAlreadyCommented()) {
+    showToast('You can only post one comment. Use Reply on your comment to add more!');
+    return;
+  }
+  const inp = document.getElementById('commentInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  const authorAccess = isCurrentUserAuthor();
+  comments.unshift({
+    id: `c-${Date.now()}`,
+    author: getCurrentCommentAuthor(),
+    isCreator: authorAccess,
+    color: '#FF2F87',
+    text: txt,
+    time: 'Just now',
+    likes: 0,
+    liked: false,
+    reactions: {},
+    pinned: false,
+    replies: []
+  });
+  inp.value = '';
+  renderComments();
+  showToast('Comment published!');
+});
+
+document.getElementById('commentSortSelect').addEventListener('change', renderComments);
+
+// Other modals & buttons
+document.getElementById('openPersonaModalBtn').addEventListener('click', () => openModal('personaModal'));
+document.getElementById('openLorebookBtn').addEventListener('click', () => openModal('lorebookModal'));
+document.getElementById('openDeleteModalBtn').addEventListener('click', () => openModal('deleteModal'));
+document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+  closeModals();
+  showToast('Demo: Connect backend API to delete character');
+});
+document.getElementById('heroAvatarBtn').addEventListener('click', () => openModal('avatarLightboxModal'));
+document.getElementById('startChatBtn').addEventListener('click', async event => {
+  if (!BOT_DATA.id) {
+    showToast('Load a character before starting a chat.');
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  const p = PERSONAS.find(x => x.id === activePersonaId);
+  try {
+    const id = await window.RosethornChats.start(BOT_DATA, p, activeGreetingIdx);
+    window.location.assign(window.RosethornChats.href(id));
+  } catch (error) {
+    if (error.status === 401) window.location.assign('index.html?auth=login');
+    else showToast('Could not start the chat. Please try again.');
+  } finally {
+    button.disabled = false;
+  }
+});
+document.getElementById('shareBotBtn').addEventListener('click', () => {
+  copyTextFallback(window.location.href);
+  showToast('Character link copied to clipboard!');
+});
+
+// Visitor Report & Block Character handlers
+let pendingCharModAction = null;
+const charReportOtherInput = document.getElementById('charReportOtherInput');
+
+document.querySelectorAll('input[name="charReportReason"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const isOther = radio.value === 'Other' && radio.checked;
+    if (charReportOtherInput) {
+      charReportOtherInput.style.display = isOther ? 'block' : 'none';
+      if (isOther) charReportOtherInput.focus();
+    }
+  });
+});
+
+document.getElementById('openReportCharBtn')?.addEventListener('click', () => {
+  document.querySelectorAll('input[name="charReportReason"]').forEach(r => { r.checked = false; });
+  if (charReportOtherInput) { charReportOtherInput.value = ''; charReportOtherInput.style.display = 'none'; }
+  openModal('reportCharModal');
+});
+
+document.getElementById('continueReportCharBtn')?.addEventListener('click', () => {
+  const selected = document.querySelector('input[name="charReportReason"]:checked');
+  if (!selected) { showToast('Please choose a reason for reporting.'); return; }
+  const details = selected.value === 'Other' ? (charReportOtherInput?.value.trim() || '') : '';
+  if (selected.value === 'Other' && !details) {
+    showToast('Please describe the reason for your report.');
+    charReportOtherInput?.focus();
+    return;
+  }
+  pendingCharModAction = { type: 'report', reason: selected.value, details };
+  document.getElementById('confirmCharModTitle').textContent = 'Confirm Report?';
+  document.getElementById('confirmCharModText').textContent =
+    `Send report against "${BOT_DATA.name}" for "${selected.value}"? This report will be forwarded to moderation.`;
+  document.getElementById('submitCharModBtn').textContent = 'Send Report';
+  closeModals();
+  openModal('confirmCharModModal');
+});
+
+document.getElementById('openBlockCharBtn')?.addEventListener('click', () => {
+  pendingCharModAction = { type: 'block' };
+  document.getElementById('confirmCharModTitle').textContent = 'Block Character?';
+  document.getElementById('confirmCharModText').textContent =
+    `Are you sure you want to block "${BOT_DATA.name}"? It will be hidden from your Rosethorn feeds.`;
+  document.getElementById('submitCharModBtn').textContent = 'Yes, Block Character';
+  openModal('confirmCharModModal');
+});
+
+document.getElementById('submitCharModBtn')?.addEventListener('click', async () => {
+  if (!pendingCharModAction) return;
+  const action = pendingCharModAction;
+  pendingCharModAction = null;
+  closeModals();
+
+  if (action.type === 'report') {
+    const payload = {
+      characterId: BOT_DATA.id,
+      characterName: BOT_DATA.name,
+      targetUrl: location.href,
+      reason: action.reason,
+      details: action.details,
+      recipientEmail: window.ROSETHORN_API?.reportEmail || 'moderation@rosethorn.app',
+      createdAt: new Date().toISOString()
+    };
+    try {
+      const ep = API.endpoints.reports ? API.endpoints.reports() : '/api/reports';
+      const res = await fetch(ep, {
+        method: 'POST', credentials: 'include', headers: DB_CONFIG.headers, body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Report failed');
+      showToast('Report submitted to moderation.');
+    } catch (_) {
+      try {
+        const list = JSON.parse(localStorage.getItem('rosethorn_pending_reports_v1') || '[]');
+        list.push(payload);
+        localStorage.setItem('rosethorn_pending_reports_v1', JSON.stringify(list));
+      } catch (_) {}
+      showToast('Report recorded for moderation.');
+    }
+  } else if (action.type === 'block') {
+    try {
+      const ep = API.endpoints.blockCharacter ? API.endpoints.blockCharacter(BOT_DATA.id) : `/api/characters/${encodeURIComponent(BOT_DATA.id)}/block`;
+      await fetch(ep, { method: 'POST', credentials: 'include', headers: DB_CONFIG.headers });
+    } catch (_) {}
+    try {
+      const list = JSON.parse(localStorage.getItem('rosethorn_blocked_characters') || '[]');
+      if (!list.some(c => String(c.id || c.characterId) === String(BOT_DATA.id))) {
+        list.push({
+          id: BOT_DATA.id,
+          name: BOT_DATA.name,
+          creatorUsername: BOT_DATA.author,
+          avatarUrl: BOT_DATA.avatarUrl
+        });
+        localStorage.setItem('rosethorn_blocked_characters', JSON.stringify(list));
+      }
+    } catch (_) {}
+    showToast(`"${BOT_DATA.name}" has been blocked.`);
+  }
+});
+document.querySelectorAll('[data-toast]').forEach(el => {
+  el.addEventListener('click', () => showToast(el.dataset.toast));
+});
+
+
+
+// =========================================================================
+// INITIALIZE PAGE
+// =========================================================================
+// DATABASE LOADER BY URL ?id= PARAMETER
+// =========================================================================
+// =========================================================================
+// PUBLISH FLOW (IMMEDIATE OR SCHEDULED COUNTDOWN + DOUBLE CONFIRMATION)
+// =========================================================================
+const PUBLISH_STATE_KEY = 'rosethorn_publish_state_v1';
+let publishCountdownInterval = null;
+let pendingPublishIntent = null;
+
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+}
+
+function persistPublishStateLocally(id, patch) {
+  if (!id) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(PUBLISH_STATE_KEY) || '{}');
+    map[id] = { ...(map[id] || {}), ...patch, updatedAt: new Date().toISOString() };
+    localStorage.setItem(PUBLISH_STATE_KEY, JSON.stringify(map));
+  } catch (_) {}
+
+  try {
+    const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+    const idx = drafts.findIndex(d => String(d.id) === String(id));
+    if (idx >= 0) {
+      drafts[idx] = { ...drafts[idx], ...patch, updatedAt: new Date().toISOString() };
+      localStorage.setItem('rosethorn_character_drafts_v1', JSON.stringify(drafts));
+    }
+  } catch (_) {}
+}
+
+function loadPersistedPublishState(id) {
+  if (!id) return null;
+  try {
+    const map = JSON.parse(localStorage.getItem(PUBLISH_STATE_KEY) || '{}');
+    return map[id] || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function persistPublishStateToDB(patch) {
+  persistPublishStateLocally(BOT_DATA.id, patch);
+  if (!BOT_DATA.id || BOT_DATA.isLocalDraft) return;
+  const publishUrl = API.endpoints.characterPublish
+    ? API.endpoints.characterPublish(BOT_DATA.id)
+    : API.endpoints.characterById(BOT_DATA.id);
+  try {
+    const res = await fetch(publishUrl, {
+      method: 'PATCH',
+      headers: DB_CONFIG.headers,
+      credentials: 'include',
+      body: JSON.stringify(patch)
+    });
+    if (!res.ok) {
+      await fetch(API.endpoints.characterById(BOT_DATA.id), {
+        method: 'PATCH',
+        headers: DB_CONFIG.headers,
+        credentials: 'include',
+        body: JSON.stringify(patch)
+      });
+    }
+  } catch (err) {
+    console.info('Publish API not connected yet (state preserved locally):', err);
+  }
+}
+
+function stopPublishCountdown() {
+  if (publishCountdownInterval) {
+    clearInterval(publishCountdownInterval);
+    publishCountdownInterval = null;
+  }
+}
+
+async function triggerAutoPublishFromSchedule() {
+  stopPublishCountdown();
+  const nowIso = new Date().toISOString();
+  BOT_DATA.status = 'published';
+  BOT_DATA.scheduledPublishAt = null;
+  BOT_DATA.settings.isPublic = true;
+  BOT_DATA.publishedAt = new Date(nowIso).toLocaleString();
+  const pubMeta = document.getElementById('metaPublished');
+  if (pubMeta) pubMeta.textContent = BOT_DATA.publishedAt;
+  const pubToggle = document.getElementById('togglePublic');
+  if (pubToggle) pubToggle.checked = true;
+  await persistPublishStateToDB({
+    status: 'published',
+    isPublic: true,
+    scheduledPublishAt: null,
+    publishedAt: nowIso
+  });
+  syncSettingsUI();
+  showToast(`"${BOT_DATA.name}" is now published!`);
+}
+
+function syncPublishStudioUI() {
+  const pill = document.getElementById('publishStatusPill');
+  const bannerHero = document.getElementById('charBannerHero');
+  const bannerCdOverlay = document.getElementById('bannerCountdownOverlay');
+  const bannerCdTimer = document.getElementById('bannerCountdownTimer');
+  const bannerCdDate = document.getElementById('bannerCountdownDate');
+  const pubBtn = document.getElementById('openPublishModalBtn');
+  const unpubBtn = document.getElementById('unpublishCharBtn');
+  const cancelSchedBtn = document.getElementById('cancelScheduleBtn');
+  const PUBLISH_LOCK_SVG = '<svg width="15" height="15" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M 40.3163 3.2969 C 33.7070 3.2969 27.3320 7.8438 27.3320 17.5234 L 27.3320 24.9063 L 7.2460 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.8750 C 2.6757 51.2266 4.1288 52.7031 7.2460 52.7031 L 30.8242 52.7031 C 33.9413 52.7031 35.3944 51.2266 35.3944 47.8750 L 35.3944 29.7344 C 35.3944 26.5000 34.0351 25.0234 31.1054 24.9297 L 31.1054 17.0313 C 31.1054 10.3750 35.4179 6.8828 40.3163 6.8828 C 45.2382 6.8828 49.5505 10.3750 49.5505 17.0313 L 49.5505 22.4219 C 49.5505 24.0860 50.3708 24.7891 51.4489 24.7891 C 52.4804 24.7891 53.3243 24.1563 53.3243 22.4922 L 53.3243 17.5234 C 53.3243 7.8438 46.9259 3.2969 40.3163 3.2969 Z"/></svg>';
+  if (!pubBtn) return;
+
+  stopPublishCountdown();
+
+  if (BOT_DATA.status === 'scheduled' && BOT_DATA.scheduledPublishAt) {
+    const targetMs = Date.parse(BOT_DATA.scheduledPublishAt);
+    if (!Number.isFinite(targetMs) || targetMs <= Date.now()) {
+      triggerAutoPublishFromSchedule();
+      return;
+    }
+    if (pill) { pill.className = 'publish-status-pill is-scheduled'; pill.textContent = '⏳ Scheduled'; }
+    if (bannerHero) bannerHero.classList.add('is-scheduled-blur');
+    if (bannerCdOverlay) bannerCdOverlay.classList.add('visible');
+    if (bannerCdDate) {
+      bannerCdDate.textContent = new Date(targetMs).toLocaleString(undefined, {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+    if (bannerCdTimer) bannerCdTimer.textContent = formatCountdown(targetMs - Date.now());
+    pubBtn.innerHTML = `${PUBLISH_LOCK_SVG}<span>Change Publish Schedule</span>`;
+    if (unpubBtn) unpubBtn.style.display = 'none';
+    if (cancelSchedBtn) cancelSchedBtn.style.display = 'inline-flex';
+
+    publishCountdownInterval = setInterval(() => {
+      const left = targetMs - Date.now();
+      if (left <= 0) {
+        triggerAutoPublishFromSchedule();
+      } else if (bannerCdTimer) {
+        bannerCdTimer.textContent = formatCountdown(left);
+      }
+    }, 1000);
+  } else if (BOT_DATA.status === 'draft' || BOT_DATA.status === 'private' || !BOT_DATA.settings.isPublic) {
+    if (pill) { pill.className = 'publish-status-pill is-draft'; pill.textContent = 'Private'; }
+    if (bannerHero) bannerHero.classList.remove('is-scheduled-blur');
+    if (bannerCdOverlay) bannerCdOverlay.classList.remove('visible');
+    pubBtn.innerHTML = `${PUBLISH_LOCK_SVG}<span>Publish</span>`;
+    if (unpubBtn) unpubBtn.style.display = 'none';
+    if (cancelSchedBtn) cancelSchedBtn.style.display = 'none';
+  } else {
+    if (pill) { pill.className = 'publish-status-pill is-published'; pill.textContent = 'Public'; }
+    if (bannerHero) bannerHero.classList.remove('is-scheduled-blur');
+    if (bannerCdOverlay) bannerCdOverlay.classList.remove('visible');
+    pubBtn.innerHTML = `${PUBLISH_LOCK_SVG}<span>Republish / Schedule</span>`;
+    if (unpubBtn) unpubBtn.style.display = 'inline-flex';
+    if (cancelSchedBtn) cancelSchedBtn.style.display = 'none';
+  }
+}
+
+// Custom Dark Rosethorn Calendar & Time Picker
+let calState = {
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth(),
+  selectedDate: new Date(Date.now() + 60 * 60 * 1000)
+};
+
+function syncCustomCalendar() {
+  const pad = n => String(n).padStart(2, '0');
+  const sel = calState.selectedDate;
+  const monthLabel = document.getElementById('rtCalMonthLabel');
+  const daysGrid = document.getElementById('rtCalDaysGrid');
+  const hourVal = document.getElementById('rtCalHourVal');
+  const minVal = document.getElementById('rtCalMinVal');
+  const summary = document.getElementById('rtCalSummary');
+  const hiddenInput = document.getElementById('publishScheduleInput');
+  if (!daysGrid || !hiddenInput) return;
+
+  const monthDate = new Date(calState.viewYear, calState.viewMonth, 1);
+  if (monthLabel) {
+    monthLabel.textContent = monthDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  }
+  if (hourVal) hourVal.textContent = pad(sel.getHours());
+  if (minVal) minVal.textContent = pad(sel.getMinutes());
+
+  hiddenInput.value = `${sel.getFullYear()}-${pad(sel.getMonth() + 1)}-${pad(sel.getDate())}T${pad(sel.getHours())}:${pad(sel.getMinutes())}`;
+  if (summary) {
+    summary.textContent = `${pad(sel.getDate())}.${pad(sel.getMonth() + 1)}.${sel.getFullYear()} · ${pad(sel.getHours())}:${pad(sel.getMinutes())}`;
+  }
+
+  daysGrid.innerHTML = '';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const firstDayOffset = (monthDate.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(calState.viewYear, calState.viewMonth + 1, 0).getDate();
+  const prevMonthDays = new Date(calState.viewYear, calState.viewMonth, 0).getDate();
+
+  for (let i = firstDayOffset - 1; i >= 0; i--) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rt-cal-day is-other';
+    btn.textContent = String(prevMonthDays - i);
+    btn.disabled = true;
+    daysGrid.appendChild(btn);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cellDate = new Date(calState.viewYear, calState.viewMonth, d);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rt-cal-day';
+    btn.textContent = String(d);
+    if (cellDate.getTime() === today.getTime()) btn.classList.add('is-today');
+    if (
+      sel.getFullYear() === calState.viewYear &&
+      sel.getMonth() === calState.viewMonth &&
+      sel.getDate() === d
+    ) {
+      btn.classList.add('is-selected');
+    }
+    if (cellDate < today) {
+      btn.disabled = true;
+    } else {
+      btn.addEventListener('click', () => {
+        calState.selectedDate = new Date(
+          calState.viewYear,
+          calState.viewMonth,
+          d,
+          calState.selectedDate.getHours(),
+          calState.selectedDate.getMinutes()
+        );
+        syncCustomCalendar();
+      });
+    }
+    daysGrid.appendChild(btn);
+  }
+}
+
+document.getElementById('rtCalPrev')?.addEventListener('click', () => {
+  calState.viewMonth -= 1;
+  if (calState.viewMonth < 0) { calState.viewMonth = 11; calState.viewYear -= 1; }
+  syncCustomCalendar();
+});
+document.getElementById('rtCalNext')?.addEventListener('click', () => {
+  calState.viewMonth += 1;
+  if (calState.viewMonth > 11) { calState.viewMonth = 0; calState.viewYear += 1; }
+  syncCustomCalendar();
+});
+document.getElementById('rtCalHourInc')?.addEventListener('click', () => {
+  calState.selectedDate.setHours((calState.selectedDate.getHours() + 1) % 24);
+  syncCustomCalendar();
+});
+document.getElementById('rtCalHourDec')?.addEventListener('click', () => {
+  calState.selectedDate.setHours((calState.selectedDate.getHours() + 23) % 24);
+  syncCustomCalendar();
+});
+document.getElementById('rtCalMinInc')?.addEventListener('click', () => {
+  calState.selectedDate.setMinutes((calState.selectedDate.getMinutes() + 5) % 60);
+  syncCustomCalendar();
+});
+document.getElementById('rtCalMinDec')?.addEventListener('click', () => {
+  calState.selectedDate.setMinutes((calState.selectedDate.getMinutes() + 55) % 60);
+  syncCustomCalendar();
+});
+
+function setDefaultScheduleInputValue() {
+  const target = (BOT_DATA.scheduledPublishAt && Date.parse(BOT_DATA.scheduledPublishAt) > Date.now())
+    ? new Date(BOT_DATA.scheduledPublishAt)
+    : new Date(Date.now() + 60 * 60 * 1000);
+  calState.selectedDate = target;
+  calState.viewYear = target.getFullYear();
+  calState.viewMonth = target.getMonth();
+  syncCustomCalendar();
+}
+
+document.querySelectorAll('input[name="publishMode"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const mode = radio.value;
+    document.querySelectorAll('.publish-mode-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.publishMode === mode);
+    });
+    document.getElementById('publishScheduleGroup').style.display = mode === 'schedule' ? 'block' : 'none';
+    if (mode === 'schedule') setDefaultScheduleInputValue();
+  });
+});
+
+document.getElementById('openPublishModalBtn').addEventListener('click', () => {
+  if (!isCurrentUserAuthor()) return;
+  document.getElementById('publishChoiceCharName').textContent = BOT_DATA.name;
+  const isSched = BOT_DATA.status === 'scheduled';
+  const targetMode = isSched ? 'schedule' : 'now';
+  const radio = document.querySelector(`input[name="publishMode"][value="${targetMode}"]`);
+  if (radio) {
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+  }
+  openModal('publishChoiceModal');
+});
+
+document.getElementById('continuePublishBtn').addEventListener('click', () => {
+  const selected = document.querySelector('input[name="publishMode"]:checked');
+  const mode = selected ? selected.value : 'now';
+
+  if (mode === 'schedule') {
+    const rawVal = document.getElementById('publishScheduleInput').value;
+    if (!rawVal) {
+      showToast('Please select a publication date and time');
+      return;
+    }
+    const dt = new Date(rawVal);
+    if (Number.isNaN(dt.getTime()) || dt.getTime() <= Date.now() + 15000) {
+      showToast('Please choose a date and time in the future');
+      return;
+    }
+    pendingPublishIntent = { mode: 'schedule', scheduledPublishAt: dt.toISOString(), displayTime: dt.toLocaleString() };
+    document.getElementById('publishConfirmTitle').textContent = 'Confirm Scheduled Publish?';
+    document.getElementById('publishConfirmText').innerHTML =
+      `Are you sure you want to schedule <strong style="color:var(--text);">${escapeHtml(BOT_DATA.name)}</strong> to publish automatically on <strong style="color:var(--mint);">${escapeHtml(pendingPublishIntent.displayTime)}</strong>? This countdown will be saved to the database.`;
+    document.getElementById('finalConfirmPublishBtn').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 1024 1024" fill="none" aria-hidden="true" style="display:inline-block;vertical-align:-2px;margin-right:6px;flex-shrink:0;"><path d="M511.0272 952.9344A440.9344 440.9344 0 1 1 951.9616 512a441.4464 441.4464 0 0 1-440.9344 440.9344z m0-820.4288A379.4944 379.4944 0 1 0 890.5216 512a379.904 379.904 0 0 0-379.4944-379.4944z" fill="currentColor"/><path d="M717.4656 579.5328H500.7872a30.72 30.72 0 0 1-30.72-30.72V330.752a30.72 30.72 0 0 1 61.44 0v187.3408h185.9584a30.72 30.72 0 0 1 0 61.44z" fill="currentColor"/></svg><span>Confirm Schedule</span>';
+  } else {
+    pendingPublishIntent = { mode: 'now' };
+    document.getElementById('publishConfirmTitle').textContent = 'Confirm Immediate Publish?';
+    document.getElementById('publishConfirmText').innerHTML =
+      `Are you sure you want to publish <strong style="color:var(--text);">${escapeHtml(BOT_DATA.name)}</strong> right now? It will immediately become visible to users.`;
+    document.getElementById('finalConfirmPublishBtn').innerHTML = '<svg width="15" height="15" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;margin-right:6px;flex-shrink:0;"><path d="M 40.3163 3.2969 C 33.7070 3.2969 27.3320 7.8438 27.3320 17.5234 L 27.3320 24.9063 L 7.2460 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.8750 C 2.6757 51.2266 4.1288 52.7031 7.2460 52.7031 L 30.8242 52.7031 C 33.9413 52.7031 35.3944 51.2266 35.3944 47.8750 L 35.3944 29.7344 C 35.3944 26.5000 34.0351 25.0234 31.1054 24.9297 L 31.1054 17.0313 C 31.1054 10.3750 35.4179 6.8828 40.3163 6.8828 C 45.2382 6.8828 49.5505 10.3750 49.5505 17.0313 L 49.5505 22.4219 C 49.5505 24.0860 50.3708 24.7891 51.4489 24.7891 C 52.4804 24.7891 53.3243 24.1563 53.3243 22.4922 L 53.3243 17.5234 C 53.3243 7.8438 46.9259 3.2969 40.3163 3.2969 Z"/></svg><span>Confirm Publish Now</span>';
+  }
+
+  closeModals();
+  openModal('publishConfirmModal');
+});
+
+document.getElementById('backToPublishChoiceBtn').addEventListener('click', () => {
+  closeModals();
+  openModal('publishChoiceModal');
+});
+
+document.getElementById('finalConfirmPublishBtn').addEventListener('click', async () => {
+  if (!isCurrentUserAuthor() || !pendingPublishIntent) return;
+  const intent = pendingPublishIntent;
+  pendingPublishIntent = null;
+  closeModals();
+
+  if (intent.mode === 'now') {
+    const nowIso = new Date().toISOString();
+    BOT_DATA.status = 'published';
+    BOT_DATA.scheduledPublishAt = null;
+    BOT_DATA.settings.isPublic = true;
+    BOT_DATA.publishedAt = new Date(nowIso).toLocaleString();
+    document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
+    const _tp1 = document.getElementById('togglePublic'); if (_tp1) _tp1.checked = true;
+    await persistPublishStateToDB({
+      status: 'published',
+      isPublic: true,
+      scheduledPublishAt: null,
+      publishedAt: nowIso
+    });
+    syncSettingsUI();
+    showToast(`"${BOT_DATA.name}" has been published!`);
+  } else if (intent.mode === 'schedule') {
+    BOT_DATA.status = 'scheduled';
+    BOT_DATA.scheduledPublishAt = intent.scheduledPublishAt;
+    BOT_DATA.settings.isPublic = false;
+    const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
+    await persistPublishStateToDB({
+      status: 'scheduled',
+      isPublic: false,
+      scheduledPublishAt: intent.scheduledPublishAt
+    });
+    syncSettingsUI();
+    showToast(`Scheduled "${BOT_DATA.name}" for ${intent.displayTime}`);
+  } else if (intent.mode === 'cancel-schedule') {
+    BOT_DATA.status = 'private';
+    BOT_DATA.scheduledPublishAt = null;
+    BOT_DATA.settings.isPublic = false;
+    const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
+    await persistPublishStateToDB({
+      status: 'private',
+      isPublic: false,
+      scheduledPublishAt: null
+    });
+    syncSettingsUI();
+    showToast('Scheduled publication cancelled. Character is now Private.');
+  } else if (intent.mode === 'unpublish') {
+    BOT_DATA.status = 'private';
+    BOT_DATA.scheduledPublishAt = null;
+    BOT_DATA.settings.isPublic = false;
+    const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
+    await persistPublishStateToDB({
+      status: 'private',
+      isPublic: false,
+      scheduledPublishAt: null
+    });
+    syncSettingsUI();
+    showToast(`"${BOT_DATA.name}" is now hidden (Private).`);
+  }
+});
+
+document.getElementById('unpublishCharBtn')?.addEventListener('click', () => {
+  if (!isCurrentUserAuthor()) return;
+  pendingPublishIntent = { mode: 'unpublish' };
+  document.getElementById('publishConfirmTitle').textContent = 'Hide Character (Make Private)?';
+  document.getElementById('publishConfirmText').innerHTML =
+    `Are you sure you want to hide <strong style="color:var(--text);">${escapeHtml(BOT_DATA.name)}</strong>? It will no longer be visible to other users until you publish it again.`;
+  document.getElementById('finalConfirmPublishBtn').innerHTML = '<svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg><span>Yes, Make Private</span>';
+  openModal('publishConfirmModal');
+});
+
+document.getElementById('cancelScheduleBtn').addEventListener('click', () => {
+  if (!isCurrentUserAuthor()) return;
+  pendingPublishIntent = { mode: 'cancel-schedule' };
+  document.getElementById('publishConfirmTitle').textContent = 'Cancel Scheduled Publish?';
+  document.getElementById('publishConfirmText').innerHTML =
+    `Stop the countdown and keep <strong style="color:var(--text);">${escapeHtml(BOT_DATA.name)}</strong> as a Draft?`;
+  document.getElementById('finalConfirmPublishBtn').textContent = 'Yes, Cancel Countdown';
+  openModal('publishConfirmModal');
+});
+
+function hydrateBotDataFromRecord(record, isLocalDraft = false) {
+  if (!record) return;
+  BOT_DATA.id = record.id || BOT_DATA.id;
+  BOT_DATA.isLocalDraft = Boolean(isLocalDraft);
+  BOT_DATA.authorId = record.authorId || record.author_id || `user-${record.author || 'creator'}`;
+  BOT_DATA.name = record.name || BOT_DATA.name;
+  BOT_DATA.author = record.author || BOT_DATA.author;
+  BOT_DATA.ratingType = record.ratingType || record.rating || BOT_DATA.ratingType;
+  BOT_DATA.cardColor = record.cardColor || record.card_color || BOT_DATA.cardColor;
+  BOT_DATA.bannerUrl = record.bannerUrl || record.banner_url || '';
+  if (typeof record.bannerPositionY === 'number') BOT_DATA.bannerPositionY = record.bannerPositionY;
+  try {
+    const bMap = JSON.parse(localStorage.getItem('rosethorn_character_banner_v1') || '{}');
+    const savedB = BOT_DATA.id ? bMap[BOT_DATA.id] : null;
+    if (savedB) {
+      if (typeof savedB.bannerUrl === 'string') BOT_DATA.bannerUrl = savedB.bannerUrl;
+      if (typeof savedB.bannerPositionY === 'number') BOT_DATA.bannerPositionY = savedB.bannerPositionY;
+    }
+  } catch (_) {}
+  BOT_DATA.avatarUrl = record.avatarUrl || record.avatar_url || '';
+  if (record.tags) BOT_DATA.tags = record.tags;
+  if (record.customBio || record.bioHtml || record.description) {
+    BOT_DATA.bioHtml = record.bioHtml || record.customBio || `<p>${escapeHtml(record.description)}</p>`;
+  }
+  if (record.stats) {
+    BOT_DATA.stats = { ...BOT_DATA.stats, ...record.stats };
+  } else {
+    if (typeof record.messagesCount === 'number') BOT_DATA.stats.messages = record.messagesCount;
+    if (typeof record.chatsCount === 'number') BOT_DATA.stats.chats = record.chatsCount;
+    if (typeof record.likesCount === 'number') BOT_DATA.stats.likes = record.likesCount;
+  }
+  if (record.soundtrack !== undefined) BOT_DATA.soundtrack = record.soundtrack;
+  if (record.lorebook !== undefined) BOT_DATA.lorebook = record.lorebook;
+  if (record.definition) BOT_DATA.definition = { ...BOT_DATA.definition, ...record.definition };
+  if (record.settings) BOT_DATA.settings = { ...BOT_DATA.settings, ...record.settings };
+  for (const key of ['isPublic', 'allowProxy', 'allowPublishedChats']) {
+    if (typeof record[key] === 'boolean') BOT_DATA.settings[key] = record[key];
+  }
+  if (record.status) BOT_DATA.status = String(record.status).toLowerCase();
+  else if (isLocalDraft) BOT_DATA.status = 'draft';
+  if (record.scheduledPublishAt || record.scheduled_publish_at) {
+    BOT_DATA.scheduledPublishAt = record.scheduledPublishAt || record.scheduled_publish_at;
+  }
+  if (record.publishedAt) BOT_DATA.publishedAt = new Date(record.publishedAt).toLocaleString();
+  if (record.createdAt) BOT_DATA.createdAt = new Date(record.createdAt).toLocaleDateString();
+
+  const savedPub = loadPersistedPublishState(BOT_DATA.id);
+  if (savedPub && isLocalDraft) {
+    if (savedPub.status) BOT_DATA.status = savedPub.status;
+    if ('scheduledPublishAt' in savedPub) BOT_DATA.scheduledPublishAt = savedPub.scheduledPublishAt;
+    if (typeof savedPub.isPublic === 'boolean') BOT_DATA.settings.isPublic = savedPub.isPublic;
+    if (savedPub.publishedAt) BOT_DATA.publishedAt = new Date(savedPub.publishedAt).toLocaleString();
+  }
+
+  if (BOT_DATA.status === 'draft' || BOT_DATA.status === 'scheduled') {
+    BOT_DATA.settings.isPublic = false;
+  }
+  const _tp3 = document.getElementById('togglePublic'); if (_tp3) _tp3.checked = Boolean(BOT_DATA.settings.isPublic);
+
+  if (Array.isArray(record.comments)) comments = record.comments;
+}
+
+async function loadSessionAndPersonasFromDB() {
+  try {
+    const res = await fetch(DB_CONFIG.meUrl, { headers: DB_CONFIG.headers, credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json();
+      const u = data.user || data;
+      if (u && u.id) {
+        CURRENT_USER = u;
+        const avBtn = document.getElementById('headerAvatarBtn');
+        if (avBtn && u.username) avBtn.textContent = u.username.charAt(0).toUpperCase();
+      }
+    }
+  } catch (err) {
+    console.info('Auth DB endpoint not connected yet:', err);
+  }
+
+  if (CURRENT_USER && DB_CONFIG.personasUrl) {
+    try {
+      const pRes = await fetch(DB_CONFIG.personasUrl, { headers: DB_CONFIG.headers, credentials: 'include' });
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        PERSONAS = Array.isArray(pData) ? pData : (pData.personas || pData.data || []);
+      }
+    } catch (err) {
+      console.info('Personas DB endpoint not connected yet:', err);
+    }
+  }
+  if (!PERSONAS.length) {
+    try {
+      const cached = JSON.parse(localStorage.getItem('rosethorn_personas_v1') || '[]');
+      if (Array.isArray(cached) && cached.length) {
+        PERSONAS = cached.map(p => ({
+          id: String(p.id),
+          name: p.name || 'Persona',
+          pronouns: p.pronouns || '',
+          desc: p.appearance || p.description || p.desc || '',
+          isDefault: Boolean(p.isDefault || p.is_default)
+        }));
+        const def = PERSONAS.find(p => p.isDefault);
+        if (def) activePersonaId = def.id;
+      }
+    } catch (_) {}
+  }
+}
+
+async function loadCharacterFromDB() {
+  await loadSessionAndPersonasFromDB();
+
+  const params = new URLSearchParams(window.location.search);
+  const requestedId = params.get('id');
+  const requestedDraftId = params.get('draft');
+  let loaded = false;
+
+  if (requestedDraftId) {
+    try {
+      const drafts = JSON.parse(localStorage.getItem('rosethorn_character_drafts_v1') || '[]');
+      const foundDraft = drafts.find(d => String(d.id) === String(requestedDraftId));
+      if (foundDraft) {
+        hydrateBotDataFromRecord(foundDraft, true);
+        loaded = true;
+      }
+    } catch (_) {}
+  }
+
+  if (!loaded && requestedId && DB_CONFIG.apiUrl) {
+    try {
+      const res = await fetch(API.endpoints.characterById(requestedId), {
+        headers: DB_CONFIG.headers,
+        credentials: 'include'
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        hydrateBotDataFromRecord(payload.character || payload.data || payload);
+        loaded = true;
+      }
+    } catch (err) {
+      console.info('Character DB endpoint not connected yet:', err);
+    }
+  }
+
+  if (!loaded && requestedId) {
+    try {
+      const cached = JSON.parse(sessionStorage.getItem('rosethorn_active_bot') || 'null');
+      if (cached && cached.id === requestedId) {
+        hydrateBotDataFromRecord(cached);
+        loaded = true;
+      }
+    } catch (_) {}
+  }
+
+  if (requestedId && loaded) {
+    try {
+      const cRes = await fetch(API.endpoints.characterComments(requestedId), {
+        headers: DB_CONFIG.headers,
+        credentials: 'include'
+      });
+      if (cRes.ok) {
+        const cData = await cRes.json();
+        comments = Array.isArray(cData) ? cData : (cData.comments || cData.data || []);
+      }
+    } catch (_) {}
+  }
+
+  if (!loaded) {
+    BOT_DATA = createEmptyBotData();
+    BOT_DATA.name = requestedId ? 'Character not found' : 'No character selected';
+    BOT_DATA.bioHtml = '<p class="bio-empty-state">Character data will load automatically from your database once connected (GET /api/characters/:id).</p>';
+  }
+
+  renderBanner();
+  renderHeroTags();
+  renderHeroStats();
+  renderBioAndDefinition();
+  renderSoundtrack();
+  renderLorebook();
+  renderPersonas();
+  renderComments();
+  syncSettingsUI();
+  if (loaded && BOT_DATA.author) {
+    try {
+      const authors = await window.RosethornFollowing.list();
+      isFollowingCreator = authors.includes(window.RosethornFollowing.normalize(BOT_DATA.author));
+    } catch (_) { /* The mutation still handles unauthenticated visitors. */ }
+    renderCreatorFollow();
+    creatorFollowButton.disabled = false;
+  }
+  if (BOT_DATA.soundtrack && BOT_DATA.soundtrack.url && window.SC && window.SC.Widget) {
+    initSoundCloudWidget();
+  }
+}
+
+// =========================================================================
+// INITIALIZE PAGE
+// =========================================================================
+const linkedChatId = new URLSearchParams(location.search).get('chat');
+if (linkedChatId) location.replace(window.RosethornChats.href(linkedChatId));
+else loadCharacterFromDB();
+window.addEventListener('load', () => {
+  if (BOT_DATA.soundtrack && BOT_DATA.soundtrack.url && window.SC && window.SC.Widget) {
+    initSoundCloudWidget();
+  }
+});

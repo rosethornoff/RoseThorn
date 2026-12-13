@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080F0D">
+  <meta name="description" content="Rosethorn — Create and customize your own AI character with fullscreen bot card preview, favorite colors, and music integration.">
+  <title>Rosethorn — Create Character</title>
+  <link rel="stylesheet" href="css/create_character.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <script defer src="js/site-layout.js"></script>
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body class="">
+  <!-- ================= STICKY HEADER ================= -->
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link active" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off">
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN TWO-COLUMN CREATOR ================= -->
+  <div class="container creator-layout" id="top">
+    <!-- LEFT STICKY SIDEBAR -->
+    <aside class="sidebar" aria-label="Character editor sidebar">
+      <nav class="side-nav" aria-label="Editor sections">
+        <a class="side-nav-btn back-link" href="my_characters.html">← My Characters</a>
+        <button type="button" class="side-nav-btn active" data-scroll-to="section-general"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> General</button>
+        <button type="button" class="side-nav-btn" data-scroll-to="section-definition"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Definition</button>
+      </nav>
+
+      <div class="preview-panel">
+        <!-- LIVE CHARACTER CARD PREVIEW (WITH FULLSCREEN BUTTON) -->
+        <div>
+          <div class="panel-kicker" data-ui="panel-kicker-margin-bottom">
+            <span>Card Preview</span>
+            <div class="panel-kicker-right">
+              <span class="dot">Live</span>
+              <button type="button" class="card-fs-btn" id="openCardFullscreenBtn" title="Open Bot Card in Fullscreen">⤢ Fullscreen</button>
+            </div>
+          </div>
+
+          <article class="preview-card" id="previewCard">
+            <div class="preview-cover" id="previewCover">
+              <span class="cover-badge" id="previewRatingBadge">Limitless</span>
+              <span class="cover-music-badge" id="previewMusicBadge">♪ Soundtrack</span>
+              <button type="button" class="preview-fav" id="previewFavBtn" aria-label="Toggle favorite preview">♡</button>
+              <div class="portrait-symbol" id="previewMonogram">R</div>
+              <img class="preview-cover-img" id="previewCoverImg" alt="Character avatar preview">
+            </div>
+            <div class="preview-info">
+              <div class="preview-title-row">
+                <h3 class="preview-name" id="previewName">Preview</h3>
+                <span class="preview-author" id="previewAuthor">@user</span>
+              </div>
+              <p class="preview-bio-excerpt" id="previewBioExcerpt">Your character's bio excerpt will appear here as you write...</p>
+              <div class="preview-tags" id="previewTags"><span class="preview-tag">#new</span></div>
+              <div class="preview-stats">
+                <span>▣ 0 chats</span>
+                <span id="previewTokens">Hidden tokens</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- CIRCULAR COLOR WHEEL CUSTOMIZER + FAVORITE COLOR SLOTS -->
+        <div class="color-customizer">
+          <div class="wheel-header">
+            <span class="wheel-title">Card &amp; Bio Color</span>
+            <button type="button" class="btn btn-ghost" id="resetColorBtn">Reset</button>
+          </div>
+
+          <div class="wheel-stage">
+            <div class="wheel-wrap" id="colorWheelWrap" aria-label="Circular color wheel">
+              <canvas id="colorWheelCanvas" width="176" height="176"></canvas>
+              <div class="wheel-handle" id="wheelHandle"></div>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label">
+              <span>Brightness</span>
+              <span id="brightnessVal">12%</span>
+            </div>
+            <input type="range" id="brightnessSlider" class="brightness-slider" min="8" max="92" value="12" aria-label="Brightness">
+          </div>
+
+          <!-- HEX Code + Heart Like Button to Save to the 6-Color Palette -->
+          <div class="hex-row">
+            <div class="hex-swatch" id="hexSwatch"></div>
+            <input type="text" id="hexInput" class="hex-input" value="#122D23" maxlength="7" aria-label="HEX color code">
+            <button type="button" class="color-fav-btn" id="saveColorFavBtn" title="Save color to Favorites" aria-label="Save color to Favorites" aria-pressed="false">♡</button>
+          </div>
+
+          <div class="saved-colors-label">
+            <span>Saved &amp; Quick Colors</span>
+            <span id="savedColorsCount">0 / 6 liked</span>
+          </div>
+
+          <!-- 6 Color Slots (saved favorites appear first, backfilled with defaults to always show 6) -->
+          <div class="preset-dots" id="presetDotsRow" aria-label="Saved favorite colors"><button type="button" class="preset-dot is-active" title="Preset · #122D23" aria-label="Preset · #122D23" data-ui="preset-dot-background-color"></button><button type="button" class="preset-dot" title="Preset · #3B1528" aria-label="Preset · #3B1528" data-ui="preset-dot-background-color-2"></button><button type="button" class="preset-dot" title="Preset · #FF2F87" aria-label="Preset · #FF2F87" data-ui="preset-dot-background-color-3"></button><button type="button" class="preset-dot" title="Preset · #1E293B" aria-label="Preset · #1E293B" data-ui="preset-dot-background-color-4"></button><button type="button" class="preset-dot" title="Preset · #F5E6D3" aria-label="Preset · #F5E6D3" data-ui="preset-dot-background-color-5"></button><button type="button" class="preset-dot" title="Preset · #D8F3DC" aria-label="Preset · #D8F3DC" data-ui="preset-dot-background-color-6"></button></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT MAIN CONTENT AREA -->
+    <main class="editor-main">
+      <div class="page-head">
+        <h1>Create a <em>Character</em></h1>
+        <p>Customize how your character looks, speaks, and behaves in chat.</p>
+      </div>
+
+      <div class="autosave-banner" role="status">
+        <div class="autosave-left">
+          <span class="autosave-dot"></span>
+          <span id="autosaveText">Auto-save enabled — your draft and window sizes are saved locally.</span>
+        </div>
+        <button type="button" class="btn btn-ghost" id="clearDraftBtn">Clear</button>
+      </div>
+
+      <!-- ================= GENERAL SECTION ================= -->
+      <section class="editor-section" id="section-general">
+        <div class="section-title-block">
+          <div class="section-kicker">Step 01 · Identity</div>
+          <h2>General</h2>
+          <p>Set up your character's avatar, name, formatted bio, tags, music, and content rating.</p>
+        </div>
+
+        <!-- 1. Avatar Image -->
+        <div class="field">
+          <label class="field-label">Avatar Image <span class="req">*</span></label>
+          <div class="avatar-upload-grid">
+            <div class="dropzone" id="avatarDropzone" tabindex="0" role="button" aria-label="Upload avatar image">
+              <input type="file" id="avatarFileInput" accept="image/*" hidden="">
+              <div class="dropzone-icon"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></div>
+              <div class="dropzone-text">Drag &amp; drop an image or <strong>click to browse</strong></div>
+              <img class="dropzone-preview" id="dropzonePreview" alt="Uploaded avatar">
+            </div>
+            <div class="avatar-helpers">
+              <ul class="helper-list">
+                <li>Choose an image as your bot's avatar or import a <strong>Tavern PNG</strong> card.</li>
+                <li>Make sure your image follows Rosethorn's community guidelines.</li>
+                <li>Square or portrait images (1:1 or 3:4) look best on character cards.</li>
+              </ul>
+              <div>
+                <button type="button" class="btn btn-ghost" id="removeAvatarBtn">× Remove Image</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Name & Chat Name -->
+        <div class="two-col">
+          <div class="field">
+            <label class="field-label" for="charName">Name <span class="req">*</span></label>
+            <input id="charName" class="input" type="text" placeholder="A unique name for your character" maxlength="60">
+          </div>
+          <div class="field">
+            <label class="field-label" for="chatName">Chat Name</label>
+            <input id="chatName" class="input" type="text" placeholder="Shown inside chat (optional)" maxlength="60">
+            <p class="field-hint">Optional nickname used in chats and LLM prompts instead of the card title.</p>
+          </div>
+        </div>
+
+        <!-- 3. Bio — Side-by-Side Editor, Live Result & Persistent Collapse/Resize -->
+        <div class="field">
+          <div class="field-label">
+            <span>Bio (Description) <span class="req">*</span></span>
+            <div class="field-label-actions">
+              <button type="button" class="btn btn-ghost" id="bioCollapseBtn" aria-expanded="true">▾ Collapse</button>
+            </div>
+          </div>
+
+          <div class="bio-wrapper" id="bioWrapper">
+            <!-- Collapsed Placeholder Bar -->
+            <div class="bio-collapsed-bar">
+              <span>Bio editor is collapsed — your custom height and content are preserved.</span>
+              <button type="button" class="btn btn-ghost" id="bioExpandFromBarBtn">▸ Expand Bio</button>
+            </div>
+
+            <!-- Rich Text Toolbar -->
+            <div class="bio-toolbar" id="bioToolbar">
+              <div class="tb-group">
+                <select class="tb-select" id="bioHeadingSelect" aria-label="Text style">
+                  <option value="P">Paragraph</option>
+                  <option value="H1">Heading 1</option>
+                  <option value="H2">Heading 2</option>
+                  <option value="H3">Heading 3</option>
+                </select>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="tb-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+                <button type="button" class="tb-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+                <button type="button" class="tb-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="tb-btn" data-cmd="justifyLeft" title="Align Left">≡</button>
+                <button type="button" class="tb-btn" data-cmd="justifyCenter" title="Align Center">≣</button>
+                <button type="button" class="tb-btn" data-cmd="justifyRight" title="Align Right">⫸</button>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="tb-btn" id="openImgBarBtn" title="Insert Image URL">🖼</button>
+                <button type="button" class="tb-btn" id="openLinkBarBtn" title="Insert Link">🔗</button>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="tb-btn" id="bioModeToggle">HTML</button>
+              </div>
+            </div>
+
+            <!-- Inline Insert Bar (Image / Link) -->
+            <div class="tb-inline-bar" id="bioInlineBar">
+              <input type="url" id="bioInlineInput" placeholder="Paste URL...">
+              <button type="button" class="btn btn-primary" id="bioInlineApply">Insert</button>
+              <button type="button" class="btn btn-ghost" id="bioInlineCancel">Cancel</button>
+            </div>
+
+            <!-- Resizable Split Editor + Live Preview -->
+            <div class="bio-split" id="bioSplit">
+              <div class="bio-pane bio-pane-editor">
+                <div class="bio-pane-head">
+                  <span id="bioEditorModeLabel">Visual Editor</span>
+                  <span>Drag bottom edge to resize</span>
+                </div>
+                <div id="bioVisualEditor" class="bio-visual-editor" contenteditable="true" data-placeholder="Write your character's bio, backstory, content notes, or switch to HTML mode for custom layouts..."></div>
+                <textarea id="bioHtmlEditor" class="bio-html-editor" placeholder="Enter raw HTML/CSS for your character bio..."></textarea>
+              </div>
+
+              <div class="bio-pane">
+                <div class="bio-pane-head">
+                  <span>Live Result</span>
+                  <span class="live-tag">Synced Color</span>
+                </div>
+                <div id="bioLivePreview" class="bio-live-preview"><p class="bio-empty-preview">Start typing in the bio editor to see the final rendered result here...</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Tags (Dropdown with Core Emoji Tags First + DB Custom Tags, up to 12) -->
+        <div class="field">
+          <label class="field-label" for="tagInput">
+            <span>Tags</span>
+            <span id="tagCountLabel">0 / 12 tags</span>
+          </label>
+          <div class="tags-control-wrap" id="tagsControlWrap">
+            <div class="tags-box" id="tagsBox">
+              <input type="text" id="tagInput" class="tag-text-input" placeholder="Select core tags or type a custom tag..." maxlength="28" autocomplete="off" aria-expanded="false" aria-controls="tagsDropdown">
+              <button type="button" class="tags-dropdown-toggle" id="tagsDropdownToggle" aria-label="Toggle tag list">▾</button>
+            </div>
+            <div class="tags-dropdown" id="tagsDropdown" role="listbox" aria-label="Tag options">
+              <div id="tagsDropdownContent"></div>
+            </div>
+          </div>
+          <p class="field-hint">Core tags with emojis always appear first. Additional tags are loaded from the site database — if a tag doesn't exist yet, type it to add a new one.</p>
+        </div>
+
+        <!-- 5. Music Integration (SoundCloud & Spotify + Track or Playlist Note + Playback & Volume) -->
+        <div class="field">
+          <label class="field-label">
+            <span>Music Integration</span>
+            <span data-ui="span-font-size">SoundCloud &amp; Spotify</span>
+          </label>
+          <div class="music-card">
+            <div class="music-top-row">
+              <div class="music-platform-wrap">
+                <div class="music-platforms" role="tablist" aria-label="Music platform">
+                  <button type="button" class="platform-pill active" data-platform="spotify">Spotify</button>
+                  <button type="button" class="platform-pill" data-platform="soundcloud">SoundCloud</button>
+                </div>
+                <span class="music-type-note">♪ Track or Playlist</span>
+              </div>
+              <button type="button" class="btn btn-secondary" id="toggleMusicTagBtn">♪ Add #Music Tag</button>
+            </div>
+
+            <div class="music-input-row">
+              <input type="url" id="musicUrlInput" class="input" placeholder="Paste a Spotify or SoundCloud track / playlist link...">
+              <button type="button" class="btn btn-ghost" id="clearMusicBtn">Clear</button>
+            </div>
+
+            <p class="field-hint" id="musicStatusHint">Paste a single track or full playlist link from Spotify or SoundCloud — platform auto-detects.</p>
+
+            <!-- Playback & Volume Controls Bar -->
+            <div class="music-controls-bar" id="musicControlsBar">
+              <div class="music-play-group">
+                <button type="button" class="play-toggle-btn" id="musicPlayBtn" aria-label="Play or pause soundtrack">▶</button>
+                <div class="music-track-meta">
+                  <span class="music-track-title" id="musicTrackTitle">Soundtrack Ready</span>
+                  <span class="music-track-sub" id="musicTrackSub">Spotify · Track</span>
+                </div>
+              </div>
+
+              <div class="music-volume-group">
+                <button type="button" class="mute-btn" id="musicMuteBtn" aria-label="Mute or unmute">🔊</button>
+                <input type="range" id="musicVolumeSlider" class="volume-slider" min="0" max="100" value="70" aria-label="Music volume">
+                <span class="volume-pct" id="musicVolumePct">70%</span>
+              </div>
+            </div>
+
+            <div class="music-embed-preview" id="musicEmbedPreview"></div>
+          </div>
+        </div>
+
+        <!-- 6. Content Rating -->
+        <div class="field">
+          <label class="field-label">Content Rating</label>
+          <div class="rating-grid" id="ratingGroup">
+            <label class="rating-card" data-rating="Limited">
+              <input type="radio" name="rating" value="Limited">
+              <div>
+                <strong>Limited</strong>
+                <span>Safe-for-work stories without explicit adult themes.</span>
+              </div>
+            </label>
+            <label class="rating-card active" data-rating="Limitless">
+              <input type="radio" name="rating" value="Limitless" checked="">
+              <div>
+                <strong>Limitless</strong>
+                <span>Allows mature themes, intense drama, or explicit scenarios (18+ only).</span>
+              </div>
+            </label>
+          </div>
+          <ul class="helper-list" data-ui="helper-list-margin-top">
+            <li><strong>Characters under 18 are strictly prohibited regardless of tags.</strong></li>
+            <li>Dark or sensitive themes must include clear content warnings in the Bio.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= DEFINITION SECTION ================= -->
+      <section class="editor-section" id="section-definition">
+        <div class="section-title-block">
+          <div class="section-kicker">Step 02 · Behavior</div>
+          <h2>Definition</h2>
+          <p>The heart of your character — how they speak, behave, and what they know.</p>
+        </div>
+
+        <!-- 1. Pronoun Macros Accordion -->
+        <details class="macros-accordion">
+          <summary>
+            <span><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Pronoun Macros <span data-ui="span-color">(click any macro to copy)</span></span>
+            <span data-ui="span-color-2">Expand ▾</span>
+          </summary>
+          <div class="macros-body">
+            <p class="field-hint" data-ui="field-hint-margin-top">Use these macros to dynamically insert the user's pronouns:</p>
+            <div class="macros-grid">
+              <button type="button" class="macro-chip" data-copy="{{sub}}"><code>{{sub}}</code> subjective (he/she/they)</button>
+              <button type="button" class="macro-chip" data-copy="{{obj}}"><code>{{obj}}</code> objective (him/her/them)</button>
+              <button type="button" class="macro-chip" data-copy="{{poss}}"><code>{{poss}}</code> possessive (his/her/their)</button>
+              <button type="button" class="macro-chip" data-copy="{{poss_p}}"><code>{{poss_p}}</code> possessive pronoun (his/hers/theirs)</button>
+              <button type="button" class="macro-chip" data-copy="{{ref}}"><code>{{ref}}</code> reflexive (himself/herself/themselves)</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 2. Personality -->
+        <div class="field">
+          <div class="field-label">
+            <label for="personality">Personality <span class="req">*</span></label>
+            <div class="field-label-actions">
+              <button type="button" class="btn btn-ghost" id="personalityFullscreenBtn" title="Open Personality in Fullscreen">⤢ Fullscreen</button>
+            </div>
+          </div>
+          <p class="field-hint">Describe your character's traits, voice, appearance, and how they interact with others.</p>
+
+          <div class="personality-wrapper" id="personalityWrapper">
+            <!-- Fullscreen Top Bar -->
+            <div class="personality-fs-bar">
+              <div class="personality-fs-title">
+                <span data-ui="span-color-3"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+                <span>Personality — Fullscreen Editor</span>
+              </div>
+              <div class="personality-fs-actions">
+                <span class="token-pill" id="personalityFsTokens">~0 tokens</span>
+                <button type="button" class="btn btn-primary" id="personalityExitFullscreenBtn">✕ Exit Fullscreen</button>
+              </div>
+            </div>
+
+            <!-- Fullscreen Quick-Insert Macros -->
+            <div class="personality-fs-macros">
+              <span class="personality-fs-macros-label">Quick Insert:</span>
+              <button type="button" class="macro-chip" data-insert-personality="{{char}}"><code>{{char}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{user}}"><code>{{user}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{sub}}"><code>{{sub}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{obj}}"><code>{{obj}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{poss}}"><code>{{poss}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{poss_p}}"><code>{{poss_p}}</code></button>
+              <button type="button" class="macro-chip" data-insert-personality="{{ref}}"><code>{{ref}}</code></button>
+            </div>
+
+            <div class="personality-fs-body">
+              <textarea id="personality" class="textarea tall" data-persist-height="personality" placeholder="Describe your character's personality, mannerisms, speech style, and background..."></textarea>
+              <div class="token-meta">
+                <span>Permanent tokens</span>
+                <span class="token-pill" id="personalityTokens">~0 tokens</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Scenario -->
+        <div class="field">
+          <label class="field-label" for="scenario">Scenario</label>
+          <p class="field-hint">The current circumstances, setting, and context of the conversation.</p>
+          <textarea id="scenario" class="textarea" data-persist-height="scenario" placeholder="Describe the setting and current situation where the chat begins..."></textarea>
+          <div class="token-meta">
+            <span>Permanent tokens</span>
+            <span class="token-pill" id="scenarioTokens">~0 tokens</span>
+          </div>
+        </div>
+
+        <!-- 4. Initial Messages (1/10) -->
+        <div class="field">
+          <label class="field-label">
+            <span>Initial Messages (First Messages) <span class="req">*</span></span>
+            <span id="msgCountLabel">(1/10)</span>
+          </label>
+          <p class="field-hint">Create up to 10 alternate greetings so users can pick their favorite opening. Supports *italic*, **bold**, and `code`.</p>
+
+          <div class="msg-tabs-bar" id="msgTabsBar"><button type="button" class="msg-tab active">Message 1</button><button type="button" class="msg-add-btn" title="Add alternate greeting">+</button></div>
+
+          <div class="msg-controls">
+            <div class="mode-pills">
+              <button type="button" class="mode-pill active" id="msgWriteBtn">Text</button>
+              <button type="button" class="mode-pill" id="msgPreviewBtn">Preview</button>
+            </div>
+            <div class="msg-actions">
+              <button type="button" class="btn btn-ghost" id="msgMoveUpBtn" title="Move left">←</button>
+              <button type="button" class="btn btn-ghost" id="msgMoveDownBtn" title="Move right">→</button>
+              <button type="button" class="btn btn-ghost" id="msgDeleteBtn" title="Delete greeting">Delete</button>
+            </div>
+          </div>
+
+          <textarea id="firstMessageInput" class="textarea tall" data-persist-height="firstMessage" placeholder="Write your character's opening message. A rich first message encourages longer, more immersive replies..."></textarea>
+          <div id="firstMessagePreview" class="msg-md-preview"><span data-ui="span-color-4">Nothing written yet...</span></div>
+
+          <div class="token-meta">
+            <span>Temporary (opening) tokens</span>
+            <span class="token-pill" id="firstMsgTokens">~0 tokens</span>
+          </div>
+        </div>
+
+        <!-- 5. Example Dialogs -->
+        <div class="field">
+          <label class="field-label" for="exampleDialogs">Example Dialogs</label>
+          <p class="field-hint">Example exchanges between {{user}} and {{char}} to teach the character how to talk.</p>
+          <textarea id="exampleDialogs" class="textarea" data-persist-height="exampleDialogs" placeholder="{{char}}: You're late again.
+{{user}}: Traffic was terrible.
+{{char}}: *leans against the doorframe* Sure it was."></textarea>
+          <div class="token-meta">
+            <span>Example format: {{char}}: ... / {{user}}: ...</span>
+            <span class="token-pill" id="exampleTokens">~0 tokens</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BOTTOM ACTION BAR ================= -->
+      <div class="submit-bar">
+        <div class="token-summary">
+          <strong id="totalTokenSummary">Total: 0 tokens · Permanent: 0 tokens</strong>
+          <span>Saved as Private in My Characters. Publish from the character page when ready.</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="createCharBtn"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Save</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= FULLSCREEN BOT CARD OVERLAY ================= -->
+  <div class="card-fs-overlay" id="cardFullscreenOverlay" role="dialog" aria-modal="true" aria-labelledby="fsCardTitle">
+    <div class="card-fs-shell" id="cardFsShell">
+      <div class="card-fs-topbar">
+        <div class="card-fs-topbar-left">
+          <span data-ui="span-color-5"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+          <span class="card-fs-kicker">Bot Card · Fullscreen Preview</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="closeCardFullscreenBtn">✕ Exit Fullscreen</button>
+      </div>
+
+      <div class="card-fs-body">
+        <!-- Left column: Clean Avatar & Meta -->
+        <div class="card-fs-left">
+          <div class="card-fs-avatar">
+            <span class="cover-badge" id="fsRatingBadge">Limitless</span>
+            <button type="button" class="preview-fav" id="fsFavBtn" aria-label="Favorite preview">♡</button>
+            <div class="portrait-symbol" id="fsMonogram">P</div>
+            <img id="fsAvatarImg" alt="Character avatar fullscreen">
+          </div>
+
+          <div class="card-fs-meta-box">
+            <div class="card-fs-meta-row"><span>Creator</span><strong id="fsMetaAuthor">@user</strong></div>
+            <div class="card-fs-meta-row"><span>Chats</span><strong>0</strong></div>
+            <div class="card-fs-meta-row"><span>Rating</span><strong id="fsMetaRating">Limitless</strong></div>
+            <div class="card-fs-meta-row"><span>Tokens</span><strong id="fsMetaTokens">Hidden tokens</strong></div>
+          </div>
+
+          <button type="button" class="btn btn-primary" data-toast="Preview mode — publish your character to start chatting!" data-ui="btn-width"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Start Chat (Preview)</button>
+        </div>
+
+        <!-- Right column: Name, Tags, Full Rendered Bio, and Separate Soundtrack Player -->
+        <div class="card-fs-right">
+          <div>
+            <h2 class="card-fs-title" id="fsCardTitle">Preview</h2>
+            <p class="card-fs-subline" id="fsChatNameLine"></p>
+          </div>
+
+          <div class="card-fs-tags" id="fsTags"><span class="preview-tag">#new</span></div>
+
+          <!-- Full Bio (Strictly Bio Only — No Music Pill Inside) -->
+          <div class="card-fs-bio" id="fsBioContent"><p data-ui="p-opacity">No bio written yet.</p></div>
+
+          <!-- Separate Soundtrack Section (Outside Bio) with Playback & Volume -->
+          <div class="card-fs-soundtrack" id="fsSoundtrackBox">
+            <div class="card-fs-soundtrack-head">
+              <span id="fsSoundtrackLabel">♪ Soundtrack</span>
+              <div class="music-volume-group" data-ui="music-volume-group-min-width">
+                <button type="button" class="play-toggle-btn" id="fsPlayBtn" aria-label="Play or pause soundtrack">▶</button>
+                <button type="button" class="mute-btn" id="fsMuteBtn" aria-label="Mute or unmute">🔊</button>
+                <input type="range" id="fsVolumeSlider" class="volume-slider" min="0" max="100" value="70" aria-label="Soundtrack volume">
+                <span class="volume-pct" id="fsVolumePct">70%</span>
+              </div>
+            </div>
+            <div id="fsMusicEmbedWrap"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core-tags.js"></script>
+  <script src="js/db-config.js"></script>
+  <script src="js/header-menu.js"></script>
+  <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
+  <script src="https://w.soundcloud.com/player/api.js" async=""></script>
+
+  <script src="js/create_character.js"></script>
+
+  <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+    <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
+  </footer>
+</body></html>

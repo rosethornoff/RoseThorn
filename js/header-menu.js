@@ -1,0 +1,362 @@
+/**
+ * ROSETHORN — Shared Header Popovers (Notifications Bell + Profile Dropdown Menu)
+ * Used across create_character.html, character.html, profile.html, and my_characters.html.
+ * Syncs with /api/auth/me and /api/notifications when backend is connected.
+ */
+(function () {
+  const ROSE_SVG = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
+  window.RT_ROSE_SVG = ROSE_SVG;
+  const API = window.ROSETHORN_API || {
+    baseUrl: '/api',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    endpoints: {
+      me: () => '/api/auth/me',
+      logout: () => '/api/auth/logout',
+      notifications: () => '/api/notifications'
+    }
+  };
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+
+
+  function buildNotifMarkup() {
+    return `
+      <button class="rt-notif-btn" type="button" id="rtNotifBtn" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span class="rt-notif-badge hidden" id="rtNotifBadge">0</span>
+      </button>
+      <div class="rt-notif-drawer" id="rtNotifDrawer" role="region" aria-label="Notifications panel">
+        <div class="rt-notif-head">
+          <div class="rt-notif-head-title">
+            <span>Notifications</span>
+            <span class="rt-notif-head-count" id="rtNotifUnreadCount">0 new</span>
+          </div>
+          <button type="button" class="rt-notif-text-btn" id="rtMarkAllReadBtn">Mark all read</button>
+        </div>
+        <div class="rt-notif-filter-bar" role="tablist" aria-label="Notification filter">
+          <button type="button" class="rt-notif-filter-btn active" data-rt-notif-filter="all">All</button>
+          <button type="button" class="rt-notif-filter-btn" data-rt-notif-filter="unread">Unread</button>
+        </div>
+        <div class="rt-notif-list" id="rtNotifList"></div>
+        <div class="rt-notif-foot">
+          <span style="color:#8BA79A;">Activity updates</span>
+          <button type="button" class="rt-notif-text-btn" id="rtClearNotifsBtn" style="color:#FF8FBE;">Clear all</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildDropdownMarkup() {
+    return `
+      <button class="rt-avatar-trigger" type="button" id="rtAvatarMenuBtn" aria-label="Account menu" aria-expanded="false" aria-haspopup="menu">
+        <img id="rtAvatarTriggerImg" alt="User avatar" />
+        <span id="rtAvatarTriggerLabel"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+      </button>
+      <div class="rt-profile-dropdown" id="rtProfileDropdown" role="menu" aria-label="Account menu">
+        <div class="rt-pm-user" id="rtPmUserHeader">
+          <div class="rt-pm-user-av">
+            <img id="rtPmAvImg" alt="User avatar" />
+            <span id="rtPmAvLabel"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+          </div>
+          <div class="rt-pm-user-meta">
+            <div class="rt-pm-user-name" id="rtPmName">Guest</div>
+            <div class="rt-pm-user-sub" id="rtPmSub">Sign in to sync profile</div>
+          </div>
+        </div>
+        <div class="rt-pm-list">
+          <a class="rt-pm-item item-accent" role="menuitem" href="profile.html" data-rt-action="profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>
+            <span>Profile</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="my_characters.html" data-rt-action="my-characters">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <span>My Characters</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="my_chats.html" data-rt-action="my-chats">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span>My Chats</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="my_personas.html" data-rt-action="my-personas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C7 7 10 7.5 12 7.5s5-.5 8-2V11c0 5-3.5 9-8 10.5C7.5 20 4 16 4 11V5.5z"></path><path d="M8.5 12h.01M15.5 12h.01"></path><path d="M9.5 15.5c.8.8 1.6 1.2 2.5 1.2s1.7-.4 2.5-1.2"></path></svg>
+            <span>My Personas</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="scripts.html" data-rt-action="scripts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"></path><line x1="16" y1="8" x2="2" y2="22"></line><line x1="17.5" y1="15" x2="9" y2="15"></line></svg>
+            <span>Scripts</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="profile_settings.html?tab=following" data-rt-action="following">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 19c.6-3 3-5 6-5s5.4 2 6 5"></path><line x1="16" y1="8" x2="21" y2="8"></line><line x1="16" y1="12" x2="21" y2="12"></line><line x1="17" y1="16" x2="21" y2="16"></line></svg>
+            <span>Following</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="profile_settings.html?tab=blocks" data-rt-action="blocks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"></line></svg>
+            <span>Blocks</span>
+          </a>
+          <a class="rt-pm-item" role="menuitem" href="profile_settings.html?tab=profile" data-rt-action="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span>Settings</span>
+          </a>
+          <button type="button" class="rt-pm-item item-danger" role="menuitem" id="rtPmAuthBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span id="rtPmAuthLabel">Log Out</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function applyAvatar(imgEl, labelEl, user) {
+    const rawName = (user?.username || user?.displayName || '').trim();
+    if (rawName) labelEl.textContent = rawName.charAt(0).toUpperCase(); else labelEl.innerHTML = ROSE_SVG;
+    const url = (user?.avatarUrl || user?.avatar_url || '').trim();
+    if (url) {
+      imgEl.onload = () => { imgEl.classList.add('visible'); labelEl.style.display = 'none'; };
+      imgEl.onerror = () => { imgEl.classList.remove('visible'); labelEl.style.display = 'block'; };
+      imgEl.src = url;
+    } else {
+      imgEl.classList.remove('visible');
+      labelEl.style.display = 'block';
+    }
+  }
+
+  async function initSharedHeader() {
+    const notifMount = document.getElementById('rtNotifMount');
+    const profileMount = document.getElementById('rtProfileMenuMount');
+    if (!notifMount && !profileMount) return;
+
+
+
+    let notifications = [];
+    let notifFilter = 'all';
+    let user = null;
+
+    function closeAllPopovers() {
+      const nd = document.getElementById('rtNotifDrawer');
+      const nb = document.getElementById('rtNotifBtn');
+      const pd = document.getElementById('rtProfileDropdown');
+      const pb = document.getElementById('rtAvatarMenuBtn');
+      if (nd) nd.classList.remove('open');
+      if (nb) { nb.classList.remove('is-open'); nb.setAttribute('aria-expanded', 'false'); }
+      if (pd) pd.classList.remove('open');
+      if (pb) { pb.classList.remove('is-open'); pb.setAttribute('aria-expanded', 'false'); }
+    }
+
+    // ---- Notifications Bell & Drawer ----
+    function renderNotifications() {
+      const badge = document.getElementById('rtNotifBadge');
+      const countEl = document.getElementById('rtNotifUnreadCount');
+      const listEl = document.getElementById('rtNotifList');
+      if (!listEl) return;
+
+      const unreadTotal = notifications.filter(n => n.unread).length;
+      if (badge) {
+        badge.textContent = unreadTotal > 9 ? '9+' : String(unreadTotal);
+        badge.classList.toggle('hidden', unreadTotal === 0);
+      }
+      if (countEl) {
+        countEl.textContent = unreadTotal ? `${unreadTotal} new` : 'All caught up';
+      }
+
+      const visible = notifFilter === 'unread'
+        ? notifications.filter(n => n.unread)
+        : notifications;
+
+      listEl.innerHTML = '';
+      if (!visible.length) {
+        listEl.innerHTML = `<div class="rt-notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
+        return;
+      }
+
+      visible.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}`;
+        btn.innerHTML = `
+          <span class="rt-notif-item-icon">${item.icon ? escapeHtml(item.icon) : ROSE_SVG}</span>
+          <span class="rt-notif-item-body">
+            <p class="rt-notif-item-text">${escapeHtml(item.text || '')}</p>
+            <span class="rt-notif-item-time">${escapeHtml(item.time || '')}</span>
+          </span>
+          ${item.unread ? '<span class="rt-notif-unread-dot" aria-label="Unread"></span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          item.unread = false;
+          renderNotifications();
+          closeAllPopovers();
+          if (item.targetCharId) {
+            window.location.href = `character.html?id=${encodeURIComponent(item.targetCharId)}`;
+          } else if (item.targetAuthor) {
+            window.location.href = `profile.html?user=${encodeURIComponent(item.targetAuthor)}`;
+          }
+        });
+        listEl.appendChild(btn);
+      });
+    }
+
+    if (notifMount) {
+      notifMount.className = 'rt-popover-wrap';
+      notifMount.innerHTML = buildNotifMarkup();
+      renderNotifications();
+
+      const nb = document.getElementById('rtNotifBtn');
+      const nd = document.getElementById('rtNotifDrawer');
+      nb.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = !nd.classList.contains('open');
+        closeAllPopovers();
+        if (willOpen) {
+          renderNotifications();
+          nd.classList.add('open');
+          nb.classList.add('is-open');
+          nb.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      notifMount.querySelectorAll('[data-rt-notif-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          notifFilter = btn.dataset.rtNotifFilter;
+          notifMount.querySelectorAll('[data-rt-notif-filter]').forEach(b => b.classList.toggle('active', b === btn));
+          renderNotifications();
+        });
+      });
+
+      document.getElementById('rtMarkAllReadBtn').addEventListener('click', () => {
+        notifications.forEach(n => { n.unread = false; });
+        renderNotifications();
+        if (typeof window.showToast === 'function') window.showToast('All notifications marked as read');
+      });
+
+      document.getElementById('rtClearNotifsBtn').addEventListener('click', () => {
+        notifications = [];
+        renderNotifications();
+        if (typeof window.showToast === 'function') window.showToast('Notifications cleared');
+      });
+    }
+
+    // ---- Profile Dropdown Menu ----
+    if (profileMount) {
+      profileMount.className = 'rt-popover-wrap';
+      profileMount.innerHTML = buildDropdownMarkup();
+
+      const btn = document.getElementById('rtAvatarMenuBtn');
+      const dropdown = document.getElementById('rtProfileDropdown');
+      const authBtn = document.getElementById('rtPmAuthBtn');
+      const authLabel = document.getElementById('rtPmAuthLabel');
+
+      try {
+        const saved = JSON.parse(localStorage.getItem('rosethorn_user') || 'null');
+        if (saved && saved.username) user = saved;
+      } catch (_) {}
+
+      function renderUser(u) {
+        applyAvatar(document.getElementById('rtAvatarTriggerImg'), document.getElementById('rtAvatarTriggerLabel'), u);
+        applyAvatar(document.getElementById('rtPmAvImg'), document.getElementById('rtPmAvLabel'), u);
+        if (u && (u.username || u.displayName)) {
+          document.getElementById('rtPmName').textContent = u.username ? `@${u.username}` : u.displayName;
+          document.getElementById('rtPmSub').textContent = u.email || 'Rosethorn member';
+          authLabel.textContent = 'Log Out';
+        } else {
+          document.getElementById('rtPmName').textContent = 'Guest';
+          document.getElementById('rtPmSub').textContent = 'Sign in to sync profile';
+          authLabel.textContent = 'Log In / Sign Up';
+        }
+      }
+
+      renderUser(user);
+
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = !dropdown.classList.contains('open');
+        closeAllPopovers();
+        if (willOpen) {
+          dropdown.classList.add('open');
+          btn.classList.add('is-open');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      document.getElementById('rtPmUserHeader').addEventListener('click', () => {
+        closeAllPopovers();
+        window.location.href = 'profile.html';
+      });
+
+      profileMount.querySelectorAll('[data-rt-action]').forEach(item => {
+        item.addEventListener('click', () => {
+          closeAllPopovers();
+          if (item.tagName !== 'A') {
+            const act = item.dataset.rtAction;
+            const routes = {
+              'profile': 'profile.html',
+              'my-characters': 'my_characters.html',
+              'my-chats': 'my_chats.html',
+              'my-personas': 'my_personas.html',
+              'scripts': 'scripts.html',
+              'following': 'profile_settings.html?tab=following',
+              'blocks': 'profile_settings.html?tab=blocks',
+              'settings': 'profile_settings.html?tab=profile'
+            };
+            if (routes[act]) window.location.assign(routes[act]);
+          }
+        });
+      });
+
+      authBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        if (user) {
+          user = null;
+          localStorage.removeItem('rosethorn_user');
+          localStorage.setItem('rosethorn_logged_out', '1');
+          renderUser(null);
+          if (typeof window.showToast === 'function') window.showToast('Signed out');
+        } else {
+          window.location.href = 'index.html?auth=login';
+        }
+      });
+
+      // Hydrate session & notifications from DB API
+      try {
+        const res = await fetch(API.endpoints.me(), { headers: API.headers, credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          const u = data.user || data;
+          if (u && (u.id || u.username)) {
+            user = u;
+            renderUser(user);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (notifMount && API.endpoints.notifications) {
+      try {
+        const nRes = await fetch(API.endpoints.notifications(), { headers: API.headers, credentials: 'include' });
+        if (nRes.ok) {
+          const nData = await nRes.json();
+          notifications = Array.isArray(nData) ? nData : (nData.notifications || nData.data || []);
+          renderNotifications();
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.rt-popover-wrap')) closeAllPopovers();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeAllPopovers();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSharedHeader);
+  } else {
+    initSharedHeader();
+  }
+})();

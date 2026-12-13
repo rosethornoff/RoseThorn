@@ -1,0 +1,729 @@
+(() => {
+  const el = id => document.getElementById(id);
+  const defaults = {
+    provider:'Custom connection',projectId:'',region:'global',modelIds:[],proxyEnabled:false, endpoint:'', apiKey:'', modelName:'', mode:'preset', library:[], selected:'',
+    systemPrompt:'', temperature:1, maxTokens:'',
+    canvasColor:'#1a0a12', canvasColors:['#1a0a12'], canvasDir:'135deg',
+    characterColor:'#14251e', characterColors:['#14251e'], characterDir:'135deg',
+    userColor:'#382734', userColors:['#382734'], userDir:'135deg',
+    image:null, bgBlur:0, bgDim:35, bgBrightness:100,
+    fontSize:16, fontFamily:'inherit',
+    textColor:'#f7e6ee', italicColor:'#b8a8b2', editedColor:'#c2b3ff',
+    boldColor:'#ffffff', codeColor:'#39ff9e', dialogueColor:'#ffd6e8'
+  };
+  let saved = structuredClone(defaults), editing, db, owner, wallURL, section;
+  const dialog = el('optionsDialog');
+  async function initialize() {
+    try {
+      const res = await fetch(window.ROSETHORN_API.endpoints.me(), {credentials:'include'});
+      const data = res.ok ? await res.json() : {};
+      owner = (data.user || data).id;
+    } catch {}
+    owner = owner == null ? 'device' : 'user:' + owner;
+    db = await new Promise((resolve,reject) => {
+      const q = indexedDB.open('rosethorn-chat-preferences',1);
+      q.onupgradeneeded = () => q.result.createObjectStore('profiles');
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    const data = await new Promise((resolve,reject) => {
+      const q = db.transaction('profiles').objectStore('profiles').get(owner);
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    Object.assign(saved,data);
+    if (!saved.roseTheme && saved.canvasColor==='#101e18') saved.canvasColor='#1a0a12';
+    saved.roseTheme=true; delete saved.panelColor;
+    apply();
+  }
+  function buildBgCss(colors, dir, fallback) {
+    const arr = Array.isArray(colors) && colors.length ? colors.slice(0, 3) : [fallback];
+    if (arr.length === 1) return arr[0];
+    return dir === 'radial'
+      ? `radial-gradient(circle at 50% 45%, ${arr.join(', ')})`
+      : `linear-gradient(${dir || '135deg'}, ${arr.join(', ')})`;
+  }
+  function ensureGradientArrays(obj) {
+    if (!Array.isArray(obj.canvasColors) || !obj.canvasColors.length) obj.canvasColors = [obj.canvasColor || '#1a0a12'];
+    if (!Array.isArray(obj.characterColors) || !obj.characterColors.length) obj.characterColors = [obj.characterColor || '#14251e'];
+    if (!Array.isArray(obj.userColors) || !obj.userColors.length) obj.userColors = [obj.userColor || '#382734'];
+    if (obj.canvasColors.length > 3) obj.canvasColors.length = 3;
+    if (obj.characterColors.length > 3) obj.characterColors.length = 3;
+    if (obj.userColors.length > 3) obj.userColors.length = 3;
+    obj.canvasColor = obj.canvasColors[0];
+    obj.characterColor = obj.characterColors[0];
+    obj.userColor = obj.userColors[0];
+  }
+  function apply(src = saved) {
+    ensureGradientArrays(src);
+    const css = document.documentElement.style;
+    css.setProperty('--canvas', src.canvasColors[0]);
+    css.setProperty('--canvas-bg', buildBgCss(src.canvasColors, src.canvasDir, '#1a0a12'));
+    css.setProperty('--character', src.characterColors[0]);
+    css.setProperty('--character-bg', buildBgCss(src.characterColors, src.characterDir, '#14251e'));
+    css.setProperty('--user', src.userColors[0]);
+    css.setProperty('--user-bg', buildBgCss(src.userColors, src.userDir, '#382734'));
+
+    const rgb = (src.canvasColors[0] || '#1a0a12').match(/[0-9a-f]{2}/gi)?.map(hex => parseInt(hex, 16) / 255);
+    if (rgb?.length === 3) {
+      const linear = rgb.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+      css.setProperty('--rose-pattern', luminance > 0.6 ? 'color-mix(in srgb,var(--canvas),#6c2948 24%)' : 'color-mix(in srgb,var(--canvas),#fff1f6 23%)');
+      css.setProperty('--canvas-ink', luminance > 0.38 ? '#26131d' : '#fff0f7');
+    }
+
+    if (wallURL) URL.revokeObjectURL(wallURL);
+    wallURL = src.image && URL.createObjectURL(src.image);
+    document.body.classList.toggle('has-wallpaper', !!wallURL);
+    css.setProperty('--wall', wallURL ? 'url("' + wallURL + '")' : 'none');
+    css.setProperty('--wall-blur', `${Number(src.bgBlur ?? 0)}px`);
+    css.setProperty('--wall-dim', String((Number(src.bgDim ?? 35)) / 100));
+    css.setProperty('--wall-bright', `${Number(src.bgBrightness ?? 100)}%`);
+
+    css.setProperty('--chat-font-size', `${Number(src.fontSize ?? 16)}px`);
+    css.setProperty('--chat-font-family', src.fontFamily || 'inherit');
+    css.setProperty('--chat-text-color', src.textColor || '#f7e6ee');
+    css.setProperty('--chat-italic-color', src.italicColor || '#b8a8b2');
+    css.setProperty('--chat-edited-color', src.editedColor || '#c2b3ff');
+    css.setProperty('--chat-bold-color', src.boldColor || '#ffffff');
+    css.setProperty('--chat-code-color', src.codeColor || '#39ff9e');
+    css.setProperty('--chat-dialogue-color', src.dialogueColor || '#ffd6e8');
+
+  }
+  const ready = initialize().catch(() => { db=null; });
+  const fields = ['endpoint','apiKey','modelName','systemPrompt','temperature','maxTokens','bgBlur','bgDim','bgBrightness','fontFamily','textColor','italicColor','editedColor','boldColor','codeColor','dialogueColor'];
+  const tuning = {
+    alternatives:['Reply alternatives',1,8,1],context:['Context budget (approx. tokens)',1,2000000,1],top_p:['Top P',0,1,0.01],
+    top_k:['Top K',0,10000,1],frequency_penalty:['Frequency penalty',-2,2,0.01],
+    presence_penalty:['Presence penalty',-2,2,0.01],repetition_penalty:['Repetition penalty',0,4,0.01],
+    seed:['Seed',-1,2147483647,1]
+  };
+  for(const [key,[title,min,max,step]] of Object.entries(tuning)){
+    const label=document.createElement('label');label.textContent=title;
+    const input=document.createElement('input');Object.assign(input,{id:key,type:'number',min,max,step,placeholder:'Provider default'});
+    label.append(input);el('advancedFields').append(label);
+  }
+  for(const [key,title,values] of [['reasoning_effort','Reasoning effort',['low','medium','high']],['verbosity','Verbosity',['low','medium','high']]]){
+    const label=document.createElement('label');label.textContent=title;
+    const select=document.createElement('select');select.id=key;select.add(new Option('Provider default',''));
+    for(const value of values)select.add(new Option(value,value));label.append(select);el('advancedFields').append(label);
+  }
+  const parameters=['temperature','maxTokens',...Object.keys(tuning),'reasoning_effort','verbosity','delivery','mergeSystem','logitBias'];
+  fields.push(...parameters.slice(2),'banned','prefill','proxyPrompt');
+  const currentPreset=()=>editing.library.find(p=>p.id===editing.selected);
+  function remember(){const p=currentPreset();if(p)p.params=Object.fromEntries(parameters.map(k=>[k,el(k).value]));}
+  function restore(){for(const k of parameters)el(k).value=currentPreset()?.params?.[k]??saved[k]??'';}
+  function tabs(mode) {
+    editing.mode = mode;
+    const preset = mode === 'preset';
+    el('presets').hidden = !preset;
+    el('promptPanel').hidden = preset; el('promptExtra').hidden=preset;
+    el('presetTab').setAttribute('aria-pressed',preset);
+    el('promptTab').setAttribute('aria-pressed',!preset);
+  }
+  function renderBlocks() {
+    const list = el('blocks');
+    list.replaceChildren();
+    const preset = editing.library.find(p => p.id === editing.selected);
+    if (!preset) return;
+    preset.blocks.forEach((block,i) => {
+      const row = document.createElement('div');
+      if(!block.name.toLowerCase().includes(el('blockSearch').value.toLowerCase()))return;
+      row.className='block';
+      const check=document.createElement('input');
+      check.type='checkbox'; check.checked=block.enabled;
+      check.setAttribute('aria-label','Enable '+block.name);
+      check.onchange=() => {block.enabled=check.checked;};
+      const name=document.createElement('span'); name.textContent=block.name;
+      check.setAttribute('role','switch');
+      row.dataset.index=i;
+      function control(text,label,action){
+        const button=document.createElement('button');button.type='button';button.textContent=text;
+        button.title=label;button.setAttribute('aria-label',label);
+        if(action)button.onclick=action;return button;
+      }
+      const handle=control('☰','Reorder '+block.name+' (drag or use arrow keys)');
+      handle.className='drag-handle';
+      function move(to){
+        if(to<0||to>=preset.blocks.length||to===i)return;
+        preset.blocks.splice(to,0,preset.blocks.splice(i,1)[0]);renderBlocks();
+        list.querySelector('[data-index="'+to+'"] .drag-handle')?.focus({preventScroll:true});
+      }
+      handle.onkeydown=e=>{
+        if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();move(i+(e.key==='ArrowDown'?1:-1));}
+      };
+      handle.onpointerdown=e=>{
+        if(e.button!==0)return;
+        handle.setPointerCapture(e.pointerId);row.classList.add('dragging');
+        const box=row.getBoundingClientRect();
+        const ghost=row.cloneNode(true);ghost.classList.add('drag-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+        Object.assign(ghost.style,{width:box.width+'px',height:box.height+'px',left:box.left+'px',top:box.top+'px'});
+        dialog.append(ghost);
+        let target=i;
+        function over(event){
+          ghost.style.transform='translate('+ (event.clientX-e.clientX)+'px,'+(event.clientY-e.clientY)+'px)';
+          const scroll=dialog.querySelector('.options-scroll'),bounds=scroll.getBoundingClientRect();
+          if(event.clientY<bounds.top+36)scroll.scrollTop-=24;
+          if(event.clientY>bounds.bottom-36)scroll.scrollTop+=24;
+          const hit=document.elementFromPoint(event.clientX,event.clientY)?.closest('#blocks .block');
+          if(hit)target=Number(hit.dataset.index);
+          list.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));
+          if(hit!==row)hit?.classList.add('drop-target');
+          for(const node of list.children){
+            const index=Number(node.dataset.index);
+            node.style.translate=(i<index&&index<=target?'0 -4px':target<=index&&index<i?'0 4px':'');
+          }
+        }
+        handle.onpointermove=over;
+        handle.onlostpointercapture=()=>{ghost.remove();list.querySelectorAll('.block').forEach(n=>n.style.translate='');handle.onpointermove=null;handle.onpointerup=null;row.classList.remove('dragging');list.querySelector('.drop-target')?.classList.remove('drop-target');};
+        handle.onpointerup=event=>{over(event);ghost.remove();move(target);};
+      };
+      const pencil=control('✎','Edit '+block.name,()=>{
+        el('editName').value=block.name;el('editRole').value=block.role;
+        el('editTrigger').value=block.trigger||'';el('editPosition').value=block.position||'relative';
+        el('editDepth').value=block.depth??0;el('editContent').value=block.content;
+        el('editPosition').onchange=()=>{el('depthLabel').hidden=el('editPosition').value!=='depth';};
+        el('editPosition').onchange();
+        el('blockForm').onsubmit=event=>{
+          event.preventDefault();
+          Object.assign(block,{name:el('editName').value.trim(),role:el('editRole').value,trigger:el('editTrigger').value,
+            position:el('editPosition').value,depth:Number(el('editDepth').value),content:el('editContent').value});
+          el('blockDialog').close();renderBlocks();
+        };
+        el('blockDialog').showModal();
+      });
+      const duplicate=control('⧉','Duplicate '+block.name,()=>{
+        const copy=structuredClone(block);copy.name+=' (copy)';if(!copy.marker)copy.identifier=window.RosethornChats.newId();
+        preset.blocks.splice(i+1,0,copy);renderBlocks();
+      });
+      const remove=control('×','Remove '+block.name,()=>{if(confirm('Remove '+block.name+'?')){preset.blocks.splice(i,1);renderBlocks();}});
+      row.append(handle,name,duplicate,remove,pencil,check);list.append(row);
+    });
+  }
+  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','proxyPrompt'];
+  let discovery;
+  for(const name of ChatProviders.names)el('provider').add(new Option(name,name));
+  function modelList(ids,selected){
+    el('modelName').replaceChildren(new Option('Select model',''),...[...new Set([...ids,selected].filter(Boolean))].map(id=>new Option(id,id)));
+    el('modelName').value=selected||'';
+  }
+  function connectionUI(){
+    const vertex=el('provider').value==='Google Vertex AI';
+    el('vertexFields').hidden=!vertex;
+    el('credentialLabel').textContent=vertex?'OAuth access token':'API key';
+    el('endpoint').readOnly=el('provider').value!=='Custom connection';
+    el('disconnectProvider').disabled=!editing.proxyEnabled;
+  }
+  function invalidate(){
+    discovery?.abort();el('connectProvider').disabled=false;
+    editing.proxyEnabled=false;editing.modelIds=[];modelList([],'');el('connectionStatus').textContent='Connect to load models.';
+    connectionUI();
+  }
+  function updateEndpoint(){
+    el('endpoint').value=ChatProviders.endpoint(el('provider').value,el('projectId').value.trim(),el('region').value.trim());
+    invalidate();
+  }
+  el('provider').onchange=()=>{el('apiKey').value='';editing.profileId='';profileList();updateEndpoint();};
+  el('projectId').oninput=el('region').oninput=updateEndpoint;
+  el('endpoint').oninput=el('apiKey').oninput=invalidate;
+  el('disconnectProvider').onclick=invalidate;
+  el('connectProvider').onclick=async()=>{
+    invalidate();
+    discovery=new AbortController();const request=discovery;
+    el('connectProvider').disabled=true;el('connectionStatus').textContent='Connecting…';
+    try{
+      const ids=await ChatProviders.list(Object.fromEntries(connectionFields.map(k=>[k,el(k).value])),request.signal);
+      if(request.signal.aborted)return;
+      editing.modelIds=ids;editing.proxyEnabled=true;
+      modelList(ids,ids.includes(saved.modelName)?saved.modelName:ids[0]);
+      el('connectionStatus').textContent='Connected · '+ids.length+' models';
+    }catch(error){if(!request.signal.aborted)el('connectionStatus').textContent=error.message==='Failed to fetch'?'Connection failed. Check the URL, network and browser access (CORS).':error.message;}
+    finally{if(!request.signal.aborted){el('connectProvider').disabled=false;connectionUI();}}
+  };
+  function restoreConnection(p){
+    discovery?.abort();el('connectProvider').disabled=false;
+    for(const k of connectionFields)if(k!=='modelName')el(k).value=p[k]||(k==='provider'?'Custom connection':k==='region'?'global':'');
+    editing.proxyEnabled=!!p.proxyEnabled;editing.modelIds=p.modelIds||[];
+    modelList(editing.modelIds,p.modelName);connectionUI();
+    el('connectionStatus').textContent=editing.proxyEnabled?'Saved connection':'Connect to load models.';
+  }
+  function profileList(){
+    editing.profiles??=[];
+    el('profileList').replaceChildren(new Option('Unsaved connection',''),...editing.profiles.map(p=>new Option(p.name,p.id)));
+    el('profileList').value=editing.profileId||'';
+  }
+  el('profileList').onchange=e=>{
+    editing.profileId=e.target.value;
+    const profile=editing.profiles.find(p=>p.id===editing.profileId);
+    restoreConnection(profile||{});
+  };
+  el('saveProfile').onclick=()=>{
+    const name=prompt('Connection profile name');if(!name?.trim())return;
+    const profile={name:name.trim(),id:window.RosethornChats.newId()};
+    for(const k of connectionFields)profile[k]=el(k).value;
+    Object.assign(profile,{modelIds:editing.modelIds,proxyEnabled:editing.proxyEnabled});editing.profiles.push(profile);editing.profileId=profile.id;profileList();
+  };
+  el('removeProfile').onclick=()=>{if(!editing.profileId||!confirm('Remove this connection profile?'))return;editing.profiles=editing.profiles.filter(p=>p.id!==editing.profileId);editing.profileId='';profileList();};
+  function choices() {
+    el('presetChoice').replaceChildren(new Option('None',''),...editing.library.map(p => new Option(p.name,p.id)));
+    el('presetChoice').value=editing.selected;
+    renderBlocks();
+  }
+
+  const TEXT_COLOR_KEYS = ['textColor','italicColor','editedColor','boldColor','codeColor','dialogueColor'];
+  const GRAD_GROUPS = [
+    { key:'canvas', colorsKey:'canvasColors', dirKey:'canvasDir', fallback:'#1a0a12', defaults:['#2d1322','#14251e'] },
+    { key:'character', colorsKey:'characterColors', dirKey:'characterDir', fallback:'#14251e', defaults:['#1d382d','#2b1a28'] },
+    { key:'user', colorsKey:'userColors', dirKey:'userDir', fallback:'#382734', defaults:['#592544','#28192a'] }
+  ];
+
+  function renderGradientControl(g) {
+    if (!editing) return;
+    ensureGradientArrays(editing);
+    const colors = editing[g.colorsKey];
+    const dir = editing[g.dirKey] || '135deg';
+    const isGrad = colors.length > 1;
+    el(g.key + 'ModeTag').textContent = isGrad ? `Gradient (${colors.length})` : 'Solid';
+    el(g.key + 'PreviewBar').style.background = buildBgCss(colors, dir, g.fallback);
+    const dirRow = el(g.key + 'DirRow');
+    dirRow.hidden = !isGrad;
+    const dirSel = el(g.key + 'Dir');
+    dirSel.value = dir;
+    if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(dirSel);
+
+    const row = el(g.key + 'StopsRow');
+    row.replaceChildren();
+    colors.forEach((hex, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'chat-stop-chip';
+      const sw = document.createElement('label');
+      sw.className = 'chat-stop-swatch';
+      sw.style.background = hex;
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.value = hex;
+      inp.oninput = () => {
+        editing[g.colorsKey][idx] = inp.value;
+        sw.style.background = inp.value;
+        el(g.key + 'PreviewBar').style.background = buildBgCss(editing[g.colorsKey], editing[g.dirKey], g.fallback);
+        apply(editing);
+      };
+      sw.append(inp);
+      const lbl = document.createElement('span');
+      lbl.textContent = `Color ${idx + 1}`;
+      chip.append(sw, lbl);
+      if (colors.length > 1) {
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'chat-stop-del';
+        rm.textContent = '×';
+        rm.title = 'Remove color';
+        rm.onclick = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          editing[g.colorsKey].splice(idx, 1);
+          renderGradientControl(g);
+          apply(editing);
+        };
+        chip.append(rm);
+      }
+      row.append(chip);
+    });
+
+    if (colors.length < 3) {
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'chat-stop-add';
+      addBtn.textContent = colors.length === 1 ? '＋ Add 2nd color' : '＋ Add 3rd color';
+      addBtn.onclick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = editing[g.colorsKey];
+        if (cur.length >= 3) return;
+        cur.push(g.defaults[cur.length - 1] || '#ff2f87');
+        renderGradientControl(g);
+        apply(editing);
+      };
+      row.append(addBtn);
+    }
+  }
+
+  function syncTextPreview() {
+    if (!editing) return;
+    const sz = Math.min(24, Math.max(8, Number(editing.fontSize) || 16));
+    editing.fontSize = sz;
+    el('fontSizeSlider').value = sz;
+    el('fontSizeValue').value = `${sz}px`;
+    const box = el('textPreviewContent');
+    box.style.fontSize = `${sz}px`;
+    box.style.fontFamily = editing.fontFamily || 'inherit';
+    box.style.color = editing.textColor || '#f7e6ee';
+    el('prevItalic').style.color = editing.italicColor || '#b8a8b2';
+    el('prevBold').style.color = editing.boldColor || '#ffffff';
+    el('prevCode').style.color = editing.codeColor || '#39ff9e';
+    el('prevDialogue').style.color = editing.dialogueColor || '#ffd6e8';
+    el('prevEdited').style.color = editing.editedColor || '#c2b3ff';
+
+    for (const k of TEXT_COLOR_KEYS) {
+      const val = (editing[k] || '#ffffff').toUpperCase();
+      if (el(k)) el(k).value = editing[k] || '#ffffff';
+      if (el('tcDot_' + k)) el('tcDot_' + k).style.background = val;
+      if (el('tcHex_' + k)) el('tcHex_' + k).textContent = val;
+    }
+  }
+
+  function syncWallpaperSliders() {
+    if (!editing) return;
+    el('bgBlur').value = editing.bgBlur ?? 0;
+    el('bgBlurVal').textContent = `${editing.bgBlur ?? 0}px`;
+    el('bgDim').value = editing.bgDim ?? 35;
+    el('bgDimVal').textContent = `${editing.bgDim ?? 35}%`;
+    el('bgBrightness').value = editing.bgBrightness ?? 100;
+    el('bgBrightnessVal').textContent = `${editing.bgBrightness ?? 100}%`;
+  }
+
+  GRAD_GROUPS.forEach(g => {
+    el(g.dirKey).onchange = () => {
+      if (!editing) return;
+      editing[g.dirKey] = el(g.dirKey).value;
+      renderGradientControl(g);
+      apply(editing);
+    };
+  });
+
+  ['bgBlur','bgDim','bgBrightness'].forEach(k => {
+    el(k).oninput = () => {
+      if (!editing) return;
+      editing[k] = Number(el(k).value);
+      syncWallpaperSliders();
+      apply(editing);
+    };
+  });
+
+  el('fontSizeSlider').oninput = () => {
+    if (!editing) return;
+    editing.fontSize = Number(el('fontSizeSlider').value);
+    syncTextPreview();
+    apply(editing);
+  };
+  el('fontSizeValue').onchange = () => {
+    if (!editing) return;
+    const n = parseInt(el('fontSizeValue').value, 10);
+    if (Number.isFinite(n)) editing.fontSize = Math.min(24, Math.max(8, n));
+    syncTextPreview();
+    apply(editing);
+  };
+  el('fontFamilySelect').onchange = () => {
+    if (!editing) return;
+    editing.fontFamily = el('fontFamilySelect').value;
+    syncTextPreview();
+    apply(editing);
+  };
+  TEXT_COLOR_KEYS.forEach(k => {
+    el(k).oninput = () => {
+      if (!editing) return;
+      editing[k] = el(k).value;
+      syncTextPreview();
+      apply(editing);
+    };
+  });
+  document.querySelectorAll('[data-tc-toggle]').forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.tcToggle;
+      const body = el('tcBody_' + k);
+      const row = btn.closest('.text-color-row');
+      const willOpen = body.hidden;
+      body.hidden = !willOpen;
+      row.classList.toggle('open', willOpen);
+    };
+  });
+  el('resetTextSettings').onclick = () => {
+    if (!editing) return;
+    Object.assign(editing, {
+      fontSize: 16, fontFamily: 'inherit',
+      textColor: '#f7e6ee', italicColor: '#b8a8b2', editedColor: '#c2b3ff',
+      boldColor: '#ffffff', codeColor: '#39ff9e', dialogueColor: '#ffd6e8'
+    });
+    el('fontFamilySelect').value = 'inherit';
+    syncTextPreview();
+    apply(editing);
+  };
+
+  function open(which) {
+    ready.then(() => {
+      section=which; dialog.dataset.side=which==='appearance'?'right':'left';
+      editing=structuredClone(saved);
+      for(const key of fields) if(el(key)) el(key).value=editing[key]??'';
+      GRAD_GROUPS.forEach(renderGradientControl);
+      syncWallpaperSliders();
+      syncTextPreview();
+      restoreConnection(editing);
+      el('connection').hidden=el('instructions').hidden=which==='appearance';
+      el('connection').disabled=which==='appearance';
+      el('appearance').hidden=which!=='appearance';
+      el('dialogTitle').textContent=which==='appearance'?'Customize chat':'Chat settings';
+      el('optionStatus').textContent='';
+      el('presetFile').value=el('backgroundFile').value='';
+      el('removeImage').disabled=!editing.image;
+      profileList(); tabs(editing.mode); choices(); dialog.showModal();
+      dialog.querySelector('.options-scroll').scrollTop=0;
+    });
+  }
+  el('back').onclick=e => {
+    if(document.referrer && new URL(document.referrer).origin===location.origin && history.length>1) {e.preventDefault();history.back();}
+  };
+  el('appearanceButton').onclick=() => open('appearance');
+  el('settingsButton').onclick=() => open('settings');
+  function closeDrawer(){
+    discovery?.abort();
+    if(dialog.dataset.closing)return;
+    dialog.dataset.closing='true';
+    const offset=dialog.dataset.side==='right'?'100%':'-100%';
+    apply(saved);
+    dialog.animate([{transform:'translateX(0)'},{transform:'translateX('+offset+')'}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:170,easing:'ease-in'}).finished.then(()=>{dialog.close();delete dialog.dataset.closing;});
+  }
+  dialog.oncancel=e=>{e.preventDefault();closeDrawer();};
+  el('closeOptions').onclick=closeDrawer;
+  el('presetTab').onclick=() => tabs('preset');
+  el('promptTab').onclick=() => tabs('prompt');
+  el('presetChoice').onchange=e => {remember();editing.selected=e.target.value;restore();choices();};
+  el('blockSearch').oninput=renderBlocks;
+  function createPreset(){
+    remember();const name=prompt('Preset name');if(!name?.trim())return;
+    const preset={id:window.RosethornChats.newId(),name:name.trim(),blocks:[]};
+    editing.library.push(preset);editing.selected=preset.id;choices();return preset;
+  }
+  el('newPreset').onclick=createPreset;
+  el('addBlock').onclick=()=>{const p=currentPreset()||createPreset();if(p){p.blocks.push({name:'New instruction',content:'',role:'system',enabled:true});el('blockSearch').value='';renderBlocks();}};
+  el('deletePreset').onclick=()=>{if(currentPreset()&&confirm('Remove this preset?')){editing.library=editing.library.filter(p=>p.id!==editing.selected);editing.selected='';choices();}};
+  el('exportPreset').onclick=()=>{
+    const p=currentPreset();if(!p)return;remember();
+    const data={name:p.name,prompts:p.blocks,...p.params};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=p.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  };
+  el('presetFile').onchange=async e => {
+    const file=e.target.files[0]; if(!file)return;
+    const draft=editing;
+    try {
+      const raw=JSON.parse(await file.text());
+      const prompts=Array.isArray(raw)?raw:raw.prompts;
+      if(!Array.isArray(prompts))throw Error();
+      const order=raw.prompt_order?.at(-1)?.order;
+      const ordered=Array.isArray(order)?order.map(item=>({...prompts.find(p=>p.identifier===item.identifier),enabled:item.enabled})):prompts;
+      const blocks=ordered.filter(p=>p && (p.content?.trim() || p.marker)).map(p=>({
+        identifier:p.identifier,marker:!!p.marker, trigger:p.trigger||'',position:p.position||(p.injection_position===1?'depth':'relative'),depth:Math.max(0,Number(p.depth??p.injection_depth)||0),
+        name:String(p.name||p.identifier||'Instruction'), content:p.content||'', enabled:p.enabled!==false,
+        role:['assistant','user'].includes(p.role)?p.role:'system'
+      }));
+      if(!blocks.length)throw Error();
+      if(draft!==editing||!dialog.open)return;
+      remember();const id=window.RosethornChats.newId();
+      editing.library.push({id,name:raw.name||file.name,blocks}); editing.selected=id;
+      for(const k of parameters)el(k).value=raw[k]??'';
+      el('temperature').value=raw.temperature??1;
+      if(raw.openai_max_context)el('context').value=raw.openai_max_context;
+      if(Number.isFinite(raw.temperature))el('temperature').value=raw.temperature;
+      if(Number.isInteger(raw.openai_max_tokens))el('maxTokens').value=raw.openai_max_tokens;
+      choices(); el('optionStatus').textContent='Preset imported. Save to apply.';
+    } catch {el('optionStatus').textContent='Choose a JSON preset containing prompt blocks.';}
+  };
+  el('backgroundFile').onchange=e=>{
+    const file=e.target.files[0]; if(!file)return;
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)){el('optionStatus').textContent='Choose a PNG, JPEG or WebP image.';return;}
+    editing.image=file;el('removeImage').disabled=false;apply(editing);
+  };
+  el('removeImage').onclick=()=>{if(!confirm('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
+  el('optionsForm').onsubmit=async e=>{
+    e.preventDefault();
+    try {
+      if(section==="settings" && editing.mode==="preset")remember();
+      for(const key of fields) if(el(key)) editing[key]=el(key).value;
+      for(const key of connectionFields)editing[key]=el(key).value;
+      if(section==='settings' && editing.proxyEnabled) {
+        const url=new URL(editing.endpoint);
+        if(!['https:','http:'].includes(url.protocol)||url.username||url.password||!editing.modelName.trim())throw Error('Enter a valid HTTP(S) endpoint and model.');
+      }
+      if(editing.logitBias?.trim()){
+        const bias=JSON.parse(editing.logitBias);
+        if(!bias||Array.isArray(bias)||typeof bias!=='object'||Object.entries(bias).some(([k,v])=>!/^\d+$/.test(k)||!Number.isFinite(v)||Math.abs(v)>100))throw Error('Use numeric token IDs and biases from -100 to 100.');
+      }
+      const profile=editing.profiles?.find(p=>p.id===editing.profileId);
+      if(profile){for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
+      if(!db)throw Error('Browser storage is unavailable.');
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('profiles','readwrite');
+        tx.objectStore('profiles').put(editing,owner);
+        tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+      });
+      saved=structuredClone(editing);apply();closeDrawer();
+    } catch(err){el('optionStatus').textContent=err.message||'Could not save settings.';}
+  };
+  async function chooseReply(values){
+    const choices=values.filter(text=>typeof text==='string' && text.trim());
+    if(!choices.length)throw Error('Empty response.');
+    if(choices.length===1)return choices[0];
+    const panel=document.createElement('dialog');panel.className='reply-picker';
+    const title=document.createElement('h2');title.textContent='Choose a reply';panel.append(title);
+    document.body.append(panel);
+    return new Promise((resolve,reject)=>{
+      panel.onclose=()=>{panel.remove();if(panel.returnValue==='')reject(Error('Cancelled'));else resolve(choices[Number(panel.returnValue)]);};
+      choices.forEach((value,i)=>{const button=document.createElement('button');button.textContent=value;button.onclick=()=>panel.close(String(i));panel.append(button);});
+      panel.showModal();
+    });
+  }
+  window.RosethornProxy={
+    async enabled(){await ready;return saved.proxyEnabled;},
+    async reply(chat,content,utility=false){
+      const p=saved;
+      const preset=p.library.find(item=>item.id===p.selected);
+      const character=chat.character_name||chat.character?.name||'Character';
+      const definition=chat.character_context||chat.character?.definition||{};
+      const markerText={scenario:definition.scenario,charPersonality:definition.personality,charDescription:chat.character?.description,dialogueExamples:definition.examples,personaDescription:chat.persona_description,worldInfoBefore:chat.world_info_before,worldInfoAfter:chat.world_info_after};
+      const expand=text=>String(text||'').replace(/\{\{char\}\}/gi,()=>character).replace(/\{\{user\}\}/gi,()=>chat.persona_name||'User');
+      const enabled=(preset?.blocks||[]).filter(b=>b.enabled && (!b.trigger||b.trigger===(utility||'reply')));
+      const depthBlocks=p.mode==='preset'?enabled.filter(b=>b.position==='depth' && b.identifier!=='chatHistory'):[];
+      const instructions=p.mode==='prompt'?(p.systemPrompt?[{role:'system',content:p.systemPrompt}]:[]):
+        enabled.filter(b=>!depthBlocks.includes(b)).map(block=>block.marker && block.identifier==='chatHistory'?{role:'history',content:''}:{role:block.role,content:expand(block.content||markerText[block.identifier])}).filter(m=>m.content||m.role==='history');
+      const system = utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
+      const intro=[{role:'system',content:system},...instructions];
+      const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
+      if(persona)intro.push({role:'system',content:'Player persona: '+persona});
+      if(chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
+      if(p.mode==='prompt' && p.proxyPrompt)intro.push({role:'system',content:p.proxyPrompt});
+      if(p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
+      const history=chat.messages.map(m=>({role:m.role,content:m.content??m.text}));
+      const tail=[{role:'user',content}];
+      if(!utility && p.mode==='prompt' && p.prefill)tail.push({role:'assistant',content:p.prefill});
+      const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(b.content||markerText[b.identifier])})).filter(m=>m.content);
+      if(Number(p.context)>0){
+        const cost=m=>Math.ceil(m.content.length/3)+4;
+        let remaining=Number(p.context)-Number(p.maxTokens||0)-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
+        if(remaining<0)throw Error('Increase context budget.');
+        let i=history.length;
+        while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
+        history.splice(0,i);
+      }
+      const turns=history.length;
+      for(const item of injections.slice().reverse().sort((a,b)=>a.depth-b.depth)){
+        history.splice(Math.max(0,turns-item.depth),0,{role:item.role,content:item.content});
+      }
+      const hasHistoryMarker=intro.some(m=>m.role==='history');
+      const messages=intro.flatMap(m=>m.role==='history'?history:[m]);
+      if(!hasHistoryMarker)messages.push(...history);
+      messages.push(...tail);
+      const body={model:p.modelName,messages,temperature:Number(p.temperature)};
+      if(p.maxTokens)body.max_tokens=Number(p.maxTokens);
+      for(const k of Object.keys(tuning))if(!['context','alternatives'].includes(k) && p[k]!==undefined && p[k]!=='' && !(k==='seed'&&Number(p[k])===-1))body[k]=Number(p[k]);
+      for(const k of ['verbosity','reasoning_effort'])if(p[k])body[k]=p[k];
+      if(p.mergeSystem==='on'){
+        const merged=[];
+        for(const m of body.messages){
+          if(m.role==='system'&&merged.at(-1)?.role==='system')merged.at(-1).content+='\n\n'+m.content;
+          else merged.push({...m});
+        }
+        body.messages=merged;
+      }
+      if(p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
+      if(!utility && Number(p.alternatives)>1)body.n=Number(p.alternatives);
+      if(p.delivery==='stream')body.stream=true;
+      const headers={'Content-Type':'application/json'};
+      if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
+      if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
+      const response=await fetch(p.endpoint,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
+      if(!response.ok)throw Error('Proxy returned HTTP '+response.status);
+      if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){
+        const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer='',finished=false;const alternatives=[];
+        try{
+          while(!finished){
+            const {value,done}=await reader.read();
+            buffer+=(value||'')+(done?'\n':'');
+            const lines=buffer.split('\n');buffer=lines.pop();
+            for(const line of lines){
+              if(!line.startsWith('data:'))continue;
+              const data=line.slice(5).trim();
+              if(data==='[DONE]'){finished=true;break;}
+              if(!data)continue;
+              const chunk=JSON.parse(data);
+              if(chunk.error)throw Error('Streaming failed.');
+              for(const choice of chunk.choices||[]){
+                const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
+              }
+              el('sendStatus').textContent=alternatives[0]||'';
+            }
+            if(done)break;
+          }
+        }finally{await reader.cancel();}
+        return chooseReply(alternatives);
+      }
+      return chooseReply((await response.json()).choices?.map(choice=>choice.message?.content)||[]);
+    }
+  };
+
+  // Click outside (empty backdrop) closes Chat settings / Customize drawer & dialogs
+  (function () {
+    const optDialog = document.getElementById('optionsDialog');
+    if (optDialog) {
+      optDialog.addEventListener('click', e => {
+        if (e.target === optDialog) optDialog.close();
+      });
+
+      // Draggable width resize handle for Chat settings / Customize drawer
+      const handle = document.createElement('div');
+      handle.className = 'drawer-resize-handle';
+      handle.title = 'Drag to resize width';
+      handle.setAttribute('aria-hidden', 'true');
+      optDialog.appendChild(handle);
+
+      const WIDTH_KEY = 'rosethorn_chat_drawer_width_v1';
+      function applyDrawerWidth(px) {
+        const maxAllowed = Math.max(340, Math.round(window.innerWidth * 0.9));
+        const clamped = Math.max(340, Math.min(maxAllowed, Math.round(px)));
+        optDialog.style.setProperty('width', clamped + 'px', 'important');
+        const isRight = optDialog.dataset.side === 'right';
+        handle.style.left = isRight ? '0px' : (clamped - 12) + 'px';
+        return clamped;
+      }
+
+      try {
+        const savedW = Number(localStorage.getItem(WIDTH_KEY));
+        if (savedW >= 340) applyDrawerWidth(savedW);
+        else applyDrawerWidth(470);
+      } catch (_) {}
+
+      new MutationObserver(() => {
+        const curW = parseFloat(optDialog.style.width) || 470;
+        applyDrawerWidth(curW);
+      }).observe(optDialog, { attributes: true, attributeFilter: ['data-side', 'open'] });
+
+      let dragging = false;
+      handle.addEventListener('pointerdown', e => {
+        dragging = true;
+        handle.classList.add('is-dragging');
+        handle.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      handle.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const isRight = optDialog.dataset.side === 'right';
+        const rawW = isRight ? (window.innerWidth - e.clientX) : e.clientX;
+        const clamped = applyDrawerWidth(rawW);
+        try { localStorage.setItem(WIDTH_KEY, String(clamped)); } catch (_) {}
+      });
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove('is-dragging');
+      };
+      handle.addEventListener('pointerup', stopDrag);
+      handle.addEventListener('pointercancel', stopDrag);
+    }
+
+    // Also allow clicking backdrop to close bioDialog / personaDialog
+    ['bioDialog', 'personaDialog'].forEach(id => {
+      const dlg = document.getElementById(id);
+      if (dlg) dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    });
+  })();
+})();

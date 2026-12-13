@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Character profile, bio, definition, soundtrack, and community reviews." />
+  <title>Rosethorn — Character</title>
+  <link rel="stylesheet" href="css/character.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <script defer src="js/site-layout.js"></script>
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <!-- ================= STICKY SITE HEADER ================= -->
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= TOP CHARACTER BANNER HERO ================= -->
+  <section class="char-banner-hero" id="charBannerHero" aria-label="Character Header Banner">
+    <!-- Background media layer (custom author banner OR default atmospheric Rosethorn artwork) -->
+    <div class="banner-media-layer">
+      <svg class="banner-art-svg" id="defaultBannerSvg" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id="roseGlowA" cx="56%" cy="32%" r="42%">
+            <stop offset="0%" stop-color="#FF2F87" stop-opacity="0.42" />
+            <stop offset="55%" stop-color="#6B103B" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#080F0D" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="emeraldGlowB" cx="18%" cy="28%" r="45%">
+            <stop offset="0%" stop-color="#1F4D3C" stop-opacity="0.58" />
+            <stop offset="100%" stop-color="#080F0D" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="1440" height="420" fill="url(#emeraldGlowB)" />
+        <rect width="1440" height="420" fill="url(#roseGlowA)" />
+        <!-- Subtle orbital rings & rose thorns silhouettes -->
+        <circle cx="840" cy="145" r="240" fill="none" stroke="#FF8FBE" stroke-opacity="0.18" stroke-width="1.2" />
+        <circle cx="840" cy="145" r="165" fill="none" stroke="#39FF9E" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="6 10" />
+        <path d="M1080 390 C1150 270, 1260 210, 1390 120" fill="none" stroke="#FF2F87" stroke-opacity="0.24" stroke-width="2" />
+        <path d="M1260 155 C1295 110, 1345 115, 1335 162 C1370 165, 1375 215, 1325 225 C1320 265, 1265 268, 1245 225 C1205 220, 1205 168, 1260 155 Z" fill="#FF2F87" fill-opacity="0.14" stroke="#FF8FBE" stroke-opacity="0.26" />
+        <path d="M180 40 C260 120, 320 185, 420 265" fill="none" stroke="#39FF9E" stroke-opacity="0.16" stroke-width="1.5" />
+        <circle cx="620" cy="92" r="2.2" fill="#FF8FBE" fill-opacity="0.7" />
+        <circle cx="1010" cy="78" r="2.5" fill="#39FF9E" fill-opacity="0.6" />
+        <circle cx="1170" cy="240" r="1.8" fill="#F7D6E6" fill-opacity="0.6" />
+      </svg>
+      <img id="bannerCustomImg" class="banner-custom-img" alt="Custom character banner" />
+    </div>
+    <div class="banner-scrim"></div>
+
+    <!-- Scheduled Auto-Publish Countdown Overlay on Banner -->
+    <div class="banner-countdown-overlay" id="bannerCountdownOverlay" aria-live="polite">
+      <div class="banner-countdown-timer" id="bannerCountdownTimer">00h 00m 00s</div>
+      <div class="banner-countdown-date" id="bannerCountdownDate"></div>
+    </div>
+
+    <!-- Author-only Banner Controls -->
+    <div class="banner-creator-tools" id="bannerCreatorTools">
+      <button type="button" class="banner-tool-btn" id="toggleBannerFocusBtn" aria-expanded="false">↕ Focus</button>
+      <div class="banner-pos-control" id="bannerPosControl">
+        <span>↕ Focus</span>
+        <input type="range" id="bannerPosSlider" min="0" max="100" value="35" aria-label="Banner vertical position" />
+        <span class="banner-pos-pct" id="bannerPosPct">35%</span>
+      </div>
+      <button type="button" class="banner-tool-btn banner-save-btn" id="saveBannerBtn">✓ Save</button>
+      <button type="button" class="banner-tool-btn" id="openBannerModalBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M8 11C9.10457 11 10 10.1046 10 9C10 7.89543 9.10457 7 8 7C6.89543 7 6 7.89543 6 9C6 10.1046 6.89543 11 8 11Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.56055 21C12.1305 8.89998 16.7605 6.77998 22.0005 14.63" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 3H6C3.79086 3 2 4.79086 2 7V17C2 19.2091 3.79086 21 6 21H18C20.2091 21 22 19.2091 22 17V7C22 4.79086 20.2091 3 18 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Change Banner</span></button>
+      <button type="button" class="banner-tool-btn" id="resetBannerBtn">× Reset</button>
+    </div>
+
+    <!-- Banner Bottom Info Overlay -->
+    <div class="banner-foreground">
+      <div class="container banner-header-row">
+        <!-- Square Rounded Avatar -->
+        <div class="hero-avatar-wrap" id="heroAvatarBtn" role="button" tabindex="0" aria-label="Enlarge character avatar">
+          <div class="hero-avatar-monogram" id="heroAvatarMonogram"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></div>
+          <img id="heroAvatarImg" alt="Character avatar" />
+          <span class="avatar-zoom-hint">⤢ View</span>
+        </div>
+
+        <!-- Title, Pills, Creator, Tags -->
+        <div class="hero-identity">
+          <div class="hero-title-line">
+            <h1 class="hero-char-name" id="heroCharName">Loading character...</h1>
+            <span class="hero-pill" id="heroVisibilityPill" hidden></span>
+            <span class="hero-pill pill-limitless" id="heroRatingPill" hidden></span>
+          </div>
+
+          <div class="hero-creator-line">
+            <a href="#creator" class="creator-chip-link" id="heroCreatorLink">
+              <span class="creator-mini-avatar" id="heroCreatorAvatar"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+              <span>by <strong id="heroCreatorName">—</strong></span>
+            </a>
+            <button type="button" class="follow-creator-inline" id="followCreatorBtn">+ Follow</button>
+            <span aria-hidden="true">·</span>
+            <span id="heroUpdatedText">—</span>
+          </div>
+
+          <div class="hero-tags-row" id="heroTagsRow"></div>
+        </div>
+
+        <!-- 3-Cell Stats Box (Messages -> Chats -> Likes) -->
+        <div class="hero-stats-card" aria-label="Character statistics">
+          <div class="stat-cell">
+            <span class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 13.5997 2.37562 15.1116 3.04346 16.4525C3.22094 16.8088 3.28001 17.2161 3.17712 17.6006L2.58151 19.8267C2.32295 20.793 3.20701 21.677 4.17335 21.4185L6.39939 20.8229C6.78393 20.72 7.19121 20.7791 7.54753 20.9565C8.88837 21.6244 10.4003 22 12 22Z" stroke="currentColor" stroke-width="1.6"/><path d="M8 10.5H16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 14H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+            <span class="stat-value" id="statMessages">0</span>
+            <span class="stat-label">Messages</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M22.75 12C22.75 6.06294 17.9371 1.25 12 1.25C6.06294 1.25 1.25 6.06294 1.25 12C1.25 13.7183 1.65371 15.3445 2.37213 16.7869C2.47933 17.0021 2.50208 17.2219 2.4526 17.4068L1.857 19.6328C1.44927 21.1566 2.84337 22.5507 4.3672 22.143L6.59324 21.5474C6.77814 21.4979 6.99791 21.5207 7.21315 21.6279C8.65553 22.3463 10.2817 22.75 12 22.75C17.9371 22.75 22.75 17.9371 22.75 12ZM12 2.75C17.1086 2.75 21.25 6.89137 21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C10.5189 21.25 9.12121 20.9025 7.88191 20.2852C7.38451 20.0375 6.78973 19.9421 6.20553 20.0984L3.97949 20.694C3.57066 20.8034 3.19663 20.4293 3.30602 20.0205L3.90163 17.7945C4.05794 17.2103 3.96254 16.6155 3.7148 16.1181C3.09752 14.8788 2.75 13.4811 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75Z" fill="currentColor"/></svg></span>
+            <span class="stat-value" id="statChats">0</span>
+            <span class="stat-label">Chats</span>
+          </div>
+          <button type="button" class="stat-cell interactive" id="statFavBtn" aria-pressed="false" title="Like Character">
+            <span class="stat-icon" id="statFavIcon">♡</span>
+            <span class="stat-value" id="statFavorites">0</span>
+            <span class="stat-label">Likes</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN TWO-COLUMN BODY ================= -->
+  <main class="container">
+    <div class="page-grid">
+      <!-- LEFT COLUMN: BIO, DEFINITION, COMMENTS -->
+      <div class="main-column">
+        <!-- Custom Bio Card (Renders exact HTML authored in the Bio Editor) -->
+        <article class="bio-card" id="bioCard">
+          <div class="bio-rich-content" id="bioRichContent"></div>
+
+          <div class="bio-dates-footer">
+            <div>Created <strong id="metaCreated"></strong></div>
+            <div>Updated <strong id="metaUpdated"></strong></div>
+            <div>Published <strong id="metaPublished"></strong></div>
+          </div>
+        </article>
+
+        <!-- Character Definition Accordions (Dynamic DB / actual token counts) -->
+        <section class="panel" id="definitionSection">
+          <div class="panel-header">
+            <div>
+              <div class="panel-kicker">Character Definition</div>
+              <h2 class="panel-title" id="defTotalHeading">0 total tokens · 0 permanent</h2>
+            </div>
+            <span class="token-pill" id="defVisibilityBadge">Visible</span>
+          </div>
+
+          <div class="def-locked-notice" id="defLockedNotice">
+            <span data-ui="span-color"><svg width="18" height="18" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg></span>
+            <div>
+              <strong data-ui="strong-color">Definition Hidden by Creator</strong>
+              <span>The creator chose to keep this character's internal prompts private. You can still chat freely!</span>
+            </div>
+          </div>
+
+          <div class="accordion-list" id="defAccordionList">
+            <!-- Scenario -->
+            <div class="acc-item" data-acc>
+              <button type="button" class="acc-trigger" aria-expanded="false">
+                <span class="acc-left"><span>Scenario</span><span class="token-pill" id="defScenarioTokens">0 tokens</span></span>
+                <span class="acc-chevron">▾</span>
+              </button>
+              <div class="acc-body" id="defScenarioBody"></div>
+            </div>
+
+            <!-- Personality -->
+            <div class="acc-item" data-acc>
+              <button type="button" class="acc-trigger" aria-expanded="false">
+                <span class="acc-left"><span>Personality</span><span class="token-pill" id="defPersonalityTokens">0 tokens</span></span>
+                <span class="acc-chevron">▾</span>
+              </button>
+              <div class="acc-body" id="defPersonalityBody"></div>
+            </div>
+
+            <!-- Initial Messages -->
+            <div class="acc-item" data-acc>
+              <button type="button" class="acc-trigger" aria-expanded="false">
+                <span class="acc-left"><span>Initial Messages</span><span class="token-pill" id="defGreetingsTokens">0 tokens</span></span>
+                <span class="acc-chevron">▾</span>
+              </button>
+              <div class="acc-body">
+                <div class="greeting-switcher" id="greetingSwitcher"></div>
+                <div id="defGreetingContent"></div>
+              </div>
+            </div>
+
+            <!-- Example Dialogs -->
+            <div class="acc-item" data-acc>
+              <button type="button" class="acc-trigger" aria-expanded="false">
+                <span class="acc-left"><span>Example Dialogs</span><span class="token-pill" id="defExamplesTokens">0 tokens</span></span>
+                <span class="acc-chevron">▾</span>
+              </button>
+              <div class="acc-body" id="defExamplesBody"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Comments & Reviews Section -->
+        <section class="panel" id="commentsSection">
+          <div class="panel-header">
+            <div>
+              <div class="panel-kicker">Community Reviews</div>
+              <h2 class="panel-title">Comments <span class="token-pill" id="commentsCountPill">0</span></h2>
+            </div>
+            <span data-ui="span-font-size">Leave a review for the creator</span>
+          </div>
+
+          <div id="commentsDisabledNotice" class="def-locked-notice">
+            <span>🔇</span>
+            <div>Comments are currently restricted by the creator.</div>
+          </div>
+
+          <form class="comments-composer" id="commentForm">
+            <textarea id="commentInput" class="comment-textarea" placeholder="Write a comment or review about this character..." maxlength="600"></textarea>
+            <div class="composer-footer">
+              <button type="submit" class="btn btn-primary" data-ui="btn-min-height">Post Comment</button>
+            </div>
+          </form>
+
+          <div class="comments-toolbar">
+            <span id="commentAccessHint">Open to everyone</span>
+            <select id="commentSortSelect" class="mod-select" aria-label="Sort comments">
+              <option value="likes">Sort: Most Liked</option>
+              <option value="newest">Sort: Newest First</option>
+            </select>
+          </div>
+
+          <ul class="comments-list" id="commentsList"></ul>
+        </section>
+      </div>
+
+      <!-- RIGHT STICKY SIDEBAR -->
+      <aside class="side-column" aria-label="Character actions and settings">
+        <!-- Primary CTA & Persona Card -->
+        <div class="cta-card">
+          <button type="button" class="btn btn-primary start-chat-btn" id="startChatBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M16.6582 9.28638C18.098 10.1862 18.8178 10.6361 19.0647 11.2122C19.2803 11.7152 19.2803 12.2847 19.0647 12.7878C18.8178 13.3638 18.098 13.8137 16.6582 14.7136L9.896 18.94C8.29805 19.9387 7.49907 20.4381 6.83973 20.385C6.26501 20.3388 5.73818 20.0469 5.3944 19.584C5 19.053 5 18.1108 5 16.2264V7.77357C5 5.88919 5 4.94701 5.3944 4.41598C5.73818 3.9531 6.26501 3.66111 6.83973 3.6149C7.49907 3.5619 8.29805 4.06126 9.896 5.05998L16.6582 9.28638Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Start Chat</span>
+          </button>
+
+          <button type="button" class="persona-selector" id="openPersonaModalBtn">
+            <div class="persona-avatar" id="activePersonaAvatar"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></div>
+            <div class="persona-info">
+              <div class="persona-label">Playing as</div>
+              <div class="persona-name" id="activePersonaName">Default Persona</div>
+            </div>
+            <span data-ui="span-color-2">▾</span>
+          </button>
+
+
+
+          <div class="cta-quick-actions">
+            <button type="button" class="btn btn-ghost" id="sideFavBtn">♡ Like</button>
+            <button type="button" class="btn btn-ghost" id="shareBotBtn">🔗 Share</button>
+          </div>
+
+          <button type="button" class="btn download-card-btn" id="downloadCharCardBtn" hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download Character Card</span>
+          </button>
+        </div>
+
+        <!-- Separate Soundtrack Card (Rendered ONLY if author attached music) -->
+        <div class="soundtrack-card hidden" id="soundtrackCard">
+          <div class="soundtrack-top">
+            <div>
+              <div class="panel-kicker">Character Soundtrack</div>
+              <div id="soundtrackTitle"></div>
+            </div>
+            <span class="token-pill" id="soundtrackPlatformBadge"></span>
+          </div>
+
+          <div class="soundtrack-controls" id="soundtrackControls">
+            <button type="button" class="play-circle-btn" id="musicPlayBtn" aria-label="Play or pause">▶</button>
+            <button type="button" class="mini-ctrl-btn" id="musicMuteBtn" aria-label="Mute">🔊</button>
+            <input type="range" id="musicVolSlider" class="vol-slider" min="0" max="100" value="65" aria-label="Soundtrack volume" />
+            <span class="vol-label" id="musicVolLabel">65%</span>
+            <button type="button" class="mini-ctrl-btn" id="musicLoopBtn" title="Toggle loop" aria-pressed="false">⟲</button>
+          </div>
+
+          <div id="soundtrackEmbedBox"></div>
+        </div>
+
+        <!-- Linked Lorebook Card (Rendered ONLY if author linked a lorebook) -->
+        <button type="button" class="lorebook-card hidden" id="openLorebookBtn">
+          <div class="lorebook-head">
+            <strong id="lorebookTitle"></strong>
+            <span class="lorebook-badge">📖 Lorebook</span>
+          </div>
+          <div id="lorebookMeta"></div>
+        </button>
+
+        <!-- Author Studio Panel (Strictly visible ONLY to the character's author) -->
+        <div class="creator-panel hidden" id="creatorPanel">
+          <div class="panel-header" data-ui="panel-header-margin-bottom">
+            <div>
+              <div class="panel-kicker">Author Studio</div>
+              <h3 class="panel-title" data-ui="panel-title-font-size">Manage Character</h3>
+            </div>
+          </div>
+
+          <!-- Publish & Scheduled Countdown Controls -->
+          <div class="publish-studio-box" id="publishStudioBox">
+            <button type="button" class="btn btn-primary" id="openPublishModalBtn"><svg width="15" height="15" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M 40.3163 3.2969 C 33.7070 3.2969 27.3320 7.8438 27.3320 17.5234 L 27.3320 24.9063 L 7.2460 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.8750 C 2.6757 51.2266 4.1288 52.7031 7.2460 52.7031 L 30.8242 52.7031 C 33.9413 52.7031 35.3944 51.2266 35.3944 47.8750 L 35.3944 29.7344 C 35.3944 26.5000 34.0351 25.0234 31.1054 24.9297 L 31.1054 17.0313 C 31.1054 10.3750 35.4179 6.8828 40.3163 6.8828 C 45.2382 6.8828 49.5505 10.3750 49.5505 17.0313 L 49.5505 22.4219 C 49.5505 24.0860 50.3708 24.7891 51.4489 24.7891 C 52.4804 24.7891 53.3243 24.1563 53.3243 22.4922 L 53.3243 17.5234 C 53.3243 7.8438 46.9259 3.2969 40.3163 3.2969 Z"/></svg><span>Publish</span></button>
+            <button type="button" class="btn btn-ghost" id="unpublishCharBtn"><svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg><span>Hide (Make Private)</span></button>
+            <button type="button" class="btn btn-ghost" id="cancelScheduleBtn">× Cancel Scheduled Publish</button>
+          </div>
+
+          <div class="creator-btn-row">
+            <a href="create_character.html" id="editCharacterLink" class="btn btn-secondary">
+              <svg class="rt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+              <span>Edit</span>
+            </a>
+            <button type="button" class="btn btn-danger" id="openDeleteModalBtn">
+              <svg class="rt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+              <span>Delete</span>
+            </button>
+          </div>
+
+          <!-- Visibility & Moderation Switches -->
+          <div class="settings-list">
+            <div class="setting-row">
+              <span data-ui="span-display"><svg width="15" height="15" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true" data-ui="svg-display-2"><path fill="currentColor" fill-rule="evenodd" d="M3.415 10.242c-.067-.086-.13-.167-.186-.242a16.806 16.806 0 011.803-2.025C6.429 6.648 8.187 5.5 10 5.5c1.813 0 3.57 1.148 4.968 2.475A16.816 16.816 0 0116.771 10a16.9 16.9 0 01-1.803 2.025C13.57 13.352 11.813 14.5 10 14.5c-1.813 0-3.57-1.148-4.968-2.475a16.799 16.799 0 01-1.617-1.783zm15.423-.788L18 10l.838.546-.002.003-.003.004-.01.016-.037.054a17.123 17.123 0 01-.628.854 18.805 18.805 0 01-1.812 1.998C14.848 14.898 12.606 16.5 10 16.5s-4.848-1.602-6.346-3.025a18.806 18.806 0 01-2.44-2.852 6.01 6.01 0 01-.037-.054l-.01-.016-.003-.004-.001-.002c0-.001-.001-.001.837-.547l-.838-.546.002-.003.003-.004.01-.016a6.84 6.84 0 01.17-.245 18.804 18.804 0 012.308-2.66C5.151 5.1 7.394 3.499 10 3.499s4.848 1.602 6.346 3.025a18.803 18.803 0 012.44 2.852l.037.054.01.016.003.004.001.002zM18 10l.838-.546.355.546-.355.546L18 10zM1.162 9.454L2 10l-.838.546L.807 10l.355-.546zM9 10a1 1 0 112 0 1 1 0 01-2 0zm1-3a3 3 0 100 6 3 3 0 000-6z"/></svg><span>Show Definition</span></span>
+              <label class="rt-switch">
+                <input type="checkbox" id="toggleShowDef" checked />
+                <span class="rt-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <span data-ui="span-display"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-ui="svg-display-2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Allow Card Download</span></span>
+              <label class="rt-switch">
+                <input type="checkbox" id="toggleAllowDownload" />
+                <span class="rt-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <span>Comments</span>
+              <select id="commentModSelect" class="mod-select" aria-label="Who can comment">
+                <option value="open">Everyone</option>
+                <option value="followed">Followed Only</option>
+                <option value="disabled">Disabled</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Status Summary -->
+          <div class="status-summary-grid" id="statusSummaryGrid">
+            <div class="status-summary-item"><span>visibility:</span><strong id="sumVis">public</strong></div>
+            <div class="status-summary-item"><span>definition:</span><strong id="sumDef">visible</strong></div>
+            <div class="status-summary-item"><span>comments:</span><strong id="sumCom">open</strong></div>
+            <div class="status-summary-item"><span>download:</span><strong id="sumDl">off</strong></div>
+          </div>
+        </div>
+
+        <!-- Visitor Report & Block Panel (Shown to non-authors in place of Author Studio) -->
+        <div class="visitor-mod-panel hidden" id="visitorModPanel">
+          <div class="visitor-mod-row">
+            <button type="button" class="btn btn-ghost" id="openReportCharBtn"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 1024 1024" fill="none" aria-hidden="true" data-ui="svg-display"><path d="M868.352 911.36H155.648a98.7136 98.7136 0 0 1-85.4528-147.968l356.352-617.1648a98.6624 98.6624 0 0 1 170.9056 0l356.352 617.1648A98.7136 98.7136 0 0 1 868.352 911.36zM512 158.3104a36.6592 36.6592 0 0 0-32.256 18.6368L123.4432 794.112A37.2736 37.2736 0 0 0 155.648 849.92h712.704a37.2736 37.2736 0 0 0 32.2048-55.8592L544.256 176.9472a36.6592 36.6592 0 0 0-32.256-18.6368z" fill="currentColor"/><path d="M511.2832 663.3984a30.72 30.72 0 0 1-30.72-30.72v-256a30.72 30.72 0 0 1 61.44 0v256a30.72 30.72 0 0 1-30.72 30.72z" fill="currentColor"/><path d="M511.2832 741.0688m-37.632 0a37.632 37.632 0 1 0 75.264 0 37.632 37.632 0 1 0-75.264 0Z" fill="currentColor"/></svg><span>Report</span></button>
+            <button type="button" class="btn btn-danger" id="openBlockCharBtn"><svg fill="currentColor" width="14" height="14" viewBox="0 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M16 0c-8.836 0-16 7.163-16 16s7.163 16 16 16c8.837 0 16-7.163 16-16S24.837 0 16 0zM2 16c0-3.508 1.3-6.717 3.441-9.177l19.745 19.745c-2.46 2.152-5.673 3.463-9.186 3.463C8.28 30.031 2 23.719 2 16zM26.594 25.15L6.856 5.412C9.312 3.289 12.507 2 15.999 2c7.72 0 14 6.28 14 14 0 3.489-1.286 6.689-3.405 9.15z"/></svg><span>Block</span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  
+
+  <!-- ================= MODAL: CHANGE BANNER IMAGE ================= -->
+  <div class="modal-backdrop" id="bannerModal" role="dialog" aria-modal="true" aria-labelledby="bannerModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="bannerModalTitle">Custom Character Banner</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin">
+        Upload a wide atmospheric banner (recommended 1600×420 or 16:9) or paste an image URL.
+      </p>
+
+      <div class="dropzone-banner" id="bannerDropzone" tabindex="0" role="button">
+        <input type="file" id="bannerFileInput" accept="image/*" hidden />
+        <div data-ui="div-color"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display"><path d="M8 11C9.10457 11 10 10.1046 10 9C10 7.89543 9.10457 7 8 7C6.89543 7 6 7.89543 6 9C6 10.1046 6.89543 11 8 11Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.56055 21C12.1305 8.89998 16.7605 6.77998 22.0005 14.63" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 3H6C3.79086 3 2 4.79086 2 7V17C2 19.2091 3.79086 21 6 21H18C20.2091 21 22 19.2091 22 17V7C22 4.79086 20.2091 3 18 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div data-ui="div-font-size">Drag &amp; drop banner image here</div>
+        <div data-ui="div-font-size-2">or click to select PNG, JPG, or WEBP</div>
+      </div>
+
+      <div data-ui="div-margin">Or paste direct image URL</div>
+      <div data-ui="div-display">
+        <input type="url" id="bannerUrlInput" class="modal-input" placeholder="https://example.com/banner.webp" />
+        <button type="button" class="btn btn-primary" id="applyBannerUrlBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PERSONA SELECTOR ================= -->
+  <div class="modal-backdrop" id="personaModal" role="dialog" aria-modal="true" aria-labelledby="personaModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="personaModalTitle">Choose Your Persona</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <div id="personaList"></div>
+      <div data-ui="div-margin-top">
+        <a href="my_personas.html" class="btn btn-secondary" data-ui="btn-min-height-2">Manage Personas →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: LOREBOOK PREVIEW ================= -->
+  <div class="modal-backdrop" id="lorebookModal" role="dialog" aria-modal="true" aria-labelledby="lorebookModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="lorebookModalTitle">📖 Lorebook</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin">
+        This lorebook injects world details automatically during chat whenever keywords are mentioned.
+      </p>
+      <div id="lorebookEntriesList"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: AVATAR LIGHTBOX ================= -->
+  <div class="modal-backdrop" id="avatarLightboxModal" role="dialog" aria-modal="true" aria-label="Character Avatar Full View">
+    <div class="modal" data-ui="modal-text-align">
+      <div class="modal-head">
+        <h3 id="lightboxTitle">Character</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <div id="lightboxStage">
+        <span id="lightboxMonogram"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span>
+        <img id="lightboxImg" alt="Full avatar" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: DELETE CONFIRMATION ================= -->
+  <div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="deleteModalTitle">Delete Character?</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin-2">
+        Are you sure you want to delete <strong id="deleteCharName">this character</strong>? This action cannot be undone once connected to your database.
+      </p>
+      <div data-ui="div-display-2">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: DELETE COMMENT CONFIRMATION ================= -->
+  <div class="modal-backdrop" id="deleteCommentModal" role="dialog" aria-modal="true" aria-labelledby="deleteCommentTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="deleteCommentTitle">Delete Comment?</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin-3">
+        Are you sure you want to permanently delete this comment?
+      </p>
+      <div id="deleteCommentPreview"></div>
+      <div data-ui="div-display-2">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteCommentBtn">Yes, Delete Comment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PUBLISH OPTIONS (IMMEDIATE OR COUNTDOWN) ================= -->
+  <div class="modal-backdrop" id="publishChoiceModal" role="dialog" aria-modal="true" aria-labelledby="publishChoiceTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="publishChoiceTitle">Publish Character</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin">
+        Choose how you want to publish <strong id="publishChoiceCharName">this character</strong>:
+      </p>
+      <div data-ui="div-display-3">
+        <label class="publish-mode-card active" data-publish-mode="now">
+          <input type="radio" name="publishMode" value="now" checked />
+          <div>
+            <strong data-ui="strong-display"><svg width="15" height="15" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-ui="svg-display-3"><path d="M 40.3163 3.2969 C 33.7070 3.2969 27.3320 7.8438 27.3320 17.5234 L 27.3320 24.9063 L 7.2460 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.8750 C 2.6757 51.2266 4.1288 52.7031 7.2460 52.7031 L 30.8242 52.7031 C 33.9413 52.7031 35.3944 51.2266 35.3944 47.8750 L 35.3944 29.7344 C 35.3944 26.5000 34.0351 25.0234 31.1054 24.9297 L 31.1054 17.0313 C 31.1054 10.3750 35.4179 6.8828 40.3163 6.8828 C 45.2382 6.8828 49.5505 10.3750 49.5505 17.0313 L 49.5505 22.4219 C 49.5505 24.0860 50.3708 24.7891 51.4489 24.7891 C 52.4804 24.7891 53.3243 24.1563 53.3243 22.4922 L 53.3243 17.5234 C 53.3243 7.8438 46.9259 3.2969 40.3163 3.2969 Z"/></svg><span>Publish immediately</span></strong>
+            <span>Make this character public right away after final confirmation.</span>
+          </div>
+        </label>
+        <label class="publish-mode-card" data-publish-mode="schedule">
+          <input type="radio" name="publishMode" value="schedule" />
+          <div>
+            <strong data-ui="strong-display"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 1024 1024" fill="none" aria-hidden="true" data-ui="svg-display-3"><path d="M511.0272 952.9344A440.9344 440.9344 0 1 1 951.9616 512a441.4464 441.4464 0 0 1-440.9344 440.9344z m0-820.4288A379.4944 379.4944 0 1 0 890.5216 512a379.904 379.904 0 0 0-379.4944-379.4944z" fill="currentColor"/><path d="M717.4656 579.5328H500.7872a30.72 30.72 0 0 1-30.72-30.72V330.752a30.72 30.72 0 0 1 61.44 0v187.3408h185.9584a30.72 30.72 0 0 1 0 61.44z" fill="currentColor"/></svg><span>Schedule with countdown</span></strong>
+            <span>Set a future date &amp; time for automatic publication (saved in the database).</span>
+          </div>
+        </label>
+      </div>
+      <div id="publishScheduleGroup">
+        <input type="hidden" id="publishScheduleInput" value="" />
+        <div class="rt-cal" id="rtScheduleCalendar" aria-label="Choose publication date and time">
+          <div class="rt-cal-head">
+            <button type="button" class="rt-cal-nav" id="rtCalPrev" aria-label="Previous month">‹</button>
+            <span class="rt-cal-month" id="rtCalMonthLabel">December 2026</span>
+            <button type="button" class="rt-cal-nav" id="rtCalNext" aria-label="Next month">›</button>
+          </div>
+          <div class="rt-cal-weekdays">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div class="rt-cal-days" id="rtCalDaysGrid"></div>
+          <div class="rt-cal-time">
+            <span class="rt-cal-time-label">Time</span>
+            <div class="rt-cal-time-pickers">
+              <div class="rt-cal-time-spin">
+                <button type="button" id="rtCalHourDec" aria-label="Decrease hour">−</button>
+                <span id="rtCalHourVal">12</span>
+                <button type="button" id="rtCalHourInc" aria-label="Increase hour">+</button>
+              </div>
+              <span data-ui="span-color-3">:</span>
+              <div class="rt-cal-time-spin">
+                <button type="button" id="rtCalMinDec" aria-label="Decrease minute">−</button>
+                <span id="rtCalMinVal">00</span>
+                <button type="button" id="rtCalMinInc" aria-label="Increase minute">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="rt-cal-summary" id="rtCalSummary"></div>
+        </div>
+      </div>
+      <div data-ui="div-display-2">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-primary" id="continuePublishBtn">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: FINAL PUBLISH / SCHEDULE CONFIRMATION ================= -->
+  <div class="modal-backdrop" id="publishConfirmModal" role="dialog" aria-modal="true" aria-labelledby="publishConfirmTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="publishConfirmTitle">Confirm Publication</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p id="publishConfirmText"></p>
+      <div data-ui="div-display-2">
+        <button type="button" class="btn btn-ghost" id="backToPublishChoiceBtn">← Back</button>
+        <button type="button" class="btn btn-primary" id="finalConfirmPublishBtn">Confirm Publish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: REPORT CHARACTER ================= -->
+  <div class="modal-backdrop" id="reportCharModal" role="dialog" aria-modal="true" aria-labelledby="reportCharTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="reportCharTitle">Report Character</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p data-ui="p-margin-4">Select a reason for reporting this character.</p>
+      <div class="char-report-reasons" id="charReportReasons">
+        <label class="char-report-opt"><input type="radio" name="charReportReason" value="Spam or scam" /><span>Spam or scam</span></label>
+        <label class="char-report-opt"><input type="radio" name="charReportReason" value="Harassment or hate speech" /><span>Harassment or hate speech</span></label>
+        <label class="char-report-opt"><input type="radio" name="charReportReason" value="Inappropriate or prohibited content" /><span>Inappropriate or prohibited content</span></label>
+        <label class="char-report-opt"><input type="radio" name="charReportReason" value="Stolen character or impersonation" /><span>Stolen character or impersonation</span></label>
+        <label class="char-report-opt"><input type="radio" name="charReportReason" value="Other" /><span>Other</span></label>
+      </div>
+      <textarea id="charReportOtherInput" class="char-report-other" maxlength="600" placeholder="Please describe the reason for your report..."></textarea>
+      <div data-ui="div-display-4">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-primary" id="continueReportCharBtn">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIRM REPORT / BLOCK CHARACTER ================= -->
+  <div class="modal-backdrop" id="confirmCharModModal" role="dialog" aria-modal="true" aria-labelledby="confirmCharModTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="confirmCharModTitle">Confirm action</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
+      </div>
+      <p id="confirmCharModText"></p>
+      <div data-ui="div-display-2">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-danger" id="submitCharModBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/db-config.js"></script>
+  <script src="js/chat-store.js"></script>
+  <script src="js/header-menu.js"></script>
+  <!-- SoundCloud Widget API for live Play/Pause & Volume control -->
+  <script src="https://w.soundcloud.com/player/api.js" async></script>
+
+  <script src="js/character.js"></script>
+  <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+    <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
+  </footer>
+</body>
+</html>

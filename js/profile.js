@@ -1,0 +1,2898 @@
+/*
+  ROSETHORN PROFILE API CONTRACT
+  ------------------------------
+  GET /api/profile/me                  -> current creator profile
+  PATCH /api/profile/me                -> owner-only profile fields + optional avatar upload (multipart FormData)
+  GET /api/profiles/:username          -> public creator profile (when ?user=username is present)
+  POST /api/profiles/:username/posts   -> owner-only; multipart FormData: contentHtml + attachments[]
+  POST /api/posts/:postId/like         -> follower-only; returns { liked, likesCount }
+  GET  /api/posts/:postId/comments     -> follower-only comment list
+  POST /api/posts/:postId/comments     -> follower-only; JSON { text, gifUrl }, returns { comment, commentsCount }
+
+  Profile response fields:
+  {
+    id, displayName, username, avatarUrl, pronouns, joinedAt, bio,
+    creatorClass, verified, isOwner,
+    eventMedals: [                       // Only shown when array has >= 1 earned medal/badge
+      { id, title, icon, imageUrl, eventName, description }
+    ],
+    viewer: { isAuthenticated, isFollowing, canInteract },
+    popularTags: [{ name, usageCount }],
+    stats: { followers, characters, chats, messages, avgMessagesPerChat, kudos },
+    characters: [{ id, name, description, tags: [], chats, likes, updatedAt, imageUrl }],
+    lorebooks: [{ id, title, description, entriesCount, updatedAt }],
+    posts: [{ id, contentHtml, createdAt, likesCount, commentsCount, likedByViewer,
+              attachments: [{ id, url, mimeType, fileName }]}]
+  }
+*/
+const API = window.ROSETHORN_API || {
+  baseUrl: '/api',
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  endpoints: {
+    me: () => '/api/auth/me',
+    myProfile: () => '/api/profile/me',
+    myPosts: () => '/api/profile/me/posts',
+    profileByUsername: u => `/api/profiles/${encodeURIComponent(u)}`,
+    profilePosts: u => `/api/profiles/${encodeURIComponent(u)}/posts`
+  }
+};
+const profileParams = new URLSearchParams(location.search);
+const requestedUser = profileParams.get('user') || profileParams.get('author');
+const PROFILE_ENDPOINT = requestedUser
+  ? API.endpoints.profileByUsername(requestedUser)
+  : API.endpoints.myProfile();
+const POST_ENDPOINT = requestedUser
+  ? API.endpoints.profilePosts(requestedUser)
+  : API.endpoints.myPosts();
+const toastEl = document.getElementById('toast');
+const editor = document.getElementById('postEditor');
+const fileInput = document.getElementById('postFiles');
+const attachmentTray = document.getElementById('attachmentTray');
+const editBackdrop = document.getElementById('editProfileBackdrop');
+const editForm = document.getElementById('editProfileForm');
+const deletePostBackdrop = document.getElementById('deletePostBackdrop');
+const DEMO_PROFILE_KEY = 'rosethorn-owner-profile-preview-v3';
+let selectedAvatarDataUrl = '';
+let pendingDeletePostId = null;
+let toastTimer;
+let currentProfile = null;
+let pendingFiles = [];
+let pendingPostTags = [];
+let activeProfilePostTag = 'all';
+let activeProfilePostSort = 'new';
+let savedSelection = null;
+
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+}
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+
+function safeUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^data:image\/(?:png|jpeg|jpg|gif|webp);base64,/i.test(raw)) return raw;
+  try {
+    const url = new URL(raw, location.href);
+    return ['http:', 'https:', 'blob:'].includes(url.protocol) ? url.href : '';
+  } catch { return ''; }
+}
+
+function compactNumber(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return new Intl.NumberFormat('en', { notation: number >= 1000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(number);
+}
+
+function renderPopularTags(tags = []) {
+  const target = document.getElementById('creatorTags');
+  const normalized = Array.isArray(tags) ? [...tags]
+    .filter(tag => tag && (tag.name || tag.tag))
+    .sort((a, b) => Number(b.usageCount ?? b.count ?? 0) - Number(a.usageCount ?? a.count ?? 0))
+    .slice(0, 12) : [];
+  if (!normalized.length) {
+    target.innerHTML = '<span class="tag-empty">Tags will appear automatically as you publish characters.</span>';
+    return;
+  }
+  target.innerHTML = normalized.map(tag => {
+    const name = escapeHTML(tag.name || tag.tag);
+    const count = Number(tag.usageCount ?? tag.count ?? 0);
+    return `<span class="tag-chip" title="Used by ${compactNumber(count)} of this creator’s characters">#${name}<small>${compactNumber(count)}</small></span>`;
+  }).join('');
+}
+
+/**
+ * Renders event badges and medals ONLY when the creator actually has earned at least one.
+ * Hides the medals box completely and lets Class fill the row cleanly when empty.
+ */
+let currentEventMedals = [];
+
+function renderEventMedals(medals = []) {
+  const medalsList = document.getElementById('eventMedalsList');
+  const valid = Array.isArray(medals) ? medals.filter(m => m && (m.title || m.name || m.icon || m.imageUrl)) : [];
+  currentEventMedals = valid;
+
+  if (!valid.length) {
+    medalsList.innerHTML = '<span class="tag-empty">🏅 Event medals &amp; badges will appear here</span><span class="medals-open-hint">0 badges ▾</span>';
+    return;
+  }
+
+  const previewSlice = valid.slice(0, 4);
+  const previewHtml = previewSlice.map(medal => {
+    const title = escapeHTML(medal.title || medal.name || 'Event Medal');
+    const tooltip = escapeHTML(medal.description || medal.eventName || title);
+    const imgUrl = safeUrl(medal.imageUrl || medal.iconUrl || '');
+    const visual = imgUrl
+      ? `<img src="${escapeHTML(imgUrl)}" alt="${title}" loading="lazy" />`
+      : `<span class="medal-icon" aria-hidden="true">${escapeHTML(medal.icon || '🏅')}</span>`;
+    return `<span class="medal-badge" title="${tooltip}">${visual}<span>${title}</span></span>`;
+  }).join('');
+
+  const moreText = valid.length > 4 ? `+${valid.length - 4} more` : `All (${valid.length})`;
+  medalsList.innerHTML = `${previewHtml}<span class="medals-open-hint">${moreText} ▾</span>`;
+}
+
+const badgesBackdrop = document.getElementById('badgesShowcaseBackdrop');
+
+function openBadgesShowcase() {
+  const body = document.getElementById('badgesShowcaseBody');
+  const countPill = document.getElementById('badgesModalCount');
+  countPill.textContent = `${currentEventMedals.length} earned`;
+
+  if (!currentEventMedals.length) {
+    body.innerHTML = `
+      <div class="badges-empty-state">
+        <span style="font-size:38px;">🏅</span>
+        <strong>No badges earned yet</strong>
+        <p>Event medals, seasonal awards, and special Rosethorn badges will appear in this showcase as you earn them.</p>
+      </div>
+    `;
+  } else {
+    body.innerHTML = `<div class="badges-showcase-grid">${currentEventMedals.map(medal => {
+      const title = escapeHTML(medal.title || medal.name || 'Event Medal');
+      const eventName = escapeHTML(medal.eventName || medal.category || 'Rosethorn Event');
+      const desc = escapeHTML(medal.description || 'Awarded for participating in a Rosethorn community event.');
+      const rarity = medal.rarity ? `<span class="badge-rarity">${escapeHTML(medal.rarity)}</span>` : '';
+      const dateVal = medal.earnedAt || medal.awardedAt || medal.createdAt;
+      const dateStr = dateVal ? `Unlocked ${escapeHTML(new Date(dateVal).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }))}` : '';
+      const imgUrl = safeUrl(medal.imageUrl || medal.iconUrl || '');
+      const visual = imgUrl
+        ? `<img src="${escapeHTML(imgUrl)}" alt="${title}" loading="lazy" />`
+        : `<span aria-hidden="true">${escapeHTML(medal.icon || '🏅')}</span>`;
+      return `
+        <article class="badge-showcase-card">
+          <div class="badge-emblem">${visual}</div>
+          <div class="badge-card-meta">
+            <div class="badge-card-top">
+              <h4 class="badge-card-title" title="${title}">${title}</h4>
+              ${rarity}
+            </div>
+            <div class="badge-card-event">${eventName}</div>
+            <p class="badge-card-desc">${desc}</p>
+            ${dateStr ? `<div class="badge-card-date">${dateStr}</div>` : ''}
+          </div>
+        </article>
+      `;
+    }).join('')}</div>`;
+  }
+
+  badgesBackdrop.classList.add('open');
+  badgesBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeBadgesShowcase() {
+  badgesBackdrop.classList.remove('open');
+  badgesBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+const eventMedalsBoxEl = document.getElementById('eventMedalsBox');
+eventMedalsBoxEl.addEventListener('click', openBadgesShowcase);
+eventMedalsBoxEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBadgesShowcase(); }
+});
+document.getElementById('closeBadgesShowcase').addEventListener('click', closeBadgesShowcase);
+badgesBackdrop.addEventListener('click', e => { if (e.target === badgesBackdrop) closeBadgesShowcase(); });
+
+function renderStats(stats = {}) {
+  document.getElementById('followerCount').textContent = compactNumber(stats.followers);
+  document.getElementById('characterCount').textContent = compactNumber(stats.characters);
+  document.getElementById('chatCount').textContent = compactNumber(stats.chats);
+  document.getElementById('messageCount').textContent = compactNumber(stats.messages);
+}
+
+function renderProfile(profile) {
+  currentProfile = profile;
+  const name = profile.displayName || profile.username || 'Your creator name';
+  document.getElementById('profileName').textContent = name;
+  const bc = document.getElementById('breadcrumbName'); if (bc) bc.textContent = name;
+  document.getElementById('profileHandle').textContent = profile.username ? `@${profile.username}` : '@username';
+  document.getElementById('joinedAt').textContent = profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : '—';
+  const statusVal = (profile.accountStatus || profile.role || '').toLowerCase();
+  const statusLabel = document.getElementById('accountStatusLabel');
+  if (statusVal === 'creator') {
+    if (statusLabel) statusLabel.innerHTML = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> CREATOR';
+  } else if (statusVal === 'user') {
+    if (statusLabel) statusLabel.innerHTML = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> USER';
+  } else {
+    if (statusLabel) statusLabel.innerHTML = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> STATUS: NOT SET';
+  }
+  let effectiveCustom = profile.customization;
+  if ((!effectiveCustom || !Object.keys(effectiveCustom).length) && profile.isOwner) {
+    try {
+      const cachedCustom = JSON.parse(localStorage.getItem('rosethorn_profile_customization_v1') || 'null');
+      if (cachedCustom && typeof cachedCustom === 'object') {
+        effectiveCustom = cachedCustom;
+        profile.customization = cachedCustom;
+      }
+    } catch (_) {}
+  }
+  applyProfileCustomization(effectiveCustom || {});
+  document.getElementById('profileBio').textContent = profile.bio || 'Your bio will appear here after you complete your profile. Add a few words about your worlds, characters, and writing style.';
+
+  // Only show Verified Creator pill when verified; never display the "CREATOR PROFILE" badge
+  const creatorStatus = document.getElementById('creatorStatus');
+  creatorStatus.hidden = !Boolean(profile.verified);
+
+  renderEventMedals(profile.eventMedals || profile.medals || profile.badges || []);
+  renderPopularTags(profile.popularTags || []);
+  renderStats(profile.stats || {});
+
+  const avatar = document.getElementById('profileAvatar');
+  const fallback = document.getElementById('avatarPlaceholder');
+  const avatarUrl = safeUrl(profile.avatarUrl);
+  if (avatarUrl) { avatar.src = avatarUrl; avatar.hidden = false; fallback.hidden = true; }
+  else { avatar.removeAttribute('src'); avatar.hidden = true; fallback.hidden = false; }
+
+  const isOwner = Boolean(profile.isOwner);
+  const canInteract = Boolean(profile.viewer?.canInteract || profile.isDemo);
+  document.getElementById('editProfileButton').hidden = !isOwner;
+  const moreMenuEl = document.getElementById('moreMenuWrap');
+  if (moreMenuEl) moreMenuEl.hidden = isOwner;
+  document.getElementById('customizeStyleButton').hidden = !isOwner;
+  const profilePanel = document.getElementById('profilePanel');
+  profilePanel.classList.remove('theme-emerald', 'theme-rosewood', 'theme-moonlit');
+  profilePanel.classList.add(['emerald', 'rosewood', 'moonlit'].includes(profile.theme) ? `theme-${profile.theme}` : 'theme-emerald');
+  const follow = document.getElementById('followButton');
+  follow.disabled = isOwner;
+  follow.title = isOwner ? 'This is your profile' : '';
+  follow.textContent = profile.viewer?.isFollowing ? 'Following' : '+ Follow';
+  follow.setAttribute('aria-pressed', String(Boolean(profile.viewer?.isFollowing)));
+
+  // Only the owner sees the composer. API authorization must enforce this too.
+  document.getElementById('postComposer').hidden = !isOwner;
+  document.getElementById('postViewerHint').hidden = isOwner;
+  document.getElementById('postViewerHint').textContent = !profile.viewer?.isAuthenticated
+    ? 'Sign in and follow this creator to like posts and join the discussion.'
+    : (profile.viewer?.isFollowing
+      ? 'You follow this creator. You can like posts and leave comments.'
+      : 'Follow this creator to like posts and leave comments.');
+  if (name) document.getElementById('composerAvatar').textContent = name.slice(0,1).toUpperCase(); else document.getElementById('composerAvatar').innerHTML = '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
+  if (avatarUrl) document.getElementById('composerAvatar').innerHTML = `<img src="${escapeHTML(avatarUrl)}" alt="" />`;
+
+  renderCharacters(profile.characters || []);
+  renderLorebooks(profile.lorebooks || []);
+  renderPosts(profile.posts || [], canInteract);
+}
+
+function getSiteCoreFilterTags() {
+  const source = Array.isArray(window.ROSETHORN_CORE_TAGS) && window.ROSETHORN_CORE_TAGS.length
+    ? window.ROSETHORN_CORE_TAGS
+    : [
+        { name: 'Platonic', emoji: '🤝' },
+        { name: 'OC', emoji: '🎨' },
+        { name: 'Canon', emoji: '📖' },
+        { name: 'Male', emoji: '👨' },
+        { name: 'Female', emoji: '👩' },
+        { name: 'MalePov', emoji: '♂️' },
+        { name: 'FemPov', emoji: '♀️' },
+        { name: 'AnyPov', emoji: '👤' },
+        { name: 'WLW', emoji: '👩‍❤️‍👩' },
+        { name: 'MLM', emoji: '👨‍❤️‍👨' },
+        { name: 'Smut', emoji: '🔥' },
+        { name: 'Angst', emoji: '💔' },
+        { name: 'Dead Dove', emoji: '🕊️' },
+        { name: 'Fluff', emoji: '🌸' },
+        { name: 'Dominant', emoji: '⛓️' },
+        { name: 'Switch', emoji: '🔄' },
+        { name: 'Submissive', emoji: '🎀' },
+        { name: 'Multiple', emoji: '👥', aliases: ['miltiple'] },
+        { name: 'Non-human', emoji: '👽', aliases: ['nonhuman'] },
+        { name: 'Demi-human', emoji: '🐾', aliases: ['demihuman'] },
+        { name: 'Fantasy', emoji: '🧚' },
+        { name: 'Sci-Fi', emoji: '🛸', aliases: ['scifi', 'sci fi'] },
+        { name: 'Magical', emoji: '🪄' },
+        { name: 'Villain', emoji: '😈' },
+        { name: 'Hero', emoji: '🦸' },
+        { name: 'Monster', emoji: '👹' },
+        { name: 'Royalty', emoji: '👑' },
+        { name: 'Historical', emoji: '🏛️' },
+        { name: 'RPG', emoji: '🎲' },
+        { name: 'Scenario', emoji: '🎭' }
+      ];
+  return source.map(t => ({
+    id: String(t.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    label: t.emoji ? `${t.emoji} ${t.name}` : String(t.name),
+    match: [String(t.name).toLowerCase(), ...(Array.isArray(t.aliases) ? t.aliases.map(a => String(a).toLowerCase()) : [])]
+  }));
+}
+
+let allProfileCharactersCache = [];
+let selectedProfileTagIds = new Set();
+let profileCharSearchQuery = '';
+let profileTagsExpanded = false;
+
+function updateProfileFilterBadge() {
+  const badge = document.getElementById('profileFilterBadge');
+  const countLabel = document.getElementById('pfSelectedCount');
+  const totalActive = selectedProfileTagIds.size + (profileCharSearchQuery.trim() ? 1 : 0);
+  if (badge) {
+    badge.textContent = String(totalActive);
+    badge.hidden = totalActive === 0;
+  }
+  if (countLabel) {
+    countLabel.textContent = selectedProfileTagIds.size ? `Selected: ${selectedProfileTagIds.size}` : '';
+  }
+}
+
+function renderProfileFilterTags() {
+  const grid = document.getElementById('profileFilterTagsGrid');
+  if (!grid) return;
+  const allTags = getSiteCoreFilterTags();
+  const visibleTags = profileTagsExpanded ? allTags : allTags.slice(0, 4);
+  grid.innerHTML = visibleTags.map(t =>
+    `<button type="button" class="pf-tag-btn" data-pf-tag="${escapeHTML(t.id)}" data-selected="${selectedProfileTagIds.has(t.id)}">${escapeHTML(t.label)}</button>`
+  ).join('');
+  updateProfileFilterBadge();
+}
+
+function getFilteredSortedCharacters() {
+  const q = profileCharSearchQuery.trim().toLowerCase();
+  const sortMode = document.getElementById('characterSort')?.value || 'featured';
+  const activeTagDefs = getSiteCoreFilterTags().filter(t => selectedProfileTagIds.has(t.id));
+
+  const filtered = allProfileCharactersCache.filter(ch => {
+    if (q) {
+      const name = String(ch.name || '').toLowerCase();
+      if (!name.includes(q)) return false;
+    }
+    if (activeTagDefs.length) {
+      const chTags = (ch.tags || []).map(x => String(x || '').replace(/^#/, '').trim().toLowerCase());
+      const matchesAll = activeTagDefs.every(def => def.match.some(m => chTags.includes(m)));
+      if (!matchesAll) return false;
+    }
+    return true;
+  });
+
+  if (sortMode === 'popular') {
+    filtered.sort((a, b) => Number(b.likes || b.chats || 0) - Number(a.likes || a.chats || 0));
+  } else if (sortMode === 'updated') {
+    filtered.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+  } else if (sortMode === 'created') {
+    filtered.sort((a, b) => new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0));
+  }
+  return filtered;
+}
+
+function applyProfileCharacterFilters() {
+  updateProfileFilterBadge();
+  renderCharacters(getFilteredSortedCharacters(), true);
+}
+
+function openProfileFilterModal() {
+  renderProfileFilterTags();
+  const searchEl = document.getElementById('profileCharSearch');
+  if (searchEl) searchEl.value = profileCharSearchQuery;
+  const bd = document.getElementById('profileFilterBackdrop');
+  bd.classList.add('open');
+  bd.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeProfileFilterModal() {
+  const bd = document.getElementById('profileFilterBackdrop');
+  bd.classList.remove('open');
+  bd.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+document.getElementById('openProfileFilterBtn')?.addEventListener('click', openProfileFilterModal);
+document.getElementById('closeProfileFilter')?.addEventListener('click', closeProfileFilterModal);
+document.getElementById('profileFilterBackdrop')?.addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeProfileFilterModal();
+});
+document.getElementById('profileFilterExpandBtn')?.addEventListener('click', e => {
+  profileTagsExpanded = !profileTagsExpanded;
+  e.currentTarget.setAttribute('aria-expanded', String(profileTagsExpanded));
+  e.currentTarget.setAttribute('aria-label', profileTagsExpanded ? 'Show fewer tags' : 'Show all tags');
+  const lbl = document.getElementById('profileFilterExpandLabel');
+  if (lbl) lbl.textContent = profileTagsExpanded ? 'Show fewer tags' : 'Show all tags';
+  renderProfileFilterTags();
+});
+document.getElementById('profileFilterTagsGrid')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-pf-tag]');
+  if (!btn) return;
+  const id = btn.dataset.pfTag;
+  if (selectedProfileTagIds.has(id)) selectedProfileTagIds.delete(id);
+  else selectedProfileTagIds.add(id);
+  btn.dataset.selected = String(selectedProfileTagIds.has(id));
+  updateProfileFilterBadge();
+});
+document.getElementById('profileCharSearch')?.addEventListener('input', e => {
+  profileCharSearchQuery = e.target.value;
+  updateProfileFilterBadge();
+});
+document.getElementById('profileCharSearch')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyProfileCharacterFilters();
+    closeProfileFilterModal();
+  }
+});
+document.getElementById('resetProfileFilterBtn')?.addEventListener('click', () => {
+  selectedProfileTagIds.clear();
+  profileCharSearchQuery = '';
+  const searchEl = document.getElementById('profileCharSearch');
+  if (searchEl) searchEl.value = '';
+  renderProfileFilterTags();
+  applyProfileCharacterFilters();
+});
+document.getElementById('applyProfileFilterBtn')?.addEventListener('click', () => {
+  applyProfileCharacterFilters();
+  closeProfileFilterModal();
+});
+document.getElementById('characterSort')?.addEventListener('change', () => {
+  applyProfileCharacterFilters();
+});
+
+function renderCharacters(characters, isFiltered = false) {
+  if (!isFiltered) {
+    allProfileCharactersCache = Array.isArray(characters) ? characters.slice() : [];
+    if (selectedProfileTagIds.size || profileCharSearchQuery.trim()) {
+      characters = getFilteredSortedCharacters();
+      isFiltered = true;
+    }
+  }
+  const grid = document.getElementById('charactersGrid');
+  const totalCount = allProfileCharactersCache.length;
+  document.getElementById('charactersTabCount').textContent = totalCount ? String(totalCount) : '—';
+  if (isFiltered && (selectedProfileTagIds.size || profileCharSearchQuery.trim())) {
+    document.getElementById('charactersResult').textContent = `Showing ${characters.length} of ${totalCount} character${totalCount === 1 ? '' : 's'}`;
+  } else {
+    document.getElementById('charactersResult').textContent = characters.length ? `${characters.length} published character${characters.length === 1 ? '' : 's'}` : 'Your published characters will appear here.';
+  }
+  if (!characters.length) {
+    const emptyTitle = (isFiltered && totalCount > 0) ? 'No matching characters' : 'No characters yet';
+    const emptyCopy = (isFiltered && totalCount > 0) ? 'Try clearing some tags or changing your search query.' : 'Your published bots will appear here after you create your first character.';
+    grid.innerHTML = `<div class="empty-state"><span class="empty-icon"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><strong>${emptyTitle}</strong><span>${emptyCopy}</span></div>`;
+    return;
+  }
+  grid.innerHTML = characters.map((character, index) => {
+    const image = safeUrl(character.imageUrl);
+    const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
+    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}</div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><p class="bot-description">${escapeHTML(character.description || '')}</p><div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(tag)}</span>`).join('')}</div><div class="bot-footer"><span>♡ ${compactNumber(character.likes)} likes</span><span>${character.updatedAt ? escapeHTML(new Date(character.updatedAt).toLocaleDateString()) : ''}</span></div></div></article>`;
+  }).join('');
+}
+
+// Open a creator's character card using the same character detail route as the homepage.
+const charactersGridEl = document.getElementById('charactersGrid');
+charactersGridEl.addEventListener('click', event => {
+  const card = event.target.closest('[data-character-id]');
+  if (!card || !card.dataset.characterId) return;
+  location.href = `character.html?id=${encodeURIComponent(card.dataset.characterId)}`;
+});
+charactersGridEl.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const card = event.target.closest('[data-character-id]');
+  if (!card || !card.dataset.characterId) return;
+  event.preventDefault();
+  location.href = `character.html?id=${encodeURIComponent(card.dataset.characterId)}`;
+});
+
+function renderLorebooks(lorebooks) {
+  const grid = document.getElementById('lorebookGrid');
+  if (!lorebooks.length) {
+    grid.innerHTML = '<div class="empty-state"><span class="empty-icon"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg></span><strong>No lorebooks yet</strong><span>When you create lorebooks, they will be collected here.</span></div>';
+    return;
+  }
+  grid.innerHTML = lorebooks.map(book => `<article class="lorebook-card"><h3>${escapeHTML(book.title || 'Untitled lorebook')}</h3><p>${escapeHTML(book.description || '')}</p><div class="lorebook-meta"><span>${compactNumber(book.entriesCount)} entries</span><span>${book.updatedAt ? escapeHTML(new Date(book.updatedAt).toLocaleDateString()) : ''}</span></div></article>`).join('');
+  if (currentProfile?.customization) applyProfileCustomization(currentProfile.customization);
+}
+
+function renderAttachment(attachment) {
+  const url = safeUrl(attachment.url);
+  if (!url) return '';
+  const mime = String(attachment.mimeType || '').toLowerCase();
+  const fileName = escapeHTML(attachment.fileName || 'Attachment');
+  if (mime.startsWith('video/')) return `<div class="post-attachment"><video src="${escapeHTML(url)}" controls preload="metadata" aria-label="${fileName}"></video></div>`;
+  if (mime.startsWith('image/')) return `<div class="post-attachment"><img src="${escapeHTML(url)}" alt="${fileName}" loading="lazy" /></div>`;
+  return '';
+}
+
+function renderInlinePostEditor(content) {
+  return `<div class="inline-post-editor" data-inline-editor hidden>
+    <div class="inline-editor-toolbar" role="toolbar" aria-label="Edit post formatting">
+      <button type="button" data-inline-format="bold" title="Bold"><b>B</b></button>
+      <button type="button" data-inline-format="italic" title="Italic"><i>I</i></button>
+      <button type="button" data-inline-format="underline" title="Underline"><u>U</u></button>
+      <button type="button" data-inline-format="strikeThrough" title="Strikethrough"><s>S</s></button>
+      <span class="toolbar-divider"></span>
+      <label class="inline-editor-color" title="Text color">A<input type="color" data-inline-color value="#F7E6EE" aria-label="Choose text color"></label>
+      <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
+      <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
+      <div class="rt-toolbar-right">
+        <button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>Tags</span>
+          <span class="tags-tool-count" data-inline-tags-count hidden>0</span>
+        </button>
+      </div>
+    </div>
+    <div class="inline-rich-editor" contenteditable="true" role="textbox" aria-label="Edit post text" aria-multiline="true" data-placeholder="Edit your post…">${content}</div>
+    <div class="rt-selected-post-tags-tray" data-inline-tags-tray aria-label="Selected post tags"></div>
+    <div class="rt-composer-flairs" data-inline-tags-panel hidden>
+      <div class="rt-composer-flairs-head">
+        <span>Edit post tags</span>
+        <span data-inline-tags-limit>0 / 8</span>
+      </div>
+      <div class="rt-composer-flairs-core" data-inline-core-tags></div>
+      <div class="rt-composer-custom-tag-row">
+        <input type="text" data-inline-custom-input maxlength="28" placeholder="Add custom post tag…" aria-label="Add custom post tag" autocomplete="off" />
+        <button type="button" data-inline-add-custom>＋ Add</button>
+      </div>
+    </div>
+    <div class="inline-editor-footer"><button class="btn btn-outline" type="button" data-post-action="cancel-edit">Cancel</button><button class="btn btn-primary" type="button" data-post-action="save-edit">Save changes</button></div>
+  </div>`;
+}
+
+function renderPostFlairsHtml(post) {
+  const PT = window.RosethornPostTags;
+  const tags = PT ? PT.extract(post) : [];
+  if (!tags.length) return '';
+  return `<div class="rt-post-flairs" aria-label="Post tags">${tags.map(t =>
+    `<span class="rt-post-flair" data-flair-tone="${escapeHTML(PT.toneOf(t))}">${escapeHTML(t)}</span>`
+  ).join('')}</div>`;
+}
+
+function renderPosts(posts, canInteract = false) {
+  const feed = document.getElementById('postsFeed');
+  const allPosts = Array.isArray(posts) ? posts : [];
+  if (!allPosts.length) {
+    feed.innerHTML = '<div class="empty-state"><span class="empty-icon">✎</span><strong>No posts yet</strong><span>Creator updates, announcements and discussions will appear here.</span></div>';
+    return;
+  }
+
+  const PT = window.RosethornPostTags;
+  let visible = allPosts.filter(p => !PT || PT.matchesCoreFilter(p, activeProfilePostTag));
+
+  const likesOf = p => Number(p.likesCount ?? p.likes ?? 0);
+  const commentsOf = p => Number(p.commentsCount ?? (Array.isArray(p.comments) ? p.comments.length : (Array.isArray(p.commentsList) ? p.commentsList.length : Number(p.comments || 0))));
+  const dateOf = p => Date.parse(p.createdAt) || 0;
+
+  visible = [...visible].sort((a, b) => {
+    if (activeProfilePostSort === 'old') return dateOf(a) - dateOf(b);
+    if (activeProfilePostSort === 'popular') {
+      const diff = (likesOf(b) + commentsOf(b)) - (likesOf(a) + commentsOf(a));
+      return diff || (dateOf(b) - dateOf(a));
+    }
+    if (activeProfilePostSort === 'likes') {
+      const diff = likesOf(b) - likesOf(a);
+      return diff || (dateOf(b) - dateOf(a));
+    }
+    if (activeProfilePostSort === 'comments') {
+      const diff = commentsOf(b) - commentsOf(a);
+      return diff || (dateOf(b) - dateOf(a));
+    }
+    return dateOf(b) - dateOf(a);
+  });
+
+  if (!visible.length) {
+    feed.innerHTML = '<div class="empty-state"><span class="empty-icon">✎</span><strong>No matching posts</strong><span>Try selecting another post tag filter.</span></div>';
+    return;
+  }
+
+  const isOwner = Boolean(currentProfile?.isOwner);
+  const author = escapeHTML(currentProfile?.displayName || currentProfile?.username || 'Creator');
+  const avatarUrl = safeUrl(currentProfile?.avatarUrl);
+  const avatar = avatarUrl ? `<img src="${escapeHTML(avatarUrl)}" alt="" />` : '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
+  feed.innerHTML = visible.map(post => {
+    const postId = escapeHTML(post.id || '');
+    const content = post.contentHtml ? sanitizeRichHtml(post.contentHtml) : escapeHTML(post.content || '').replace(/\n/g, '<br>');
+    const flairsHtml = renderPostFlairsHtml(post);
+    const attachments = (post.attachments || []).map(renderAttachment).join('');
+    const liked = Boolean(post.likedByViewer);
+    const likesCount = likesOf(post);
+    const commentsCount = commentsOf(post);
+    const likeDisabled = canInteract ? '' : 'disabled';
+    const commentsDisabled = canInteract ? '' : 'disabled';
+    const ownerActions = isOwner
+      ? `<div class="post-owner-actions"><button class="post-owner-action" type="button" data-post-action="edit">✎ Edit</button><button class="post-owner-action danger" type="button" data-post-action="delete">Delete</button></div>`
+      : '';
+    const commentForm = canInteract
+      ? `<form class="comment-form" data-comment-form><input class="comment-input" name="comment" maxlength="1000" placeholder="Write a comment…" aria-label="Write a comment" /><input type="hidden" name="gifUrl" /><button class="comment-gif-button" type="button" data-open-comment-emoji aria-label="Open GIF and emoji picker" title="Open GIF and emoji picker" aria-expanded="false">GIFs</button><button class="btn btn-primary" type="submit">Send</button></form><div class="comment-gif-preview" data-comment-gif-preview hidden></div>`
+      : '<div class="comment-login-note">Follow this creator to join the discussion.</div>';
+    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}</div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div>${isOwner ? renderInlinePostEditor(content) : ''}<div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share">↗ Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
+  }).join('');
+  feed.querySelectorAll('[data-open-comment-emoji]').forEach(button => {
+    button.dataset.emojiClickBound = 'true';
+    button.onclick = event => { event.preventDefault(); openCommentEmoji(button); };
+  });
+  if (currentProfile?.customization) applyProfileCustomization(currentProfile.customization);
+}
+
+function persistDemoProfile() {
+  if (!currentProfile?.isDemo) return;
+  try {
+    const storablePosts = (currentProfile.posts || []).map(post => ({
+      ...post,
+      attachments: (post.attachments || []).filter(item => item.url && !item.url.startsWith('blob:'))
+    }));
+    const previous = JSON.parse(localStorage.getItem(DEMO_PROFILE_KEY) || '{}');
+    localStorage.setItem(DEMO_PROFILE_KEY, JSON.stringify({
+      ...previous,
+      displayName: currentProfile.displayName || '', username: currentProfile.username || '',
+      accountStatus: currentProfile.accountStatus || '', statusLocked: Boolean(currentProfile.statusLocked),
+      customization: currentProfile.customization || {},
+      bio: currentProfile.bio || '', theme: currentProfile.theme || 'emerald',
+      avatarUrl: currentProfile.avatarUrl || '', eventMedals: currentProfile.eventMedals || [],
+      posts: storablePosts
+    }));
+  } catch (error) { console.info('Local demo data could not be saved.', error); }
+}
+
+function renderStatusBadgeHtml(status) {
+  const s = String(status || '').toLowerCase();
+  if (s === 'creator') return '<span class="status-badge is-creator"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Creator</span>';
+  if (s === 'user') return '<span class="status-badge is-user"><svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> User</span>';
+  return '';
+}
+
+const POST_COMMENT_EMOJIS = ['👍', '❤️', '🔥', '😂', '🌹', '✨'];
+const POST_MAX_REACTIONS = 4;
+const PC_SVG_REACT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>';
+const PC_SVG_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 17 4 12 9 7"></polyline><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>';
+const PC_SVG_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>';
+
+function ensurePostCommentReactions(obj) {
+  if (!obj.reactions || typeof obj.reactions !== 'object') obj.reactions = {};
+  return obj.reactions;
+}
+
+function togglePostCommentReaction(targetObj, emoji) {
+  const r = ensurePostCommentReactions(targetObj);
+  const prevEntry = Object.entries(r).find(([, v]) => v && v.active);
+  const prevEmoji = prevEntry ? prevEntry[0] : null;
+  if (prevEmoji === emoji) {
+    r[emoji].active = false;
+    r[emoji].count = Math.max(0, r[emoji].count - 1);
+    if (r[emoji].count === 0) delete r[emoji];
+    return true;
+  }
+  const activeKeys = Object.keys(r).filter(k => r[k] && r[k].count > 0);
+  const willDropPrev = prevEmoji && r[prevEmoji] && r[prevEmoji].count <= 1;
+  const effectiveDistinct = activeKeys.length - (willDropPrev ? 1 : 0);
+  const isNewEmoji = !r[emoji] || r[emoji].count === 0;
+  if (isNewEmoji && effectiveDistinct >= POST_MAX_REACTIONS) {
+    showToast(`Maximum ${POST_MAX_REACTIONS} reactions per comment`);
+    return false;
+  }
+  if (prevEmoji && r[prevEmoji]) {
+    r[prevEmoji].active = false;
+    r[prevEmoji].count = Math.max(0, r[prevEmoji].count - 1);
+    if (r[prevEmoji].count === 0) delete r[prevEmoji];
+  }
+  if (!r[emoji]) r[emoji] = { count: 0, active: false };
+  r[emoji].active = true;
+  r[emoji].count += 1;
+  return true;
+}
+
+function buildPostReactionControls(obj, kind, commentId, replyId = '') {
+  const reactions = ensurePostCommentReactions(obj);
+  const pills = Object.entries(reactions)
+    .filter(([, v]) => v && v.count > 0)
+    .map(([emoji, v]) => `<button type="button" class="pc-react-pill ${v.active ? 'active' : ''}" data-pc-react-pill="${escapeHTML(emoji)}" data-pc-kind="${kind}" data-pc-cid="${escapeHTML(commentId)}" data-pc-rid="${escapeHTML(replyId)}"><span>${emoji}</span><span>${v.count}</span></button>`)
+    .join('');
+  const popupEmojis = POST_COMMENT_EMOJIS.map(emoji => {
+    const isAct = Boolean(reactions[emoji]?.active);
+    return `<button type="button" class="pc-react-emoji ${isAct ? 'active' : ''}" data-pc-pick-react="${emoji}" data-pc-kind="${kind}" data-pc-cid="${escapeHTML(commentId)}" data-pc-rid="${escapeHTML(replyId)}" aria-label="React ${emoji}">${emoji}</button>`;
+  }).join('');
+  return `<div class="pc-react-wrap">${pills}<button type="button" class="pc-act-btn" data-pc-react-trigger aria-label="Add reaction">${PC_SVG_REACT}<span>React</span></button><div class="pc-react-popup" role="menu">${popupEmojis}</div></div>`;
+}
+
+function renderCommentItem(comment) {
+  if (!comment.id) comment.id = `comment-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+  if (!Array.isArray(comment.replies)) comment.replies = [];
+  const cid = String(comment.id);
+  const name = comment.authorName || 'Member';
+  const roleBadge = renderStatusBadgeHtml(comment.authorStatus || comment.authorRole || comment.role);
+  const text = comment.text || '';
+  const gifUrl = safeUrl(comment.gifUrl || '');
+  const gifMarkup = gifUrl ? `<img class="comment-gif-display" src="${escapeHTML(gifUrl)}" alt="GIF attachment" loading="lazy" />` : '';
+  const canInteract = Boolean(currentProfile?.viewer?.canInteract || currentProfile?.isDemo || currentProfile?.isOwner);
+  const canDelete = Boolean(currentProfile?.isOwner || currentProfile?.isDemo || comment.isOwn);
+
+  const repliesHtml = comment.replies.map(reply => {
+    if (!reply.id) reply.id = `reply-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+    const rid = String(reply.id);
+    const rName = reply.authorName || 'Member';
+    const rBadge = renderStatusBadgeHtml(reply.authorStatus || reply.authorRole || reply.role);
+    const mention = reply.replyTo ? `<span class="pc-reply-mention">@${escapeHTML(reply.replyTo)}</span> ` : '';
+    const canDelReply = Boolean(currentProfile?.isOwner || currentProfile?.isDemo || reply.isOwn);
+    return `<div class="pc-reply-item" data-pc-reply-id="${escapeHTML(rid)}">
+      <div class="comment-author">${escapeHTML(rName)}${rBadge}</div>
+      <div class="comment-text">${mention}${escapeHTML(reply.text || '')}</div>
+      <div class="pc-actions">
+        ${canInteract ? buildPostReactionControls(reply, 'reply', cid, rid) : ''}
+        ${canInteract ? `<button type="button" class="pc-act-btn" data-pc-reply-open="${escapeHTML(cid)}" data-pc-reply-to="${escapeHTML(rName)}">${PC_SVG_REPLY}<span>Reply</span></button>` : ''}
+        ${canDelReply ? `<button type="button" class="pc-act-btn danger" data-pc-delete-reply="${escapeHTML(rid)}" data-pc-cid="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="comment-item" data-pc-id="${escapeHTML(cid)}">
+    <div class="comment-avatar">${escapeHTML(name.slice(0,1).toUpperCase())}</div>
+    <div class="comment-bubble">
+      <div class="comment-author">${escapeHTML(name)}${roleBadge}</div>
+      ${text ? `<div class="comment-text">${escapeHTML(text)}</div>` : ''}
+      ${gifMarkup}
+      <div class="pc-actions">
+        ${canInteract ? buildPostReactionControls(comment, 'comment', cid) : ''}
+        ${canInteract ? `<button type="button" class="pc-act-btn" data-pc-reply-open="${escapeHTML(cid)}" data-pc-reply-to="${escapeHTML(name)}">${PC_SVG_REPLY}<span>Reply</span></button>` : ''}
+        ${canDelete ? `<button type="button" class="pc-act-btn danger" data-pc-delete-comment="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
+      </div>
+      ${repliesHtml ? `<div class="pc-replies">${repliesHtml}</div>` : ''}
+      ${canInteract ? `<form class="pc-reply-form" data-pc-reply-form="${escapeHTML(cid)}"><input type="text" name="reply" maxlength="600" placeholder="Write a reply…" required /><button class="btn btn-primary" type="submit">Reply</button></form>` : ''}
+    </div>
+  </div>`;
+}
+
+function rerenderPostCommentsList(postCard, post) {
+  const list = postCard.querySelector('[data-comment-list]');
+  if (!list || !post) return;
+  const comments = Array.isArray(post.comments) ? post.comments : [];
+  list.innerHTML = comments.length
+    ? comments.map(renderCommentItem).join('')
+    : '<span class="tag-empty">No comments yet. Start the conversation.</span>';
+  const total = comments.length;
+  post.commentsCount = total;
+  const commentsButton = postCard.querySelector('[data-post-action="comments"]');
+  if (commentsButton) {
+    commentsButton.dataset.count = String(total);
+    commentsButton.innerHTML = `${'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>'} <span data-comment-count>${compactNumber(total)}</span> Comments`;
+  }
+  persistDemoProfile();
+}
+
+function emptyOwnerPreview() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(DEMO_PROFILE_KEY) || '{}'); } catch { saved = {}; }
+  return {
+    displayName: '', username: '', avatarUrl: '', joinedAt: null, bio: '',
+    accountStatus: '', statusLocked: false, customization: {}, eventMedals: [], theme: 'emerald', verified: false, isOwner: true, isDemo: true,
+    viewer: { isAuthenticated: true, isFollowing: false, canInteract: false },
+    popularTags: [], stats: {}, characters: [], lorebooks: [], posts: [], ...saved,
+    isOwner: true, isDemo: true
+  };
+}
+
+function emptyPublicPreview(username) {
+  const safeUsername = String(username || 'creator').replace(/^@/, '');
+  return {
+    displayName: safeUsername, username: safeUsername, avatarUrl: '', joinedAt: null, bio: '',
+    accountStatus: '', statusLocked: false, customization: {}, eventMedals: [], theme: 'emerald', verified: false, isOwner: false, isDemo: true,
+    viewer: { isAuthenticated: false, isFollowing: false, canInteract: false },
+    popularTags: [], stats: {}, characters: [], lorebooks: [], posts: []
+  };
+}
+
+async function loadProfile() {
+  try {
+    const response = await fetch(PROFILE_ENDPOINT, { credentials: 'include', headers: { 'Accept': 'application/json' } });
+    if (response.status === 401) {
+      if (!requestedUser) renderProfile(emptyOwnerPreview());
+      else renderProfile(emptyPublicPreview(requestedUser));
+      return;
+    }
+    if (response.status === 404) {
+      renderProfile(requestedUser ? emptyPublicPreview(requestedUser) : emptyOwnerPreview());
+      return;
+    }
+    if (!response.ok) throw new Error(`Profile request failed: ${response.status}`);
+    renderProfile(await response.json());
+  } catch (error) {
+    console.info('Rosethorn profile API is not connected yet.', error);
+    renderProfile(requestedUser ? emptyPublicPreview(requestedUser) : emptyOwnerPreview());
+  }
+}
+
+function saveEditorSelection() {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) {
+    savedSelection = selection.getRangeAt(0).cloneRange();
+  }
+}
+function restoreEditorSelection() {
+  const selection = window.getSelection();
+  if (savedSelection && editor.contains(savedSelection.commonAncestorContainer)) {
+    selection.removeAllRanges();
+    selection.addRange(savedSelection);
+  } else {
+    editor.focus();
+  }
+  editor.focus({ preventScroll: true });
+}
+function updatePublishState() {
+  const hasText = editor.innerText.trim().length > 0;
+  document.getElementById('publishPost').disabled = !currentProfile?.isOwner || (!hasText && pendingFiles.length === 0);
+}
+function execFormat(command, value = null) {
+  restoreEditorSelection();
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand(command, false, value);
+  saveEditorSelection();
+  updatePublishState();
+}
+function applyPostTextColor(color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+  restoreEditorSelection();
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount || !editor.contains(selection.anchorNode)) {
+    showToast('Select some text in your post first, then choose its color.');
+    return;
+  }
+  document.execCommand('styleWithCSS', false, true);
+  const applied = document.execCommand('foreColor', false, color);
+  if (!applied) {
+    const range = selection.getRangeAt(0);
+    if (!range.collapsed && editor.contains(range.commonAncestorContainer)) {
+      const span = document.createElement('span');
+      span.style.color = color;
+      try { span.appendChild(range.extractContents()); range.insertNode(span); range.setStartAfter(span); range.collapse(true); selection.removeAllRanges(); selection.addRange(range); }
+      catch (error) { console.info('Could not apply text color to this selection.', error); }
+    }
+  }
+  saveEditorSelection();
+  updatePublishState();
+}
+
+function resetPostComposer() {
+  editor.innerHTML = '';
+  savedSelection = null;
+  pendingPostTags = [];
+  renderComposerFlairs();
+  clearPendingAttachments();
+  document.getElementById('composer-heading-title').textContent = 'Create a post';
+  document.getElementById('postComposerHint').textContent = 'Your post will appear in the Posts tab.';
+  updatePublishState();
+}
+
+const inlineSavedRanges = new WeakMap();
+const inlineEditTagsMap = new Map();
+
+function renderInlinePostTags(postCard) {
+  const PT = window.RosethornPostTags;
+  if (!PT || !postCard) return;
+  const postId = String(postCard.dataset.postId || '');
+  const tags = inlineEditTagsMap.get(postId) || [];
+  const selectedLower = new Set(tags.map(t => t.toLowerCase()));
+
+  const coreRow = postCard.querySelector('[data-inline-core-tags]');
+  const tray = postCard.querySelector('[data-inline-tags-tray]');
+  const countBadge = postCard.querySelector('[data-inline-tags-count]');
+  const limitLabel = postCard.querySelector('[data-inline-tags-limit]');
+
+  if (coreRow) {
+    coreRow.innerHTML = PT.CORE.map(tag => {
+      const isSel = selectedLower.has(tag.label.toLowerCase());
+      return `<button type="button" class="rt-flair-pick-btn ${isSel ? 'selected' : ''}" data-inline-toggle-core="${escapeHTML(tag.label)}" data-flair-tone="${escapeHTML(tag.tone)}" aria-pressed="${isSel}">${escapeHTML(tag.label)}</button>`;
+    }).join('');
+  }
+  if (tray) {
+    tray.innerHTML = tags.map(tag =>
+      `<span class="rt-post-flair" data-flair-tone="${escapeHTML(PT.toneOf(tag))}"><span>${escapeHTML(tag)}</span><button type="button" class="rt-post-flair-remove" data-inline-remove-tag="${escapeHTML(tag)}" aria-label="Remove ${escapeHTML(tag)}">×</button></span>`
+    ).join('');
+  }
+  if (countBadge) {
+    countBadge.textContent = String(tags.length);
+    countBadge.hidden = tags.length === 0;
+  }
+  if (limitLabel) {
+    limitLabel.textContent = `${tags.length} / ${PT.MAX_PER_POST}`;
+  }
+}
+
+function addInlineCustomPostTag(postCard, raw) {
+  const PT = window.RosethornPostTags;
+  if (!PT || !postCard) return;
+  const postId = String(postCard.dataset.postId || '');
+  const clean = PT.normalize(raw);
+  if (!clean) return;
+  const tags = inlineEditTagsMap.get(postId) || [];
+  if (tags.some(t => t.toLowerCase() === clean.toLowerCase())) {
+    showToast(`Tag "${clean}" is already selected.`);
+    return;
+  }
+  if (tags.length >= PT.MAX_PER_POST) {
+    showToast(`Maximum ${PT.MAX_PER_POST} tags per post.`);
+    return;
+  }
+  tags.push(clean);
+  inlineEditTagsMap.set(postId, tags);
+  renderInlinePostTags(postCard);
+}
+
+function saveInlineSelection(inlineEditor) {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && inlineEditor.contains(selection.anchorNode) && inlineEditor.contains(selection.focusNode)) {
+    inlineSavedRanges.set(inlineEditor, selection.getRangeAt(0).cloneRange());
+  }
+}
+function restoreInlineSelection(inlineEditor) {
+  const selection = window.getSelection();
+  const range = inlineSavedRanges.get(inlineEditor);
+  if (range && inlineEditor.contains(range.commonAncestorContainer)) {
+    selection.removeAllRanges(); selection.addRange(range);
+  } else {
+    inlineEditor.focus();
+  }
+  inlineEditor.focus({ preventScroll: true });
+}
+function startInlineEditPost(postCard) {
+  if (!currentProfile?.isOwner) return;
+  document.querySelectorAll('.post-card.is-editing').forEach(card => {
+    if (card !== postCard) cancelInlineEdit(card);
+  });
+  const display = postCard.querySelector('.post-content-display');
+  const inlineEditor = postCard.querySelector('[data-inline-editor]');
+  if (!display || !inlineEditor) return;
+  const postId = String(postCard.dataset.postId || '');
+  const postObj = (currentProfile.posts || []).find(p => String(p.id) === postId);
+  const PT = window.RosethornPostTags;
+  inlineEditTagsMap.set(postId, PT && postObj ? [...PT.extract(postObj)] : []);
+  renderInlinePostTags(postCard);
+  const tagsPanel = inlineEditor.querySelector('[data-inline-tags-panel]');
+  const tagsToggle = inlineEditor.querySelector('[data-inline-tags-toggle]');
+  if (tagsPanel) tagsPanel.hidden = true;
+  if (tagsToggle) tagsToggle.setAttribute('aria-expanded', 'false');
+  const displayFlairs = postCard.querySelector(':scope > .rt-post-flairs');
+  if (displayFlairs) displayFlairs.hidden = true;
+  display.hidden = true;
+  inlineEditor.hidden = false;
+  postCard.classList.add('is-editing');
+  const field = inlineEditor.querySelector('.inline-rich-editor');
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function cancelInlineEdit(postCard) {
+  const display = postCard.querySelector('.post-content-display');
+  const inlineEditor = postCard.querySelector('[data-inline-editor]');
+  const displayFlairs = postCard.querySelector(':scope > .rt-post-flairs');
+  if (display) display.hidden = false;
+  if (displayFlairs) displayFlairs.hidden = false;
+  if (inlineEditor) inlineEditor.hidden = true;
+  inlineEditTagsMap.delete(String(postCard.dataset.postId || ''));
+  postCard.classList.remove('is-editing');
+}
+function applyInlineFormat(inlineEditor, command) {
+  inlineEditor.focus();
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand(command, false, null);
+  saveInlineSelection(inlineEditor);
+}
+function applyInlineTextColor(inlineEditor, color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+  restoreInlineSelection(inlineEditor);
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount || !inlineEditor.contains(selection.anchorNode)) {
+    showToast('Select some text in the post first, then choose its color.'); return;
+  }
+  document.execCommand('styleWithCSS', false, true);
+  const range = selection.getRangeAt(0);
+  const applied = document.execCommand('foreColor', false, color);
+  if (!applied && !range.collapsed && inlineEditor.contains(range.commonAncestorContainer)) {
+    const span = document.createElement('span'); span.style.color = color;
+    try { span.appendChild(range.extractContents()); range.insertNode(span); } catch (error) { console.info(error); }
+  }
+  saveInlineSelection(inlineEditor);
+}
+async function saveInlinePost(postCard) {
+  if (!currentProfile?.isOwner) return;
+  const postId = postCard.dataset.postId;
+  const field = postCard.querySelector('.inline-rich-editor');
+  const contentHtml = sanitizeRichHtml(field?.innerHTML || '').trim();
+  if (!field?.innerText.trim() && !(currentProfile.posts || []).find(post => String(post.id) === String(postId))?.attachments?.length) {
+    showToast('A post needs text or an attachment.'); return;
+  }
+  const button = postCard.querySelector('[data-post-action="save-edit"]');
+  button.disabled = true; button.textContent = 'Saving…';
+  const postTags = [...(inlineEditTagsMap.get(String(postId)) || [])];
+  try {
+    if (currentProfile.isDemo) {
+      currentProfile.posts = (currentProfile.posts || []).map(post => String(post.id) === String(postId)
+        ? { ...post, contentHtml, postTags, editedAt: new Date().toISOString() } : post);
+      persistDemoProfile();
+    } else {
+      const formData = new FormData();
+      formData.append('contentHtml', contentHtml);
+      formData.append('postTags', JSON.stringify(postTags));
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+        method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData
+      });
+      if (!response.ok) throw new Error(`Post update failed: ${response.status}`);
+      const savedPost = await response.json();
+      currentProfile.posts = (currentProfile.posts || []).map(post => String(post.id) === String(postId)
+        ? { ...post, postTags, ...savedPost } : post);
+    }
+    inlineEditTagsMap.delete(String(postId));
+    renderPosts(currentProfile.posts, Boolean(currentProfile.viewer?.canInteract || currentProfile.isDemo));
+    showToast(currentProfile.isDemo ? 'Post updated in this preview.' : 'Your post has been updated.');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message.includes('Failed to fetch') ? 'Post editing needs the Rosethorn backend connection.' : 'Could not save this post.');
+  } finally {
+    const freshButton = document.querySelector(`#post-${CSS.escape(String(postId))} [data-post-action="save-edit"]`);
+    if (freshButton) { freshButton.disabled = false; freshButton.textContent = 'Save changes'; }
+  }
+}
+
+function addFiles(files) {
+  const supported = [...files].filter(file => file && (file.type.startsWith('image/') || file.type.startsWith('video/')));
+  const skipped = [...files].length - supported.length;
+  supported.forEach(file => {
+    if (pendingFiles.some(item => item.file.name === file.name && item.file.size === file.size && item.file.lastModified === file.lastModified)) return;
+    pendingFiles.push({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, file, url: URL.createObjectURL(file) });
+  });
+  if (skipped) showToast('Only image, GIF and video files can be attached.');
+  renderPendingAttachments();
+  updatePublishState();
+}
+
+function renderPendingAttachments() {
+  attachmentTray.innerHTML = pendingFiles.map(item => {
+    const preview = item.file.type.startsWith('video/')
+      ? `<video src="${escapeHTML(item.url)}" muted></video>`
+      : `<img src="${escapeHTML(item.url)}" alt="${escapeHTML(item.file.name)}" />`;
+    return `<div class="attachment-preview" data-file-id="${escapeHTML(item.id)}">${preview}<button class="remove-attachment" type="button" data-remove-file="${escapeHTML(item.id)}" aria-label="Remove attachment">×</button></div>`;
+  }).join('');
+  attachmentTray.hidden = pendingFiles.length === 0;
+}
+
+function clearPendingAttachments() {
+  pendingFiles.forEach(item => URL.revokeObjectURL(item.url));
+  pendingFiles = [];
+  renderPendingAttachments();
+  fileInput.value = '';
+}
+
+async function publishPost() {
+  if (!currentProfile?.isOwner) { showToast('Only the profile owner can publish posts.'); return; }
+  const contentHtml = sanitizeRichHtml(editor.innerHTML).trim();
+  if (!editor.innerText.trim() && !pendingFiles.length) { showToast('Write something or attach a file first.'); return; }
+  const button = document.getElementById('publishPost');
+  button.disabled = true; button.textContent = 'Publishing…';
+  try {
+    const postTags = [...pendingPostTags];
+    if (currentProfile.isDemo) {
+      const previewPost = {
+        id: `preview-${Date.now()}`, contentHtml, postTags, createdAt: new Date().toISOString(),
+        likesCount: 0, commentsCount: 0, likedByViewer: false, comments: [],
+        attachments: pendingFiles.map(item => ({ url: item.url, mimeType: item.file.type, fileName: item.file.name }))
+      };
+      currentProfile.posts = [previewPost, ...(currentProfile.posts || [])];
+      persistDemoProfile();
+      renderPosts(currentProfile.posts, true);
+      resetPostComposer();
+      showToast('Post published in this preview.');
+      document.querySelector('[data-tab="postsPanel"]').click();
+      return;
+    }
+    const formData = new FormData();
+    formData.append('contentHtml', contentHtml);
+    formData.append('postTags', JSON.stringify(postTags));
+    pendingFiles.forEach(item => formData.append('attachments', item.file, item.file.name));
+    const response = await fetch(POST_ENDPOINT, { method: 'POST', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData });
+    if (!response.ok) throw new Error(`Post request failed: ${response.status}`);
+    const savedPost = await response.json();
+    currentProfile.posts = [savedPost, ...(currentProfile.posts || [])];
+    renderPosts(currentProfile.posts, Boolean(currentProfile.viewer?.canInteract));
+    resetPostComposer();
+    showToast('Your post has been published.');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message.includes('Failed to fetch') ? 'Post publishing needs the Rosethorn backend connection.' : 'Could not publish this post.');
+  } finally {
+    button.textContent = '＋ Publish post';
+    updatePublishState();
+  }
+}
+
+function openDeletePostModal(postId) {
+  if (!currentProfile?.isOwner) { showToast('Only the profile owner can delete posts.'); return; }
+  pendingDeletePostId = postId;
+  deletePostBackdrop.classList.add('open');
+  deletePostBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeDeletePostModal() {
+  pendingDeletePostId = null;
+  deletePostBackdrop.classList.remove('open');
+  deletePostBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+async function confirmDeletePost() {
+  const postId = pendingDeletePostId;
+  if (!postId || !currentProfile?.isOwner) return;
+  closeDeletePostModal();
+  try {
+    if (!currentProfile.isDemo) {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}`, { method: 'DELETE', credentials: 'include', headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error(`Delete failed: ${response.status}`);
+    }
+    currentProfile.posts = (currentProfile.posts || []).filter(item => String(item.id) !== String(postId));
+    persistDemoProfile();
+    renderPosts(currentProfile.posts, Boolean(currentProfile.viewer?.canInteract || currentProfile.isDemo));
+    showToast(currentProfile.isDemo ? 'Post deleted from this preview.' : 'Post deleted.');
+  } catch (error) { console.error(error); showToast('Could not delete this post.'); }
+}
+
+async function toggleLike(postCard, button) {
+  if (!currentProfile?.isDemo && !currentProfile?.viewer?.canInteract) { showToast('Follow this creator to like posts.'); return; }
+  const postId = postCard.dataset.postId;
+  try {
+    if (currentProfile.isDemo) {
+      const post = (currentProfile.posts || []).find(item => String(item.id) === String(postId));
+      if (!post) return;
+      post.likedByViewer = !Boolean(post.likedByViewer);
+      post.likesCount = Math.max(0, Number(post.likesCount ?? post.likes ?? 0) + (post.likedByViewer ? 1 : -1));
+      persistDemoProfile();
+      button.classList.toggle('is-liked', post.likedByViewer);
+      button.setAttribute('aria-pressed', String(post.likedByViewer));
+      button.innerHTML = `${post.likedByViewer ? '♥' : '♡'} <span data-like-count>${compactNumber(post.likesCount)}</span> Likes`;
+      return;
+    }
+    const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/like`, { method: 'POST', credentials: 'include', headers: { 'Accept': 'application/json' } });
+    if (!response.ok) throw new Error(`Like failed: ${response.status}`);
+    const result = await response.json();
+    button.classList.toggle('is-liked', Boolean(result.liked));
+    button.setAttribute('aria-pressed', String(Boolean(result.liked)));
+    button.innerHTML = `${result.liked ? '♥' : '♡'} <span data-like-count>${compactNumber(result.likesCount)}</span> Likes`;
+    const post = (currentProfile.posts || []).find(item => String(item.id) === String(postId));
+    if (post) { post.likedByViewer = Boolean(result.liked); post.likesCount = Number(result.likesCount || 0); }
+  } catch (error) { showToast('Could not update this like.'); console.info(error); }
+}
+
+async function loadComments(postCard) {
+  const postId = postCard.dataset.postId;
+  const list = postCard.querySelector('[data-comment-list]');
+  list.innerHTML = '<span class="tag-empty">Loading comments…</span>';
+  try {
+    let comments;
+    if (currentProfile.isDemo) {
+      const post = (currentProfile.posts || []).find(item => String(item.id) === String(postId));
+      comments = post?.comments || [];
+    } else {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, { credentials: 'include', headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error(`Comments failed: ${response.status}`);
+      comments = await response.json();
+      const post = (currentProfile.posts || []).find(item => String(item.id) === String(postId));
+      if (post) post.comments = Array.isArray(comments) ? comments : [];
+    }
+    list.innerHTML = comments.length ? comments.map(renderCommentItem).join('') : '<span class="tag-empty">No comments yet. Start the conversation.</span>';
+  } catch (error) { list.innerHTML = '<span class="tag-empty">Comments could not be loaded.</span>'; console.info(error); }
+}
+
+async function submitComment(postCard, form) {
+  if (!currentProfile?.isDemo && !currentProfile?.viewer?.canInteract) { showToast('Follow this creator to comment.'); return; }
+  const input = form.elements.comment;
+  const text = input.value.trim();
+  const gifUrl = safeUrl(form.elements.gifUrl?.value || '');
+  if (!text && !gifUrl) return;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    let comment, count;
+    if (currentProfile.isDemo) {
+      const post = (currentProfile.posts || []).find(item => String(item.id) === String(postCard.dataset.postId));
+      if (!post) throw new Error('Post not found');
+      post.comments = Array.isArray(post.comments) ? post.comments : [];
+      comment = { id: `comment-${Date.now()}`, authorName: currentProfile.displayName || 'Member', authorStatus: currentProfile.accountStatus || 'user', text, gifUrl, createdAt: new Date().toISOString() };
+      post.comments.push(comment);
+      post.commentsCount = post.comments.length;
+      count = post.commentsCount;
+      persistDemoProfile();
+    } else {
+      const response = await fetch(`/api/posts/${encodeURIComponent(postCard.dataset.postId)}/comments`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ text, gifUrl })
+      });
+      if (!response.ok) throw new Error(`Comment failed: ${response.status}`);
+      const payload = await response.json();
+      comment = payload.comment || payload;
+      count = Number(payload.commentsCount ?? (Number(postCard.querySelector('[data-post-action="comments"]').dataset.count || 0) + 1));
+      const post = (currentProfile.posts || []).find(item => String(item.id) === String(postCard.dataset.postId));
+      if (post) { post.commentsCount = count; post.comments = [...(post.comments || []), comment]; }
+    }
+    const list = postCard.querySelector('[data-comment-list]');
+    const empty = list.querySelector('.tag-empty'); if (empty) empty.remove();
+    list.insertAdjacentHTML('beforeend', renderCommentItem(comment));
+    input.value = '';
+    form.elements.gifUrl.value = '';
+    form.dataset.gifUrl = '';
+    const gifPreview = form.nextElementSibling;
+    if (gifPreview?.matches('[data-comment-gif-preview]')) { gifPreview.hidden = true; gifPreview.innerHTML = ''; }
+    const commentsButton = postCard.querySelector('[data-post-action="comments"]');
+    commentsButton.dataset.count = String(count);
+    commentsButton.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(count)}</span> Comments`;
+  } catch (error) { showToast(currentProfile.isDemo ? 'Could not add this comment.' : 'Comments need the Rosethorn account API.'); console.info(error); }
+  finally { submit.disabled = false; }
+}
+
+function setEditAvatarPreview(src) {
+  const preview = document.getElementById('editAvatarPreview');
+  const safe = safeUrl(src);
+  preview.innerHTML = safe ? `<img src="${escapeHTML(safe)}" alt="Avatar preview" />` : '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg>';
+}
+
+let pendingRoleSelection = '';
+const confirmStatusBackdrop = document.getElementById('confirmStatusBackdrop');
+const customizeStyleBackdrop = document.getElementById('customizeStyleBackdrop');
+const customizeStyleForm = document.getElementById('customizeStyleForm');
+let draftCustomStyle = {};
+
+function syncRolePickerUI(selectedRole) {
+  const hiddenInput = document.getElementById('editAccountStatus');
+  hiddenInput.value = selectedRole || '';
+  document.querySelectorAll('#roleChoiceGrid .role-choice-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.role === selectedRole);
+    btn.disabled = false;
+  });
+}
+
+function openEditProfile() {
+  if (!currentProfile?.isOwner) return;
+  editForm.elements.displayName.value = currentProfile.displayName || '';
+  editForm.elements.bio.value = currentProfile.bio || '';
+  syncRolePickerUI(currentProfile.accountStatus || '');
+  document.getElementById('editAvatarFile').value = '';
+  selectedAvatarDataUrl = '';
+  setEditAvatarPreview(currentProfile.avatarUrl || '');
+  editBackdrop.classList.add('open');
+  editBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+  document.getElementById('editDisplayName').focus();
+}
+
+// Status can be changed anytime, always guarded by a confirmation modal
+document.querySelectorAll('#roleChoiceGrid .role-choice-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const currentVal = document.getElementById('editAccountStatus').value;
+    if (btn.dataset.role === currentVal) return;
+    pendingRoleSelection = btn.dataset.role;
+    const label = pendingRoleSelection === 'creator' ? '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Creator' : '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> User';
+    document.getElementById('confirmStatusCopy').innerHTML =
+      `Are you sure you want to switch your account status to <strong>${label}</strong>? This status will be displayed next to your name on comments across posts and characters.`;
+    confirmStatusBackdrop.classList.add('open');
+    confirmStatusBackdrop.setAttribute('aria-hidden', 'false');
+  });
+});
+
+function closeConfirmStatus() {
+  pendingRoleSelection = '';
+  confirmStatusBackdrop.classList.remove('open');
+  confirmStatusBackdrop.setAttribute('aria-hidden', 'true');
+}
+
+document.getElementById('closeConfirmStatus').addEventListener('click', closeConfirmStatus);
+document.getElementById('cancelConfirmStatus').addEventListener('click', closeConfirmStatus);
+confirmStatusBackdrop.addEventListener('click', e => { if (e.target === confirmStatusBackdrop) closeConfirmStatus(); });
+document.getElementById('applyConfirmStatus').addEventListener('click', () => {
+  if (!pendingRoleSelection) return;
+  syncRolePickerUI(pendingRoleSelection);
+  closeConfirmStatus();
+  showToast('Status updated — click Save changes to apply.');
+});
+
+// =========================================================================
+// COLOR WHEEL & PROFILE APPEARANCE CUSTOMIZATION (OWNER-ONLY)
+// =========================================================================
+const profileWheelCanvas = document.getElementById('profileColorWheel');
+const profileWheelWrap = document.getElementById('profileWheelWrap');
+const profileWheelHandle = document.getElementById('profileWheelHandle');
+const wheelLightSlider = document.getElementById('wheelLightSlider');
+const wheelLightVal = document.getElementById('wheelLightVal');
+const wheelHexInput = document.getElementById('wheelHexInput');
+
+let activeStopIdx = 0;
+let wheelH = 158, wheelS = 43, wheelL = 16;
+
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))];
+}
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function hexToRgb(hex) {
+  const c = String(hex || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(c)) return null;
+  return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)];
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+function isLightHex(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.6;
+}
+
+function drawProfileWheel() {
+  const ctx = profileWheelCanvas.getContext('2d');
+  const size = profileWheelCanvas.width;
+  const r = size / 2;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x - r, dy = y - r;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist <= r) {
+        let ang = Math.atan2(dy, dx) * (180 / Math.PI);
+        if (ang < 0) ang += 360;
+        const sat = Math.min(100, (dist / r) * 100);
+        const [R, G, B] = hslToRgb(ang, sat, wheelL);
+        const idx = (y * size + x) * 4;
+        d[idx] = R; d[idx+1] = G; d[idx+2] = B; d[idx+3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+
+function updateRangeFill(slider) {
+  if (!slider) return;
+  const min = Number(slider.min || 0);
+  const max = Number(slider.max || 100);
+  const val = Number(slider.value || 0);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  slider.style.setProperty('--range-pct', `${Math.max(0, Math.min(100, pct))}%`);
+}
+function syncAllRangeFills() {
+  document.querySelectorAll('input[type="range"].rt-range').forEach(updateRangeFill);
+}
+
+function positionWheelHandle(hex) {
+  const r = profileWheelCanvas.width / 2;
+  const rad = (wheelH * Math.PI) / 180;
+  const dist = (wheelS / 100) * (r - 5);
+  profileWheelHandle.style.left = `${r + Math.cos(rad) * dist}px`;
+  profileWheelHandle.style.top = `${r + Math.sin(rad) * dist}px`;
+  profileWheelHandle.style.background = hex;
+  wheelLightSlider.value = wheelL;
+  updateRangeFill(wheelLightSlider);
+  wheelLightVal.textContent = `${wheelL}%`;
+  wheelHexInput.value = hex;
+}
+
+function loadColorIntoWheel(hex) {
+  const rgb = hexToRgb(hex) || [16, 40, 31];
+  const [h, s, l] = rgbToHsl(...rgb);
+  wheelH = h; wheelS = s; wheelL = Math.max(6, Math.min(92, l));
+  drawProfileWheel();
+  positionWheelHandle(rgbToHex(...rgb));
+}
+
+const COLOR_TAB_META = {
+  card: {
+    title: 'Profile card color',
+    colorsKey: 'cardColors',
+    dirKey: 'gradientDir',
+    fallback: ['#10281F'],
+    addDefaults: ['#2B1426', '#163D2F']
+  },
+  buttons: {
+    title: 'Profile buttons color (Follow, Edit, Publish)',
+    colorsKey: 'buttonColors',
+    dirKey: 'buttonDir',
+    fallback: ['#FF2F87'],
+    addDefaults: ['#E91E78', '#A78BFA']
+  },
+  background: {
+    title: 'Page background color',
+    colorsKey: 'bgColors',
+    dirKey: 'bgDir',
+    fallback: ['#080F0D'],
+    addDefaults: ['#163D2F', '#24101C']
+  }
+};
+
+let activeColorTab = 'card';
+
+function getActiveTabMeta() {
+  return COLOR_TAB_META[activeColorTab] || COLOR_TAB_META.card;
+}
+
+function ensureTabDefaults(tabKey = activeColorTab) {
+  const meta = COLOR_TAB_META[tabKey] || COLOR_TAB_META.card;
+  // Backward compatibility for single buttonColor
+  if (tabKey === 'buttons' && (!Array.isArray(draftCustomStyle.buttonColors) || !draftCustomStyle.buttonColors.length)) {
+    if (/^#[0-9a-f]{6}$/i.test(draftCustomStyle.buttonColor || '')) {
+      draftCustomStyle.buttonColors = [draftCustomStyle.buttonColor.toUpperCase()];
+    }
+  }
+  if (!Array.isArray(draftCustomStyle[meta.colorsKey]) || !draftCustomStyle[meta.colorsKey].length) {
+    draftCustomStyle[meta.colorsKey] = [...meta.fallback];
+  }
+  if (draftCustomStyle[meta.colorsKey].length > 3) {
+    draftCustomStyle[meta.colorsKey] = draftCustomStyle[meta.colorsKey].slice(0, 3);
+  }
+  if (!draftCustomStyle[meta.dirKey]) draftCustomStyle[meta.dirKey] = '135deg';
+  return draftCustomStyle[meta.colorsKey];
+}
+
+function buildColorFill(colors, dir) {
+  const valid = Array.isArray(colors) ? colors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
+  if (!valid.length) return '';
+  if (valid.length === 1) return valid[0];
+  const d = dir || '135deg';
+  return d === 'radial'
+    ? `radial-gradient(circle at 50% 45%, ${valid.join(', ')})`
+    : `linear-gradient(${d}, ${valid.join(', ')})`;
+}
+
+// Same user-selected HEX colors, rendered with alpha only while Liquid Glass is active.
+function buildGlassColorFill(colors, dir, alpha = .72) {
+  const valid = Array.isArray(colors) ? colors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
+  if (!valid.length) return '';
+  const a = Math.max(.34, Math.min(.94, Number(alpha) || .72));
+  const rgba = valid.map(hex => {
+    const value = hex.slice(1);
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  });
+  if (rgba.length === 1) return rgba[0];
+  const d = dir || '135deg';
+  return d === 'radial'
+    ? `radial-gradient(circle at 50% 45%, ${rgba.join(', ')})`
+    : `linear-gradient(${d}, ${rgba.join(', ')})`;
+}
+
+function buildGlassThemeFill(panel, alpha = .68) {
+  const a = Math.max(.34, Math.min(.94, Number(alpha) || .68));
+  if (panel?.classList.contains('theme-rosewood')) {
+    return `linear-gradient(135deg, rgba(57,20,42,${a}) , rgba(17,22,19,${a}) 64%, rgba(53,16,39,${Math.max(.22,a*.66)}))`;
+  }
+  if (panel?.classList.contains('theme-moonlit')) {
+    return `linear-gradient(135deg, rgba(26,35,48,${a}), rgba(12,21,19,${a}) 64%, rgba(42,23,48,${Math.max(.22,a*.66)}))`;
+  }
+  return `linear-gradient(135deg, rgba(16,40,31,${a}), rgba(11,22,18,${a}) 65%, rgba(35,14,26,${Math.max(.22,a*.66)}))`;
+}
+
+function syncBgImageControlsUI() {
+  const isBgTab = activeColorTab === 'background';
+  const bgGroup = document.getElementById('customBgImageGroup');
+  if (bgGroup) bgGroup.hidden = !isBgTab;
+  const hasImg = Boolean(safeUrl(draftCustomStyle.bgImageUrl));
+  const clearBtn = document.getElementById('clearBgImageBtn');
+  const slidersBox = document.getElementById('customBgSlidersBox');
+  if (clearBtn) clearBtn.style.display = hasImg ? 'inline-flex' : 'none';
+  if (slidersBox) slidersBox.style.display = hasImg ? 'grid' : 'none';
+}
+
+function syncStopsUI() {
+  const meta = getActiveTabMeta();
+  const colors = ensureTabDefaults(activeColorTab);
+  const count = colors.length;
+  const isGrad = count >= 2;
+
+  const tabTitleEl = document.getElementById('activeColorTabTitle');
+  if (tabTitleEl) tabTitleEl.textContent = meta.title;
+
+  const hint = document.getElementById('cardFillModeHint');
+  if (hint) {
+    hint.textContent = isGrad ? `(Gradient · ${count} colors)` : '(Solid · 1 color)';
+  }
+
+  document.querySelectorAll('#styleColorTabs .style-color-tab').forEach(btn => {
+    const isAct = btn.dataset.colorTab === activeColorTab;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+
+  document.getElementById('stopBtn1').hidden = count < 2;
+  document.getElementById('stopBtn2').hidden = count < 3;
+  const addBtn = document.getElementById('addColorStopBtn');
+  addBtn.hidden = count >= 3;
+  addBtn.textContent = count === 1 ? '＋ Add 2nd Color' : '＋ Add 3rd Color';
+
+  const dirGroup = document.getElementById('gradientDirectionGroup');
+  const dirSelect = document.getElementById('gradientDirSelect');
+  dirGroup.hidden = !isGrad;
+  dirSelect.value = draftCustomStyle[meta.dirKey] || '135deg';
+  if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(dirSelect);
+
+  if (activeStopIdx >= count) activeStopIdx = count - 1;
+
+  [0, 1, 2].forEach(i => {
+    const dot = document.getElementById(`stopDot${i}`);
+    if (dot && colors[i]) dot.style.background = colors[i];
+  });
+  document.querySelectorAll('#gradientStopsRow .stop-pill').forEach(pill => {
+    pill.classList.toggle('active', Number(pill.dataset.stopIdx) === activeStopIdx);
+  });
+  loadColorIntoWheel(colors[activeStopIdx] || meta.fallback[0]);
+  syncBgImageControlsUI();
+}
+
+function setActiveStopColor(hex) {
+  const meta = getActiveTabMeta();
+  const colors = ensureTabDefaults(activeColorTab);
+  colors[activeStopIdx] = hex.toUpperCase();
+  if (activeColorTab === 'buttons') draftCustomStyle.buttonColor = colors[0];
+  const dot = document.getElementById(`stopDot${activeStopIdx}`);
+  if (dot) dot.style.background = hex.toUpperCase();
+  positionWheelHandle(hex.toUpperCase());
+  applyProfileCustomization(draftCustomStyle);
+}
+
+function pickProfileWheel(clientX, clientY) {
+  const rect = profileWheelWrap.getBoundingClientRect();
+  const r = rect.width / 2;
+  const dx = clientX - (rect.left + r);
+  const dy = clientY - (rect.top + r);
+  const dist = Math.min(r, Math.sqrt(dx * dx + dy * dy));
+  let ang = Math.atan2(dy, dx) * (180 / Math.PI);
+  if (ang < 0) ang += 360;
+  wheelH = Math.round(ang);
+  wheelS = Math.round((dist / r) * 100);
+  const hex = rgbToHex(...hslToRgb(wheelH, wheelS, wheelL));
+  setActiveStopColor(hex);
+}
+
+let draggingProfWheel = false;
+profileWheelWrap.addEventListener('pointerdown', e => {
+  draggingProfWheel = true;
+  profileWheelWrap.setPointerCapture(e.pointerId);
+  pickProfileWheel(e.clientX, e.clientY);
+});
+profileWheelWrap.addEventListener('pointermove', e => { if (draggingProfWheel) pickProfileWheel(e.clientX, e.clientY); });
+profileWheelWrap.addEventListener('pointerup', () => { draggingProfWheel = false; });
+
+wheelLightSlider.addEventListener('input', () => {
+  wheelL = Number(wheelLightSlider.value);
+  drawProfileWheel();
+  setActiveStopColor(rgbToHex(...hslToRgb(wheelH, wheelS, wheelL)));
+});
+wheelHexInput.addEventListener('input', () => {
+  let v = wheelHexInput.value.trim();
+  if (!v.startsWith('#')) v = '#' + v;
+  if (hexToRgb(v)) {
+    loadColorIntoWheel(v);
+    setActiveStopColor(v);
+  }
+});
+
+document.querySelectorAll('#styleColorTabs .style-color-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeColorTab = btn.dataset.colorTab;
+    activeStopIdx = 0;
+    syncStopsUI();
+  });
+});
+
+document.querySelectorAll('#gradientStopsRow .stop-pill').forEach(pill => {
+  pill.addEventListener('click', e => {
+    if (e.target.closest('[data-remove-stop]')) return;
+    activeStopIdx = Number(pill.dataset.stopIdx);
+    syncStopsUI();
+  });
+});
+
+document.querySelectorAll('[data-remove-stop]').forEach(rm => {
+  rm.addEventListener('click', e => {
+    e.stopPropagation();
+    const colors = ensureTabDefaults(activeColorTab);
+    const idx = Number(rm.dataset.removeStop);
+    if (colors.length > 1 && idx >= 1 && idx < colors.length) {
+      colors.splice(idx, 1);
+      if (activeStopIdx >= colors.length) activeStopIdx = colors.length - 1;
+      syncStopsUI();
+      applyProfileCustomization(draftCustomStyle);
+    }
+  });
+});
+
+document.getElementById('addColorStopBtn').addEventListener('click', () => {
+  const meta = getActiveTabMeta();
+  const colors = ensureTabDefaults(activeColorTab);
+  if (colors.length >= 3) return;
+  const nextDefault = meta.addDefaults[colors.length - 1] || '#FF2F87';
+  colors.push(nextDefault);
+  activeStopIdx = colors.length - 1;
+  syncStopsUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+
+document.getElementById('gradientDirSelect').addEventListener('change', e => {
+  const meta = getActiveTabMeta();
+  draftCustomStyle[meta.dirKey] = e.target.value;
+  applyProfileCustomization(draftCustomStyle);
+});
+
+document.getElementById('resetCardFillBtn').addEventListener('click', () => {
+  const meta = getActiveTabMeta();
+  draftCustomStyle[meta.colorsKey] = [];
+  draftCustomStyle[meta.dirKey] = '135deg';
+  if (activeColorTab === 'buttons') draftCustomStyle.buttonColor = '';
+  if (activeColorTab === 'card') draftCustomStyle.cardColor = '';
+  activeStopIdx = 0;
+  syncStopsUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+
+function applyProfileCustomization(custom = {}) {
+  // 1. Whole Profile Style (Default, Liquid Glass, Chrome, No Containers)
+  const pStyle = ['liquid-glass', 'chrome', 'no-containers'].includes(custom.profileStyle)
+    ? custom.profileStyle
+    : 'default';
+  document.body.classList.remove('profile-style-liquid-glass', 'profile-style-chrome', 'profile-style-no-containers');
+  if (pStyle !== 'default') {
+    document.body.classList.add(`profile-style-${pStyle}`);
+  }
+
+  // The slider changes material strength only. User palette values remain untouched.
+  const effectIntensity = Math.max(0, Math.min(100,
+    Number.isFinite(Number(custom.effectIntensity)) ? Number(custom.effectIntensity) : 72));
+  const effectStrength = effectIntensity / 100;
+  document.documentElement.style.setProperty('--profile-effect-strength', effectStrength.toFixed(2));
+  // Glass: smooth frosted/liquid glass blur without blotchy spots.
+  document.documentElement.style.setProperty('--profile-glass-blur', `${4 + effectStrength * 14}px`);
+  document.documentElement.style.setProperty('--profile-glass-inner-blur', `${3 + effectStrength * 9}px`);
+  document.documentElement.style.setProperty('--profile-glass-saturation', `${145 + effectIntensity * .62}%`);
+  document.documentElement.style.setProperty('--profile-glass-reflection', (0.18 + effectStrength * 0.78).toFixed(2));
+  // Chrome: controls only the strength of neutral mirror reflections laid over the chosen color.
+  document.documentElement.style.setProperty('--profile-chrome-opacity', (0.16 + effectStrength * 0.82).toFixed(2));
+
+  // 2. Profile Buttons Color / Gradient (Follow, Edit, Publish)
+  const btnColors = Array.isArray(custom.buttonColors) && custom.buttonColors.length
+    ? custom.buttonColors.filter(c => /^#[0-9a-f]{6}$/i.test(c))
+    : (/^#[0-9a-f]{6}$/i.test(custom.buttonColor || '') ? [custom.buttonColor] : []);
+  const btnFill = buildColorFill(btnColors, custom.buttonDir || '135deg');
+  if (btnFill) {
+    document.documentElement.style.setProperty('--profile-btn-bg', btnFill);
+    document.documentElement.style.setProperty('--profile-btn-shadow', `${btnColors[0]}44`);
+  } else {
+    document.documentElement.style.removeProperty('--profile-btn-bg');
+    document.documentElement.style.removeProperty('--profile-btn-shadow');
+  }
+
+  // 3. Profile Card Fill (Solid OR 2-3 Color Gradient + Direction)
+  // Applied to Profile Card, Create Post composer, Posts, Tabs bar, Your Lorebook intro & Lorebook cards
+  const panel = document.getElementById('profilePanel');
+  const cardTargets = [
+    panel,
+    ...document.querySelectorAll('.post-composer'),
+    ...document.querySelectorAll('.post-card'),
+    ...document.querySelectorAll('.tabs'),
+    ...document.querySelectorAll('.panel-intro'),
+    ...document.querySelectorAll('.lorebook-card')
+  ].filter(Boolean);
+  const cardColors = Array.isArray(custom.cardColors) ? custom.cardColors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
+  const cardFill = buildColorFill(cardColors, custom.gradientDir || '135deg');
+  const lightCount = cardColors.filter(isLightHex).length;
+  const isLightCard = Boolean(cardColors.length) && lightCount > (cardColors.length / 2);
+  const hasCustomFill = Boolean(cardFill) && pStyle !== 'no-containers';
+
+  cardTargets.forEach(el => {
+    if (pStyle === 'liquid-glass' && pStyle !== 'no-containers') {
+      const glassAlpha = .76 - effectStrength * .28;
+      el.style.background = cardFill
+        ? buildGlassColorFill(cardColors, custom.gradientDir || '135deg', glassAlpha)
+        : buildGlassThemeFill(panel, glassAlpha);
+      el.classList.toggle('is-light-card', isLightCard);
+      el.classList.toggle('has-custom-card-bg', Boolean(cardFill));
+    } else if (hasCustomFill) {
+      el.style.background = cardFill;
+      el.classList.toggle('is-light-card', isLightCard);
+      el.classList.add('has-custom-card-bg');
+    } else {
+      el.style.background = '';
+      el.classList.remove('is-light-card');
+      el.classList.remove('has-custom-card-bg');
+    }
+  });
+
+  // 4. Page Background Color / Gradient + Optional Custom Image (responsive cover, never repeats)
+  const bgLayer = document.getElementById('profileBgLayer');
+  const dimLayer = document.getElementById('profileBgDimLayer');
+  const bgColors = Array.isArray(custom.bgColors) ? custom.bgColors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
+  const bgFill = buildColorFill(bgColors, custom.bgDir || '135deg');
+  const customImg = safeUrl(custom.bgImageUrl);
+
+  bgLayer.style.filter = '';
+  bgLayer.style.opacity = '1';
+  dimLayer.style.opacity = '0';
+
+  if (customImg) {
+    const bright = Number(custom.bgBrightness ?? 100);
+    const dim = Number(custom.bgDim ?? 55);
+    const op = Number(custom.bgOpacity ?? 100);
+    bgLayer.style.background = bgFill || '';
+    bgLayer.style.backgroundImage = `url("${customImg}")`;
+    bgLayer.style.backgroundSize = 'cover';
+    bgLayer.style.backgroundPosition = 'center center';
+    bgLayer.style.backgroundRepeat = 'no-repeat';
+    bgLayer.style.filter = `brightness(${bright}%)`;
+    bgLayer.style.opacity = String(op / 100);
+    dimLayer.style.opacity = String(dim / 100);
+  } else if (bgFill) {
+    bgLayer.style.backgroundImage = 'none';
+    bgLayer.style.background = bgFill;
+  } else {
+    bgLayer.style.background = '';
+    bgLayer.style.backgroundImage = 'none';
+  }
+}
+
+function syncProfileEffectIntensityUI() {
+  const style = draftCustomStyle.profileStyle || 'default';
+  const group = document.getElementById('profileEffectIntensityGroup');
+  const slider = document.getElementById('profileEffectIntensitySlider');
+  const label = document.getElementById('profileEffectIntensityLabel');
+  const value = document.getElementById('profileEffectIntensityValue');
+  const help = document.getElementById('profileEffectIntensityHelp');
+  const enabled = style === 'liquid-glass' || style === 'chrome';
+  if (group) group.hidden = !enabled;
+  if (!slider) return;
+  const intensity = Math.max(0, Math.min(100,
+    Number.isFinite(Number(draftCustomStyle.effectIntensity)) ? Number(draftCustomStyle.effectIntensity) : 72));
+  slider.value = String(intensity);
+  if (value) value.textContent = `${intensity}%`;
+  if (label) label.textContent = style === 'chrome' ? 'Chrome reflection strength' : 'Liquid Glass strength';
+  if (help) help.textContent = style === 'chrome'
+    ? 'Adjusts mirror-like highlights, deep reflections and polished metal edges without changing your chosen colors.'
+    : 'Adjusts glass transparency, soft refraction, curved highlights and the raised glass rim.';
+  updateRangeFill(slider);
+}
+
+function openCustomizeStyle() {
+  if (!currentProfile?.isOwner) return;
+  draftCustomStyle = JSON.parse(JSON.stringify(currentProfile.customization || {}));
+  activeColorTab = 'card';
+  activeStopIdx = 0;
+
+  const styleSel = document.getElementById('profileStylePreset');
+  if (styleSel) {
+    styleSel.value = draftCustomStyle.profileStyle || 'default';
+    if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(styleSel);
+  }
+
+  document.getElementById('customBgUrlInput').value = draftCustomStyle.bgImageUrl || '';
+  const br = draftCustomStyle.bgBrightness ?? 100;
+  const dm = draftCustomStyle.bgDim ?? 55;
+  const op = draftCustomStyle.bgOpacity ?? 100;
+  document.getElementById('bgBrightSlider').value = br;
+  document.getElementById('bgBrightVal').textContent = `${br}%`;
+  document.getElementById('bgDimSlider').value = dm;
+  document.getElementById('bgDimVal').textContent = `${dm}%`;
+  document.getElementById('bgOpacitySlider').value = op;
+  document.getElementById('bgOpacityVal').textContent = `${op}%`;
+
+  syncStopsUI();
+  syncProfileEffectIntensityUI();
+  syncAllRangeFills();
+  customizeStyleBackdrop.classList.add('open');
+  customizeStyleBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeCustomizeStyle(revert = false) {
+  if (revert) applyProfileCustomization(currentProfile?.customization || {});
+  customizeStyleBackdrop.classList.remove('open');
+  customizeStyleBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+document.getElementById('customizeStyleButton').addEventListener('click', openCustomizeStyle);
+document.getElementById('closeCustomizeStyle').addEventListener('click', () => closeCustomizeStyle(true));
+document.getElementById('cancelCustomizeStyle').addEventListener('click', () => closeCustomizeStyle(true));
+customizeStyleBackdrop.addEventListener('click', e => { if (e.target === customizeStyleBackdrop) closeCustomizeStyle(true); });
+
+document.getElementById('profileStylePreset').addEventListener('change', e => {
+  draftCustomStyle.profileStyle = e.target.value;
+  syncProfileEffectIntensityUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('profileEffectIntensitySlider').addEventListener('input', e => {
+  draftCustomStyle.effectIntensity = Number(e.target.value);
+  document.getElementById('profileEffectIntensityValue').textContent = `${e.target.value}%`;
+  updateRangeFill(e.target);
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('customBgUrlInput').addEventListener('input', e => {
+  draftCustomStyle.bgImageUrl = e.target.value.trim();
+  syncBgImageControlsUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('customBgFileInput').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file || !file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+    showToast('Choose an image under 5 MB.'); return;
+  }
+  draftCustomStyle.bgImageUrl = await readFileAsDataUrl(file);
+  document.getElementById('customBgUrlInput').value = '';
+  syncBgImageControlsUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('clearBgImageBtn').addEventListener('click', () => {
+  draftCustomStyle.bgImageUrl = '';
+  document.getElementById('customBgUrlInput').value = '';
+  document.getElementById('customBgFileInput').value = '';
+  syncBgImageControlsUI();
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('bgBrightSlider').addEventListener('input', e => {
+  draftCustomStyle.bgBrightness = Number(e.target.value);
+  document.getElementById('bgBrightVal').textContent = `${e.target.value}%`;
+  updateRangeFill(e.target);
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('bgDimSlider').addEventListener('input', e => {
+  draftCustomStyle.bgDim = Number(e.target.value);
+  document.getElementById('bgDimVal').textContent = `${e.target.value}%`;
+  updateRangeFill(e.target);
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('bgOpacitySlider').addEventListener('input', e => {
+  draftCustomStyle.bgOpacity = Number(e.target.value);
+  document.getElementById('bgOpacityVal').textContent = `${e.target.value}%`;
+  updateRangeFill(e.target);
+  applyProfileCustomization(draftCustomStyle);
+});
+document.getElementById('resetStyleButton').addEventListener('click', () => {
+  draftCustomStyle = {
+    profileStyle: 'default',
+    cardColors: [], gradientDir: '135deg',
+    buttonColors: [], buttonDir: '135deg', buttonColor: '',
+    bgColors: [], bgDir: '135deg', bgImageUrl: '',
+    bgBrightness: 100, bgDim: 55, bgOpacity: 100,
+    effectIntensity: 72
+  };
+  const styleSel = document.getElementById('profileStylePreset');
+  if (styleSel) {
+    styleSel.value = 'default';
+    if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(styleSel);
+  }
+  document.getElementById('customBgUrlInput').value = '';
+  activeStopIdx = 0;
+  syncStopsUI();
+  syncProfileEffectIntensityUI();
+  syncAllRangeFills();
+  applyProfileCustomization(draftCustomStyle);
+  showToast('Defaults restored — click Save style to apply.');
+});
+
+customizeStyleForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!currentProfile?.isOwner) return;
+  const btn = document.getElementById('saveStyleButton');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const cleanCustom = JSON.parse(JSON.stringify(draftCustomStyle));
+    delete cleanCustom.effect;
+    currentProfile.customization = cleanCustom;
+
+    try {
+      localStorage.setItem('rosethorn_profile_customization_v1', JSON.stringify(cleanCustom));
+    } catch (_) {}
+    if (currentProfile.isDemo) persistDemoProfile();
+    applyProfileCustomization(cleanCustom);
+
+    const endpoint = API.endpoints.myProfile ? API.endpoints.myProfile() : '/api/profile/me';
+    if (!currentProfile.isDemo) {
+      const res = await fetch(endpoint, {
+        method: 'PATCH', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ customization: cleanCustom })
+      });
+      if (!res.ok) throw new Error(`Style save failed: ${res.status}`);
+      showToast('Profile style saved to database!');
+    } else {
+      try {
+        await fetch(endpoint, {
+          method: 'PATCH', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ customization: cleanCustom })
+        });
+      } catch (_) {}
+      showToast('Profile style saved!');
+    }
+    closeCustomizeStyle(false);
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save profile style.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save style';
+  }
+});
+
+function closeEditProfile() {
+  editBackdrop.classList.remove('open');
+  editBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function saveProfileChanges(event) {
+  event.preventDefault();
+  if (!currentProfile?.isOwner) return;
+  const button = document.getElementById('saveProfileButton');
+  const avatarFile = document.getElementById('editAvatarFile').files[0] || null;
+  if (avatarFile && (!avatarFile.type.startsWith('image/') || avatarFile.size > 5 * 1024 * 1024)) {
+    showToast('Choose an image under 5 MB.'); return;
+  }
+  const chosenStatus = editForm.elements.accountStatus.value.trim().toLowerCase();
+  const patch = {
+    displayName: editForm.elements.displayName.value.trim(),
+    accountStatus: chosenStatus,
+    bio: editForm.elements.bio.value.trim()
+  };
+  button.disabled = true; button.textContent = 'Saving…';
+  try {
+    let avatarDataUrl = '';
+    if (avatarFile) avatarDataUrl = await readFileAsDataUrl(avatarFile);
+    const previewUpdate = { ...currentProfile, ...patch, ...(avatarDataUrl ? { avatarUrl: avatarDataUrl } : {}) };
+    if (currentProfile.isDemo) {
+      currentProfile = previewUpdate;
+      persistDemoProfile();
+      renderProfile(previewUpdate);
+      showToast('Profile preview updated. Connect the API to save it to your account.');
+    } else {
+      const formData = new FormData();
+      Object.entries(patch).forEach(([key, value]) => formData.append(key, value));
+      if (avatarFile) formData.append('avatar', avatarFile, avatarFile.name);
+      const response = await fetch('/api/profile/me', { method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData });
+      if (!response.ok) throw new Error(`Profile update failed: ${response.status}`);
+      const updated = await response.json();
+      renderProfile({ ...currentProfile, ...updated, isOwner: true });
+      showToast('Your profile has been updated.');
+    }
+    closeEditProfile();
+  } catch (error) {
+    console.error(error);
+    showToast('Could not save your profile. Check the Rosethorn API connection.');
+  } finally {
+    button.disabled = false; button.textContent = 'Save changes';
+  }
+}
+
+let activeCommentInput = null;
+let activeCommentForm = null;
+let gifSearchTimer = null;
+const commentEmojiPicker = document.getElementById('commentEmojiPicker');
+const commentEmojiElement = document.getElementById('commentEmojiWebComponent');
+const emojiExpressionPanel = document.getElementById('emojiExpressionPanel');
+const gifExpressionPanel = document.getElementById('gifExpressionPanel');
+let emojiPickerLoadPromise = null;
+let commentEmojiClickBound = false;
+const USER_GIFS_KEY = 'rosethorn_user_gifs_v1';
+function loadUserGifs() {
+  try {
+    const list = JSON.parse(localStorage.getItem(USER_GIFS_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(Boolean) : [];
+  } catch { return []; }
+}
+function saveUserGifs(list) {
+  try { localStorage.setItem(USER_GIFS_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+}
+
+function bindCommentEmojiClick() {
+  if (commentEmojiClickBound) return;
+  commentEmojiElement.addEventListener('emoji-click', event => {
+    const emoji = event.detail?.unicode || event.detail?.emoji?.unicode;
+    if (emoji) insertCommentEmoji(emoji);
+  });
+  commentEmojiClickBound = true;
+}
+
+async function ensureCommentEmojiPickerLoaded() {
+  if (customElements.get('emoji-picker')) {
+    bindCommentEmojiClick();
+    return true;
+  }
+  if (!emojiPickerLoadPromise) {
+    emojiPickerLoadPromise = import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.0/index.js')
+      .then(() => { bindCommentEmojiClick(); return true; })
+      .catch(error => {
+        console.error('Could not load the Unicode emoji picker:', error);
+        emojiPickerLoadPromise = null;
+        return false;
+      });
+  }
+  return emojiPickerLoadPromise;
+}
+
+function setExpressionTab(tab) {
+  const isEmoji = tab === 'emoji';
+  document.querySelectorAll('[data-expression-tab]').forEach(button => {
+    const selected = button.dataset.expressionTab === tab;
+    button.setAttribute('aria-selected', String(selected));
+  });
+  emojiExpressionPanel.hidden = !isEmoji;
+  gifExpressionPanel.hidden = isEmoji;
+  if (!isEmoji) {
+    renderUserGifLibrary();
+  }
+}
+
+async function openCommentEmoji(button) {
+  const form = button.closest('form');
+  const input = form?.elements.comment;
+  if (!form || !input) return;
+  if (!commentEmojiPicker.hidden && activeCommentForm === form) {
+    closeCommentEmoji();
+    return;
+  }
+  document.querySelectorAll('[data-open-comment-emoji]').forEach(item => item.setAttribute('aria-expanded', 'false'));
+  activeCommentInput = input;
+  activeCommentForm = form;
+  const rect = button.getBoundingClientRect();
+  const pickerWidth = Math.min(392, window.innerWidth - 16);
+  const pickerHeight = Math.min(500, window.innerHeight * .78);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - pickerWidth - 8));
+  const top = rect.bottom + pickerHeight + 12 > window.innerHeight
+    ? Math.max(8, rect.top - pickerHeight - 8)
+    : Math.min(window.innerHeight - pickerHeight - 8, rect.bottom + 8);
+  commentEmojiPicker.style.left = `${left}px`;
+  commentEmojiPicker.style.top = `${top}px`;
+  commentEmojiPicker.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  setExpressionTab('gif');
+}
+
+function closeCommentEmoji() {
+  commentEmojiPicker.hidden = true;
+  document.querySelectorAll('[data-open-comment-emoji]').forEach(item => item.setAttribute('aria-expanded', 'false'));
+  activeCommentInput = null;
+  activeCommentForm = null;
+}
+
+function insertCommentEmoji(emoji) {
+  if (!activeCommentInput) return;
+  const input = activeCommentInput;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  input.setRangeText(emoji, start, end, 'end');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+}
+
+function renderUserGifLibrary() {
+  const results = document.getElementById('gifResults');
+  const saved = loadUserGifs();
+  if (!saved.length) {
+    results.innerHTML = `<div class="gif-picker-empty"><span class="gif-empty-icon">▧</span><strong>Your GIF collection is empty</strong><p>Upload a GIF from your gallery or paste one directly from your clipboard.</p></div>`;
+    return;
+  }
+  results.innerHTML = saved.map((url, idx) => `
+    <div class="gif-result" role="button" tabindex="0" data-gif-url="${escapeHTML(url)}" aria-label="Attach saved GIF">
+      <img src="${escapeHTML(url)}" alt="Saved GIF" loading="lazy" />
+      <button type="button" class="gif-result-del" data-del-user-gif="${idx}" aria-label="Remove saved GIF" title="Remove">×</button>
+      <span>GIF</span>
+    </div>
+  `).join('');
+  results.querySelectorAll('[data-del-user-gif]').forEach(btn => {
+    btn.addEventListener('click', event => {
+      event.stopPropagation();
+      const list = loadUserGifs();
+      list.splice(Number(btn.dataset.delUserGif), 1);
+      saveUserGifs(list);
+      renderUserGifLibrary();
+    });
+  });
+  results.querySelectorAll('[data-gif-url]').forEach(card => {
+    card.addEventListener('click', () => selectCommentGif(card.dataset.gifUrl, false));
+  });
+}
+
+function selectCommentGif(url, shouldSave = true) {
+  if (!activeCommentForm) return;
+  const cleanUrl = safeUrl(url);
+  if (!cleanUrl) { showToast('This GIF link is not valid.'); return; }
+  if (shouldSave) {
+    const list = loadUserGifs().filter(item => item !== cleanUrl);
+    list.unshift(cleanUrl);
+    saveUserGifs(list);
+    renderUserGifLibrary();
+  }
+  const hiddenInput = activeCommentForm.elements.gifUrl;
+  hiddenInput.value = cleanUrl;
+  const preview = activeCommentForm.nextElementSibling;
+  if (preview?.matches('[data-comment-gif-preview]')) {
+    preview.innerHTML = `<img src="${escapeHTML(cleanUrl)}" alt="Selected GIF" /><button class="comment-gif-remove" type="button" data-remove-comment-gif aria-label="Remove GIF">×</button>`;
+    preview.hidden = false;
+    preview.querySelector('[data-remove-comment-gif]').addEventListener('click', () => {
+      hiddenInput.value = '';
+      preview.hidden = true;
+      preview.innerHTML = '';
+    });
+  }
+  const inputToRefocus = activeCommentInput;
+  closeCommentEmoji();
+  inputToRefocus?.focus();
+}
+
+function addLocalCommentGif(file) {
+  if (!file || !activeCommentForm) return;
+  const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
+  if (!isGif) { showToast('Choose a GIF file.'); return; }
+  if (file.size > 4 * 1024 * 1024) { showToast('GIF must be smaller than 4 MB.'); return; }
+  const reader = new FileReader();
+  reader.onload = () => selectCommentGif(String(reader.result || ''), true);
+  reader.onerror = () => showToast('Could not read this GIF.');
+  reader.readAsDataURL(file);
+}
+
+document.querySelectorAll('[data-expression-tab]').forEach(button => button.addEventListener('click', async () => {
+  const tab = button.dataset.expressionTab;
+  setExpressionTab(tab);
+  if (tab === 'emoji') {
+    const loaded = await ensureCommentEmojiPickerLoaded();
+    if (!loaded) showToast('Emoji catalogue could not load. Check your internet connection.');
+  }
+}));
+document.getElementById('closeCommentEmoji').addEventListener('click', closeCommentEmoji);
+
+document.getElementById('commentGifUpload').addEventListener('click', () => document.getElementById('commentGifFile').click());
+document.getElementById('commentGifFile').addEventListener('change', event => {
+  addLocalCommentGif(event.target.files?.[0]);
+  event.target.value = '';
+});
+
+document.addEventListener('paste', event => {
+  if (commentEmojiPicker.hidden || gifExpressionPanel.hidden || !activeCommentForm) return;
+  const gifFile = [...(event.clipboardData?.items || [])].map(item => item.kind === 'file' ? item.getAsFile() : null).find(file => file && (file.type === 'image/gif' || /\.gif$/i.test(file.name || '')));
+  if (gifFile) { event.preventDefault(); addLocalCommentGif(gifFile); }
+});
+document.addEventListener('pointerdown', event => {
+  if (!commentEmojiPicker.hidden && !event.target.closest('#commentEmojiPicker') && !event.target.closest('[data-open-comment-emoji]')) closeCommentEmoji();
+});
+window.addEventListener('resize', () => { if (!commentEmojiPicker.hidden && activeCommentInput) closeCommentEmoji(); });
+
+document.getElementById('editProfileButton').addEventListener('click', openEditProfile);
+document.getElementById('closeEditProfile').addEventListener('click', closeEditProfile);
+document.getElementById('cancelEditProfile').addEventListener('click', closeEditProfile);
+editBackdrop.addEventListener('click', event => { if (event.target === editBackdrop) closeEditProfile(); });
+
+document.getElementById('closeDeletePost').addEventListener('click', closeDeletePostModal);
+document.getElementById('cancelDeletePost').addEventListener('click', closeDeletePostModal);
+document.getElementById('confirmDeletePost').addEventListener('click', confirmDeletePost);
+deletePostBackdrop.addEventListener('click', event => { if (event.target === deletePostBackdrop) closeDeletePostModal(); });
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    if (editBackdrop.classList.contains('open')) closeEditProfile();
+    if (deletePostBackdrop.classList.contains('open')) closeDeletePostModal();
+    if (badgesBackdrop.classList.contains('open')) closeBadgesShowcase();
+    if (reportProfileBackdrop.classList.contains('open')) closeReportModal();
+    if (confirmModActionBackdrop.classList.contains('open')) closeConfirmModAction();
+    if (document.getElementById('profileFilterBackdrop')?.classList.contains('open')) closeProfileFilterModal();
+    closeMoreDropdown();
+    if (!commentEmojiPicker.hidden) closeCommentEmoji();
+  }
+});
+
+editForm.addEventListener('submit', saveProfileChanges);
+document.getElementById('editAvatarFile').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) { showToast('Choose an image under 5 MB.'); event.target.value = ''; return; }
+  try { selectedAvatarDataUrl = await readFileAsDataUrl(file); setEditAvatarPreview(selectedAvatarDataUrl); }
+  catch { showToast('Could not preview this image.'); }
+});
+
+document.getElementById('shareButton').addEventListener('click', async () => {
+  const temp = document.createElement('textarea');
+  temp.value = location.href;
+  temp.style.position = 'fixed'; temp.style.opacity = '0';
+  document.body.appendChild(temp); temp.select();
+  try { document.execCommand('copy'); showToast('Profile link copied.'); }
+  catch { showToast('Copy this page URL to share the profile.'); }
+  document.body.removeChild(temp);
+});
+const moreMenuWrap = document.getElementById('moreMenuWrap');
+const moreButtonEl = document.getElementById('moreButton');
+const moreDropdownEl = document.getElementById('moreDropdown');
+const reportProfileBackdrop = document.getElementById('reportProfileBackdrop');
+const reportOtherInput = document.getElementById('reportOtherInput');
+const confirmModActionBackdrop = document.getElementById('confirmModActionBackdrop');
+let pendingModAction = null;
+
+function closeMoreDropdown() {
+  moreDropdownEl.classList.remove('open');
+  moreButtonEl.setAttribute('aria-expanded', 'false');
+}
+
+function openReportModal() {
+  closeMoreDropdown();
+  document.querySelectorAll('input[name="profileReportReason"]').forEach(r => { r.checked = false; });
+  reportOtherInput.value = '';
+  reportOtherInput.style.display = 'none';
+  reportProfileBackdrop.classList.add('open');
+  reportProfileBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeReportModal() {
+  reportProfileBackdrop.classList.remove('open');
+  reportProfileBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+function openConfirmModAction(action) {
+  pendingModAction = action;
+  const titleEl = document.getElementById('confirmModActionTitle');
+  const textEl = document.getElementById('confirmModActionText');
+  const submitEl = document.getElementById('submitConfirmModAction');
+  if (action.type === 'report') {
+    titleEl.textContent = 'Confirm report?';
+    textEl.textContent = `Send report against ${action.targetHandle} for "${action.reason}"?${action.details ? ' Your custom note will be included and sent to moderation.' : ' This report will be forwarded to moderation.'}`;
+    submitEl.textContent = 'Send Report';
+  } else {
+    titleEl.textContent = 'Block user?';
+    textEl.textContent = `Are you sure you want to block ${action.targetHandle}? You will no longer see their profile, characters, or posts.`;
+    submitEl.textContent = 'Yes, Block User';
+  }
+  confirmModActionBackdrop.classList.add('open');
+  confirmModActionBackdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+}
+
+function closeConfirmModAction() {
+  pendingModAction = null;
+  confirmModActionBackdrop.classList.remove('open');
+  confirmModActionBackdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+moreButtonEl.addEventListener('click', event => {
+  event.stopPropagation();
+  const willOpen = !moreDropdownEl.classList.contains('open');
+  moreDropdownEl.classList.toggle('open', willOpen);
+  moreButtonEl.setAttribute('aria-expanded', String(willOpen));
+});
+
+document.addEventListener('click', event => {
+  if (!moreMenuWrap.contains(event.target)) closeMoreDropdown();
+});
+
+document.querySelectorAll('input[name="profileReportReason"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const isOther = radio.value === 'Other' && radio.checked;
+    reportOtherInput.style.display = isOther ? 'block' : 'none';
+    if (isOther) reportOtherInput.focus();
+  });
+});
+
+document.getElementById('openReportProfileBtn').addEventListener('click', openReportModal);
+document.getElementById('closeReportProfile').addEventListener('click', closeReportModal);
+document.getElementById('cancelReportProfile').addEventListener('click', closeReportModal);
+reportProfileBackdrop.addEventListener('click', event => { if (event.target === reportProfileBackdrop) closeReportModal(); });
+
+document.getElementById('continueReportProfile').addEventListener('click', () => {
+  const selected = document.querySelector('input[name="profileReportReason"]:checked');
+  if (!selected) { showToast('Please choose a reason for reporting.'); return; }
+  const details = selected.value === 'Other' ? reportOtherInput.value.trim() : '';
+  if (selected.value === 'Other' && !details) {
+    showToast('Please write the reason for your report.');
+    reportOtherInput.focus();
+    return;
+  }
+  const targetHandle = document.getElementById('profileHandle')?.textContent?.trim() || '@username';
+  closeReportModal();
+  openConfirmModAction({
+    type: 'report',
+    targetHandle,
+    reason: selected.value,
+    details
+  });
+});
+
+document.getElementById('openBlockProfileBtn').addEventListener('click', () => {
+  closeMoreDropdown();
+  const targetHandle = document.getElementById('profileHandle')?.textContent?.trim() || '@username';
+  openConfirmModAction({ type: 'block', targetHandle });
+});
+
+document.getElementById('closeConfirmModAction').addEventListener('click', closeConfirmModAction);
+document.getElementById('cancelConfirmModAction').addEventListener('click', closeConfirmModAction);
+confirmModActionBackdrop.addEventListener('click', event => { if (event.target === confirmModActionBackdrop) closeConfirmModAction(); });
+
+document.getElementById('submitConfirmModAction').addEventListener('click', async () => {
+  if (!pendingModAction) return;
+  const action = pendingModAction;
+  closeConfirmModAction();
+
+  if (action.type === 'report') {
+    const reportPayload = {
+      targetHandle: action.targetHandle,
+      targetUsername: action.targetHandle.replace(/^@/, ''),
+      targetUrl: location.href,
+      reason: action.reason,
+      details: action.details,
+      recipientEmail: window.ROSETHORN_API?.reportEmail || 'moderation@rosethorn.app',
+      createdAt: new Date().toISOString()
+    };
+    try {
+      const endpoint = API.endpoints.reports ? API.endpoints.reports() : '/api/reports';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: API.headers || { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(reportPayload)
+      });
+      if (!res.ok) throw new Error(`Report HTTP ${res.status}`);
+      showToast('Report submitted and queued for moderation email.');
+    } catch (_) {
+      try {
+        const pending = JSON.parse(localStorage.getItem('rosethorn_pending_reports_v1') || '[]');
+        pending.push(reportPayload);
+        localStorage.setItem('rosethorn_pending_reports_v1', JSON.stringify(pending));
+      } catch (_) {}
+      showToast('Report recorded. It will be sent to your connected moderation email.');
+    }
+  } else if (action.type === 'block') {
+    const username = action.targetHandle.replace(/^@/, '');
+    try {
+      const endpoint = API.endpoints.blockUser ? API.endpoints.blockUser(username) : `/api/users/${encodeURIComponent(username)}/block`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: API.headers || { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      if (!res.ok) throw new Error(`Block HTTP ${res.status}`);
+    } catch (_) {}
+    try {
+      const blocked = new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_users_v1') || '[]'));
+      blocked.add(username);
+      localStorage.setItem('rosethorn_blocked_users_v1', JSON.stringify([...blocked]));
+    } catch (_) {}
+    showToast(`${action.targetHandle} has been blocked.`);
+  }
+});
+document.getElementById('followButton').addEventListener('click', async event => {
+  if (!currentProfile?.username || currentProfile.isOwner) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await window.RosethornFollowing.set(currentProfile.username, !currentProfile.viewer?.isFollowing);
+    await loadProfile();
+  } catch (error) {
+    if (error.status === 401) location.href = 'index.html?auth=login';
+    else showToast('Could not update your subscription.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelectorAll('[data-toast]').forEach(el => el.addEventListener('click', event => { event.preventDefault(); showToast(el.dataset.toast); }));
+document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(item => { item.classList.remove('active'); item.setAttribute('aria-selected', 'false'); });
+  document.querySelectorAll('.panel-view').forEach(panel => panel.classList.remove('active'));
+  tab.classList.add('active'); tab.setAttribute('aria-selected', 'true');
+  document.getElementById(tab.dataset.tab).classList.add('active');
+}));
+
+document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('mousedown', event => event.preventDefault()));
+document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => execFormat(button.dataset.format)));
+editor.addEventListener('keyup', saveEditorSelection);
+editor.addEventListener('mouseup', saveEditorSelection);
+editor.addEventListener('input', () => { saveEditorSelection(); updatePublishState(); });
+document.addEventListener('selectionchange', saveEditorSelection);
+const postTextColor = document.getElementById('postTextColor');
+postTextColor.addEventListener('pointerdown', saveEditorSelection);
+postTextColor.addEventListener('mousedown', saveEditorSelection);
+postTextColor.addEventListener('change', event => applyPostTextColor(event.target.value));
+document.getElementById('attachButton').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => addFiles(fileInput.files));
+attachmentTray.addEventListener('click', event => {
+  const button = event.target.closest('[data-remove-file]');
+  if (!button) return;
+  const id = button.dataset.removeFile;
+  const item = pendingFiles.find(file => file.id === id);
+  if (item) URL.revokeObjectURL(item.url);
+  pendingFiles = pendingFiles.filter(file => file.id !== id);
+  renderPendingAttachments(); updatePublishState();
+});
+editor.addEventListener('paste', event => {
+  const items = [...(event.clipboardData?.items || [])];
+  const files = items.map(item => item.kind === 'file' ? item.getAsFile() : null).filter(Boolean);
+  const media = files.filter(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
+  if (media.length) { event.preventDefault(); addFiles(media); }
+});
+editor.addEventListener('dragover', event => { event.preventDefault(); editor.classList.add('drag-over'); });
+editor.addEventListener('dragleave', () => editor.classList.remove('drag-over'));
+editor.addEventListener('drop', event => {
+  event.preventDefault(); editor.classList.remove('drag-over');
+  if (event.dataTransfer?.files?.length) addFiles(event.dataTransfer.files);
+});
+document.getElementById('publishPost').addEventListener('click', publishPost);
+
+const postsFeed = document.getElementById('postsFeed');
+postsFeed.addEventListener('mousedown', event => {
+  if (event.target.closest('[data-inline-format]')) event.preventDefault();
+  const colorInput = event.target.closest('[data-inline-color]');
+  if (colorInput) saveInlineSelection(colorInput.closest('[data-inline-editor]').querySelector('.inline-rich-editor'));
+});
+postsFeed.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('[data-inline-custom-input]')) {
+    event.preventDefault();
+    const postCard = event.target.closest('[data-post-id]');
+    addInlineCustomPostTag(postCard, event.target.value);
+    event.target.value = '';
+  }
+});
+postsFeed.addEventListener('keyup', event => { const field = event.target.closest('.inline-rich-editor'); if (field) saveInlineSelection(field); });
+postsFeed.addEventListener('mouseup', event => { const field = event.target.closest('.inline-rich-editor'); if (field) saveInlineSelection(field); });
+postsFeed.addEventListener('input', event => { const field = event.target.closest('.inline-rich-editor'); if (field) saveInlineSelection(field); });
+postsFeed.addEventListener('change', event => {
+  const colorInput = event.target.closest('[data-inline-color]');
+  if (colorInput) applyInlineTextColor(colorInput.closest('[data-inline-editor]').querySelector('.inline-rich-editor'), colorInput.value);
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('.pc-react-wrap')) {
+    document.querySelectorAll('.pc-react-popup.open').forEach(p => p.classList.remove('open'));
+  }
+});
+
+postsFeed.addEventListener('click', async event => {
+  // 1. Reaction popup trigger
+  const reactTrigger = event.target.closest('[data-pc-react-trigger]');
+  if (reactTrigger) {
+    event.stopPropagation();
+    const popup = reactTrigger.nextElementSibling;
+    if (popup?.classList.contains('pc-react-popup')) {
+      const willOpen = !popup.classList.contains('open');
+      document.querySelectorAll('.pc-react-popup.open').forEach(p => p.classList.remove('open'));
+      if (willOpen) popup.classList.add('open');
+    }
+    return;
+  }
+
+  // 2. Pick reaction or toggle reaction pill
+  const reactAction = event.target.closest('[data-pc-pick-react], [data-pc-react-pill]');
+  if (reactAction) {
+    event.stopPropagation();
+    const postCard = reactAction.closest('[data-post-id]');
+    const post = (currentProfile?.posts || []).find(p => String(p.id) === String(postCard?.dataset.postId));
+    if (!post) return;
+    const cid = reactAction.dataset.pcCid;
+    const rid = reactAction.dataset.pcRid;
+    const kind = reactAction.dataset.pcKind;
+    const emoji = reactAction.dataset.pcPickReact || reactAction.dataset.pcReactPill;
+    const comment = (post.comments || []).find(c => String(c.id) === String(cid));
+    if (!comment) return;
+    const targetObj = kind === 'reply'
+      ? (comment.replies || []).find(r => String(r.id) === String(rid))
+      : comment;
+    if (!targetObj) return;
+    document.querySelectorAll('.pc-react-popup.open').forEach(p => p.classList.remove('open'));
+    if (togglePostCommentReaction(targetObj, emoji)) {
+      rerenderPostCommentsList(postCard, post);
+    }
+    return;
+  }
+
+  // 3. Open reply form on a comment or reply
+  const replyOpenBtn = event.target.closest('[data-pc-reply-open]');
+  if (replyOpenBtn) {
+    const cid = replyOpenBtn.dataset.pcReplyOpen;
+    const replyTo = replyOpenBtn.dataset.pcReplyTo || '';
+    const postCard = replyOpenBtn.closest('[data-post-id]');
+    const rf = postCard?.querySelector(`[data-pc-reply-form="${CSS.escape(cid)}"]`);
+    if (rf) {
+      rf.classList.add('open');
+      rf.dataset.replyTo = replyTo;
+      const inp = rf.querySelector('input[name="reply"]');
+      if (inp) {
+        inp.placeholder = replyTo ? `Reply to @${replyTo}…` : 'Write a reply…';
+        inp.focus();
+      }
+    }
+    return;
+  }
+
+  // 4. Delete top-level post comment
+  const delCommentBtn = event.target.closest('[data-pc-delete-comment]');
+  if (delCommentBtn) {
+    const cid = delCommentBtn.dataset.pcDeleteComment;
+    const postCard = delCommentBtn.closest('[data-post-id]');
+    const postId = postCard?.dataset.postId;
+    const post = (currentProfile?.posts || []).find(p => String(p.id) === String(postId));
+    if (!post) return;
+    if (!currentProfile.isDemo) {
+      try {
+        await fetch(`/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(cid)}`, {
+          method: 'DELETE', credentials: 'include', headers: { 'Accept': 'application/json' }
+        });
+      } catch (_) {}
+    }
+    post.comments = (post.comments || []).filter(c => String(c.id) !== String(cid));
+    rerenderPostCommentsList(postCard, post);
+    showToast('Comment deleted.');
+    return;
+  }
+
+  // 5. Delete nested reply
+  const delReplyBtn = event.target.closest('[data-pc-delete-reply]');
+  if (delReplyBtn) {
+    const rid = delReplyBtn.dataset.pcDeleteReply;
+    const cid = delReplyBtn.dataset.pcCid;
+    const postCard = delReplyBtn.closest('[data-post-id]');
+    const postId = postCard?.dataset.postId;
+    const post = (currentProfile?.posts || []).find(p => String(p.id) === String(postId));
+    if (!post) return;
+    const comment = (post.comments || []).find(c => String(c.id) === String(cid));
+    if (!comment) return;
+    if (!currentProfile.isDemo) {
+      try {
+        await fetch(`/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(rid)}`, {
+          method: 'DELETE', credentials: 'include', headers: { 'Accept': 'application/json' }
+        });
+      } catch (_) {}
+    }
+    comment.replies = (comment.replies || []).filter(r => String(r.id) !== String(rid));
+    rerenderPostCommentsList(postCard, post);
+    showToast('Reply deleted.');
+    return;
+  }
+
+  const inlineTagsToggle = event.target.closest('[data-inline-tags-toggle]');
+  if (inlineTagsToggle) {
+    const inlineEd = inlineTagsToggle.closest('[data-inline-editor]');
+    const panel = inlineEd?.querySelector('[data-inline-tags-panel]');
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      inlineTagsToggle.setAttribute('aria-expanded', String(!panel.hidden));
+    }
+    return;
+  }
+  const inlineCoreBtn = event.target.closest('[data-inline-toggle-core]');
+  if (inlineCoreBtn) {
+    const postCard = inlineCoreBtn.closest('[data-post-id]');
+    const postId = String(postCard?.dataset.postId || '');
+    const PT = window.RosethornPostTags;
+    const label = inlineCoreBtn.dataset.inlineToggleCore;
+    const tags = inlineEditTagsMap.get(postId) || [];
+    const idx = tags.findIndex(t => t.toLowerCase() === label.toLowerCase());
+    if (idx !== -1) {
+      tags.splice(idx, 1);
+    } else {
+      if (PT && tags.length >= PT.MAX_PER_POST) {
+        showToast(`Maximum ${PT.MAX_PER_POST} tags per post.`);
+        return;
+      }
+      tags.push(label);
+    }
+    inlineEditTagsMap.set(postId, tags);
+    renderInlinePostTags(postCard);
+    return;
+  }
+  const inlineRmBtn = event.target.closest('[data-inline-remove-tag]');
+  if (inlineRmBtn) {
+    const postCard = inlineRmBtn.closest('[data-post-id]');
+    const postId = String(postCard?.dataset.postId || '');
+    const target = inlineRmBtn.dataset.inlineRemoveTag.toLowerCase();
+    const tags = (inlineEditTagsMap.get(postId) || []).filter(t => t.toLowerCase() !== target);
+    inlineEditTagsMap.set(postId, tags);
+    renderInlinePostTags(postCard);
+    return;
+  }
+  const inlineAddCustomBtn = event.target.closest('[data-inline-add-custom]');
+  if (inlineAddCustomBtn) {
+    const postCard = inlineAddCustomBtn.closest('[data-post-id]');
+    const inp = postCard?.querySelector('[data-inline-custom-input]');
+    if (inp) {
+      addInlineCustomPostTag(postCard, inp.value);
+      inp.value = '';
+      inp.focus();
+    }
+    return;
+  }
+
+  const inlineFormat = event.target.closest('[data-inline-format]');
+  if (inlineFormat) { applyInlineFormat(inlineFormat.closest('[data-inline-editor]').querySelector('.inline-rich-editor'), inlineFormat.dataset.inlineFormat); return; }
+  const button = event.target.closest('[data-post-action]');
+  if (!button) return;
+  const postCard = button.closest('[data-post-id]');
+  if (button.dataset.postAction === 'like') await toggleLike(postCard, button);
+  if (button.dataset.postAction === 'comments') {
+    const thread = postCard.querySelector('[data-comment-thread]');
+    thread.hidden = !thread.hidden;
+    if (!thread.hidden && !thread.dataset.loaded) { await loadComments(postCard); thread.dataset.loaded = 'true'; }
+  }
+  if (button.dataset.postAction === 'edit') startInlineEditPost(postCard);
+  if (button.dataset.postAction === 'save-edit') await saveInlinePost(postCard);
+  if (button.dataset.postAction === 'cancel-edit') cancelInlineEdit(postCard);
+  if (button.dataset.postAction === 'delete') openDeletePostModal(postCard.dataset.postId);
+  if (button.dataset.postAction === 'share') {
+    const shareUrl = `${location.origin}${location.pathname}#post-${encodeURIComponent(postCard.dataset.postId)}`;
+    const temp = document.createElement('textarea');
+    temp.value = shareUrl;
+    temp.style.position = 'fixed'; temp.style.opacity = '0';
+    document.body.appendChild(temp); temp.select();
+    try { document.execCommand('copy'); showToast('Post link copied.'); }
+    catch { showToast('Copy this post link from your browser.'); }
+    document.body.removeChild(temp);
+  }
+});
+document.getElementById('postsFeed').addEventListener('submit', async event => {
+  const replyForm = event.target.closest('[data-pc-reply-form]');
+  if (replyForm) {
+    event.preventDefault();
+    const postCard = replyForm.closest('[data-post-id]');
+    const postId = postCard?.dataset.postId;
+    const cid = replyForm.dataset.pcReplyForm;
+    const inp = replyForm.querySelector('input[name="reply"]');
+    const text = inp?.value.trim() || '';
+    if (!text) return;
+    const post = (currentProfile?.posts || []).find(p => String(p.id) === String(postId));
+    const comment = post && (post.comments || []).find(c => String(c.id) === String(cid));
+    if (!comment) return;
+    if (!Array.isArray(comment.replies)) comment.replies = [];
+    const replyObj = {
+      id: `reply-${Date.now()}`,
+      authorName: currentProfile?.displayName || currentProfile?.username || 'Member',
+      authorStatus: currentProfile?.accountStatus || 'user',
+      replyTo: replyForm.dataset.replyTo || '',
+      text,
+      isOwn: true,
+      reactions: {},
+      createdAt: new Date().toISOString()
+    };
+    if (!currentProfile?.isDemo) {
+      try {
+        const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ text, parentCommentId: cid, replyTo: replyObj.replyTo })
+        });
+        if (res.ok) {
+          const saved = await res.json();
+          Object.assign(replyObj, saved.comment || saved);
+        }
+      } catch (_) {}
+    }
+    comment.replies.push(replyObj);
+    rerenderPostCommentsList(postCard, post);
+    showToast('Reply posted.');
+    return;
+  }
+  const form = event.target.closest('[data-comment-form]');
+  if (!form) return;
+  event.preventDefault(); submitComment(form.closest('[data-post-id]'), form);
+});
+
+
+document.getElementById('quickSearch').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { document.getElementById('creator-content').scrollIntoView({ behavior: 'smooth' }); showToast('Search will be connected to Rosethorn search.'); }
+});
+
+
+/* ================= POST FLAIR PICKER & PROFILE POST FILTERING ================= */
+const postTagsToggleBtn = document.getElementById('postTagsToggleBtn');
+const postTagsDropdown = document.getElementById('postTagsDropdown');
+
+function closePostTagsDropdown() {
+  if (!postTagsDropdown || !postTagsToggleBtn) return;
+  postTagsDropdown.classList.remove('open');
+  postTagsToggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function positionPostTagsDropdown() {
+  if (!postTagsDropdown || !postTagsToggleBtn) return;
+  const rect = postTagsToggleBtn.getBoundingClientRect();
+  const ddW = Math.min(320, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(rect.right - ddW, window.innerWidth - ddW - 12));
+  postTagsDropdown.style.left = `${left}px`;
+  postTagsDropdown.style.top = `${rect.bottom + 8}px`;
+}
+
+if (postTagsToggleBtn && postTagsDropdown) {
+  if (postTagsDropdown.parentNode !== document.body) {
+    document.body.appendChild(postTagsDropdown);
+  }
+  postTagsToggleBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const willOpen = !postTagsDropdown.classList.contains('open');
+    if (willOpen) {
+      positionPostTagsDropdown();
+      postTagsDropdown.classList.add('open');
+      postTagsToggleBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      closePostTagsDropdown();
+    }
+  });
+  document.addEventListener('click', e => {
+    if (postTagsDropdown.classList.contains('open') && !postTagsDropdown.contains(e.target) && !postTagsToggleBtn.contains(e.target)) {
+      closePostTagsDropdown();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && postTagsDropdown.classList.contains('open')) closePostTagsDropdown();
+  });
+  window.addEventListener('resize', () => { if (postTagsDropdown.classList.contains('open')) positionPostTagsDropdown(); });
+  window.addEventListener('scroll', () => { if (postTagsDropdown.classList.contains('open')) positionPostTagsDropdown(); }, true);
+}
+
+function renderComposerFlairs() {
+  const PT = window.RosethornPostTags;
+  const coreRow = document.getElementById('postCoreFlairsRow');
+  const customRow = document.getElementById('postCustomFlairsRow');
+  const tray = document.getElementById('postSelectedTagsTray');
+  const countEl = document.getElementById('postFlairCount');
+  const btnCount = document.getElementById('postTagsBtnCount');
+  if (!PT || !coreRow || !customRow) return;
+
+  const selectedLower = new Set(pendingPostTags.map(t => t.toLowerCase()));
+  coreRow.innerHTML = PT.CORE.map(tag => {
+    const isSel = selectedLower.has(tag.label.toLowerCase());
+    return `<button type="button" class="rt-flair-pick-btn ${isSel ? 'selected' : ''}" data-toggle-post-core="${escapeHTML(tag.label)}" data-flair-tone="${escapeHTML(tag.tone)}" aria-pressed="${isSel}">${escapeHTML(tag.label)}</button>`;
+  }).join('');
+
+  const customTags = pendingPostTags.filter(t => !PT.isCore(t));
+  customRow.innerHTML = customTags.map(tag =>
+    `<span class="rt-post-flair" data-flair-tone="custom"><span>${escapeHTML(tag)}</span><button type="button" class="rt-post-flair-remove" data-remove-post-tag="${escapeHTML(tag)}" aria-label="Remove ${escapeHTML(tag)}">×</button></span>`
+  ).join('');
+
+  if (tray) {
+    tray.innerHTML = pendingPostTags.map(tag =>
+      `<span class="rt-post-flair" data-flair-tone="${escapeHTML(PT.toneOf(tag))}"><span>${escapeHTML(tag)}</span><button type="button" class="rt-post-flair-remove" data-remove-post-tag="${escapeHTML(tag)}" aria-label="Remove ${escapeHTML(tag)}">×</button></span>`
+    ).join('');
+  }
+
+  if (countEl) countEl.textContent = `${pendingPostTags.length} / ${PT.MAX_PER_POST}`;
+  if (btnCount) {
+    btnCount.textContent = String(pendingPostTags.length);
+    btnCount.hidden = pendingPostTags.length === 0;
+  }
+}
+
+function addCustomPostTag(raw) {
+  const PT = window.RosethornPostTags;
+  if (!PT) return;
+  const clean = PT.normalize(raw);
+  if (!clean) return;
+  const exists = pendingPostTags.some(t => t.toLowerCase() === clean.toLowerCase());
+  if (exists) {
+    showToast(`Tag "${clean}" is already selected.`);
+    return;
+  }
+  if (pendingPostTags.length >= PT.MAX_PER_POST) {
+    showToast(`Maximum ${PT.MAX_PER_POST} tags per post.`);
+    return;
+  }
+  pendingPostTags.push(clean);
+  renderComposerFlairs();
+}
+
+document.getElementById('postCoreFlairsRow')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-toggle-post-core]');
+  if (!btn) return;
+  const PT = window.RosethornPostTags;
+  const label = btn.dataset.togglePostCore;
+  const idx = pendingPostTags.findIndex(t => t.toLowerCase() === label.toLowerCase());
+  if (idx !== -1) {
+    pendingPostTags.splice(idx, 1);
+  } else {
+    if (pendingPostTags.length >= PT.MAX_PER_POST) {
+      showToast(`Maximum ${PT.MAX_PER_POST} tags per post.`);
+      return;
+    }
+    pendingPostTags.push(label);
+  }
+  renderComposerFlairs();
+});
+
+function handleRemovePostTagClick(e) {
+  const btn = e.target.closest('[data-remove-post-tag]');
+  if (!btn) return;
+  const target = btn.dataset.removePostTag.toLowerCase();
+  pendingPostTags = pendingPostTags.filter(t => t.toLowerCase() !== target);
+  renderComposerFlairs();
+}
+document.getElementById('postCustomFlairsRow')?.addEventListener('click', handleRemovePostTagClick);
+document.getElementById('postSelectedTagsTray')?.addEventListener('click', handleRemovePostTagClick);
+
+const postCustomTagInput = document.getElementById('postCustomTagInput');
+document.getElementById('addPostCustomTagBtn')?.addEventListener('click', () => {
+  if (!postCustomTagInput) return;
+  addCustomPostTag(postCustomTagInput.value);
+  postCustomTagInput.value = '';
+  postCustomTagInput.focus();
+});
+postCustomTagInput?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCustomPostTag(postCustomTagInput.value);
+    postCustomTagInput.value = '';
+  }
+});
+
+function renderProfilePostTagFilters() {
+  const PT = window.RosethornPostTags;
+  const sel = document.getElementById('profilePostTagSelect');
+  if (!PT || !sel) return;
+  sel.replaceChildren(new Option('All tags', 'all'));
+  PT.CORE.forEach(p => sel.add(new Option(p.label, p.id)));
+  sel.value = activeProfilePostTag;
+  if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(sel);
+}
+
+document.getElementById('profilePostTagSelect')?.addEventListener('change', e => {
+  activeProfilePostTag = e.target.value || 'all';
+  if (currentProfile) {
+    renderPosts(currentProfile.posts || [], Boolean(currentProfile.viewer?.canInteract || currentProfile.isDemo));
+  }
+});
+
+document.getElementById('profilePostSort')?.addEventListener('change', e => {
+  activeProfilePostSort = e.target.value;
+  if (currentProfile) {
+    renderPosts(currentProfile.posts || [], Boolean(currentProfile.viewer?.canInteract || currentProfile.isDemo));
+  }
+});
+
+renderComposerFlairs();
+renderProfilePostTagFilters();
+
+async function hydrateHeaderUser() {
+  try {
+    const res = await fetch(API.endpoints.me(), { credentials: 'include', headers: { 'Accept': 'application/json' } });
+    if (!res.ok) return;
+    const data = await res.json();
+    const u = data.user || data;
+    if (!u || !u.username) return;
+    const av = document.getElementById('headerUserAvatar');
+    const nm = document.getElementById('headerUserName');
+    if (av) av.textContent = u.username.charAt(0).toUpperCase();
+    if (nm) nm.textContent = `@${u.username}`;
+  } catch (_) {}
+}
+hydrateHeaderUser();
+loadProfile();
+if (location.hash === '#postsPanel') document.querySelector('[data-tab="postsPanel"]').click();

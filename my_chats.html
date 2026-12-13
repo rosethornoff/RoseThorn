@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Browse, organize, and resume your character chats." />
+  <title>My Chats — Rosethorn</title>
+  <link rel="stylesheet" href="css/my_chats.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body class="rt-my-chats">
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-shell rt-my-characters">
+    <div class="page-top">
+      <h1 class="page-title">My <em>Chats</em></h1>
+    </div>
+
+    <div class="chats-grid">
+      <aside class="chats-sidebar" aria-label="Chat sections">
+        <div class="nav-tablist" role="tablist">
+          <button id="tab-all" data-nav-id="all" type="button" role="tab" aria-selected="true" class="nav-tab-btn active">
+            <span class="nav-tab-icon" aria-hidden="true">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10"></path><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2"></path></svg>
+            </span>
+            <span class="nav-tab-label">All Chats</span>
+            <span class="nav-tab-count" id="countAll">0</span>
+          </button>
+
+          <button id="tab-recent" data-nav-id="recent" type="button" role="tab" aria-selected="false" class="nav-tab-btn">
+            <span class="nav-tab-icon" aria-hidden="true">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>
+            </span>
+            <span class="nav-tab-label">Recent Chats</span>
+            <span class="nav-tab-count" id="countRecent">0</span>
+          </button>
+
+
+
+          <button id="tab-settings" data-nav-id="settings" type="button" role="tab" aria-selected="false" class="nav-tab-btn">
+            <span class="nav-tab-icon" aria-hidden="true">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </span>
+            <span class="nav-tab-label">Settings</span>
+          </button>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div>
+          <div class="folder-head">
+            <h2>Folders</h2>
+            <button type="button" class="icon-btn" id="newFolderBtn" aria-label="New folder" title="New folder">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14"></path></svg>
+            </button>
+          </div>
+          <div class="folder-list" id="folderList"></div>
+          <div class="folder-onboarding" id="folderOnboarding">
+            <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24"><path d="M12 19h-7a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v3.5"></path><path d="M16 19h6M19 16v6"></path></svg>
+            <p>Keep your stories organized. Sort your chats into folders.</p>
+          </div>
+        </div>
+      </aside>
+
+      <section class="chats-panel" aria-live="polite">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head-title" id="panelTitle">All Chats</h2>
+            <p class="panel-head-sub" id="panelSub">Characters: 0 · Chats: 0</p>
+          </div>
+          <div class="panel-toolbar" id="panelToolbar">
+            <div class="search-field">
+              <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6 -6"></path></svg>
+              <input id="chatSearchInput" type="search" placeholder="Search character or chat..." autocomplete="off" />
+            </div>
+            <select id="chatSortSelect" class="sort-select" aria-label="Sort chats">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="most_chats">Most Chats</option>
+              <option value="name_asc">Name (A → Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="panelBody"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="folderModalTitle">New Folder</h3>
+        <button type="button" class="modal-close" data-close-modal="folderModal" aria-label="Close">×</button>
+      </div>
+      <form id="folderForm">
+        <div class="modal-body">
+          <label for="folderNameInput">Folder name</label>
+          <input id="folderNameInput" class="modal-input" type="text" maxlength="48" placeholder="e.g. Favorites, Fantasy RP..." required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="folderModal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="folderSubmitBtn">Save Folder</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="assignFolderModal" role="dialog" aria-modal="true" aria-labelledby="assignFolderTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="assignFolderTitle">Move Chat to Folder</h3>
+        <button type="button" class="modal-close" data-close-modal="assignFolderModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label for="assignFolderSelect">Choose a folder</label>
+        <select id="assignFolderSelect" class="modal-input"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="assignFolderModal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmAssignFolderBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="confirmModalTitle">Delete item?</h3>
+        <button type="button" class="modal-close" data-close-modal="confirmModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalText">This action cannot be undone.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rt-toast" id="rtToast" role="status" aria-live="polite"></div>
+
+  <script src="js/db-config.js"></script>
+  <script src="js/chat-store.js"></script>
+  <script src="js/header-menu.js"></script>
+  <script src="js/my_chats.js"></script>
+
+  <footer class="rt-footer">
+    <a class="brand" href="index.html" aria-label="Rosethorn home">
+      <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+      <span class="brand-name">Rose<span>thorn</span></span>
+    </a>
+    <nav aria-label="Footer">
+      <button data-footer="About">About</button>
+      <span>Awards</span>
+      <button data-footer="Community">Community</button>
+      <span>Privacy</span>
+      <button data-footer="Support">Support</button>
+    </nav>
+  </footer>
+  <script src="js/site-layout.js"></script>
+</body>
+</html>

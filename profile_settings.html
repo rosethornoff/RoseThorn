@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Manage your profile settings, privacy, following list, blocks, notifications, security, and language." />
+  <title>Settings — Rosethorn</title>
+  <link rel="stylesheet" href="css/profile_settings.css">
+  <link rel="stylesheet" href="css/site-layout.css">
+  <link rel="stylesheet" href="css/header-menu.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="index.html" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="index.html">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="posts.html">Post</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="settings-main">
+    <div class="container">
+      <div class="settings-header">
+        <div>
+          <h1 class="settings-title">Settings</h1>
+          <p class="settings-subtitle">Manage your Rosethorn profile, privacy, followed creators, blocks, notifications, and account security.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <aside class="settings-nav" aria-label="Settings sections">
+          <div class="settings-nav-list" role="tablist">
+            <button id="tab-profile" type="button" role="tab" class="settings-nav-btn is-active" data-tab="profile" aria-controls="panel-profile" aria-selected="true">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.8A4 4 0 0 1 10 16h4a4 4 0 0 1 3.8 2.8"/></svg>
+              </span>
+              <span class="settings-nav-label">Profile</span>
+            </button>
+
+            <button id="tab-privacy" type="button" role="tab" class="settings-nav-btn" data-tab="privacy" aria-controls="panel-privacy" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2.3-.4 3.2-1.2a2 2 0 0 1 1.3-.5h2.5a2 2 0 0 0 2-2c0-5-4-9-9-9z"/><circle cx="8.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10.5" r="1"/></svg>
+              </span>
+              <span class="settings-nav-label">Privacy &amp; Display</span>
+            </button>
+
+            <button id="tab-following" type="button" role="tab" class="settings-nav-btn" data-tab="following" aria-controls="panel-following" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg>
+              </span>
+              <span class="settings-nav-label">Following</span>
+              <span class="settings-nav-badge" id="navFollowingCount">0</span>
+            </button>
+
+            <button id="tab-blocks" type="button" role="tab" class="settings-nav-btn" data-tab="blocks" aria-controls="panel-blocks" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>
+              </span>
+              <span class="settings-nav-label">Blocks</span>
+            </button>
+
+            <button id="tab-notifications" type="button" role="tab" class="settings-nav-btn" data-tab="notifications" aria-controls="panel-notifications" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
+              </span>
+              <span class="settings-nav-label">Notifications</span>
+            </button>
+
+            <button id="tab-security" type="button" role="tab" class="settings-nav-btn" data-tab="security" aria-controls="panel-security" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><circle cx="12" cy="16" r="1"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
+              </span>
+              <span class="settings-nav-label">Security</span>
+            </button>
+
+            <button id="tab-language" type="button" role="tab" class="settings-nav-btn" data-tab="language" aria-controls="panel-language" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.37c0 4.42 -2.24 6.63 -5 6.63"/><path d="M4 6.37h7"/><path d="M5 9c0 2.14 2.25 3.91 6 4"/><path d="M12 20l4 -9l4 9"/><path d="M19.1 18h-6.2"/><path d="M6.69 3l.79 .58"/></svg>
+              </span>
+              <span class="settings-nav-label">Language</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="settings-content">
+          <!-- ==================== 1. PROFILE ==================== -->
+          <section id="panel-profile" class="settings-panel is-active" role="tabpanel" aria-labelledby="tab-profile">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Profile</h2>
+                <p class="panel-desc">Update your public display name, pronouns, and short creator bio.</p>
+              </div>
+              <a class="btn-green" href="profile.html">View Public Profile ↗</a>
+            </div>
+            <form id="profileForm">
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="profDisplayName">Display Name</label>
+                  <input id="profDisplayName" class="form-input" type="text" placeholder="Your creator name" maxlength="60" />
+                </div>
+                <div class="form-field">
+                  <label for="profUsername">Username</label>
+                  <input id="profUsername" class="form-input" type="text" placeholder="@username" readonly />
+                </div>
+                <div class="form-field">
+                  <label for="profPronouns">Pronouns</label>
+                  <input id="profPronouns" class="form-input" type="text" placeholder="e.g. she/her, he/him, they/them" maxlength="32" />
+                </div>
+                <div class="form-field">
+                  <label for="profAvatarUrl">Avatar URL</label>
+                  <input id="profAvatarUrl" class="form-input" type="url" placeholder="https://..." />
+                </div>
+                <div class="form-field full">
+                  <label for="profBio">Bio</label>
+                  <textarea id="profBio" class="form-textarea" placeholder="Tell people about your characters and worlds..."></textarea>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Save Profile</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- ==================== 2. PRIVACY & DISPLAY ==================== -->
+          <section id="panel-privacy" class="settings-panel" role="tabpanel" aria-labelledby="tab-privacy">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Privacy &amp; Display</h2>
+                <p class="panel-desc">Control content filters and mature content visibility across Rosethorn.</p>
+              </div>
+            </div>
+            <div class="setting-list">
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Show Limitless / NSFW Content</div>
+                  <div class="setting-row-desc">Allow 18+ characters and posts to appear in your browse feeds.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="prefShowNsfw" data-pref="showNsfw" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Blur NSFW Thumbnails</div>
+                  <div class="setting-row-desc">Apply a soft blur over mature character images until hovered or opened.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="prefBlurNsfw" data-pref="blurNsfw" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 3. FOLLOWING ==================== -->
+          <section id="panel-following" class="settings-panel" role="tabpanel" aria-labelledby="tab-following">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title-row">
+                  <h2 class="panel-title">Following</h2>
+                  <span class="panel-count-pill" id="followingCountPill">0</span>
+                </div>
+                <p class="panel-desc">Creators you follow on Rosethorn.</p>
+              </div>
+            </div>
+
+            <div class="following-toolbar">
+              <div class="search-box">
+                <span class="search-box-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M21 21l-5.2-5.2"/></svg>
+                </span>
+                <input id="followingSearchInput" type="search" placeholder="Search people you follow..." aria-label="Search people you follow" autocomplete="off" />
+              </div>
+            </div>
+
+            <div id="followingContainer">
+              <div class="spinner-wrap">
+                <div class="rt-spinner" aria-hidden="true"></div>
+                <span>Loading creators you follow...</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 4. BLOCKS ==================== -->
+          <section id="panel-blocks" class="settings-panel" role="tabpanel" aria-labelledby="tab-blocks">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Blocks</h2>
+                <p class="panel-desc">Manage blocked creators, blocked characters, and tags hidden from your Rosethorn feeds.</p>
+              </div>
+            </div>
+
+            <div class="subtabs" role="tablist">
+              <button type="button" class="subtab-btn is-active" data-block-subtab="creators">
+                Blocked Creators <span class="panel-count-pill" id="blockedCreatorsCount">0</span>
+              </button>
+              <button type="button" class="subtab-btn" data-block-subtab="characters">
+                Blocked Characters <span class="panel-count-pill" id="blockedCharactersCount">0</span>
+              </button>
+              <button type="button" class="subtab-btn" data-block-subtab="tags">
+                Blocked Tags <span class="panel-count-pill" id="blockedTagsCount">0</span>
+              </button>
+            </div>
+
+            <!-- Subtab 1: Blocked Creators -->
+            <div id="blockCreatorsPane">
+              <div id="blockedCreatorsContainer"></div>
+            </div>
+
+            <!-- Subtab 2: Blocked Characters -->
+            <div id="blockCharactersPane" hidden>
+              <div class="following-toolbar">
+                <div class="search-box">
+                  <span class="search-box-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M21 21l-5.2-5.2"/></svg>
+                  </span>
+                  <input id="blockedCharSearchInput" type="search" placeholder="Search blocked characters..." aria-label="Search blocked characters" autocomplete="off" />
+                </div>
+              </div>
+              <div id="blockedCharactersContainer"></div>
+            </div>
+
+            <!-- Subtab 3: Blocked Tags -->
+            <div id="blockTagsPane" hidden>
+              <div class="block-tag-box" data-ui="block-tag-box-margin-bottom">
+                <div class="block-tag-box-label">Block Tags</div>
+                <p class="block-tag-box-hint" id="siteTagsStatusHint">Choose from all site tags in the menu or type any custom tag manually.</p>
+                <form id="blockTagForm" class="block-tag-row" autocomplete="off">
+                  <div class="tag-suggest-wrap">
+                    <input id="blockTagInput" class="form-input" type="text" placeholder="Select or type any tag (e.g. Smut, angst, custom-tag)..." aria-label="Select or type a tag to block" />
+                    <div id="tagSuggestMenu" class="tag-suggest-menu" role="listbox"></div>
+                  </div>
+                  <button type="button" class="btn-green" id="openAllTagsMenuBtn" aria-expanded="false">All Tags ▾</button>
+                  <button type="submit" class="btn-primary">Block Tag</button>
+                </form>
+              </div>
+
+              <div class="blocked-tags-wrap" id="blockedTagsList"></div>
+            </div>
+          </section>
+
+          <!-- ==================== 5. NOTIFICATIONS ==================== -->
+          <section id="panel-notifications" class="settings-panel" role="tabpanel" aria-labelledby="tab-notifications">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Notification Settings</h2>
+                <p class="panel-desc">Choose which events send you email, push, or in-app notifications.</p>
+              </div>
+            </div>
+
+            <div class="notif-groups">
+              <!-- Characters -->
+              <div>
+                <h3 class="notif-group-title">Characters</h3>
+                <div class="notif-group-list">
+                  <label class="notif-row" for="new-review-to-creator">
+                    <p class="notif-row-label">New comment on your character</p>
+                    <span class="switch"><input id="new-review-to-creator" type="checkbox" data-notif="new-review-to-creator" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="new-comment-to-creator">
+                    <p class="notif-row-label">Reply to your comment</p>
+                    <span class="switch"><input id="new-comment-to-creator" type="checkbox" data-notif="new-comment-to-creator" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="review-pinned">
+                    <p class="notif-row-label">Comment pinned</p>
+                    <span class="switch"><input id="review-pinned" type="checkbox" data-notif="review-pinned" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="review-liked">
+                    <p class="notif-row-label">Comment liked</p>
+                    <span class="switch"><input id="review-liked" type="checkbox" data-notif="review-liked" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="comment-liked">
+                    <p class="notif-row-label">Reply liked</p>
+                    <span class="switch"><input id="comment-liked" type="checkbox" data-notif="comment-liked" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="character-favorited">
+                    <p class="notif-row-label">Character favorited</p>
+                    <span class="switch"><input id="character-favorited" type="checkbox" data-notif="character-favorited" checked /><span class="switch-slider"></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Following -->
+              <div>
+                <h3 class="notif-group-title">Following</h3>
+                <div class="notif-group-list">
+                  <label class="notif-row" for="new-character-created">
+                    <p class="notif-row-label">New character from a creator you follow</p>
+                    <span class="switch"><input id="new-character-created" type="checkbox" data-notif="new-character-created" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="character-updated">
+                    <p class="notif-row-label">Character updated</p>
+                    <span class="switch"><input id="character-updated" type="checkbox" data-notif="character-updated" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="character-scheduled-countdown">
+                    <p class="notif-row-label">Countdown to scheduled release</p>
+                    <span class="switch"><input id="character-scheduled-countdown" type="checkbox" data-notif="character-scheduled-countdown" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="new-follower">
+                    <p class="notif-row-label">New follower</p>
+                    <span class="switch"><input id="new-follower" type="checkbox" data-notif="new-follower" checked /><span class="switch-slider"></span></span>
+                  </label>
+
+                </div>
+              </div>
+
+
+
+              <!-- Scripts -->
+              <div>
+                <h3 class="notif-group-title">Scripts</h3>
+                <div class="notif-group-list">
+                  <label class="notif-row" for="script-commented">
+                    <p class="notif-row-label">New comment on your script</p>
+                    <span class="switch"><input id="script-commented" type="checkbox" data-notif="script-commented" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="script-comment-replied">
+                    <p class="notif-row-label">Reply to your script comment</p>
+                    <span class="switch"><input id="script-comment-replied" type="checkbox" data-notif="script-comment-replied" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="script-comment-liked">
+                    <p class="notif-row-label">Script comment liked</p>
+                    <span class="switch"><input id="script-comment-liked" type="checkbox" data-notif="script-comment-liked" checked /><span class="switch-slider"></span></span>
+                  </label>
+                  <label class="notif-row" for="script-reply-liked">
+                    <p class="notif-row-label">Script reply liked</p>
+                    <span class="switch"><input id="script-reply-liked" type="checkbox" data-notif="script-reply-liked" checked /><span class="switch-slider"></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Other -->
+              <div>
+                <h3 class="notif-group-title">Other</h3>
+                <div class="notif-group-list">
+                  <label class="notif-row" for="community-poll-created">
+                    <p class="notif-row-label">Community polls</p>
+                    <span class="switch"><input id="community-poll-created" type="checkbox" data-notif="community-poll-created" checked /><span class="switch-slider"></span></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 6. SECURITY ==================== -->
+          <section id="panel-security" class="settings-panel" role="tabpanel" aria-labelledby="tab-security">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Sign-in &amp; Account Security</h2>
+                <p class="panel-desc">Update your sign-in credentials. Changes require email confirmation.</p>
+              </div>
+            </div>
+
+            <!-- Update Email & Create/Update Password -->
+            <div class="security-actions-grid">
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Update email</div>
+                  <div class="setting-row-desc">Change your email address</div>
+                </div>
+                <button type="button" class="btn-green" id="openEmailModalBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-10"/><path d="M3 7l9 6l9-6"/></svg>
+                  <span>Update</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Create password</div>
+                  <div class="setting-row-desc">Create or update a password so this account can also use email sign-in</div>
+                </div>
+                <button type="button" class="btn-green" id="openPasswordModalBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="4.5"/><path d="M12.3 11.7L4 20v-3h3v-3h3"/></svg>
+                  <span>Create</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Security Overview Status Bar -->
+            <div class="security-status-bar" aria-label="Account security overview">
+              <div class="security-stats">
+                <span class="security-stat">
+                  <span class="security-stat-val" id="secMethodsCount">1</span>
+                  <span class="security-stat-lbl">methods</span>
+                </span>
+                <span class="security-stat-div" aria-hidden="true"></span>
+                <span class="security-stat">
+                  <span class="security-stat-val" id="secSessionsCount">1</span>
+                  <span class="security-stat-lbl">sessions</span>
+                </span>
+              </div>
+              <button type="button" class="icon-refresh-btn" id="refreshSecurityBtn" aria-label="Refresh security data" title="Refresh">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+              </button>
+            </div>
+
+            <!-- Sign-in Methods -->
+            <div class="sec-subsection">
+              <div class="sec-subhead">
+                <div>
+                  <h3 class="sec-subtitle">Sign-in Methods</h3>
+                  <p class="sec-subcopy">Connected methods can be used to access this account.</p>
+                </div>
+              </div>
+              <div class="auth-methods-list" id="authMethodsList"></div>
+            </div>
+
+            <!-- Active Sessions -->
+            <div class="sec-subsection">
+              <div class="sec-subhead">
+                <div>
+                  <h3 class="sec-subtitle">Sessions</h3>
+                  <p class="sec-subcopy">Active Rosethorn sessions associated with this account.</p>
+                </div>
+                <div class="session-controls">
+                  <button type="button" class="btn-green" id="signOutOthersBtn">Sign out others</button>
+                  <button type="button" class="btn-danger" id="signOutAllBtn">Sign out all</button>
+                </div>
+              </div>
+
+              <div class="session-table">
+                <div class="session-grid session-header" aria-hidden="true">
+                  <span></span>
+                  <span>Device</span>
+                  <span>Location</span>
+                  <span>IP Address</span>
+                  <span>Last Active</span>
+                  <span>Signed In</span>
+                </div>
+                <div id="sessionsList"></div>
+              </div>
+            </div>
+
+            <!-- Delete Account Danger Zone -->
+            <div class="danger-zone">
+              <h3 class="sec-subtitle">Delete Account</h3>
+              <p class="sec-subcopy">Deleting your account immediately deactivates it. You have 30 days to change your mind.</p>
+              <div class="danger-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Delete account</div>
+                  <div class="setting-row-desc">Deactivate your account now and permanently delete it after 30 days.</div>
+                </div>
+                <button type="button" class="btn-danger" id="openDeleteAccountModalBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
+                  <span>Delete</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 7. LANGUAGE ==================== -->
+          <section id="panel-language" class="settings-panel" role="tabpanel" aria-labelledby="tab-language">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Language</h2>
+                <p class="panel-desc">Choose your preferred interface language for Rosethorn.</p>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="prefLanguage">Interface Language</label>
+                <select id="prefLanguage" class="form-select" data-pref="language">
+                  <option value="en">English</option>
+                  <option value="ru">Русский</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="btn-primary" id="saveLanguageBtn">Save Language</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== SECURITY MODALS ==================== -->
+  <div class="rt-modal-backdrop" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailModalTitle">
+    <div class="rt-modal">
+      <div class="rt-modal-head">
+        <h3 class="rt-modal-title" id="emailModalTitle">Update Email</h3>
+        <button type="button" class="rt-modal-close" data-close-modal="emailModal" aria-label="Close">&times;</button>
+      </div>
+      <p class="rt-modal-desc">Enter your new email address. A verification link will be sent to confirm the change.</p>
+      <form id="updateEmailForm" class="rt-modal-fields">
+        <div class="form-field">
+          <label for="newEmailInput">New Email Address</label>
+          <input id="newEmailInput" class="form-input" type="email" required placeholder="name@example.com" />
+        </div>
+        <div class="form-field">
+          <label for="emailConfirmPassword">Current Password (if set)</label>
+          <input id="emailConfirmPassword" class="form-input" type="password" autocomplete="current-password" placeholder="Optional for OAuth-only accounts" />
+        </div>
+        <div class="rt-modal-actions">
+          <button type="button" class="btn-green" data-close-modal="emailModal">Cancel</button>
+          <button type="submit" class="btn-primary">Send Verification</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="rt-modal-backdrop" id="passwordModal" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+    <div class="rt-modal">
+      <div class="rt-modal-head">
+        <h3 class="rt-modal-title" id="passwordModalTitle">Create Password</h3>
+        <button type="button" class="rt-modal-close" data-close-modal="passwordModal" aria-label="Close">&times;</button>
+      </div>
+      <p class="rt-modal-desc">Set a password (minimum 8 characters) to sign in with your email address.</p>
+      <form id="securityPasswordForm" class="rt-modal-fields">
+        <div class="form-field">
+          <label for="secNewPassword">New Password</label>
+          <input id="secNewPassword" class="form-input" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters" />
+        </div>
+        <div class="form-field">
+          <label for="secConfirmPassword">Confirm New Password</label>
+          <input id="secConfirmPassword" class="form-input" type="password" required minlength="8" autocomplete="new-password" placeholder="Repeat new password" />
+        </div>
+        <div class="rt-modal-actions">
+          <button type="button" class="btn-green" data-close-modal="passwordModal">Cancel</button>
+          <button type="submit" class="btn-primary">Create Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="rt-modal-backdrop" id="passwordConfirmModal" role="dialog" aria-modal="true" aria-labelledby="passwordConfirmTitle">
+    <div class="rt-modal">
+      <div class="rt-modal-head">
+        <h3 class="rt-modal-title" id="passwordConfirmTitle">Create Password</h3>
+        <button type="button" class="rt-modal-close" data-close-modal="passwordConfirmModal" aria-label="Close">&times;</button>
+      </div>
+      <p class="rt-modal-desc" id="passwordConfirmDesc">Your new password has been saved.</p>
+      <div class="rt-modal-actions">
+        <button type="button" class="btn-primary" id="passwordConfirmOkBtn">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rt-modal-backdrop" id="deleteAccountModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="rt-modal">
+      <div class="rt-modal-head">
+        <h3 class="rt-modal-title" id="deleteModalTitle">Delete Account</h3>
+        <button type="button" class="rt-modal-close" data-close-modal="deleteAccountModal" aria-label="Close">&times;</button>
+      </div>
+      <p class="rt-modal-desc">Your account will be deactivated immediately and permanently deleted after 30 days. Type <strong>DELETE</strong> to confirm.</p>
+      <form id="deleteAccountForm" class="rt-modal-fields">
+        <div class="form-field">
+          <label for="deleteConfirmInput">Confirmation</label>
+          <input id="deleteConfirmInput" class="form-input" type="text" required placeholder="Type DELETE" autocomplete="off" />
+        </div>
+        <div class="rt-modal-actions">
+          <button type="button" class="btn-green" data-close-modal="deleteAccountModal">Cancel</button>
+          <button type="submit" class="btn-danger">Deactivate &amp; Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
+
+  <script src="js/db-config.js"></script>
+  <script src="js/core-tags.js"></script>
+  <script src="js/header-menu.js"></script>
+  <script src="js/site-layout.js"></script>
+  <script src="js/profile_settings.js"></script>
+</body>
+</html>
