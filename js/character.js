@@ -983,21 +983,19 @@ document.addEventListener('keydown', e => {
 const bannerDropzone = document.getElementById('bannerDropzone');
 const bannerFileInput = document.getElementById('bannerFileInput');
 
-function handleBannerFile(file) {
+async function handleBannerFile(file) {
   if (!file || !file.type.startsWith('image/')) {
     showToast('Please select a valid image file');
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    BOT_DATA.bannerUrl = String(reader.result || '');
+  try {
+    BOT_DATA.bannerUrl=await RT.prepareImage(file,1600);
     bannerFocusOpen = true;
     renderBanner();
     markBannerDirty(true);
     closeModals();
     showToast('Banner updated — adjust focus and click Save!');
-  };
-  reader.readAsDataURL(file);
+  } catch { showToast('Choose a valid image up to 5 MB.'); }
 }
 
 document.getElementById('openBannerModalBtn').addEventListener('click', () => openModal('bannerModal'));
@@ -1198,7 +1196,7 @@ downloadBtn.addEventListener('click',()=>{
 async function cardPNG(payload){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   if(BOT_DATA.avatarUrl){
-    const img=new Image();img.crossOrigin='anonymous';img.src=BOT_DATA.avatarUrl;await img.decode();
+    const img=new Image();img.crossOrigin='anonymous';img.src=BOT_DATA.isLocalDraft?BOT_DATA.avatarUrl:await RT.originalAvatar(BOT_DATA.id)||BOT_DATA.avatarUrl;await img.decode();
     const scale=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
     canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
     ctx.drawImage(img,0,0,canvas.width,canvas.height);

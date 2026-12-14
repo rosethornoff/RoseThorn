@@ -507,6 +507,7 @@ function createCardElement(char, options = {}) {
     </div>
   `;
 
+  RT.cover(char,article.querySelector('.portrait-symbol'));
   article.addEventListener('click', () => navigateToBotPage(char));
 
   article.querySelector('.bot-author-btn').addEventListener('click', e => {
@@ -744,6 +745,10 @@ function renderSpotlight(list) {
     spotAvatar.innerHTML = `<img src="${escapeHtml(featured.avatarUrl)}" alt="${escapeHtml(featured.name)}" />`;
   } else {
     if (featured.name) spotAvatar.textContent = featured.name.charAt(0).toUpperCase(); else spotAvatar.innerHTML = ROSE_BUD_SVG;
+  }
+  if(!featured.avatarUrl){
+    const placeholder=document.createElement('span');placeholder.textContent=spotAvatar.textContent;
+    spotAvatar.replaceChildren(placeholder);RT.cover(featured,placeholder);
   }
   document.getElementById('spotName').textContent = featured.name;
   const chats7d = Number(featured.chats7d ?? featured.chats_7d ?? featured.weeklyChats ?? 0) || 0;
@@ -1558,7 +1563,7 @@ function resetQuickDraftAvatar() {
 }
 
 if (draftAvatarFile) {
-  draftAvatarFile.addEventListener('change', e => {
+  draftAvatarFile.addEventListener('change', async e => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
@@ -1566,15 +1571,13 @@ if (draftAvatarFile) {
       e.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      quickDraftAvatarDataUrl = String(reader.result || '');
+    try {
+      quickDraftAvatarDataUrl = await RT.prepareImage(file,1200);
       draftAvatarImg.src = quickDraftAvatarDataUrl;
       draftAvatarImg.classList.add('visible');
       draftAvatarPlaceholder.style.display = 'none';
       removeDraftAvatarBtn.style.display = 'inline-flex';
-    };
-    reader.readAsDataURL(file);
+    } catch { showToast('Choose a valid image up to 5 MB.'); }
   });
 }
 if (removeDraftAvatarBtn) {

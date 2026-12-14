@@ -146,8 +146,86 @@
     if(t)try{await call('/auth/v1/logout?scope=local','POST',{},t);}catch{alert('Local sign-out only. The server could not be reached.');}
     location.replace('index.html');
   }
-  const columns='id,username,display_name,avatar_url,pronouns,bio,account_status,verified,created_at,theme,customization';
+  const columns='id,username,display_name,avatar_url:avatar_display,pronouns,bio,account_status,verified,created_at,theme,customization';
   const image=s=>/^(https:\/\/[^\s"'<>]+|data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+)$/i.test(s)?s:'';
+  const maxBytes=5*1024*1024;
+  function checkImageSize(src){
+    if(typeof src!=='string'||!/^data:image\//i.test(src))return;
+    const length=src.length-src.indexOf(',')-1;
+    if(Math.floor(length*3/4)-(src.endsWith('==')?2:src.endsWith('=')?1:0)>maxBytes)fail(413);
+  }
+  // Reject large files before FileReader, draft storage, paste or drag previews.
+  for(const name of ['change','drop','paste'])document.addEventListener(name,event=>{
+    const files=event.target.files||event.dataTransfer?.files||event.clipboardData?.files||[];
+    if(!Array.from(files).some(f=>f.size>maxBytes&&(f.type.startsWith('image/')||/\.(avif|bmp|gif|heic|jpe?g|png|svg|webp)$/i.test(f.name))))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(event.target.type==='file')event.target.value='';
+    if(typeof showToast==='function')showToast('Maximum image size is 5 MB.',true);
+    else alert('Maximum image size is 5 MB.');
+  },true);
+  async function prepareImage(file,side=960){
+    if(file.size>maxBytes)fail(413);
+    const original=()=>new Promise((resolve,reject)=>{
+      const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);
+    });
+    if(file.type==='image/gif')return original();
+    // Keep animated WebP and APNG intact.
+    if(['image/webp','image/png'].includes(file.type)){
+      const markers=new TextDecoder('latin1').decode(await file.slice(0,65536).arrayBuffer());
+      if(markers.includes(file.type==='image/png'?'acTL':'ANIM'))return original();
+    }
+    const url=URL.createObjectURL(file);
+    try{
+      const img=new Image();img.src=url;await img.decode();
+      const ratio=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const result=canvas.toDataURL('image/webp',.86);
+      if(!result.startsWith('data:image/'))fail(415);
+      if(result.length>=file.size*4/3&&/^image\/(png|jpeg|webp)$/.test(file.type))return original();
+      checkImageSize(result);return result;
+    }finally{URL.revokeObjectURL(url)}
+  }
+
+  // Group only the covers requested by rendered cards. Invalidate on edits.
+  const covers=new Map(),pendingCovers=new Map();
+  let coverTimer;
+  function cover(item,placeholder){
+    if(!placeholder||!item?.id||item.avatarUrl||item.imageUrl)return;
+    const key=[session?.id,item.id,item.updatedAt].join(':');
+    if(!covers.has(key)){
+      const promise=new Promise(resolve=>{
+        pendingCovers.set(key,{id:item.id,resolve});
+        coverTimer??=setTimeout(flushCovers,0);
+      });
+      if(covers.size>=72)covers.delete(covers.keys().next().value);
+      covers.set(key,promise);
+    }
+    covers.get(key).then(src=>{
+      if(!src)return;
+      const img=new Image();img.alt=item.name||'';img.decoding='async';img.loading='lazy';
+      img.style.cssText='width:100%;height:100%;object-fit:cover';
+      img.src=src;placeholder.replaceWith(img);
+    });
+  }
+  async function flushCovers(){
+    coverTimer=null;
+    const requests=[...pendingCovers];pendingCovers.clear();
+    while(requests.length){
+      const batch=requests.splice(0,24);
+      const found=new Map();
+      try{
+        const ids=batch.map(([,r])=>uuid(r.id)).join(',');
+        const rows=await db('characters?select=id,avatar_display&id=in.('+ids+')');
+        for(const row of rows)found.set(row.id,image(row.avatar_display));
+      }catch{for(const [key] of batch)covers.delete(key)}
+      for(const [,r] of batch)r.resolve(found.get(r.id));
+    }
+  }
+
   const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
   function rich(raw,bio=false){
     const t=document.createElement('template');t.innerHTML=String(raw||'');
@@ -193,9 +271,9 @@
   }
   function card(c){
     const t=document.createElement('template');
-    const bioHtml=rich(c.bio_html,true);
-    t.innerHTML=bioHtml.replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
-    const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim()).slice(0,480).join('');
+    const bioHtml='editor_layout' in c||'character_definitions' in c?rich(c.bio_html,true):'';
+    t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
+    const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||'🏷️']));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,publishedAt:c.publish_at||c.created_at,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
@@ -207,6 +285,8 @@
       definition:c.character_definitions||{},soundtrack:c.soundtrack,editorLayout:c.editor_layout};
   }
   const cardQuery='characters?select=*,profiles!characters_user_id_fkey(username),character_tags!character_tags_character_id_fkey(tags!character_tags_tag_id_fkey(name,emoji,is_core))';
+  const cardFields='id,user_id,name,chat_name,bio_html,rating_type,card_color,created_at,updated_at,is_public,publish_at';
+  const compactCards=cardQuery.replace('*,',cardFields+',');
   const first=a=>a?.[0]||fail(404);
   const uuid=s=>/^[a-f0-9-]{36}$/i.test(s)?s:fail(400);
   function byHandle(raw){
@@ -253,7 +333,7 @@
     }
     if(path==='/auth/me'){
       if(!uid)fail(401);
-      const headerProfile=db('profiles?select='+(location.pathname.endsWith('/profile.html')&&!params.has('user')&&!params.has('author')?columns:'id,username,display_name,avatar_url')+'&id=eq.'+uuid(uid)).catch(()=>null);
+      const headerProfile=db('profiles?select='+(location.pathname.endsWith('/profile.html')&&!params.has('user')&&!params.has('author')?columns:'id,username,display_name,avatar_url:avatar_display')+'&id=eq.'+uuid(uid)).catch(()=>null);
       let u;
       try{u=await call('/auth/v1/user','GET',undefined,await token())}
       catch(err){
@@ -264,7 +344,7 @@
         u=await call('/auth/v1/user','GET',undefined,await token());
       }
       if(u.id!==uid)fail(401);
-      const p=first(await headerProfile||await db('profiles?select=id,username,display_name,avatar_url&id=eq.'+uuid(uid)));
+      const p=first(await headerProfile||await db('profiles?select=id,username,display_name,avatar_url:avatar_display&id=eq.'+uuid(uid)));
       return {user:{id:u.id,email:u.email,username:p.username,avatarUrl:image(p.avatar_url),displayName:p.display_name}};
     }
     if(path==='/reports'&&method==='POST'){
@@ -278,7 +358,7 @@
       if(!uid)fail(401);
       if(path==='/me/chats')return db('chats?order=updated_at.desc');
       if(path==='/chats'&&method==='POST'){
-        const c=first(await db('characters?select=id,name,avatar_url,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
+        const c=first(await db('characters?select=id,name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
         const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.name,
           character_avatar:image(c.avatar_url),persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
@@ -383,9 +463,14 @@
       }
       return roots;
     }
+    if(path.endsWith('/books')&&method==='GET'){
+      const author=uuid(query.get('author'));
+      const books=await allRows('scripts?select=id,name,description,updated_at&script_type=eq.lorebook&user_id=eq.'+author+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc');
+      return books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at}));
+    }
     if(path.endsWith('/posts')&&method==='GET'&&path.split('/').length===4){
       if(!uid)fail(401);
-      const author=path.startsWith('/profile/')?uid:first(await db('profiles?select=id&'+byHandle(path.split('/')[2]))).id;
+      const author=query.has('author')?uuid(query.get('author')):path.startsWith('/profile/')?uid:first(await db('profiles?select=id&'+byHandle(path.split('/')[2]))).id;
       const posts=await allRows('posts?user_id=eq.'+uuid(author)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id');
       return activity(posts.map(profilePost),'post');
     }
@@ -401,9 +486,9 @@
       if(Array.isArray(tags)&&tags.length)attachments.push({kind:'tags',values:tags});
       for(const file of b.files||[]){
         if(file.size>5242880)fail(413);
-        const url=image(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file);}));
+        const url=image(await prepareImage(file,1600));
         if(!url)fail(415);
-        attachments.push({url,mimeType:file.type,fileName:file.name});
+        attachments.push({url,mimeType:url.slice(5,url.indexOf(';')),fileName:file.name});
       }
       return profilePost(first(await db(target,method,{content:sanitizeRichHtml(b.contentHtml),attachments,...(creating?{is_public:true}:{})})));
     }
@@ -415,13 +500,15 @@
         if(!uid||path!=='/profile/me')fail(403);
         const patch={display_name:b.displayName,bio:b.bio,pronouns:b.pronouns,username:b.username,
           customization:b.customization,account_status:b.accountStatus||undefined};
+        checkImageSize(b.customization?.bgImageUrl);
         if('avatarUrl' in b){
+          checkImageSize(b.avatarUrl);
           if(b.avatarUrl&&!image(b.avatarUrl))fail(400);
           patch.avatar_url=b.avatarUrl||null;
         }
         if(b.avatar instanceof File){
           if(b.avatar.size>5242880)fail(413);
-          patch.avatar_url=image(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b.avatar);}));
+          patch.avatar_url=image(await prepareImage(b.avatar));
         }
         saved=first(await db('profiles?id=eq.'+uuid(uid)+'&select='+columns,'PATCH',patch));
       }
@@ -434,15 +521,14 @@
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
       const unavailable=[];
       const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
-      const [stats,chars,books,feed,fullProfile]=await Promise.all([
+      const [stats,chars,feed,fullProfile]=await Promise.all([
         section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
-        section('characters',Promise.resolve(snap?.characters||allRows(cardQuery+'&'+filter)).then(async rows=>{
+        section('characters',Promise.resolve(snap?.characters||allRows(compactCards+'&'+filter)).then(async rows=>{
           const items=rows.map(c=>card(c));
           await section('character statistics',activity(items,'character'));
           return rows.map((row,i)=>({row,item:items[i]}));
         }),[]),
-        section('lorebooks',allRows('scripts?select=id,name,description,updated_at&script_type=eq.lorebook&'+filter),[]),
-        uid&&typeof sanitizeRichHtml==='function'?section('posts',Promise.resolve(snap?.posts||allRows('posts?'+filter)).then(async rows=>{
+        snap&&uid&&typeof sanitizeRichHtml==='function'?section('posts',Promise.resolve(snap?.posts||allRows('posts?'+filter)).then(async rows=>{
           const items=rows.map(profilePost);
           await section('post statistics',activity(items,'post'));
           return items;
@@ -467,12 +553,12 @@
         customization:p.customization||{},theme:p.theme,unavailable,
         viewer:{isAuthenticated:!!uid,isFollowing:stats.isFollowing,canInteract:!!uid&&(own||stats.isFollowing)},
         stats,characters,popularTags,eventMedals:[],posts:feed,
-        lorebooks:books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at}))};
+        lazyPosts:!!uid&&!snap,lazyBooks:true,lorebooks:[]};
     }
     if(path==='/me/characters'||path==='/characters'&&method==='GET'){
       const mine=path.startsWith('/me/');
       if(mine&&!uid)fail(401);
-      const rows=await allRows(cardQuery+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
+      const rows=await allRows((mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):compactCards)+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
       return (await activity(rows.map(card),"character")).filter(c=>mine||c.isPublic&&c.name.toLowerCase().includes((query.get('q')||'').toLowerCase()));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
@@ -484,7 +570,8 @@
           window.rtAuthorPreview=true;
           return card({...snap.character,profiles:snap.author,character_definitions:snap.definition});
         }
-        const detail=cardQuery.replace('(username)','(username,avatar_url)').replace('*,','*,character_definitions(*),');
+        const avatarField=location.pathname.endsWith('/create_character.html')?'avatar_url':'avatar_url:avatar_display';
+        const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
         const [record,metrics]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}])]);
         return {...card(first(record)),...metrics[0]};
       }
@@ -498,7 +585,11 @@
         if('showDefinition' in b)flags.is_visible=!!b.showDefinition;
         return first(await db('character_definitions?character_id=eq.'+id,'PATCH',flags));
       }
-      if(b.name&&b.definition)return {id:await rpc('rt_save_character',{cid:id,doc:b})};
+      if(b.name&&b.definition){
+        checkImageSize(b.avatarUrl);
+        for(const m of String(b.bioHtml||'').matchAll(/data:image\/[^"'<>\s]+/gi))checkImageSize(m[0]);
+        return {id:await rpc('rt_save_character',{cid:id,doc:b})};
+      }
       const patch={};
       if('isPublic' in b||'scheduledPublishAt' in b){
         patch.is_public=!!(b.isPublic||b.scheduledPublishAt);
@@ -519,7 +610,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -551,7 +642,7 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
-  window.RT={fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  window.RT={prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

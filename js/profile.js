@@ -278,6 +278,7 @@ function renderProfile(profile) {
   renderLorebooks(profile.lorebooks || []);
   renderPosts(profile.posts || [], canInteract, false);
   applyProfileCustomization(profile.customization || {});
+  loadActiveSection();
   for(const [key,id] of Object.entries({characters:'charactersGrid',lorebooks:'lorebookGrid',posts:'postsFeed'})){
     if(profile.unavailable?.includes(key))document.getElementById(id).textContent='Could not load '+key+'. Reload to retry.';
   }
@@ -495,6 +496,7 @@ function renderCharacters(characters, isFiltered = false,page=1) {
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
     return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><p class="bot-description">${escapeHTML(character.description || '')}</p><div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(character.emojis?.[tag]||"🏷️")} ${escapeHTML(tag)}</span>`).join('')}</div></div></article>`;
   }).join('');
+  Array.from(grid.children).forEach((el,i)=>RT.cover(characters[i],el.querySelector('.bot-label')));
 }
 
 // Open a creator's character card using the same character detail route as the homepage.
@@ -794,6 +796,39 @@ function rerenderPostCommentsList(postCard, post) {
   persistDemoProfile();
 }
 
+const sectionRequests=new Map();
+async function loadActiveSection(){
+  const profile=currentProfile;
+  const posts=document.getElementById('postsPanel').classList.contains('active');
+  if(!posts&&!document.getElementById('lorebookPanel').classList.contains('active'))return;
+  const flag=posts?'lazyPosts':'lazyBooks';
+  if(!profile?.[flag])return;
+  const section=posts?'posts':'books';
+  const panel=document.getElementById(posts?'postsFeed':'lorebookGrid');
+  const url=PROFILE_ENDPOINT+'/'+section+'?author='+encodeURIComponent(profile.id);
+  if(sectionRequests.has(url))return sectionRequests.get(url);
+  panel.textContent='Loading…';
+  const request=fetch(url,{credentials:'include'}).then(async response=>{
+    if(!response.ok)throw Error();
+    const rows=await response.json();
+    if(currentProfile?.id!==profile.id)return;
+    if(posts){
+      const ids=new Set(rows.map(row=>row.id));
+      currentProfile.posts=[...(currentProfile.posts||[]).filter(row=>!ids.has(row.id)),...rows];
+      renderPosts(currentProfile.posts,Boolean(currentProfile.viewer?.canInteract),false);
+      if(location.hash.startsWith('#post-'))document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }else{
+      currentProfile.lorebooks=rows;renderLorebooks(rows);
+    }
+    currentProfile[flag]=false;
+  }).catch(()=>{
+    panel.textContent='Could not load this section. ';
+    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';
+    retry.onclick=loadActiveSection;panel.append(retry);
+  }).finally(()=>sectionRequests.delete(url));
+  sectionRequests.set(url,request);
+  return request;
+}
 async function loadProfile() {
   try {
     const response=await fetch(currentProfile?.isOwner ? "/api/profile/me" : PROFILE_ENDPOINT,{credentials:'include',headers:{Accept:'application/json'}});
@@ -1856,7 +1891,8 @@ document.getElementById('customBgFileInput').addEventListener('change', async e 
   if (!file || !file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
     showToast('Choose an image under 5 MB.'); return;
   }
-  draftCustomStyle.bgImageUrl = await readFileAsDataUrl(file);
+  try { draftCustomStyle.bgImageUrl = await RT.prepareImage(file,1600); }
+  catch { showToast('Choose a valid image up to 5 MB.'); return; }
   document.getElementById('customBgUrlInput').value = '';
   syncBgImageControlsUI();
   applyProfileCustomization(draftCustomStyle);
@@ -2155,7 +2191,7 @@ function addLocalCommentGif(file) {
   if (!file || !activeCommentForm) return;
   const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
   if (!isGif) { showToast('Choose a GIF file.'); return; }
-  if (file.size > 4 * 1024 * 1024) { showToast('GIF must be smaller than 4 MB.'); return; }
+  if (file.size > 5 * 1024 * 1024) { showToast('Maximum GIF size is 5 MB.'); return; }
   const reader = new FileReader();
   reader.onload = () => selectCommentGif(String(reader.result || ''), true);
   reader.onerror = () => showToast('Could not read this GIF.');
@@ -2220,27 +2256,6 @@ removeProfileAvatar.addEventListener('click',()=>{
   setEditAvatarPreview('');
   document.getElementById('saveProfileButton').disabled=false;
 });
-async function prepareAvatar(file){
-  if(file.size>5*1024*1024)throw Error('Choose an image under 5 MB.');
-  if(!file.type.startsWith('image/'))throw Error('Choose an image file.');
-  const url=URL.createObjectURL(file);
-  try{
-    const img=new Image();
-    img.src=url;
-    await img.decode();
-    const w=img.naturalWidth,h=img.naturalHeight;
-    if(!w||!h)throw Error('Cannot read this image.');
-    // Preserve animation and transparency for directly supported formats.
-    if(['image/gif','image/webp','image/jpeg','image/png'].includes(file.type))return await readFileAsDataUrl(file);
-    const canvas=document.createElement('canvas');
-    const side=Math.min(w,h);
-    canvas.width=canvas.height=Math.min(1024,side);
-    const ctx=canvas.getContext('2d');
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(img,(w-side)/2,(h-side)/2,side,side,0,0,canvas.width,canvas.height);
-    return canvas.toDataURL('image/png');
-  }finally{URL.revokeObjectURL(url);}
-}
 document.getElementById('editAvatarFile').addEventListener('change',async event=>{
   const file=event.target.files[0];
   if(!file)return;
@@ -2248,7 +2263,7 @@ document.getElementById('editAvatarFile').addEventListener('change',async event=
   const save=document.getElementById('saveProfileButton');
   save.disabled=true;
   try{
-    const src=await prepareAvatar(file);
+    const src=await RT.prepareImage(file);
     if(revision!==avatarRevision)return;
     selectedAvatarDataUrl=src;setEditAvatarPreview(src);
   }catch{
@@ -2447,6 +2462,7 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
   document.querySelectorAll('.panel-view').forEach(panel => panel.classList.remove('active'));
   tab.classList.add('active'); tab.setAttribute('aria-selected', 'true');
   document.getElementById(tab.dataset.tab).classList.add('active');
+  loadActiveSection();
 }));
 
 document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('mousedown', event => event.preventDefault()));

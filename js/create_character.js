@@ -1011,19 +1011,21 @@ function renderAvatar() {
   }
 }
 
-function handleAvatarFile(file) {
+let avatarVersion=0;
+async function handleAvatarFile(file) {
   if (!file || !file.type.startsWith('image/')) {
     showToast('Please select a valid image file', true);
     return;
   }
-  const reader = new FileReader();
-  reader.onload = e => {
-    state.avatarDataUrl = e.target.result;
+  const version=++avatarVersion;
+  try {
+    const src=await RT.prepareImage(file,1200);
+    if(version!==avatarVersion)return;
+    state.avatarDataUrl=src;
     renderAvatar();
     saveDraft();
     showToast('Avatar image updated');
-  };
-  reader.readAsDataURL(file);
+  } catch { showToast('Choose a valid image up to 5 MB.',true); }
 }
 
 avatarDropzone.addEventListener('click', () => avatarFileInput.click());
@@ -1044,7 +1046,7 @@ avatarDropzone.addEventListener('drop', e => {
   if (e.dataTransfer.files[0]) handleAvatarFile(e.dataTransfer.files[0]);
 });
 removeAvatarBtn.addEventListener('click', () => {
-  state.avatarDataUrl = '';
+  avatarVersion++;state.avatarDataUrl = '';
   avatarFileInput.value = '';
   renderAvatar();
   saveDraft();
