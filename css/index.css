@@ -1203,3 +1203,6 @@ html body [data-ui="modal-head-align-items"] { align-items:flex-start; margin-bo
 #resendConfirmation { margin-top:6px; border:0; background:none; color:#ff95c0; padding:4px 0; font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 #authFeedback[hidden],#resendConfirmation[hidden] {display:none!important}
 #authForm button:disabled { opacity:.65; cursor:wait; }
+
+.bot-card :is(.bot-description,.bot-desc){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:4.5em;overflow:hidden;overflow-wrap:anywhere;transition:max-height .2s ease}
+.bot-card:is(:hover,:focus-within) :is(.bot-description,.bot-desc){-webkit-line-clamp:7;max-height:10.5em}

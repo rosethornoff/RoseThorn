@@ -4,6 +4,7 @@ const api = window.ROSETHORN_API.endpoints;
 
 function mediaUrl(value) {
   if (!value) return null;
+  if(/^data:image\/(?:png|webp|jpeg|gif);base64,[a-z0-9+/=]+$/i.test(value))return value;
   try {
     const url = new URL(value, document.baseURI);
     return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
@@ -38,6 +39,7 @@ function renderFeedPost(author, post) {
       chip.textContent = tag;
     }
   }
+  if(post.title)card.appendChild(document.createElement('strong')).textContent=post.title;
   const content = card.appendChild(document.createElement('div'));
   content.className = 'rt-post-content';
   if (post.contentHtml) content.innerHTML = sanitizeRichHtml(post.contentHtml);
@@ -59,7 +61,7 @@ function renderFeedPost(author, post) {
   }
   const discussion = card.appendChild(document.createElement('a'));
   discussion.className = 'rt-post-meta';
-  discussion.href = profileLink.href;
+  discussion.href = profileLink.href.split('#')[0]+'#post-'+encodeURIComponent(post.id);
   discussion.textContent = [Number(post.likesCount) || 0, 'likes ·', Number(post.commentsCount) || 0, 'comments'].join(' ');
   return card;
 }

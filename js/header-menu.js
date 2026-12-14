@@ -188,8 +188,12 @@
           </span>
           ${item.unread ? '<span class="rt-notif-unread-dot" aria-label="Unread"></span>' : ''}
         `;
-        btn.addEventListener('click', () => {
-          if(item.id)RT.read(item.id).catch(()=>{});
+        btn.addEventListener('click', async () => {
+          if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.postId&&item.targetAuthor){
+            location.href='profile.html?user='+encodeURIComponent(item.targetAuthor)+'#post-'+encodeURIComponent(item.postId);
+            return;
+          }
       item.unread = false;
           renderNotifications();
           closeAllPopovers();
@@ -231,12 +235,14 @@
       });
 
       document.getElementById('rtMarkAllReadBtn').addEventListener('click', () => {
-        notifications.forEach(n => { n.unread = false; });
+        RT.markAll().catch(()=>{});
+      notifications.forEach(n => { n.unread = false; });
         renderNotifications();
         if (typeof window.showToast === 'function') window.showToast('All notifications marked as read');
       });
 
       document.getElementById('rtClearNotifsBtn').addEventListener('click', () => {
+        RT.clear().catch(()=>{});
         notifications = [];
         renderNotifications();
         if (typeof window.showToast === 'function') window.showToast('Notifications cleared');
@@ -339,7 +345,8 @@
       } catch (_) {}
     }
 
-    if (notifMount && API.endpoints.notifications) {
+    async function refreshInbox(){
+      if(!notifMount||document.hidden||RT.owner()==="guest")return;
       try {
         const nRes = await fetch(API.endpoints.notifications(), { headers: API.headers, credentials: 'include' });
         if (nRes.ok) {
@@ -350,6 +357,11 @@
       } catch (_) {}
     }
 
+    refreshInbox();
+    if(notifMount){
+      setInterval(refreshInbox,30000);
+      document.getElementById('rtNotifBtn').addEventListener('click',refreshInbox);
+    }
     document.addEventListener('click', e => {
       if (!e.target.closest('.rt-popover-wrap')) closeAllPopovers();
     });

@@ -96,7 +96,7 @@ function renderPopularTags(tags = []) {
   const normalized = Array.isArray(tags) ? [...tags]
     .filter(tag => tag && (tag.name || tag.tag))
     .sort((a, b) => Number(b.usageCount ?? b.count ?? 0) - Number(a.usageCount ?? a.count ?? 0))
-    .slice(0, 12) : [];
+    .slice(0, 4) : [];
   if (!normalized.length) {
     target.innerHTML = '<span class="tag-empty">Tags will appear automatically as you publish characters.</span>';
     return;
@@ -104,7 +104,7 @@ function renderPopularTags(tags = []) {
   target.innerHTML = normalized.map(tag => {
     const name = escapeHTML(tag.name || tag.tag);
     const count = Number(tag.usageCount ?? tag.count ?? 0);
-    return `<span class="tag-chip" title="Used by ${compactNumber(count)} of this creator’s characters">#${name}<small>${compactNumber(count)}</small></span>`;
+    return `<span class="tag-chip" title="Used by ${compactNumber(count)} of this creator’s characters">${escapeHTML(tag.emoji||"🏷️")} ${name}<small>${compactNumber(count)}</small></span>`;
   }).join('');
 }
 
@@ -473,7 +473,7 @@ function renderCharacters(characters, isFiltered = false) {
   if (isFiltered && (selectedProfileTagIds.size || profileCharSearchQuery.trim())) {
     document.getElementById('charactersResult').textContent = `Showing ${characters.length} of ${totalCount} character${totalCount === 1 ? '' : 's'}`;
   } else {
-    document.getElementById('charactersResult').textContent = characters.length ? `${characters.length} published character${characters.length === 1 ? '' : 's'}` : 'Your published characters will appear here.';
+    document.getElementById('charactersResult').textContent = '';
   }
   if (!characters.length) {
     const emptyTitle = (isFiltered && totalCount > 0) ? 'No matching characters' : 'No characters yet';
@@ -484,7 +484,7 @@ function renderCharacters(characters, isFiltered = false) {
   grid.innerHTML = characters.map((character, index) => {
     const image = safeUrl(character.imageUrl);
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
-    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}</div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><p class="bot-description">${escapeHTML(character.description || '')}</p><div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(tag)}</span>`).join('')}</div><div class="bot-footer"><span>♡ ${compactNumber(character.likes)} likes</span><span>${character.updatedAt ? escapeHTML(new Date(character.updatedAt).toLocaleDateString()) : ''}</span></div></div></article>`;
+    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><p class="bot-description">${escapeHTML(character.description || '')}</p><div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(character.emojis?.[tag]||"🏷️")} ${escapeHTML(tag)}</span>`).join('')}</div></div></article>`;
   }).join('');
 }
 
@@ -531,6 +531,7 @@ function renderInlinePostEditor(content) {
       <button type="button" data-inline-format="underline" title="Underline"><u>U</u></button>
       <button type="button" data-inline-format="strikeThrough" title="Strikethrough"><s>S</s></button>
       <span class="toolbar-divider"></span>
+      ${fontPicker()}
       <label class="inline-editor-color" title="Text color">A<input type="color" data-inline-color value="#F7E6EE" aria-label="Choose text color"></label>
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
@@ -790,6 +791,7 @@ async function loadProfile() {
       throw Error();
     }
     renderProfile(await response.json());
+    if(location.hash.startsWith('#post-'))document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }catch{
     if(!currentProfile){
       document.getElementById('profileName').textContent='Profile unavailable';
@@ -2432,7 +2434,26 @@ editor.addEventListener('keyup', saveEditorSelection);
 editor.addEventListener('mouseup', saveEditorSelection);
 editor.addEventListener('input', () => { saveEditorSelection(); updatePublishState(); });
 document.addEventListener('selectionchange', saveEditorSelection);
+function fontPicker(){
+  return '<select class="post-font" aria-label="Text font"><option value="">Font</option>'+postFonts.map(name=>'<option>'+name+'</option>').join('')+'</select>';
+}
 const postTextColor = document.getElementById('postTextColor');
+postTextColor.closest('label').insertAdjacentHTML('beforebegin',fontPicker());
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.matches('.post-font'))return;
+  const field=e.target.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor');
+  if(field)saveInlineSelection(field);else saveEditorSelection();
+});
+document.addEventListener('change',e=>{
+  if(!e.target.matches('.post-font')||!postFonts.includes(e.target.value))return;
+  const field=e.target.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor');
+  if(field)restoreInlineSelection(field);else restoreEditorSelection();
+  if(!(field||editor).contains(getSelection()?.anchorNode))return;
+  document.execCommand('styleWithCSS',false,true);
+  document.execCommand('fontName',false,e.target.value);
+  if(field)saveInlineSelection(field);else saveEditorSelection();
+  e.target.selectedIndex=0;
+});
 postTextColor.addEventListener('pointerdown', saveEditorSelection);
 postTextColor.addEventListener('mousedown', saveEditorSelection);
 postTextColor.addEventListener('change', event => applyPostTextColor(event.target.value));
@@ -2904,7 +2925,7 @@ async function hydrateHeaderUser() {
 }
 hydrateHeaderUser();
 loadProfile();
-if(location.hash==='#postsPanel') {
+if(location.hash==='#postsPanel'||location.hash.startsWith('#post-')) {
   const openPosts=()=>document.querySelector('[data-tab="postsPanel"]').click();
   if(document.documentElement.dataset.access)openPosts();
   else window.addEventListener('rt-access-ready',openPosts,{once:true});

@@ -91,7 +91,7 @@ function normalizeRecord(raw, isLocalDraft = false) {
   return {
     id: String(raw.id || ''),
     name: raw.name || 'Untitled Character',
-    description: plainDesc,
+    emojis:raw.emojis,description: plainDesc,
     avatarUrl: raw.avatarUrl || raw.avatar_url || raw.avatarDataUrl || '',
     rating: raw.ratingType || raw.rating || 'Limitless',
     cardColor: raw.cardColor || raw.card_color || '',
@@ -279,7 +279,7 @@ function renderCharacters() {
       ? `<img src="${escapeHtml(c.avatarUrl)}" alt="${escapeHtml(c.name)}" loading="lazy" />`
       : `<span class="char-card-monogram">${escapeHtml(initial)}</span>`;
 
-    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">#${escapeHtml(t.replace(/^#/, ''))}</span>`).join('');
+    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">${escapeHtml(c.emojis?.[t]||"🏷️")} ${escapeHtml(t.replace(/^#/, ''))}</span>`).join('');
 
     card.innerHTML = `
       <div class="char-card-top">
@@ -288,7 +288,7 @@ function renderCharacters() {
       </div>
       <a href="${viewHref}" class="char-card-media" aria-label="Open ${escapeHtml(c.name)}">
         ${mediaHtml}
-        <span class="chats-ribbon" title="Chats">💬 ${formatCompact(c.chats)}</span>
+        <span class="chats-ribbon" title="Messages">${RT.messageIcon} ${formatCompact(c.messages)}</span>
         <span class="rating-corner">${escapeHtml(c.rating)}</span>
       </a>
       <div class="char-card-body">

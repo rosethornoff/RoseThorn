@@ -528,3 +528,5 @@ html body [data-ui="svg-display"] { display:inline-block;vertical-align:-2px;fle
 html body [data-ui="span-font-size"] { font-size:18px; }
 html body [data-ui="p-margin"] { margin:0; font-size:13px; color:var(--muted); }
 #deleteTargetName { color:var(--text); }
+
+.char-card:is(:hover,:focus-within) .char-card-desc{-webkit-line-clamp:7;overflow-wrap:anywhere}

@@ -1631,3 +1631,11 @@ html body [data-ui="edit-form-actions-margin-top-2"] { margin-top:16px; }
 
 #editProfileForm .edit-field[hidden] {display:none!important}
 .status-badge.is-moderation {color:#58efbe;border:1px solid #58efbe66;background:#0a3029}
+
+.bot-card :is(.bot-description,.bot-desc){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:4.5em;overflow:hidden;overflow-wrap:anywhere;transition:max-height .2s ease}
+.bot-card:is(:hover,:focus-within) :is(.bot-description,.bot-desc){-webkit-line-clamp:7;max-height:10.5em}
+.bot-art::before,.bot-art::after{content:none}
+.bot-art .bot-label{top:auto;bottom:10px}
+.bot-art img{position:absolute;inset:0}
+.bot-art .msg-badge{display:inline-flex;align-items:center;gap:4px;position:absolute;top:10px;left:10px;padding:4px 9px;border-radius:20px;background:#08100ddd;color:#f7e6ee;font-size:11px;z-index:2}
+.post-font{background:#102a21;color:#f9e3ed;border:1px solid #ff8fbe55;border-radius:8px;padding:5px;max-width:118px}

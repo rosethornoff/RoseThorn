@@ -231,7 +231,12 @@ function renderBanner() {
   document.getElementById('heroCreatorName').textContent = BOT_DATA.author;
   document.getElementById('heroCreatorLink').href = ROUTES.authorPage(BOT_DATA.author);
   document.getElementById('heroCreatorAvatar').textContent = (BOT_DATA.author || '?').charAt(0).toUpperCase();
-  document.getElementById('heroUpdatedText').textContent = BOT_DATA.updatedText;
+  document.getElementById('heroUpdatedText').textContent = BOT_DATA.createdAt==='—'?'—':'Created '+BOT_DATA.createdAt;
+  if(BOT_DATA.authorAvatar){
+    const pic=new Image();pic.alt='';pic.src=BOT_DATA.authorAvatar;
+    pic.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
+    document.getElementById('heroCreatorAvatar').replaceChildren(pic);
+  }
   document.getElementById('heroAvatarMonogram').textContent = initial;
   document.getElementById('lightboxTitle').textContent = BOT_DATA.name;
   const delName = document.getElementById('deleteCharName');
@@ -274,7 +279,7 @@ function renderHeroTags() {
     const isEvent = Boolean(EVENT_TAG_THEMES[key]);
     const isAccent = ['smut', 'dead dove', 'angst'].includes(key);
     span.className = `hero-tag ${isEvent ? 'tag-event' : isAccent ? 'tag-accent' : ''}`;
-    span.textContent = isEvent ? `#${clean}` : clean;
+    span.textContent = (BOT_DATA.emojis?.[rawTag]||'🏷️')+' '+clean;
     row.appendChild(span);
   });
 
@@ -460,6 +465,7 @@ function syncSettingsUI() {
 
   const dlBtn = document.getElementById('downloadCharCardBtn');
   if (dlBtn) dlBtn.hidden = !Boolean(s.allowDownload);
+  if(!s.allowDownload)formats.hidden=true;
 
 
 
@@ -1095,15 +1101,22 @@ resetBannerBtn.addEventListener('click', () => {
 });
 
 // Like toggle
-function toggleFavorite() {
-  isFavorited = !isFavorited;
-  BOT_DATA.stats.likes += isFavorited ? 1 : -1;
+async function toggleFavorite() {
+  const res=await fetch('/api/characters/'+encodeURIComponent(BOT_DATA.id)+'/like',{method:'POST'});
+  if(!res.ok)return showToast('Could not update like.');
+  const result=await res.json();
+  isFavorited=result.liked;
+  BOT_DATA.stats.likes=result.likesCount;
+  paintLike();
+  showToast(isFavorited?'Character liked':'Removed like');
+}
+function paintLike(){
   document.getElementById('statFavorites').textContent = formatNum(BOT_DATA.stats.likes);
   document.getElementById('statFavIcon').textContent = isFavorited ? '♥' : '♡';
   document.getElementById('statFavBtn').classList.toggle('is-liked', isFavorited);
   document.getElementById('statFavBtn').setAttribute('aria-pressed', String(isFavorited));
   document.getElementById('sideFavBtn').textContent = isFavorited ? '♥ Liked' : '♡ Like';
-  showToast(isFavorited ? `Liked ${BOT_DATA.name} ♥` : 'Removed like');
+
 }
 
 document.getElementById('statFavBtn').addEventListener('click', toggleFavorite);
@@ -1111,6 +1124,7 @@ document.getElementById('sideFavBtn').addEventListener('click', toggleFavorite);
 
 const creatorFollowButton = document.getElementById('followCreatorBtn');
 function renderCreatorFollow() {
+  creatorFollowButton.style.display=isCurrentUserAuthor()?'none':'';
   creatorFollowButton.classList.toggle('following', isFollowingCreator);
   creatorFollowButton.textContent = isFollowingCreator ? 'Following' : '+ Follow';
   creatorFollowButton.setAttribute('aria-pressed', String(isFollowingCreator));
@@ -1169,7 +1183,45 @@ for(const [id,key] of [['toggleShowDef','showDefinition'],['toggleAllowDownload'
   });
 }
 
-document.getElementById('downloadCharCardBtn')?.addEventListener('click', () => {
+const downloadBtn=document.getElementById('downloadCharCardBtn');
+const formats=document.createElement('select');
+formats.hidden=true;
+formats.setAttribute('aria-label','Card format');
+formats.style.cssText='width:100%;padding:10px;border:1px solid #ff8fbe66;border-radius:12px;background:#102a21;color:#ffe8f2';
+formats.innerHTML='<option value="">Choose card format…</option><option value="json">JSON · Character data</option><option value="png">PNG · Image + character data</option>';
+downloadBtn.after(formats);
+downloadBtn.addEventListener('click',()=>{
+  if(!BOT_DATA.settings.allowDownload||RT.owner()==='guest')return;
+  formats.hidden=!formats.hidden;
+  if(!formats.hidden){formats.focus();try{formats.showPicker()}catch{}}
+});
+async function cardPNG(payload){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(BOT_DATA.avatarUrl){
+    const img=new Image();img.crossOrigin='anonymous';img.src=BOT_DATA.avatarUrl;await img.decode();
+    const scale=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  }else{
+    canvas.width=600;canvas.height=800;ctx.fillStyle='#102a21';ctx.fillRect(0,0,600,800);
+    ctx.font='bold 44px Georgia';ctx.fillStyle='#ff9bc6';ctx.textAlign='center';ctx.fillText(payload.name,300,400,540);
+  }
+  const png=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+  const encoder=new TextEncoder(),raw=encoder.encode(JSON.stringify(payload));
+  let binary='';
+  for(let i=0;i<raw.length;i+=8192)binary+=String.fromCharCode(...raw.subarray(i,i+8192));
+  const chunk=encoder.encode('tEXtchara\0'+btoa(binary));
+  let crc=-1;
+  for(const byte of chunk){
+    crc^=byte;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  const word=n=>{const v=new DataView(new ArrayBuffer(4));v.setUint32(0,n);return v.buffer};
+  return new Blob([png.slice(0,-12),word(chunk.length-4),chunk,word(~crc),png.slice(-12)],{type:'image/png'});
+}
+formats.addEventListener('change',async()=>{
+  const format=formats.value;formats.selectedIndex=0;formats.hidden=true;
+  if(!format||RT.owner()==='guest')return;
   if (!BOT_DATA.settings.allowDownload) return;
   const def = BOT_DATA.definition || {};
   const greetings = Array.isArray(def.greetings)
@@ -1182,11 +1234,15 @@ document.getElementById('downloadCharCardBtn')?.addEventListener('click', () => 
     first_messages: greetings,
     example_dialogs: stripHtml(def.examples || '')
   };
-  const blob = new Blob([JSON.stringify(cardPayload, null, 2)], { type: 'application/json' });
+  const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:'',system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{}};
+  Object.assign(cardPayload,{spec:'chara_card_v2',spec_version:'2.0',data});
+  let blob;
+  try{blob=format==='png'?await cardPNG(cardPayload):new Blob([JSON.stringify(cardPayload, null, 2)], { type: 'application/json' });
+  }catch{return showToast('Could not export this image. Try JSON or upload the avatar directly.');}
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   const safeName = (BOT_DATA.name || 'character').replace(/[^a-z0-9_-]+/gi, '_');
-  a.download = `${safeName}_card.json`;
+  a.download = `${safeName}_card.${format}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   showToast('Character card downloaded!');
@@ -1199,8 +1255,10 @@ document.getElementById('commentModSelect').addEventListener('change', e => {
 });
 
 // Confirm Comment Delete (Author-only)
-document.getElementById('confirmDeleteCommentBtn').addEventListener('click', () => {
+document.getElementById('confirmDeleteCommentBtn').addEventListener('click', async () => {
   if (!isCurrentUserAuthor() || !pendingDeleteCommentId) return;
+  const res=await fetch(API.endpoints.characterCommentById(BOT_DATA.id,pendingDeleteCommentId),{method:'DELETE'});
+  if(!res.ok)return showToast('Could not remove comment.');
   comments = comments.filter(item => item.id !== pendingDeleteCommentId);
   pendingDeleteCommentId = null;
   closeModals();
@@ -1209,7 +1267,7 @@ document.getElementById('confirmDeleteCommentBtn').addEventListener('click', () 
 });
 
 // Comments submit (1 top-level comment per user; extra thoughts can be added as replies)
-document.getElementById('commentForm').addEventListener('submit', e => {
+document.getElementById('commentForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (hasUserAlreadyCommented()) {
     showToast('You can only post one comment. Use Reply on your comment to add more!');
@@ -1219,19 +1277,9 @@ document.getElementById('commentForm').addEventListener('submit', e => {
   const txt = inp.value.trim();
   if (!txt) return;
   const authorAccess = isCurrentUserAuthor();
-  comments.unshift({
-    id: `c-${Date.now()}`,
-    author: getCurrentCommentAuthor(),
-    isCreator: authorAccess,
-    color: '#FF2F87',
-    text: txt,
-    time: 'Just now',
-    likes: 0,
-    liked: false,
-    reactions: {},
-    pinned: false,
-    replies: []
-  });
+  const res=await fetch(API.endpoints.characterComments(BOT_DATA.id),{method:'POST',body:JSON.stringify({text:txt})});
+  if(!res.ok)return showToast('Could not save comment.');
+  comments=await res.json();
   inp.value = '';
   renderComments();
   showToast('Comment published!');
@@ -1808,6 +1856,10 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
     }
   } catch (_) {}
   BOT_DATA.avatarUrl = record.avatarUrl || record.avatar_url || '';
+  BOT_DATA.authorAvatar=record.authorAvatar;
+  BOT_DATA.emojis=record.emojis;
+  isFavorited=!!record.liked;
+  if(record.updatedAt)BOT_DATA.updatedText='Updated '+new Date(record.updatedAt).toLocaleDateString();
   if (record.tags) BOT_DATA.tags = record.tags;
   if (record.customBio || record.bioHtml || record.description) {
     BOT_DATA.bioHtml = record.bioHtml || record.customBio || `<p>${escapeHtml(record.description)}</p>`;
@@ -1962,6 +2014,17 @@ async function loadCharacterFromDB() {
   renderBanner();
   renderHeroTags();
   renderHeroStats();
+  paintLike();
+  async function refreshCounts(){
+    if(document.hidden||!BOT_DATA.id||BOT_DATA.isLocalDraft)return;
+    try{
+      const [row]=await RT.activity([{id:BOT_DATA.id}],'character');
+      if(row.stats){BOT_DATA.stats=row.stats;isFavorited=row.liked;renderHeroStats();paintLike();}
+    }catch{}
+  }
+  window.addEventListener('pageshow',refreshCounts);
+  document.addEventListener('visibilitychange',refreshCounts);
+  setInterval(refreshCounts,30000);
   renderBioAndDefinition();
   renderSoundtrack();
   renderLorebook();
