@@ -423,9 +423,16 @@
   }
 
   /* ================= PROFILE & ACCOUNT DATA ================= */
+  function setAvatarField(field,url=''){
+    const mime=/^data:image\/(\w+);base64,/i.exec(url||'');
+    field.value=mime?'':url||'';
+    field.placeholder=mime?'image/'+mime[1]+'/avatar.'+mime[1]:'https://…';
+    field.dataset.changed='no';
+    field.oninput=()=>field.dataset.changed='yes';
+  }
   async function loadAccountData() {
     try {
-      const res = await fetch(API.endpoints.myProfile(), {
+      const res = await fetch(API.endpoints.myProfile()+"?settings=1", {
         credentials: 'include',
         headers: { Accept: 'application/json' }
       });
@@ -433,6 +440,7 @@
         const data = await res.json();
         const p = data.profile || data;
         state.user = p;
+        document.querySelector('#profileForm button[type=submit]').disabled=false;
         state.authStatus = 'authenticated';
         const dn = document.getElementById('profDisplayName');
         const un = document.getElementById('profUsername');
@@ -442,7 +450,7 @@
         if (dn) dn.value = p.displayName || p.name || '';
         if (un) un.value = p.username ? `@${String(p.username).replace(/^@/, '')}` : '';
         if (pr) pr.value = p.pronouns || '';
-        if (av) av.value = p.avatarUrl || '';
+        if (av) setAvatarField(av,p.avatarUrl);
         if (bio) bio.value = p.bio || '';
         renderAuthMethods();
       }
@@ -922,21 +930,13 @@
     discord: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833-1.667 3.5-3c.667-1.667.5-5.833-1.5-11.5c-1.457-1.015-3-1.34-4.5-1.5l-.972 1.923a11.913 11.913 0 0 0-4.053 0l-.975-1.923c-1.5.16-3.043.485-4.5 1.5c-2 5.667-2.167 9.833-1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2-2 2-3"/><path d="M7 16.5c3.5 1 6.5 1 10 0"/></svg>`
   };
 
-  function getDefaultAuthMethods() {
-    const email = (state.user && state.user.email) || '';
-    return [
-      { provider: 'email', label: 'Email', connected: true, email: email || 'Primary account email', lastSignIn: '', managedAbove: true },
-      { provider: 'google', label: 'Google', connected: false, email: '', lastSignIn: '' },
-      { provider: 'discord', label: 'Discord', connected: false, email: '', lastSignIn: '' }
-    ];
-  }
-
   function renderAuthMethods() {
     const listEl = document.getElementById('authMethodsList');
     const countEl = document.getElementById('secMethodsCount');
     if (!listEl) return;
 
-    const methods = state.authMethods.length ? state.authMethods : getDefaultAuthMethods();
+    const methods = state.authMethods;
+    if(!methods.length){countEl.textContent='—';listEl.textContent='Sign-in methods unavailable';return;}
     const connectedCount = methods.filter(m => m.connected).length;
     if (countEl) countEl.textContent = String(connectedCount);
 
@@ -951,15 +951,7 @@
         metaParts.push(`<span>Not connected</span>`);
       }
 
-      let actionHtml = '';
-      if (m.managedAbove) {
-        actionHtml = `<span class="managed-badge">Managed above</span>`;
-      } else if (m.connected) {
-        actionHtml = `<button type="button" class="btn-green" data-toggle-provider="${escapeHtml(m.provider)}" data-action="disconnect">Disconnect</button>`;
-      } else {
-        actionHtml = `<button type="button" class="btn-primary" data-toggle-provider="${escapeHtml(m.provider)}" data-action="connect">Connect</button>`;
-      }
-
+      const actionHtml = '';
       return `
         <div class="auth-method-row">
           <span class="auth-method-icon" aria-hidden="true">${icon}</span>
@@ -974,47 +966,13 @@
         </div>`;
     }).join('');
 
-    listEl.querySelectorAll('[data-toggle-provider]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const provider = btn.dataset.toggleProvider;
-        const action = btn.dataset.action;
-        try {
-          if (API.endpoints.authMethodByProvider) {
-            const res = await fetch(API.endpoints.authMethodByProvider(provider), {
-              method: action === 'connect' ? 'POST' : 'DELETE',
-              credentials: 'include',
-              headers: API.headers
-            });
-            if (res.ok) {
-              const data = await res.json().catch(() => ({}));
-              if (data.redirectUrl) {
-                window.location.href = data.redirectUrl;
-                return;
-              }
-            }
-          }
-        } catch {}
-        const target = (state.authMethods.length ? state.authMethods : (state.authMethods = getDefaultAuthMethods()))
-          .find(m => m.provider === provider);
-        if (target) {
-          target.connected = action === 'connect';
-          if (target.connected && state.user && state.user.email) target.email = state.user.email;
-        }
-        renderAuthMethods();
-        showToast(action === 'connect' ? `${provider} connected` : `${provider} disconnected`);
-      });
-    });
   }
 
-  function detectBrowserLabel() {
-    const ua = navigator.userAgent || '';
-    const isMobile = /Android|iPhone|iPad|Mobile/i.test(ua);
-    const browser = /Edg/i.test(ua) ? 'Edge' : /Firefox/i.test(ua) ? 'Firefox' : /Safari/i.test(ua) && !/Chrome/i.test(ua) ? 'Safari' : 'Chrome';
-    const os = /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'macOS' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : 'Linux';
-    return {
-      device: `${browser} ${isMobile ? 'mobile' : 'desktop'} browser on ${os}`,
-      type: isMobile ? 'mobile' : 'desktop'
-    };
+  function detectBrowserLabel(ua=''){
+    const mobile=/Android|iPhone|iPad|Mobile/i.test(ua);
+    const browser=/Edg/i.test(ua)?'Edge':/OPR|Opera/i.test(ua)?'Opera':/Firefox|FxiOS/i.test(ua)?'Firefox':/Chrome|CriOS/i.test(ua)?'Chrome':/Safari/i.test(ua)?'Safari':'Browser';
+    const os=/Windows/i.test(ua)?'Windows':/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Mac OS/i.test(ua)?'macOS':/Linux/i.test(ua)?'Linux':'';
+    return {device:browser+(os?' · '+os:''),type:mobile?'mobile':'desktop'};
   }
 
   function renderSessions() {
@@ -1022,22 +980,12 @@
     const countEl = document.getElementById('secSessionsCount');
     if (!listEl) return;
 
-    const currentInfo = detectBrowserLabel();
-    const sessions = state.sessions.length
-      ? state.sessions
-      : [{
-          id: 'current',
-          device: currentInfo.device,
-          type: currentInfo.type,
-          isCurrent: true,
-          location: 'Current location',
-          ip: '—',
-          lastActive: 'Just now',
-          signedIn: 'Current session'
-        }];
-
-    if (countEl) countEl.textContent = String(sessions.length);
-
+    const sessions=state.sessions;
+    if(countEl)countEl.textContent=state.sessionError?'—':String(sessions.length);
+    if(!sessions.length){
+      listEl.textContent=state.sessionError?'Could not load sessions. Try Refresh.':'No active sessions.';
+      return;
+    }
     const icons = {
       desktop: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16"/><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v4"/></svg>`,
       mobile: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 4h2"/><path d="M12 17v.01"/></svg>`,
@@ -1053,7 +1001,7 @@
             <span class="session-device-label">${escapeHtml(s.device || 'Browser session')}</span>
             ${s.isCurrent ? '<span class="tag-current">Current</span>' : ''}
           </div>
-          <span class="session-cell" title="${escapeHtml(s.location || '')}">${pinSvg}<span>${escapeHtml(s.location || 'Unknown')}</span></span>
+
           <span class="session-cell session-mono">${escapeHtml(s.ip || '—')}</span>
           <span class="session-cell">${escapeHtml(s.lastActive || '—')}</span>
           <span class="session-cell">${escapeHtml(s.signedIn || '—')}</span>
@@ -1062,6 +1010,7 @@
   }
 
   async function loadSecurityData() {
+    state.sessionError=true;state.sessions=[];
     await Promise.allSettled([
       (async () => {
         if (!API.endpoints.authMethods) return;
@@ -1080,7 +1029,8 @@
         if (res.ok) {
           const payload = await res.json();
           const list = Array.isArray(payload) ? payload : (payload.sessions || []);
-          if (list.length) state.sessions = list;
+          state.sessions=list.map(s=>({...s,...detectBrowserLabel(s.agent||''),signedIn:s.signedIn?new Date(s.signedIn).toLocaleString():'—',lastActive:s.lastActive?new Date(s.lastActive).toLocaleString():'—'}));
+          state.sessionError=false;
         }
       })()
     ]);
@@ -1091,12 +1041,13 @@
   /* ================= FORM & BUTTON HANDLERS ================= */
   const profileForm = document.getElementById('profileForm');
   if (profileForm) {
+    profileForm.querySelector('button[type=submit]').disabled=true;
     profileForm.addEventListener('submit', async e => {
       e.preventDefault();
       const payload = {
         displayName: document.getElementById('profDisplayName').value.trim(),
         pronouns: document.getElementById('profPronouns').value.trim(),
-        avatarUrl: document.getElementById('profAvatarUrl').value.trim(),
+        ...(document.getElementById('profAvatarUrl').dataset.changed==='yes'?{avatarUrl:document.getElementById('profAvatarUrl').value.trim()}:{}),
         bio: document.getElementById('profBio').value.trim()
       };
       try {
@@ -1107,9 +1058,13 @@
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error('Save failed');
+        const updated=await res.json();
+        state.user=updated;
+        setAvatarField(document.getElementById('profAvatarUrl'),updated.avatarUrl);
+        window.dispatchEvent(new CustomEvent('rt-avatar-changed',{detail:updated}));
         showToast('Profile saved');
       } catch {
-        showToast('Profile changes queued (connect backend to persist)');
+        showToast('Could not save your profile. Check the image URL and connection.');
       }
     });
   }
@@ -1181,22 +1136,18 @@
 
   document.getElementById('signOutOthersBtn')?.addEventListener('click', async () => {
     try {
-      if (API.endpoints.signOutOtherSessions) {
-        await fetch(API.endpoints.signOutOtherSessions(), { method: 'POST', credentials: 'include' });
-      }
-    } catch {}
-    state.sessions = state.sessions.filter(s => s.isCurrent);
-    renderSessions();
-    showToast('Signed out of all other sessions');
+      const res=await fetch(API.endpoints.signOutOtherSessions(),{method:'POST'});
+      if(!res.ok)throw Error();
+      await loadSecurityData();
+      showToast('Signed out of other sessions');
+    }catch{showToast('Unable to sign out other sessions.');}
   });
-
-  document.getElementById('signOutAllBtn')?.addEventListener('click', async () => {
-    try {
-      if (API.endpoints.signOutAllSessions) {
-        await fetch(API.endpoints.signOutAllSessions(), { method: 'POST', credentials: 'include' });
-      }
-    } catch {}
-    showToast('Signed out of all sessions');
+  document.getElementById('signOutAllBtn')?.addEventListener('click',async()=>{
+    try{
+      const res=await fetch(API.endpoints.signOutAllSessions(),{method:'POST'});
+      if(!res.ok)throw Error();
+      location.replace('index.html');
+    }catch{showToast('Unable to sign out all sessions.');}
   });
 
   document.getElementById('deleteAccountForm')?.addEventListener('submit', async e => {

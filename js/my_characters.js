@@ -319,41 +319,7 @@ function renderCharacters() {
     gridEl.appendChild(card);
   });
 
-  renderPagination(totalPages);
-}
-
-function renderPagination(totalPages) {
-  if (totalPages <= 1) {
-    paginationBar.hidden = true;
-    return;
-  }
-  paginationBar.hidden = false;
-  paginationBar.innerHTML = '';
-
-  const prevBtn = document.createElement('button');
-  prevBtn.type = 'button';
-  prevBtn.className = 'pg-btn';
-  prevBtn.textContent = '‹';
-  prevBtn.disabled = currentPage <= 1;
-  prevBtn.addEventListener('click', () => { currentPage--; renderCharacters(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-  paginationBar.appendChild(prevBtn);
-
-  for (let i = 1; i <= totalPages; i++) {
-    const pBtn = document.createElement('button');
-    pBtn.type = 'button';
-    pBtn.className = `pg-btn ${i === currentPage ? 'active' : ''}`;
-    pBtn.textContent = String(i);
-    pBtn.addEventListener('click', () => { currentPage = i; renderCharacters(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-    paginationBar.appendChild(pBtn);
-  }
-
-  const nextBtn = document.createElement('button');
-  nextBtn.type = 'button';
-  nextBtn.className = 'pg-btn';
-  nextBtn.textContent = '›';
-  nextBtn.disabled = currentPage >= totalPages;
-  nextBtn.addEventListener('click', () => { currentPage++; renderCharacters(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
-  paginationBar.appendChild(nextBtn);
+  RT.pages(paginationBar,filtered.length,currentPage,PAGE_SIZE,n=>{currentPage=n;renderCharacters();window.scrollTo({top:0,behavior:'smooth'});});
 }
 
 // Delete Modal Handlers

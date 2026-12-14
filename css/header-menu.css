@@ -183,3 +183,6 @@
   .rt-avatar-trigger, .rt-notif-btn { width: 38px; height: 38px; }
   .rt-notif-drawer { right: 0; }
 }
+
+#rtPmName{font:bold 18px Georgia,serif;color:#ffe2ef}
+#rtPmSub{font:italic 14px Georgia,serif;color:#ff9ac8}

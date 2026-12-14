@@ -216,6 +216,9 @@ function renderProfile(profile) {
   const bc = document.getElementById('breadcrumbName'); if (bc) bc.textContent = name;
   document.getElementById('profileHandle').textContent = profile.username ? `@${profile.username}` : '@username';
   document.getElementById('joinedAt').textContent = profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : '—';
+  const pronouns=document.getElementById('profilePronouns');
+  pronouns.textContent=profile.pronouns||'';
+  pronouns.hidden=!profile.pronouns;
   const statusVal = (profile.accountStatus || profile.role || '').toLowerCase();
   const statusLabel = document.getElementById('accountStatusLabel');
   if (statusVal === 'moderation') {
@@ -459,7 +462,7 @@ document.getElementById('characterSort')?.addEventListener('change', () => {
   applyProfileCharacterFilters();
 });
 
-function renderCharacters(characters, isFiltered = false) {
+function renderCharacters(characters, isFiltered = false,page=1) {
   if (!isFiltered) {
     allProfileCharactersCache = Array.isArray(characters) ? characters.slice() : [];
     if (selectedProfileTagIds.size || profileCharSearchQuery.trim()) {
@@ -475,6 +478,11 @@ function renderCharacters(characters, isFiltered = false) {
   } else {
     document.getElementById('charactersResult').textContent = '';
   }
+  let nav=document.getElementById('profilePages');
+  if(!nav){nav=document.createElement('nav');nav.id='profilePages';grid.after(nav);}
+  const matches=characters;
+  RT.pages(nav,matches.length,page,24,n=>{renderCharacters(matches,true,n);grid.scrollIntoView({block:'start'});});
+  characters=matches.slice((page-1)*24,page*24);
   if (!characters.length) {
     const emptyTitle = (isFiltered && totalCount > 0) ? 'No matching characters' : 'No characters yet';
     const emptyCopy = (isFiltered && totalCount > 0) ? 'Try clearing some tags or changing your search query.' : 'Your published bots will appear here after you create your first character.';
@@ -1965,7 +1973,7 @@ async function saveProfileChanges(event) {
       if(requestedUser && updated.username!==currentProfile.username){
         history.replaceState(null,'','profile.html?user='+encodeURIComponent(updated.username));
       }
-      renderProfile(updated);
+      renderProfile({...currentProfile,...updated});
       window.dispatchEvent(new CustomEvent('rt-avatar-changed',{detail:updated}));
       showToast('Your profile has been updated.');
     }

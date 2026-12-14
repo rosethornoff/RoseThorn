@@ -1206,3 +1206,19 @@ html body [data-ui="modal-head-align-items"] { align-items:flex-start; margin-bo
 
 .bot-card :is(.bot-description,.bot-desc){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:4.5em;overflow:hidden;overflow-wrap:anywhere;transition:max-height .2s ease}
 .bot-card:is(:hover,:focus-within) :is(.bot-description,.bot-desc){-webkit-line-clamp:7;max-height:10.5em}
+
+#loginModal{z-index:2147483646;overflow-y:auto;overscroll-behavior:contain}
+body:has(#loginModal.open) .site-header{filter:blur(7px);pointer-events:none}
+#cfTurnstileBox{min-height:65px;width:100%}
+#retryCheck[hidden]{display:none!important}
+#cfTurnstileStatus{margin:6px 0;font-size:13px}
+#profileMenuName{font:bold 18px Georgia,serif;color:#ffe2ef}
+#profileMenuSub{color:#ff9ac8;font:italic 14px Georgia,serif}
+@media(max-width:850px){
+.feed-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px;align-content:start}
+.feed-toolbar .home-tag-inline,.feed-toolbar .sort-controls,.home-tag-input-wrap{min-width:0;width:100%;margin:0;flex-basis:auto}
+.feed-toolbar .sort-controls{justify-content:space-between}
+.sort-controls .sort-select{max-width:76%}
+#loginModal{padding:10px}
+#loginModal .modal{max-width:100%;min-width:0}
+}

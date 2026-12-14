@@ -9,15 +9,24 @@
   const preview=params.get('authorPreview');
   const enc=encodeURIComponent;
   const fail=(status)=>{throw Object.assign(Error('Request failed'),{status});};
-  let session=JSON.parse(sessionStorage.getItem(store)||'null'), refreshing;
+  const persisted=()=>{try{return JSON.parse(localStorage.getItem(store)||'null')}catch{return null}};
+  if(!localStorage.getItem(store)&&sessionStorage.getItem(store))localStorage.setItem(store,sessionStorage.getItem(store));
+  sessionStorage.removeItem(store);
+  let session=persisted(),refreshing;
+  addEventListener('storage',e=>{
+    if(e.key!==store&&e.key!==null)return;
+    const next=persisted();
+    if(next?.id!==session?.id)location.reload();
+    else session=next;
+  });
   function save(data){
     session=data?.access_token?{access_token:data.access_token,refresh_token:data.refresh_token,
       expires_at:data.expires_at||Date.now()/1000+data.expires_in,id:data.user.id}:null;
     if(session){
-      sessionStorage.setItem(store,JSON.stringify(session));
+      localStorage.setItem(store,JSON.stringify(session));
       localStorage.removeItem('rosethorn_logged_out');
     }
-    else sessionStorage.removeItem(store);
+    else localStorage.setItem(store,'null');
     localStorage.removeItem('rosethorn_user');
   }
   async function call(path,method='GET',body,token){
@@ -37,15 +46,34 @@
     return raw?JSON.parse(raw):null;
   }
   const auth=(path,body)=>call('/auth/v1/'+path,'POST',body);
+  async function renew(force=false){
+    const latest=persisted();
+    if(!latest||latest.id!==session?.id)fail(401);
+    const changed=latest.access_token!==session.access_token;
+    session=latest;
+    if((!force||changed)&&latest.expires_at>Date.now()/1000+60)return;
+    try{
+      const data=await auth('token?grant_type=refresh_token',{refresh_token:latest.refresh_token});
+      if(persisted()?.access_token===latest.access_token)save(data);
+      else session=persisted();
+    }catch(error){
+      const current=persisted();
+      if(current?.id===latest.id&&current.access_token!==latest.access_token){session=current;return;}
+      if(current?.access_token===latest.access_token&&['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired'].includes(error.code))save(null);
+      throw error;
+    }
+  }
   async function token(){
     if(!session)return;
-    if(session.expires_at<Date.now()/1000+60){
-      refreshing??=auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token})
-        .then(save).catch(e=>{if(e.status===400||e.status===401)save(null);throw e;}).finally(()=>refreshing=null);
+    if(session.expires_at<=Date.now()/1000+60){
+      refreshing??=(navigator.locks?navigator.locks.request(store,renew):renew()).finally(()=>refreshing=null);
       await refreshing;
     }
     return session?.access_token;
   }
+  const maintain=()=>{if(!document.hidden&&session)token().catch(()=>{});};
+  setInterval(maintain,30000);
+  document.addEventListener('visibilitychange',maintain);
   const db=async(path,method,body)=>call('/rest/v1/'+path,method,body,await token());
   const rpc=(name,data={})=>db('rpc/'+name,'POST',data);
   const mod=(operation,kind,record_id=null)=>rpc('rt_moderate',{operation,kind,record_id});
@@ -99,7 +127,7 @@
   }
   const ready=callbackFlow().catch(()=>alert('The link could not be used. Open the latest link in the same browser or sign in again.'));
   async function logout(){
-    const t=session?.access_token;
+    const t=await token().catch(()=>session?.access_token);
     if(session)sessionStorage.removeItem('rosethorn_local_chats_v2:'+session.id);
     save(null);
     if(t)try{await call('/auth/v1/logout?scope=local','POST',{},t);}catch{alert('Local sign-out only. The server could not be reached.');}
@@ -168,9 +196,36 @@
     await ready;
     const uid=session?.id;
     if(preview&&method!=='GET')fail(403);
-    if(path==='/auth/me'){
+    if(path==='/me/auth-methods'&&method==='GET'){
       if(!uid)fail(401);
       const u=await call('/auth/v1/user','GET',undefined,await token());
+      return (u.identities||[]).filter(i=>['email','google','discord'].includes(i.provider)).map(i=>({
+        provider:i.provider,label:{email:'Email',google:'Google',discord:'Discord'}[i.provider],connected:true,
+        email:i.identity_data?.email||u.email,lastSignIn:i.last_sign_in_at?new Date(i.last_sign_in_at).toLocaleString():''
+      }));
+    }
+    if(path==='/me/sessions'&&method==='GET'){
+      if(!uid)fail(401);
+      return rpc('rt_my_sessions');
+    }
+    if(path==='/me/sessions/others'||path==='/me/sessions/all'){
+      if(!uid||method!=='POST')fail(403);
+      const all=path.endsWith('/all');
+      await call('/auth/v1/logout?scope='+(all?'global':'others'),'POST',{},await token());
+      if(all){sessionStorage.removeItem('rosethorn_local_chats_v2:'+uid);save(null)}
+      return {ok:true};
+    }
+    if(path==='/auth/me'){
+      if(!uid)fail(401);
+      let u;
+      try{u=await call('/auth/v1/user','GET',undefined,await token())}
+      catch(err){
+        if(!session||err.status!==401)throw err;
+        session.expires_at=0;
+        refreshing??=(navigator.locks?navigator.locks.request(store,()=>renew(true)):renew(true)).finally(()=>refreshing=null);
+        await refreshing;
+        u=await call('/auth/v1/user','GET',undefined,await token());
+      }
       const p=first(await db('profiles?select='+columns+'&id=eq.'+uuid(u.id)));
       return {user:{id:u.id,email:u.email,username:p.username,avatarUrl:image(p.avatar_url),displayName:p.display_name}};
     }
@@ -321,6 +376,7 @@
       }
       const snap=preview?await mod('preview','profiles',uuid(preview)):null;
       const p=snap?.profile||first(await db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):byHandle(enc(handle)))));
+      if(method==='PATCH'||query.has('settings'))return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,accountStatus:p.account_status,customization:p.customization,theme:p.theme,isOwner:p.id===uid};
       const own=!!snap||p.id===uid;
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
       const unavailable=[];
@@ -355,7 +411,7 @@
     if(path==='/me/characters'||path==='/characters'&&method==='GET'){
       const mine=path.startsWith('/me/');
       if(mine&&!uid)fail(401);
-      const rows=await db(cardQuery+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true')+'&order=created_at.desc');
+      const rows=await allRows(cardQuery+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
       return (await activity(rows.map(card),"character")).filter(c=>mine||c.isPublic&&c.name.toLowerCase().includes((query.get('q')||'').toLowerCase()));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
@@ -399,9 +455,9 @@
     if(url.pathname==='/api/auth/me'&&(!opts.method||opts.method==='GET')){
       memberRequest??=route('/auth/me','GET',{},url.searchParams);
       try{return Response.json(await memberRequest);}
-      catch(e){return Response.json({}, {status:e.status||503});}
+      catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -410,7 +466,30 @@
       return Response.json(await route(url.pathname.slice(4),opts.method||'GET',data,url.searchParams));
     }catch(e){return Response.json({error:'Request failed'},{status:e.status||503});}
   };
-  window.RT={activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  function pages(nav,total,current,size,go){
+    const count=Math.ceil(total/size);
+    nav.classList.add('rt-pages');nav.replaceChildren();nav.hidden=count<2;
+    if(nav.hidden)return;
+    nav.setAttribute('aria-label','Pagination');
+    const button=(label,n,description)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.setAttribute('aria-label',description||'Page '+n);
+      b.disabled=n<1||n>count||n===current;
+      if(n===current)b.setAttribute('aria-current','page');
+      b.onclick=()=>go(n);nav.append(b);
+    };
+    button('‹',current-1,'Previous page');
+    let last=0;
+    for(const n of new Set([1,current-1,current,current+1,count])){
+      if(n<1||n>count)continue;
+      if(n>last+1)nav.append('…');
+      button(String(n),n);last=n;
+    }
+    button('›',current+1,'Next page');
+    const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
+    nav.append(summary);
+  }
+  window.RT={pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

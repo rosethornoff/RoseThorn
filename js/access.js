@@ -45,6 +45,13 @@
     if(RT.owner()!=='guest'){
       try{
         const res=await fetch('/api/auth/me');
+        if(!res.ok&&res.status>=500&&protectedPage){
+          root.removeAttribute('data-members-only');
+          const retry=document.createElement('button');
+          retry.textContent='Connection interrupted · Retry';
+          retry.onclick=()=>location.reload();
+          document.body.replaceChildren(retry);return;
+        }
         member=res.ok&&!!(await res.json()).user?.id;
       }catch{member=false;}
     }

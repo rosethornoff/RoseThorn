@@ -12,3 +12,10 @@ html:not([data-access]) .guest-login {visibility:hidden}
 @media(max-width:600px){.guest-login{padding:0 13px;min-height:35px;font-size:13px}}
 
 html[data-profile-page]:not([data-access]) body{visibility:hidden}
+
+.rt-pages[hidden]{display:none!important}
+.rt-pages:not([hidden]){display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:6px;padding:24px 0 64px;color:#edccdf}
+.rt-pages button{padding:0 6px;min-width:34px;height:36px;border-radius:12px;border:1px solid #ff88bf47;color:#ffe1ee;background:#142b22;cursor:pointer;font:600 14px system-ui}
+.rt-pages button:disabled{opacity:.42;cursor:default}
+.rt-pages button[aria-current],.rt-pages button:enabled:hover{background:#e52679;color:white;opacity:1}
+.rt-pages small{flex:0 0 100%;text-align:center;color:#abd2c2;font:13px system-ui}

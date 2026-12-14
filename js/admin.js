@@ -35,24 +35,25 @@
   async function load(){
     const seq=++request;
     $('items').replaceChildren();$('status').textContent='Loading…';
-    $('prev').disabled=$('next').disabled=true;
+    $('reviewPages').hidden=true;
     for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.textContent===tabs[active]));
     try{
-      const rows=await RT.mod('list:'+offset,active);
+      const {rows,total}=await RT.review(active,$('reviewSearch').value,1+offset/20);
       if(seq!==request)return;
-      $('status').textContent=rows.length?tabs[active]+' · '+(offset+1)+'–'+(offset+rows.length):'No more records.';
+      if(total&&offset>=total){offset=Math.floor((total-1)/20)*20;return load();}
+      $('status').textContent=total?tabs[active]+' · '+total:'No matching records';
       $('items').replaceChildren(...rows.map(r=>row(r,active)));
-      $('prev').disabled=!offset;$('next').disabled=rows.length<20;
+      RT.pages($('reviewPages'),total,offset/20+1,20,page=>{offset=(page-1)*20;load();$('tabs').scrollIntoView();});
     }catch{$('status').textContent='Access denied or request failed.';}
   }
   RT.isAdmin().then(ok=>{
     if(!ok)throw Error();
     $('controls').hidden=false;
     for(const [key,title] of Object.entries(tabs)){
-      const b=node('button',title);b.onclick=()=>{active=key;offset=0;load();};$('tabs').append(b);
+      const b=node('button',title);b.onclick=()=>{active=key;$('reviewSearch').value='';offset=0;load();};$('tabs').append(b);
     }
-    $('prev').onclick=()=>{offset=Math.max(0,offset-20);load();};
-    $('next').onclick=()=>{offset+=20;load();};
+    let timer;
+    $('reviewSearch').oninput=()=>{request++;offset=0;clearTimeout(timer);timer=setTimeout(load,250);};
     load();
   }).catch(()=>$('status').textContent='Sign in with the verified support account.');
 })();

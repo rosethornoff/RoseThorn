@@ -744,7 +744,11 @@ function renderSpotlight(list) {
     e.stopPropagation();
     navigateToBotPage(featured);
   };
-}    function renderFeed() {
+}
+let feedPage=1,feedFilters='';
+const feedPages=document.createElement('nav');
+botsGrid.after(feedPages);
+function renderFeed() {
   const query = searchInput.value.trim().toLocaleLowerCase('en');
   const cfg = TAB_CONFIG[activeTab];
 
@@ -792,7 +796,12 @@ function renderSpotlight(list) {
   }
 
   clearRenderedCards();
-  list.forEach(char => botsGrid.insertBefore(createCardElement(char, { usePersonalColor: false }), emptyState));
+  const filters=JSON.stringify([activeTab,activePeriod,activeSort,query,...selectedHomeTags.keys()]);
+  if(filters!==feedFilters)feedPage=1;
+  feedFilters=filters;
+  feedPage=Math.max(1,Math.min(feedPage,Math.ceil(list.length/24)));
+  RT.pages(feedPages,list.length,feedPage,24,n=>{feedPage=n;renderFeed();botsHeading.scrollIntoView({block:'center'});});
+  list.slice((feedPage-1)*24,feedPage*24).forEach(char => botsGrid.insertBefore(createCardElement(char, { usePersonalColor: false }), emptyState));
   emptyState.style.display = list.length ? 'none' : 'block';
 }
 
@@ -943,6 +952,7 @@ const createModal = document.getElementById('createModal');
 const loginModal = document.getElementById('loginModal');
 function openModal(modal) {
   modal.classList.add('open');
+  if(modal===loginModal)requestAnimationFrame(()=>ensureCheck());
   document.body.style.overflow = 'hidden';
   const first = modal.querySelector('input');
   if (first) setTimeout(() => first.focus(), 50);
@@ -961,9 +971,9 @@ document.querySelectorAll('[data-open-login]').forEach(button => button.addEvent
   openModal(loginModal);
 }));
 document.querySelectorAll('[data-close-modal]').forEach(button => button.addEventListener('click', closeModals));
-document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.addEventListener('click', event => { if (event.target === backdrop) closeModals(); }));
+document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.addEventListener('click', event => { if (backdrop!==loginModal && event.target === backdrop) closeModals(); }));
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' && !(loginModal.classList.contains('open') && event.target.matches('input'))) {
     closeModals();
     closeHeaderPopovers();
     closeMobileNav();
@@ -1207,43 +1217,77 @@ function verificationFailed(code){
   }else if(['110100','110110'].includes(String(code))){
     verificationStatus('The Cloudflare site key is invalid. Please contact support.');
   }else{
-    verificationStatus('Verification failed. Check your connection and reopen the form.');
+    verificationStatus('Verification failed. Check your connection and retry.');
   }
 }
-function renderVerification(){
-  if(!loginModal.classList.contains('open'))return;
-  verificationStatus('');
-  try{
-    if(widget!==undefined){window.turnstile.reset(widget);return;}
-    widget=window.turnstile.render(cfTurnstileBox,{
-      sitekey:AUTH_CONFIG.turnstileSiteKey,theme:'dark',size:'flexible',
-      callback:token=>{captcha=token;verificationStatus('');},
-      'expired-callback':()=>{captcha='';},
-      'error-callback':verificationFailed
-    });
-  }catch{verificationFailed();}
-}
-function resetTurnstile(){
-  captcha='';
-  if (!AUTH_CONFIG.turnstileSiteKey){
-    verificationStatus('Verification unavailable. Please contact support.');
-    return;
-  }
-  if(window.turnstile){
-    requestAnimationFrame(renderVerification);
-  }else if(!document.getElementById('turnstile-sdk')){
-    verificationStatus('Loading security check…');
+const retryCheck=document.getElementById('retryCheck');
+let timeoutCheck,checkVersion=0,scriptLoad,verifiedAt=0;
+function loadCheck(){
+  if(window.turnstile?.render)return Promise.resolve();
+  if(scriptLoad)return scriptLoad;
+  scriptLoad=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async=true;
     script.id='turnstile-sdk';
-    script.onload=()=>window.turnstile.ready(renderVerification);
-    script.onerror=()=>{
-      script.remove();
-      verificationStatus('Could not load Cloudflare. Check your connection and reopen the form.');
-    };
+    script.onload=()=>window.turnstile?.ready?window.turnstile.ready(resolve):reject();
+    script.onerror=reject;
     document.head.append(script);
-  }
+  });
+  return scriptLoad;
 }
+function resetTurnstile(){
+  checkVersion++;
+  clearTimeout(timeoutCheck);
+  captcha='';
+  if(widget!==undefined){try{window.turnstile.remove(widget)}catch{}}
+  widget=undefined;
+  cfTurnstileBox.replaceChildren();
+  if(!window.turnstile?.render){document.getElementById('turnstile-sdk')?.remove();scriptLoad=null;}
+  ensureCheck();
+}
+async function ensureCheck(){
+  if(!loginModal.classList.contains('open'))return;
+  if(widget!==undefined){
+    if(captcha&&Date.now()-verifiedAt>285000)resetTurnstile();
+    return;
+  }
+  if(!AUTH_CONFIG.turnstileSiteKey)return verificationStatus('Verification unavailable. Contact support.');
+  const version=++checkVersion;
+  retryCheck.hidden=true;
+  verificationStatus('Loading security check…');
+  clearTimeout(timeoutCheck);
+  timeoutCheck=setTimeout(()=>{
+    if(version!==checkVersion||captcha)return;
+    verificationStatus('Still waiting for Cloudflare. You can retry without losing your details.');
+    retryCheck.hidden=false;
+  },12000);
+  const failed=code=>{
+    if(version!==checkVersion)return;
+    clearTimeout(timeoutCheck);
+    verificationFailed(code);
+    retryCheck.hidden=false;
+  };
+  try{
+    await loadCheck();
+    if(version!==checkVersion||!loginModal.classList.contains('open'))return;
+    verificationStatus('');
+    widget=window.turnstile.render(cfTurnstileBox,{
+      sitekey:AUTH_CONFIG.turnstileSiteKey,theme:'dark',size:'flexible',appearance:'always',
+      callback:value=>{
+        if(version!==checkVersion)return;
+        clearTimeout(timeoutCheck);captcha=value;verifiedAt=Date.now();retryCheck.hidden=true;verificationStatus('');
+      },
+      'refresh-expired':'manual',
+      'expired-callback':()=>{if(version===checkVersion)resetTurnstile()},
+      'timeout-callback':()=>failed(),'error-callback':failed
+    });
+  }catch{failed();}
+}
+retryCheck.onclick=resetTurnstile;
+if(AUTH_CONFIG.turnstileSiteKey&&RT.owner()==='guest')loadCheck().catch(()=>{
+  if(!loginModal.classList.contains('open')){document.getElementById('turnstile-sdk')?.remove();scriptLoad=null;}
+});
 
 const resendConfirmation=document.getElementById('resendConfirmation');
 function authFeedback(message='',canResend=false){
@@ -1338,7 +1382,6 @@ function setAuthMode(mode) {
   authSwitchBtn.className = `btn ${isReg || isForgot ? 'btn-primary' : 'btn-mint'} auth-switch-btn`;
   authSwitchBtn.textContent = isForgot ? '← Back to Log In' : (isReg ? '→ Log In' : '＋ Create Account');
 
-  resetTurnstile();
 }
 
 async function fetchCurrentUserFromDB() {
@@ -1354,7 +1397,7 @@ async function fetchCurrentUserFromDB() {
     if (!u || !u.id) return null;
     return {
       id: u.id,
-      username: u.username,
+      username: u.username, displayName:u.displayName,
       email: u.email,
       avatarUrl: u.avatarUrl || u.avatar_url || null
     };
@@ -1398,8 +1441,8 @@ function renderAuthHeader() {
     renderUserAvatar(avatarTriggerImg, avatarTriggerLabel, currentUser);
     renderUserAvatar(profileMenuAvImg, profileMenuAvLabel, currentUser);
 
-    profileMenuName.textContent = `@${currentUser.username || 'member'}`;
-    profileMenuSub.textContent = currentUser.email || 'Rosethorn member';
+    profileMenuName.textContent = currentUser.displayName||currentUser.username;
+    profileMenuSub.textContent = '@'+currentUser.username;
     profileAuthActionLabel.textContent = 'Log Out';
     profileAuthActionBtn.classList.add('item-danger');
   } else {
@@ -1473,7 +1516,7 @@ document.getElementById('authForm').addEventListener('submit',async event=>{
       authFeedback(mode==='register'?'Confirm your email before logging in. Open the link in the same browser and check your spam folder if needed.':'Check your email for a password reset link. Open it in the same browser.',mode==='register');
     }
   }catch(error){authFailure(error);}
-  finally{authSubmitBtn.disabled=false;if(authMode===mode)resetTurnstile();}
+  finally{authSubmitBtn.disabled=false;resetTurnstile();}
 });
 
 let quickDraftAvatarDataUrl = '';
@@ -1576,7 +1619,7 @@ document.querySelectorAll('[data-toast]').forEach(button => button.addEventListe
 
 function closeMobileNav() {}
 
-if (new URLSearchParams(window.location.search).get('auth') === 'login') {
+if (new URLSearchParams(window.location.search).get('auth') === 'login' && RT.owner()==='guest') {
   setTimeout(() => { setAuthMode('login'); openModal(loginModal); }, 120);
 }
 

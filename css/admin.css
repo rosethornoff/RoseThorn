@@ -5,3 +5,7 @@ button{color:inherit;background:#18392e;font:inherit;border:1px solid #416354;bo
 button:hover,button[aria-pressed=true]{background:#f13e8a;color:#13070d}button:disabled{opacity:.5}
 article{background:#10231e;padding:20px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere}
 article p{white-space:pre-wrap}small,#status{color:#bad2c2}.danger{color:#ff98ae;margin-left:auto}h2{font-size:1.15rem;margin:0 0 6px}
+
+#reviewSearch{display:block;width:100%;margin:1.5rem 0;background:#0d211b;border:1px solid #416354;border-radius:20px;padding:12px 18px;font:inherit;color:inherit}
+#controls{min-height:70vh}#controls:not([hidden]){display:flex;flex-direction:column}#items{flex:1}
+#reviewPages[hidden]{display:none}

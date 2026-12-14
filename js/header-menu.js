@@ -264,8 +264,8 @@
         applyAvatar(document.getElementById('rtAvatarTriggerImg'), document.getElementById('rtAvatarTriggerLabel'), u);
         applyAvatar(document.getElementById('rtPmAvImg'), document.getElementById('rtPmAvLabel'), u);
         if (u && (u.username || u.displayName)) {
-          document.getElementById('rtPmName').textContent = u.username ? `@${u.username}` : u.displayName;
-          document.getElementById('rtPmSub').textContent = u.email || 'Rosethorn member';
+          document.getElementById('rtPmName').textContent = u.displayName || u.username;
+          document.getElementById('rtPmSub').textContent = u.username ? '@'+u.username : '';
           authLabel.textContent = 'Log Out';
         } else {
           document.getElementById('rtPmName').textContent = 'Guest';
@@ -276,7 +276,7 @@
 
       window.addEventListener('rt-avatar-changed',e=>{
         if(user&&user.id===e.detail.id){
-          user.avatarUrl=e.detail.avatarUrl;user.avatar_url=e.detail.avatarUrl;renderUser(user);
+          user.displayName=e.detail.displayName;user.username=e.detail.username;user.avatarUrl=e.detail.avatarUrl;user.avatar_url=e.detail.avatarUrl;renderUser(user);
         }
       });
       renderUser(user);

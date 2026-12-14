@@ -8,12 +8,12 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Manage your profile settings, privacy, following list, blocks, notifications, security, and language." />
   <title>Settings — Rosethorn</title>
-  <link rel="stylesheet" href="css/profile_settings.css">
+  <link rel="stylesheet" href="css/profile_settings.css?v=account-3">
   <link rel="stylesheet" href="css/site-layout.css">
-  <link rel="stylesheet" href="css/header-menu.css">
+  <link rel="stylesheet" href="css/header-menu.css?v=account-3">
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
-  <link rel="stylesheet" href="css/access.css">
+  <link rel="stylesheet" href="css/access.css?v=account-3">
 </head>
 <body>
   <header class="site-header">
@@ -133,7 +133,7 @@
                   <input id="profPronouns" class="form-input" type="text" placeholder="e.g. she/her, he/him, they/them" maxlength="32" />
                 </div>
                 <div class="form-field">
-                  <label for="profAvatarUrl">Avatar URL</label>
+                  <label for="profAvatarUrl">Avatar · paste an HTTPS URL to replace</label>
                   <input id="profAvatarUrl" class="form-input" type="url" placeholder="https://..." />
                 </div>
                 <div class="form-field full">
@@ -414,7 +414,7 @@
                 </span>
                 <span class="security-stat-div" aria-hidden="true"></span>
                 <span class="security-stat">
-                  <span class="security-stat-val" id="secSessionsCount">1</span>
+                  <span class="security-stat-val" id="secSessionsCount">—</span>
                   <span class="security-stat-lbl">sessions</span>
                 </span>
               </div>
@@ -451,7 +451,7 @@
                 <div class="session-grid session-header" aria-hidden="true">
                   <span></span>
                   <span>Device</span>
-                  <span>Location</span>
+                  <span></span>
                   <span>IP Address</span>
                   <span>Last Active</span>
                   <span>Signed In</span>
@@ -589,11 +589,11 @@
   <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js"></script>
+  <script src="js/security.js?v=account-3"></script>
   <script src="js/core-tags.js"></script>
-  <script src="js/header-menu.js"></script>
+  <script src="js/header-menu.js?v=account-3"></script>
   <script src="js/site-layout.js"></script>
-  <script type="application/json" data-member-src="js/profile_settings.js"></script>
-  <script defer src="js/access.js"></script>
+  <script type="application/json" data-member-src="js/profile_settings.js?v=account-3"></script>
+  <script defer src="js/access.js?v=account-3"></script>
 </body>
 </html>
