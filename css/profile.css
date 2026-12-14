@@ -1639,3 +1639,14 @@ html body [data-ui="edit-form-actions-margin-top-2"] { margin-top:16px; }
 .bot-art img{position:absolute;inset:0}
 .bot-art .msg-badge{display:inline-flex;align-items:center;gap:4px;position:absolute;top:10px;left:10px;padding:4px 9px;border-radius:20px;background:#08100ddd;color:#f7e6ee;font-size:11px;z-index:2}
 .post-font{background:#102a21;color:#f9e3ed;border:1px solid #ff8fbe55;border-radius:8px;padding:5px;max-width:118px}
+
+.rt-award,#accountStatusLabel,.status-badge.is-moderation{display:inline-flex;align-items:center;gap:5px}
+.rt-award{font-weight:750;letter-spacing:.08em;font-size:11px}
+.rt-award svg,#accountStatusLabel svg:not(.rt-rose-bud){color:inherit;width:17px;height:17px}
+:is(.rich-toolbar,.inline-editor-toolbar) select.post-font{flex:0 0 64px;width:64px;min-width:0;height:29px;max-width:64px;cursor:pointer;background:rgba(255,255,255,.07);color:inherit;border:1px solid currentColor;border-radius:8px;font-size:12px;padding:2px 3px;appearance:auto}
+.post-font option{color:#ffe8f2;background:#11281e}
+.is-light-card :is(.post-font,.inline-editor-toolbar button,.rt-award){color:#11251f!important}
+.tool-button svg{vertical-align:middle;pointer-events:none}
+
+.post-composer .rich-toolbar .post-font,.post-card .inline-editor-toolbar .post-font{min-height:30px!important;height:30px!important;max-height:30px;padding:2px!important}
+

@@ -68,22 +68,15 @@ function renderFeedPost(author, post) {
 
 async function loadFollowingPosts() {
   try {
-    const authors = await window.RosethornFollowing.list();
-    const results = await Promise.allSettled(authors.map(async author => {
-      const response = await fetch(api.profilePosts(author), { credentials:'include', headers:{ Accept:'application/json' } });
-      if (!response.ok) throw new Error('Could not load posts');
-      const data = await response.json();
-      const posts = Array.isArray(data) ? data : data.posts;
-      if (!Array.isArray(posts)) throw new Error('Invalid posts response');
-      return posts.filter(post => post && post.id != null).map(post => ({ author, post }));
-    }));
-    const posts = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const response=await fetch('/api/me/feed',{credentials:'include'});
+    if(!response.ok)throw Error('Feed unavailable');
+    const posts=await response.json();
     const search = document.getElementById('postSearch');
     const sort = document.getElementById('postSort');
     const tagSelect = document.getElementById('feedPostTagSelect');
     const PT = window.RosethornPostTags;
 
-    const partial = results.some(result => result.status === 'rejected');
+
     const entries = posts.map(({ author, post }) => {
       const card = renderFeedPost(author, post);
       return { post, card, text: card.textContent.toLowerCase(), date: Date.parse(post.createdAt) || 0 };
@@ -105,7 +98,7 @@ async function loadFollowingPosts() {
         return (key && (Number(b.post[key] || 0) - Number(a.post[key] || 0))) || b.date - a.date;
       });
       feed.replaceChildren(...visible.map(entry => entry.card));
-      feedStatus.textContent = partial ? 'Some posts could not be loaded.' :
+      feedStatus.textContent =
         visible.length ? '' : (query || activeTag !== 'all') ? 'No matching posts.' : 'No posts from creators you follow yet.';
     }
     search.addEventListener('input', updateFeed);

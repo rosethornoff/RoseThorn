@@ -74,7 +74,20 @@
   const maintain=()=>{if(!document.hidden&&session)token().catch(()=>{});};
   setInterval(maintain,30000);
   document.addEventListener('visibilitychange',maintain);
-  const db=async(path,method,body)=>call('/rest/v1/'+path,method,body,await token());
+  const reads=new Map();
+  async function db(path,method='GET',body){
+    const access=await token();
+    if(method!=='GET'){
+      if(!path.startsWith('rpc/'))reads.clear();
+      return call('/rest/v1/'+path,method,body,access);
+    }
+    const key=(session?.id||'guest')+':'+path;
+    if(reads.has(key))return reads.get(key);
+    const pending=call('/rest/v1/'+path,method,body,access)
+      .finally(()=>{if(reads.get(key)===pending)reads.delete(key)});
+    reads.set(key,pending);
+    return pending;
+  }
   const rpc=(name,data={})=>db('rpc/'+name,'POST',data);
   const mod=(operation,kind,record_id=null)=>rpc('rt_moderate',{operation,kind,record_id});
   async function challenge(mode){
@@ -135,13 +148,35 @@
   }
   const columns='id,username,display_name,avatar_url,pronouns,bio,account_status,verified,created_at,theme,customization';
   const image=s=>/^(https:\/\/[^\s"'<>]+|data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+)$/i.test(s)?s:'';
-  function rich(raw){
+  const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
+  function rich(raw,bio=false){
     const t=document.createElement('template');t.innerHTML=String(raw||'');
     for(const node of t.content.querySelectorAll('*')){
-      if(!['B','P','STRONG','I','EM','U','S','SPAN','BR','DIV','UL','OL','LI','BLOCKQUOTE','H2','H3','PRE','CODE'].includes(node.tagName)){
+      const tag=node.tagName;
+      const extra=bio&&['H1','STRIKE','A','IMG','FONT'].includes(tag);
+      if(!extra&&!['B','P','STRONG','I','EM','U','S','SPAN','BR','DIV','UL','OL','LI','BLOCKQUOTE','H2','H3','PRE','CODE'].includes(node.tagName)){
         node.replaceWith(document.createTextNode(node.textContent));continue;
       }
+      const {color,backgroundColor,fontFamily,fontWeight,fontStyle,textDecorationLine,textAlign}=node.style;
+      const font=(fontFamily||node.getAttribute('face')||'').replace(/["']/g,'');
+      const align=textAlign||node.getAttribute('align');
+      const ink=color||node.getAttribute('color');
+      const url=node.getAttribute(tag==='A'?'href':'src')||'';
       for(const a of [...node.attributes])node.removeAttribute(a.name);
+      if(!bio)continue;
+      if(tag==='A'&&/^https:\/\/[^\s"<>]+$/i.test(url)){node.href=url;node.rel='noopener noreferrer';node.target='_blank'}
+      if(tag==='IMG'){
+        if(!image(url)){node.remove();continue;}
+        node.src=url;node.alt='';node.loading='lazy';node.referrerPolicy='no-referrer';node.style.maxWidth='100%';
+      }
+      const safeColor=/^(?:#[a-f0-9]{3,8}|rgba?\([\d.,%\s]+\))$/i;
+      if(safeColor.test(ink))node.style.color=ink;
+      if(safeColor.test(backgroundColor))node.style.backgroundColor=backgroundColor;
+      if(fonts.includes(font))node.style.fontFamily=font;
+      if(['left','center','right','justify'].includes(align))node.style.textAlign=align;
+      if(['bold','700'].includes(fontWeight))node.style.fontWeight='bold';
+      if(fontStyle==='italic')node.style.fontStyle='italic';
+      if(['underline','line-through','underline line-through'].includes(textDecorationLine))node.style.textDecorationLine=textDecorationLine;
     }
     return t.innerHTML;
   }
@@ -158,12 +193,13 @@
   }
   function card(c){
     const t=document.createElement('template');
-    t.innerHTML=rich(c.bio_html).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
+    const bioHtml=rich(c.bio_html,true);
+    t.innerHTML=bioHtml.replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim()).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||'🏷️']));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,publishedAt:c.publish_at||c.created_at,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
-      avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml:rich(c.bio_html),ratingType:c.rating_type,
+      avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
       cardColor:/^#[0-9a-f]{6}$/i.test(c.card_color)?c.card_color:'#122D23',createdAt:c.created_at,updatedAt:c.updated_at,
       isPublic:active,settings:{isPublic:active,allowDownload:!!c.character_definitions?.allow_download,
         showDefinition:!!c.character_definitions?.is_visible},status:active?'public':c.is_public?'scheduled':'private',
@@ -217,6 +253,7 @@
     }
     if(path==='/auth/me'){
       if(!uid)fail(401);
+      const headerProfile=db('profiles?select='+(location.pathname.endsWith('/profile.html')&&!params.has('user')&&!params.has('author')?columns:'id,username,display_name,avatar_url')+'&id=eq.'+uuid(uid)).catch(()=>null);
       let u;
       try{u=await call('/auth/v1/user','GET',undefined,await token())}
       catch(err){
@@ -226,7 +263,8 @@
         await refreshing;
         u=await call('/auth/v1/user','GET',undefined,await token());
       }
-      const p=first(await db('profiles?select='+columns+'&id=eq.'+uuid(u.id)));
+      if(u.id!==uid)fail(401);
+      const p=first(await headerProfile||await db('profiles?select=id,username,display_name,avatar_url&id=eq.'+uuid(uid)));
       return {user:{id:u.id,email:u.email,username:p.username,avatarUrl:image(p.avatar_url),displayName:p.display_name}};
     }
     if(path==='/reports'&&method==='POST'){
@@ -279,6 +317,18 @@
         chat.character_bio=rich(c?.bio_html);
       }
       return {chat,messages};
+    }
+    if(path==='/me/feed'&&method==='GET'){
+      if(!uid)fail(401);
+      const follows=await allRows('follows?select=creator_id,profiles!follows_creator_id_fkey(username)&user_id=eq.'+uuid(uid)+'&order=creator_id');
+      const authors=new Map(follows.filter(f=>f.profiles).map(f=>[uuid(f.creator_id),f.profiles.username]));
+      const ids=[...authors.keys()],chunks=[];
+      for(let i=0;i<ids.length;i+=75){
+        chunks.push(allRows('posts?is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id&user_id=in.('+ids.slice(i,i+75).join(',')+')'));
+      }
+      const rows=(await Promise.all(chunks)).flat();
+      const posts=await activity(rows.map(profilePost),'post');
+      return posts.map((post,i)=>({author:authors.get(rows[i].user_id),post}));
     }
     if(path.startsWith('/me/following')){
       if(!uid)fail(401);
@@ -360,6 +410,7 @@
     if(path==='/profile/me'||/^\/profiles\/[^/]+$/.test(path)){
       const handle=decodeURIComponent(path.split('/').pop()).replace(/^@/,'');
       if(path==='/profile/me'&&!uid)fail(401);
+      let saved;
       if(method==='PATCH'){
         if(!uid||path!=='/profile/me')fail(403);
         const patch={display_name:b.displayName,bio:b.bio,pronouns:b.pronouns,username:b.username,
@@ -372,24 +423,36 @@
           if(b.avatar.size>5242880)fail(413);
           patch.avatar_url=image(await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b.avatar);}));
         }
-        first(await db('profiles?id=eq.'+uuid(uid)+'&select=id','PATCH',patch));
+        saved=first(await db('profiles?id=eq.'+uuid(uid)+'&select='+columns,'PATCH',patch));
       }
       const snap=preview?await mod('preview','profiles',uuid(preview)):null;
-      const p=snap?.profile||first(await db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):byHandle(enc(handle)))));
+      const profileRow=saved||snap?.profile||db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):byHandle(enc(handle)))).then(first);
+      const direct=path==='/profile/me'&&!snap&&method==='GET'&&!query.has('settings');
+      const p=direct?{id:uid}:await profileRow;
       if(method==='PATCH'||query.has('settings'))return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,accountStatus:p.account_status,customization:p.customization,theme:p.theme,isOwner:p.id===uid};
       const own=!!snap||p.id===uid;
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
       const unavailable=[];
       const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
-      const [stats,chars,books,posts]=await Promise.all([
+      const [stats,chars,books,feed,fullProfile]=await Promise.all([
         section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
-        snap?.characters||section('characters',allRows(cardQuery+'&'+filter),[]),
-        section('lorebooks',allRows('scripts?script_type=eq.lorebook&'+filter),[]),
-        snap?.posts||(uid?section('posts',allRows('posts?'+filter),[]):[])
+        section('characters',Promise.resolve(snap?.characters||allRows(cardQuery+'&'+filter)).then(async rows=>{
+          const items=rows.map(c=>card(c));
+          await section('character statistics',activity(items,'character'));
+          return rows.map((row,i)=>({row,item:items[i]}));
+        }),[]),
+        section('lorebooks',allRows('scripts?select=id,name,description,updated_at&script_type=eq.lorebook&'+filter),[]),
+        uid&&typeof sanitizeRichHtml==='function'?section('posts',Promise.resolve(snap?.posts||allRows('posts?'+filter)).then(async rows=>{
+          const items=rows.map(profilePost);
+          await section('post statistics',activity(items,'post'));
+          return items;
+        }),[]):[],
+        profileRow
       ]);
+      if(direct)Object.assign(p,fullProfile);
       const counts=new Map();
-      const characters=chars.map(c=>{
-        const item=card({...c,profiles:p});
+      const characters=chars.map(({row:c,item})=>{
+        item.author=p.username;
         if(!snap||item.isPublic)for(const {tags} of c.character_tags||[]){
           if(!tags?.is_core)continue;
           const record=counts.get(tags.name)||{name:tags.name,emoji:tags.emoji,usageCount:0};
@@ -399,8 +462,6 @@
         return item;
       });
       const popularTags=[...counts.values()].sort((a,b)=>b.usageCount-a.usageCount).slice(0,4);
-      const feed=typeof sanitizeRichHtml==='function'?posts.map(profilePost):[];
-      await Promise.all([section('character statistics',activity(characters,'character')),section('post statistics',activity(feed,'post'))]);
       return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,
         joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,statusLocked:stats.statusLocked,
         customization:p.customization||{},theme:p.theme,unavailable,
@@ -424,7 +485,8 @@
           return card({...snap.character,profiles:snap.author,character_definitions:snap.definition});
         }
         const detail=cardQuery.replace('(username)','(username,avatar_url)').replace('*,','*,character_definitions(*),');
-        return first(await activity([card(first(await db(detail+'&id=eq.'+id)))],'character'));
+        const [record,metrics]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}])]);
+        return {...card(first(record)),...metrics[0]};
       }
       if(!uid)fail(401);
       const filter='characters?id=eq.'+id+'&user_id=eq.'+uuid(uid);
@@ -457,7 +519,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/posts)?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -489,7 +551,7 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
-  window.RT={pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  window.RT={fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

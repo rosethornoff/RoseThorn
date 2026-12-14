@@ -1164,6 +1164,7 @@ bioHtmlEditor.addEventListener('input', () => {
 bioModeToggle.addEventListener('click', () => {
   bioMode = bioMode === 'visual' ? 'html' : 'visual';
   const isHtml = bioMode === 'html';
+  document.getElementById('bioToolbar').classList.toggle('raw-mode',isHtml);
   bioModeToggle.classList.toggle('active', isHtml);
   bioModeToggle.textContent = isHtml ? 'Visual' : 'HTML';
   bioEditorModeLabel.textContent = isHtml ? 'Raw HTML / CSS' : 'Visual Editor';
@@ -1178,30 +1179,50 @@ bioModeToggle.addEventListener('click', () => {
   }
 });
 
-document.querySelectorAll('#bioToolbar [data-cmd]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (bioMode === 'html') {
-      showToast('Switch to Visual mode to use rich formatting buttons');
-      return;
-    }
-    bioVisualEditor.focus();
-    document.execCommand(btn.dataset.cmd, false, null);
-    state.bioHtml = bioVisualEditor.innerHTML;
-    bioHtmlEditor.value = state.bioHtml;
-    syncBioPreview();
-    saveDraft();
-  });
+const toolbar=document.getElementById('bioToolbar');
+const fontList=document.getElementById('bioFont');
+for(const font of RT.fonts){
+  const opt=new Option(font,font);
+  opt.style.fontFamily=font;
+  fontList.add(opt);
+}
+let bioRange;
+function rememberBio(){
+  const selection=getSelection();
+  if(selection.rangeCount&&bioVisualEditor.contains(selection.getRangeAt(0).commonAncestorContainer))
+    bioRange=selection.getRangeAt(0).cloneRange();
+}
+function restoreBio(){
+  bioVisualEditor.focus({preventScroll:true});
+  if(bioRange&&bioVisualEditor.contains(bioRange.commonAncestorContainer)){
+    const selection=getSelection();
+    selection.removeAllRanges();
+    selection.addRange(bioRange);
+  }
+}
+function formatBio(command,value=null){
+  if(bioMode==='html')return;
+  restoreBio();
+  document.execCommand('styleWithCSS',false,true);
+  document.execCommand(command,false,value);
+  rememberBio();
+  bioVisualEditor.dispatchEvent(new Event('input'));
+}
+toolbar.addEventListener('pointerdown',rememberBio);
+toolbar.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
+bioVisualEditor.addEventListener('keyup',rememberBio);
+bioVisualEditor.addEventListener('mouseup',rememberBio);
+toolbar.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>formatBio(btn.dataset.cmd));
+fontList.onchange=()=>{
+  if(RT.fonts.includes(fontList.value))formatBio('fontName',fontList.value);
+  fontList.selectedIndex=0;
+};
+toolbar.querySelectorAll('[data-color-command]').forEach(input=>{
+  const paint=()=>input.parentElement.style.setProperty('--ink',input.value);
+  paint();input.oninput=paint;
+  input.onchange=()=>formatBio(input.dataset.colorCommand,input.value);
 });
-
-document.getElementById('bioHeadingSelect').addEventListener('change', e => {
-  if (bioMode === 'html') return;
-  bioVisualEditor.focus();
-  document.execCommand('formatBlock', false, e.target.value);
-  state.bioHtml = bioVisualEditor.innerHTML;
-  bioHtmlEditor.value = state.bioHtml;
-  syncBioPreview();
-  saveDraft();
-});
+document.getElementById('bioHeadingSelect').onchange=e=>formatBio('formatBlock',e.target.value);
 
 function openInlineBar(type) {
   inlineBarAction = type;
@@ -1216,7 +1237,8 @@ document.getElementById('openLinkBarBtn').addEventListener('click', () => openIn
 document.getElementById('bioInlineCancel').addEventListener('click', () => bioInlineBar.classList.remove('open'));
 
 document.getElementById('bioInlineApply').addEventListener('click', () => {
-  const url = bioInlineInput.value.trim();
+  let url = bioInlineInput.value.trim();
+  if(!/^https:\/\/[^\s"<>]+$/i.test(url)){showToast('Use an HTTPS URL.',true);return;}
   if (!url) { showToast('Please enter a URL', true); return; }
   if (bioMode === 'html') {
     const snippet = inlineBarAction === 'image'
@@ -1226,11 +1248,14 @@ document.getElementById('bioInlineApply').addEventListener('click', () => {
     state.bioHtml = bioHtmlEditor.value;
     bioVisualEditor.innerHTML = state.bioHtml;
   } else {
-    bioVisualEditor.focus();
+    restoreBio();
     if (inlineBarAction === 'image') {
       document.execCommand('insertImage', false, url);
     } else {
-      document.execCommand('createLink', false, url);
+      if(getSelection().isCollapsed){
+        const link=document.createElement('a');link.href=url;link.textContent=url;
+        document.execCommand('insertHTML',false,link.outerHTML);
+      }else document.execCommand('createLink',false,url);
     }
     state.bioHtml = bioVisualEditor.innerHTML;
     bioHtmlEditor.value = state.bioHtml;

@@ -13,6 +13,7 @@ const postFonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New
             child.replaceWith(...child.childNodes);
             return;
           }
+          const align=child.style.textAlign||child.getAttribute('align');
           const color=child.style.color||child.getAttribute('color')||'';
           const font=(child.style.fontFamily||child.getAttribute('face')||'').replace(/["']/g,'');
           const href=child.getAttribute('href');
@@ -20,6 +21,7 @@ const postFonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New
           for(const attr of [...child.attributes])child.removeAttribute(attr.name);
           if(child.tagName==='A'&&/^https?:\/\//i.test(href))child.href=href;
           if(/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color))child.style.color=color;
+          if(['left','center','right','justify'].includes(align))child.style.textAlign=align;
           if(postFonts.includes(font))child.style.fontFamily=font;
           if(['bold','700'].includes(bold))child.style.fontWeight='bold';
           if(italic==='italic')child.style.fontStyle='italic';
