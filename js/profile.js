@@ -494,7 +494,7 @@ function renderCharacters(characters, isFiltered = false,page=1) {
   grid.innerHTML = characters.map((character, index) => {
     const image = safeUrl(character.imageUrl);
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
-    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><p class="bot-description">${escapeHTML(character.description || '')}</p><div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(character.emojis?.[tag]||"🏷️")} ${escapeHTML(tag)}</span>`).join('')}</div></div></article>`;
+    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(character.emojis?.[tag]||"🏷️")} ${escapeHTML(tag)}</span>`).join('')}</div></div></article>`;
   }).join('');
   Array.from(grid.children).forEach((el,i)=>RT.cover(characters[i],el.querySelector('.bot-label')));
 }
@@ -547,7 +547,7 @@ function renderInlinePostEditor(content) {
 <button type="button" class="tool-button" data-inline-format="justifyRight" title="Align Right" aria-label="Align Right"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path transform="translate(1024 0) scale(-1 1)" d="M170.667 181.333h426.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
 <button type="button" class="tool-button" data-inline-format="justifyFull" title="Justify" aria-label="Justify"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M170.667 181.333h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
       ${fontPicker()}
-      <label class="inline-editor-color" title="Text color">A<input type="color" data-inline-color value="#F7E6EE" aria-label="Choose text color"></label>
+      <label class="inline-editor-color" title="Text color">A<input type="color" data-inline-color value="#F7E6EE" aria-label="Choose text color"></label><button type="button" class="tool-button" data-inline-format="removeFormat" title="Clear text formatting, color and highlight" aria-label="Clear formatting"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h15M12 5 7 19M13 13l7 7m0-7-7 7"/></svg></button>
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
       <div class="rt-toolbar-right">
@@ -874,7 +874,8 @@ function updatePublishState() {
 function execFormat(command, value = null) {
   restoreEditorSelection();
   document.execCommand('styleWithCSS', false, true);
-  document.execCommand(command, false, value);
+  if(command==='removeFormat')RT.resetFormatting(editor);
+  else document.execCommand(command, false, value);
   saveEditorSelection();
   updatePublishState();
 }
@@ -1025,7 +1026,8 @@ function cancelInlineEdit(postCard) {
 function applyInlineFormat(inlineEditor, command) {
   restoreInlineSelection(inlineEditor);
   document.execCommand('styleWithCSS', false, true);
-  document.execCommand(command, false, null);
+  if(command==='removeFormat')RT.resetFormatting(inlineEditor);
+  else document.execCommand(command, false, null);
   saveInlineSelection(inlineEditor);
 }
 function applyInlineTextColor(inlineEditor, color) {
@@ -2476,6 +2478,7 @@ function fontPicker(){
 }
 const postTextColor = document.getElementById('postTextColor');
 postTextColor.closest('label').insertAdjacentHTML('beforebegin',fontPicker());
+postTextColor.closest('label').insertAdjacentHTML('afterend','<button type="button" class="tool-button" data-format="removeFormat" title="Clear text formatting, color and highlight" aria-label="Clear formatting"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h15M12 5 7 19M13 13l7 7m0-7-7 7"/></svg></button>');
 document.addEventListener('pointerdown',e=>{
   if(!e.target.matches('.post-font')&&!e.target.closest('.rt-csel:has(.post-font)'))return;
   const field=e.target.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor');

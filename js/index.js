@@ -499,7 +499,7 @@ function createCardElement(char, options = {}) {
           by @${escapeHtml(char.author || 'anon')}
         </button>
       </div>
-      <p class="bot-desc">${escapeHtml(char.description || '')}</p>
+      ${RT.cardBio(char,'bot-desc')}
       <div class="tags">${tagsHtml}</div>
       <div class="bot-stats">
         <span class="bot-date" title="Published date">${formatRelativeTime(char.publishedAt)}</span>

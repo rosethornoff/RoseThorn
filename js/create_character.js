@@ -551,7 +551,7 @@ function syncFullscreenCard() {
   }
 
   // Strictly Bio content only — no music pill inside Bio
-  const html = state.bioHtml.trim();
+  const html = RT.cleanBio(state.bioHtml.trim());
   fsBioContent.innerHTML = html
     ? html
     : '<p style="opacity:.75; font-style:italic; margin:0;">No bio written yet.</p>';
@@ -1075,7 +1075,6 @@ function importCard(card){
   const intro=text(card.description),traits=text(card.personality);
   state.name=(text(extra.title)||card.name).slice(0,150);
   state.chatName=card.name.trim().slice(0,60);
-  state.bioHtml=RT.cleanBio(text(extra.bio)||text(card.creator_notes)||intro.replace(/\n/g,'<br>'));
   state.personality=[...new Set([intro,traits].filter(Boolean))].join('\n\n');
   state.scenario=text(card.scenario);
   state.exampleDialogs=text(card.mes_example)||text(card.example_dialogs);
@@ -1094,7 +1093,23 @@ function importCard(card){
 }
 
 let avatarVersion=0;
+const jsonInput=document.getElementById('jsonCard');
+document.getElementById('jsonImport').onclick=()=>jsonInput.click();
+jsonInput.onchange=()=>{const file=jsonInput.files[0];jsonInput.value='';if(file)handleAvatarFile(file)};
 async function handleAvatarFile(file) {
+  if(file?.size>5242880)return showToast('Maximum file size is 5 MB.',true);
+  if(file?.type==='application/json'||/\.json$/i.test(file?.name)){
+    const version=++avatarVersion;
+    try{
+      const payload=JSON.parse(await file.text());
+      const card=payload.data||payload;
+      if(typeof card.name!=='string'||!card.name.trim())throw Error();
+      if(version===avatarVersion&&await RT.ask('Import JSON card?',card.name+' · Replace the character fields and greetings? Your bio and avatar will stay unchanged.','Import')){
+        importCard(card);saveDraft();showToast('JSON card imported');
+      }
+    }catch{showToast('Choose a valid character JSON file.',true)}
+    return;
+  }
   if (!file || !file.type.startsWith('image/')) {
     showToast('Please select a valid image file', true);
     return;
@@ -1104,7 +1119,7 @@ async function handleAvatarFile(file) {
     const [src,card]=await Promise.all([RT.prepareImage(file,1200),readCard(file)]);
     if(version!==avatarVersion)return;
     state.avatarDataUrl=src;
-    if(card&&confirm('Import character data from this PNG? This replaces matching fields, including the scenario and initial messages. Cancel to use only the image.'))importCard(card);
+    if(card&&await RT.ask('Import PNG card?',card.name+' · Import character fields, scenario and greetings? Your bio will stay unchanged.','Import','Image only'))importCard(card);
     renderAvatar();
     saveDraft();
     showToast('Avatar image updated');
@@ -1116,7 +1131,7 @@ avatarDropzone.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); avatarFileInput.click(); }
 });
 avatarFileInput.addEventListener('change', e => {
-  if (e.target.files[0]) handleAvatarFile(e.target.files[0]);
+  if (e.target.files[0]) handleAvatarFile(e.target.files[0]);e.target.value="";
 });
 avatarDropzone.addEventListener('dragover', e => {
   e.preventDefault();
@@ -1160,17 +1175,14 @@ chatNameInput.addEventListener('input', () => {
 // BIO EDITOR, LIVE RESULT & PERSISTENT COLLAPSE/RESIZE (NO MUSIC PILL IN BIO)
 // =========================================================================
 function syncBioPreview() {
-  const html = state.bioHtml.trim();
+  const html = RT.cleanBio(state.bioHtml.trim());
 
   if (!html) {
     bioLivePreview.innerHTML = '<p class="bio-empty-preview">Start typing in the bio editor to see the final rendered result here...</p>';
     previewBioExcerpt.textContent = "Your character's bio excerpt will appear here as you write...";
   } else {
     bioLivePreview.innerHTML = html;
-    const temp = document.createElement('div');
-    temp.innerHTML = html;
-    const plain = temp.textContent.replace(/\s+/g, ' ').trim();
-    previewBioExcerpt.textContent = plain || "Your character's bio excerpt will appear here as you write...";
+    previewBioExcerpt.innerHTML=html;
   }
 }
 
@@ -1241,7 +1253,7 @@ bioVisualEditor.addEventListener('input', () => {
 
 bioHtmlEditor.addEventListener('input', () => {
   state.bioHtml = bioHtmlEditor.value;
-  bioVisualEditor.innerHTML = state.bioHtml;
+  bioVisualEditor.innerHTML = RT.cleanBio(state.bioHtml);
   syncBioPreview();
   saveDraft();
 });
@@ -1259,7 +1271,7 @@ bioModeToggle.addEventListener('click', () => {
     bioHtmlEditor.value = state.bioHtml;
     bioHtmlEditor.focus();
   } else {
-    bioVisualEditor.innerHTML = state.bioHtml;
+    bioVisualEditor.innerHTML = RT.cleanBio(state.bioHtml);
     bioVisualEditor.focus();
   }
 });
@@ -1289,7 +1301,8 @@ function formatBio(command,value=null){
   if(bioMode==='html')return;
   restoreBio();
   document.execCommand('styleWithCSS',false,true);
-  document.execCommand(command,false,value);
+  if(command==='removeFormat')RT.resetFormatting(bioVisualEditor);
+  else document.execCommand(command,false,value);
   rememberBio();
   bioVisualEditor.dispatchEvent(new Event('input'));
 }
@@ -1331,7 +1344,7 @@ document.getElementById('bioInlineApply').addEventListener('click', () => {
       : `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
     bioHtmlEditor.value += snippet;
     state.bioHtml = bioHtmlEditor.value;
-    bioVisualEditor.innerHTML = state.bioHtml;
+    bioVisualEditor.innerHTML = RT.cleanBio(state.bioHtml);
   } else {
     restoreBio();
     if (inlineBarAction === 'image') {
@@ -2121,7 +2134,7 @@ function hydrateUI() {
 
   charNameInput.value = state.name;
   chatNameInput.value = state.chatName;
-  bioVisualEditor.innerHTML = state.bioHtml;
+  bioVisualEditor.innerHTML = RT.cleanBio(state.bioHtml);
   bioHtmlEditor.value = state.bioHtml;
   musicUrlInput.value = state.musicUrl;
   personalityInput.value = state.personality;

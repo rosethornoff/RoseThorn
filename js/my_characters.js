@@ -91,7 +91,7 @@ function normalizeRecord(raw, isLocalDraft = false) {
   return {
     id: String(raw.id || ''),
     name: raw.name || 'Untitled Character',
-    emojis:raw.emojis,description: plainDesc,
+    emojis:raw.emojis,bioHtml:raw.bioHtml||raw.customBio,description: plainDesc,
     avatarUrl: raw.avatarUrl || raw.avatar_url || raw.avatarDataUrl || '',
     rating: raw.ratingType || raw.rating || 'Limitless',
     cardColor: raw.cardColor || raw.card_color || '',
@@ -293,7 +293,7 @@ function renderCharacters() {
       </a>
       <div class="char-card-body">
         <a href="${viewHref}"><h3 class="char-card-name">${escapeHtml(c.name)}</h3></a>
-        <p class="char-card-desc">${escapeHtml(c.description || 'No description yet.')}</p>
+        ${RT.cardBio(c,'char-card-desc')}
         <div class="char-card-tags">${tagsHtml}</div>
       </div>
       <div class="char-card-actions">
