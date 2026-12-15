@@ -17,3 +17,35 @@
 .rt-hover-bio{position:fixed;z-index:2147483600;background:#112921;color:#ffe8f0;border:1px solid #ff8fbe63;padding:14px;box-sizing:border-box;width:min(342px,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;border-radius:16px;box-shadow:0 14px 46px #0009;font-size:14px;line-height:1.55;scrollbar-width:thin;scrollbar-color:#bd4879 transparent}
 .rt-hover-bio>:first-child{margin-top:0}
 .rt-hover-bio>:last-child{margin-bottom:0}
+
+.rt-hover-bio{overflow:clip;scrollbar-width:none;touch-action:pan-y}
+.rt-hover-bio *{scrollbar-width:none}
+.rt-hover-bio::-webkit-scrollbar{display:none}
+.preview-stats>span:first-child,.preview-stats .stat-icon{display:inline-flex;align-items:center;gap:4px;line-height:1;vertical-align:middle}
+.preview-stats .stat-icon svg{display:block;width:15px;height:15px}
+.rt-tools,.rt-picker{box-sizing:border-box;background:linear-gradient(150deg,#18352c,#091b15);color:#ffe7f1;border:1px solid #ff80b45c;border-radius:17px;padding:16px;box-shadow:0 12px 50px #000a;font:13px/1.45 system-ui}
+.rt-tools::backdrop{background:#010a07bb;backdrop-filter:blur(6px)}
+.rt-tools button,.rt-picker button,.rt-full-btn,.rt-size,.rt-paint{font:600 12px/1.1 system-ui;cursor:pointer;background:#ffffff09;color:#ffdaec;border:1px solid #ff8db94d;padding:9px;border-radius:9px}
+.rt-tools button:hover,.rt-picker button:hover,.rt-full-btn:hover,.rt-size:hover,.rt-paint:hover{background:#ff448536}
+.rt-tools .ok,.rt-picker .ok{background:#e72477;color:white}
+.rt-tools h3{margin:0 0 12px;font-size:18px}
+.rt-crop{width:min(440px,94vw);max-height:92dvh;overflow:auto}
+.rt-crop canvas{touch-action:none;cursor:grab;display:block;margin:auto;width:auto;height:auto;max-width:100%;max-height:44dvh;border-radius:10px;box-shadow:0 0 0 1px #ff8fbf66}
+.rt-ratios,.rt-decide,.rt-tools label,.rt-picker label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.rt-tools input[type=range]{accent-color:#ff438d;flex:1}
+.rt-decide{justify-content:space-between;border-top:1px solid #ffffff24;padding-top:10px}
+.rt-picker{position:fixed;z-index:2147483645;width:min(242px,96vw);max-height:95dvh;overflow:auto;padding:13px}
+.rt-sv{position:relative;touch-action:none;cursor:crosshair;height:144px;border-radius:9px;background:linear-gradient(transparent,#000),linear-gradient(90deg,white,transparent)}
+.rt-sv i{position:absolute;width:13px;height:13px;border:2px solid white;box-shadow:0 0 3px #000;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.rt-picker input[type=range]{appearance:none;width:100%;background:linear-gradient(90deg,red,#ff0,lime,cyan,blue,magenta,red);height:10px;margin:14px 0 0;border-radius:20px;accent-color:white;padding:0}
+.rt-picker label input{width:120px;background:#081510;border:1px solid #ffffff30;color:white;padding:7px;border-radius:7px;text-align:center}
+.rt-sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}
+.rt-size,.rt-paint{display:inline-flex;align-items:center;justify-content:center;position:relative;min-width:31px;height:31px;padding:4px 7px}
+.rt-paint:after{content:'';position:absolute;bottom:2px;width:15px;height:3px;background:var(--ink,#ff91bc);border-radius:8px}
+#bioToolbar.raw-mode :is(.rt-size,.rt-paint){display:none}
+.rt-full{width:100vw;height:100dvh;max-width:none;max-height:none;inset:0;margin:0;border:none;border-radius:0;padding:0;overflow:auto}
+.rt-full header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#0a1f19;padding:12px 5vw}
+.rt-full article{max-width:1040px;margin:auto;padding:clamp(12px,4vw,48px)}
+.rt-full-btn{padding:7px 10px}
+#bioCard>.rt-full-btn{display:block;margin:0 0 12px auto}
+html:has(.rt-full[open],.rt-crop[open]){overflow:hidden}

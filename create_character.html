@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html data-members-only lang="en"><head>
+  <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://w.soundcloud.com; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
@@ -15,7 +16,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=bio-7">
+  <link rel="stylesheet" href="css/rich.css?v=studio8">
+  <script defer src="js/editor-tools.js?v=studio8"></script>
 </head>
 <body class="">
   <!-- ================= STICKY HEADER ================= -->
@@ -213,7 +215,7 @@
                   <option value="H2">Heading 2</option>
                   <option value="H3">Heading 3</option>
                 </select>
-                <button type="button" class="tb-btn" data-cmd="removeFormat" title="Clear text formatting, color and highlight" aria-label="Clear formatting"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h15M12 5 7 19M13 13l7 7m0-7-7 7"/></svg></button><select id="bioFont"  class="tb-select" aria-label="Text font"><option value="">Font</option></select>
+                <select id="bioFont"  class="tb-select" aria-label="Text font"><option value="">Font</option></select>
               </div>
 
               <div class="tb-group">
@@ -263,7 +265,7 @@
 
               <div id="bioDivider" role="separator" aria-label="Editor width" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" tabindex="0"></div><div class="bio-pane">
                 <div class="bio-pane-head">
-                  <span>Live Result</span>
+                  <button type="button" class="rt-full-btn" data-full-bio="#bioLivePreview">⛶ Fullscreen</button>
                   <span class="live-tag">Synced Color</span>
                 </div>
                 <div id="bioLivePreview" class="bio-live-preview"><p class="bio-empty-preview">Start typing in the bio editor to see the final rendered result here...</p></div>
@@ -565,12 +567,12 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=bio-7"></script>
+  <script src="js/security.js?v=studio8"></script>
   <script src="js/header-menu.js?v=cards-6"></script>
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
-  <script type="application/json" data-member-src="js/create_character.js?v=bio-7"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=studio8"></script>
 
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

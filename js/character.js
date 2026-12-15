@@ -1466,28 +1466,18 @@ function loadPersistedPublishState(id) {
 }
 
 async function persistPublishStateToDB(patch) {
-  persistPublishStateLocally(BOT_DATA.id, patch);
-  if (!BOT_DATA.id || BOT_DATA.isLocalDraft) return;
-  const publishUrl = API.endpoints.characterPublish
-    ? API.endpoints.characterPublish(BOT_DATA.id)
-    : API.endpoints.characterById(BOT_DATA.id);
-  try {
-    const res = await fetch(publishUrl, {
-      method: 'PATCH',
-      headers: DB_CONFIG.headers,
-      credentials: 'include',
-      body: JSON.stringify(patch)
+  if(!BOT_DATA.id||BOT_DATA.isLocalDraft){
+    showToast('Save the character online before publishing.');return false;
+  }
+  try{
+    const res=await fetch(API.endpoints.characterById(BOT_DATA.id),{
+      method:'PATCH',headers:DB_CONFIG.headers,credentials:'include',body:JSON.stringify(patch)
     });
-    if (!res.ok) {
-      await fetch(API.endpoints.characterById(BOT_DATA.id), {
-        method: 'PATCH',
-        headers: DB_CONFIG.headers,
-        credentials: 'include',
-        body: JSON.stringify(patch)
-      });
-    }
-  } catch (err) {
-    console.info('Publish API not connected yet (state preserved locally):', err);
+    if(!res.ok)throw Error();
+    return true;
+  }catch{
+    showToast('Publication failed. Reloading the saved status…');
+    await loadCharacterFromDB();syncSettingsUI();return false;
   }
 }
 
@@ -1509,12 +1499,12 @@ async function triggerAutoPublishFromSchedule() {
   if (pubMeta) pubMeta.textContent = BOT_DATA.publishedAt;
   const pubToggle = document.getElementById('togglePublic');
   if (pubToggle) pubToggle.checked = true;
-  await persistPublishStateToDB({
+  if(!await persistPublishStateToDB({
     status: 'published',
     isPublic: true,
     scheduledPublishAt: null,
     publishedAt: nowIso
-  });
+  }))return;
   syncSettingsUI();
   showToast(`"${BOT_DATA.name}" is now published!`);
 }
@@ -1767,12 +1757,12 @@ document.getElementById('finalConfirmPublishBtn').addEventListener('click', asyn
     BOT_DATA.publishedAt = new Date(nowIso).toLocaleString();
     document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
     const _tp1 = document.getElementById('togglePublic'); if (_tp1) _tp1.checked = true;
-    await persistPublishStateToDB({
+    if(!await persistPublishStateToDB({
       status: 'published',
       isPublic: true,
       scheduledPublishAt: null,
       publishedAt: nowIso
-    });
+    }))return;
     syncSettingsUI();
     showToast(`"${BOT_DATA.name}" has been published!`);
   } else if (intent.mode === 'schedule') {
@@ -1780,11 +1770,11 @@ document.getElementById('finalConfirmPublishBtn').addEventListener('click', asyn
     BOT_DATA.scheduledPublishAt = intent.scheduledPublishAt;
     BOT_DATA.settings.isPublic = false;
     const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
-    await persistPublishStateToDB({
+    if(!await persistPublishStateToDB({
       status: 'scheduled',
       isPublic: false,
       scheduledPublishAt: intent.scheduledPublishAt
-    });
+    }))return;
     syncSettingsUI();
     showToast(`Scheduled "${BOT_DATA.name}" for ${intent.displayTime}`);
   } else if (intent.mode === 'cancel-schedule') {
@@ -1792,11 +1782,11 @@ document.getElementById('finalConfirmPublishBtn').addEventListener('click', asyn
     BOT_DATA.scheduledPublishAt = null;
     BOT_DATA.settings.isPublic = false;
     const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
-    await persistPublishStateToDB({
+    if(!await persistPublishStateToDB({
       status: 'private',
       isPublic: false,
       scheduledPublishAt: null
-    });
+    }))return;
     syncSettingsUI();
     showToast('Scheduled publication cancelled. Character is now Private.');
   } else if (intent.mode === 'unpublish') {
@@ -1804,11 +1794,11 @@ document.getElementById('finalConfirmPublishBtn').addEventListener('click', asyn
     BOT_DATA.scheduledPublishAt = null;
     BOT_DATA.settings.isPublic = false;
     const _tp2 = document.getElementById('togglePublic'); if (_tp2) _tp2.checked = false;
-    await persistPublishStateToDB({
+    if(!await persistPublishStateToDB({
       status: 'private',
       isPublic: false,
       scheduledPublishAt: null
-    });
+    }))return;
     syncSettingsUI();
     showToast(`"${BOT_DATA.name}" is now hidden (Private).`);
   }

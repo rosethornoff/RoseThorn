@@ -869,7 +869,7 @@ async function loadCharacters() {
   }finally{loadingFeed=false;}
 }
 function refreshVisibleFeed(){
-  if(!document.hidden&&Date.now()-lastFeed>30000){loadCharacters();refreshFollowedAuthors();}
+  if(!document.hidden&&Date.now()-lastFeed>5000){loadCharacters();refreshFollowedAuthors();}
 }
 document.addEventListener('visibilitychange',refreshVisibleFeed);
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshVisibleFeed();});
@@ -1661,3 +1661,5 @@ async function initApp() {
 }
 
 initApp();
+
+RT.watchPublications(()=>null,loadCharacters);

@@ -371,13 +371,13 @@
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||'🏷️']));
-    const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
+    const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now()+1500);
     return {description,emojis,publishedAt:c.publish_at||c.created_at,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
       avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
       cardColor:/^#[0-9a-f]{6}$/i.test(c.card_color)?c.card_color:'#122D23',createdAt:c.created_at,updatedAt:c.updated_at,
       isPublic:active,settings:{isPublic:active,allowDownload:!!c.character_definitions?.allow_download,
         showDefinition:!!c.character_definitions?.is_visible},status:active?'public':c.is_public?'scheduled':'private',
-      scheduledPublishAt:c.publish_at,tags:(c.character_tags||[]).map(t=>t.tags?.name).filter(Boolean),
+      scheduledPublishAt:active?null:c.publish_at,tags:(c.character_tags||[]).map(t=>t.tags?.name).filter(Boolean),
       definition:c.character_definitions||{},soundtrack:c.soundtrack,editorLayout:c.editor_layout};
   }
   const cardQuery='characters?select=*,profiles!characters_user_id_fkey(username),character_tags!character_tags_character_id_fkey(tags!character_tags_tag_id_fkey(name,emoji,is_core))';
@@ -706,7 +706,9 @@
         patch.publish_at=b.scheduledPublishAt||null;
       }
       if(!Object.keys(patch).length)fail(400);
-      return first(await db(filter,'PATCH',patch));
+      const result=first(await db(filter+'&select=id,is_public,publish_at','PATCH',patch));
+      try{localStorage.setItem('rt-publication',JSON.stringify({author:uid,at:Date.now()}))}catch{}
+      return result;
     }
     fail(404);
   }
@@ -752,7 +754,29 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
-  window.RT={resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  function watchPublications(author,refresh){
+    let last='',dirty=false,busy=false;
+    const update=()=>{if(document.hidden)dirty=true;else{dirty=false;refresh()}};
+    addEventListener('storage',e=>{
+      if(e.key==='rt-publication')update();
+    });
+    async function check(){
+      const id=author();
+      if(busy||document.hidden||id===undefined)return;
+      if(dirty){update();return}
+      busy=true;
+      try{
+        const rows=await db('characters?select=id,publish_at&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)'+(id?'&user_id=eq.'+uuid(id):'')+'&order=publish_at.desc.nullslast,created_at.desc&limit=1');
+        const signature=JSON.stringify(rows);
+        if(last&&signature!==last)update();
+        last=signature;
+      }catch{}finally{busy=false}
+    }
+    document.addEventListener('visibilitychange',check);
+    addEventListener('pageshow',e=>{if(e.persisted)update()});
+    setTimeout(check,1800);setInterval(check,20000);
+  }
+  window.RT={watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

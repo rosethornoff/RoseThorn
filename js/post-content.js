@@ -17,11 +17,14 @@ const postFonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New
           const color=child.style.color||child.getAttribute('color')||'';
           const font=(child.style.fontFamily||child.getAttribute('face')||'').replace(/["']/g,'');
           const href=child.getAttribute('href');
+          const size=child.style.fontSize,bg=child.style.backgroundColor;
           const bold=child.style.fontWeight,italic=child.style.fontStyle,decoration=child.style.textDecorationLine;
           for(const attr of [...child.attributes])child.removeAttribute(attr.name);
           if(child.tagName==='A'&&/^https?:\/\//i.test(href))child.href=href;
           if(/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color))child.style.color=color;
           if(['left','center','right','justify'].includes(align))child.style.textAlign=align;
+          if(/^\d+px$/.test(size)&&parseInt(size)>=8&&parseInt(size)<=96)child.style.fontSize=size;
+          if(/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(bg))child.style.backgroundColor=bg;
           if(postFonts.includes(font))child.style.fontFamily=font;
           if(['bold','700'].includes(bold))child.style.fontWeight='bold';
           if(italic==='italic')child.style.fontStyle='italic';

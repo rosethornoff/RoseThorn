@@ -1116,7 +1116,7 @@ async function handleAvatarFile(file) {
   }
   const version=++avatarVersion;
   try {
-    const [src,card]=await Promise.all([RT.prepareImage(file,1200),readCard(file)]);
+    const [src,card]=await Promise.all([RT.prepareImage(file,1200),readCard(file.cardSource||file)]);
     if(version!==avatarVersion)return;
     state.avatarDataUrl=src;
     if(card&&await RT.ask('Import PNG card?',card.name+' · Import character fields, scenario and greetings? Your bio will stay unchanged.','Import','Image only'))importCard(card);
@@ -1336,7 +1336,7 @@ document.getElementById('bioInlineCancel').addEventListener('click', () => bioIn
 
 document.getElementById('bioInlineApply').addEventListener('click', () => {
   let url = bioInlineInput.value.trim();
-  if(!/^https:\/\/[^\s"<>]+$/i.test(url)){showToast('Use an HTTPS URL.',true);return;}
+  if(!(inlineBarAction==='image'&&/^data:image\/webp;base64,[a-zA-Z0-9+/=]+$/.test(url))&&!/^https:\/\/[^\s"<>]+$/i.test(url)){showToast('Use an HTTPS URL.',true);return;}
   if (!url) { showToast('Please enter a URL', true); return; }
   if (bioMode === 'html') {
     const snippet = inlineBarAction === 'image'

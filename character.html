@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://w.soundcloud.com; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
@@ -16,7 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=bio-7">
+  <link rel="stylesheet" href="css/rich.css?v=studio8">
+  <script defer src="js/editor-tools.js?v=studio8"></script>
 </head>
 <body>
   <!-- ================= STICKY SITE HEADER ================= -->
@@ -158,7 +160,7 @@
       <div class="main-column">
         <!-- Custom Bio Card (Renders exact HTML authored in the Bio Editor) -->
         <article class="bio-card" id="bioCard">
-          <div class="bio-rich-content" id="bioRichContent"></div>
+          <button type="button" class="rt-full-btn" data-full-bio="#bioRichContent">⛶ Fullscreen</button><div class="bio-rich-content" id="bioRichContent"></div>
 
           <div class="bio-dates-footer">
             <div>Created <strong id="metaCreated"></strong></div>
@@ -622,13 +624,13 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=bio-7"></script>
+  <script src="js/security.js?v=studio8"></script>
   <script src="js/chat-store.js?v=cards-6"></script>
   <script src="js/header-menu.js?v=cards-6"></script>
   <!-- SoundCloud Widget API for live Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async></script>
 
-  <script src="js/character.js?v=cards-6"></script>
+  <script src="js/character.js?v=studio8"></script>
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>
