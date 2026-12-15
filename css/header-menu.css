@@ -186,3 +186,10 @@
 
 #rtPmName{font:bold 18px Georgia,serif;color:#ffe2ef}
 #rtPmSub{font:italic 14px Georgia,serif;color:#ff9ac8}
+
+
+#rtNotifBadge:not(.hidden){box-sizing:border-box;display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;line-height:1;font:700 11px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(135deg,#ff80b5,#da1265);color:white;border:2px solid #0b1915;border-radius:99px;box-shadow:0 2px 7px #df186744}
+#rtAvatarTriggerImg,#rtPmAvImg{image-rendering:auto;object-fit:cover;width:100%;height:100%;transform:none}
+.rt-csel:has(.post-font),#bioToolbar .rt-csel{width:auto;flex:0 1 auto;min-width:0}
+.rt-csel:has(.post-font) .rt-csel-trigger,#bioToolbar .rt-csel-trigger{height:32px;min-height:0;font-size:12px;padding:4px 9px;max-width:132px}
+

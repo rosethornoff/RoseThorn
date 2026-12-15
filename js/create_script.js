@@ -10,7 +10,7 @@ const API = window.ROSETHORN_API || {
 
 const SCRIPTS_KEY = 'rosethorn_scripts_v1';
 // Dedicated localStorage key — completely separate from character creator favorite colors
-const SCRIPT_COLORS_KEY = 'rosethorn_script_theme_colors_v1';
+const SCRIPT_COLORS_KEY = 'rosethorn_script_theme_colors_v1:'+window.RT.owner();
 const MAX_COLOR_SLOTS = 6;
 const DEFAULT_THEME_HEX = '#C084FC';
 const FALLBACK_QUICK_COLORS = ['#C084FC', '#FB923C', '#F472B6', '#818CF8', '#39FF9E', '#38BDF8'];

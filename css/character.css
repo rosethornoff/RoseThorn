@@ -2262,3 +2262,6 @@ html body [data-ui="p-margin-4"] { margin:0; font-size:13px; color:var(--muted);
 html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
 #continueReportCharBtn { min-height:38px; padding:0 18px; }
 #confirmCharModText { margin:0 0 18px; font-size:13.5px; color:var(--muted); }
+
+#heroCreatorAvatar{display:inline-flex;align-items:center;justify-content:center;align-self:center;vertical-align:middle;flex:0 0 26px;width:26px;height:26px;line-height:1;overflow:hidden;border-radius:50%;padding:0}
+#heroCreatorAvatar img{display:block;min-width:0;min-height:0}

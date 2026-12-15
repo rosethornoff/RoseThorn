@@ -2393,3 +2393,14 @@ html body [data-ui="music-volume-group-min-width"] { min-width:155px; }
 #bioToolbar svg{pointer-events:none}
 #bioToolbar.raw-mode .tb-group:has([data-cmd],#bioFont,.bio-color){display:none}
 #bioVisualEditor img,#bioLivePreview img{max-width:100%;height:auto}
+
+
+#avatarDropzone{width:100%;max-width:210px;height:auto;aspect-ratio:3/4}
+#bioToolbar .bio-color{border:1px solid #ffffff20;background:#ffffff06;border-radius:8px;padding-bottom:5px}
+#bioToolbar .bio-color:after{content:'';position:absolute;bottom:3px;left:25%;right:25%;height:3px;background:var(--ink,#ff8fbe);border-radius:8px}
+#bioDivider{touch-action:none;cursor:col-resize;background:#ffffff0b;display:grid;place-items:center}
+#bioDivider:after{content:'';width:4px;height:42px;background:#ff93bd99;border-radius:8px}
+#bioDivider:hover:after,#bioDivider:focus:after{background:#ff4698}
+#bioSplit{grid-template-columns:var(--left,50%) 12px minmax(0,1fr)}
+@media(max-width:700px){#bioSplit{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#bioDivider{display:none}}
+

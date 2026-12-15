@@ -8,10 +8,10 @@
   <meta name="theme-color" content="#080F0D">
   <meta name="description" content="Rosethorn — Create and customize your own AI character with fullscreen bot card preview, favorite colors, and music integration.">
   <title>Rosethorn — Create Character</title>
-  <link rel="stylesheet" href="css/create_character.css?v=editor-4">
+  <link rel="stylesheet" href="css/create_character.css?v=cards-6">
   <link rel="stylesheet" href="css/site-layout.css">
   <script defer src="js/site-layout.js"></script>
-  <link rel="stylesheet" href="css/header-menu.css">
+  <link rel="stylesheet" href="css/header-menu.css?v=cards-6">
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
@@ -79,9 +79,9 @@
                 <span class="preview-author" id="previewAuthor">@user</span>
               </div>
               <p class="preview-bio-excerpt" id="previewBioExcerpt">Your character's bio excerpt will appear here as you write...</p>
-              <div class="preview-tags" id="previewTags"><span class="preview-tag">#new</span></div>
+              <div class="preview-tags" id="previewTags"></div>
               <div class="preview-stats">
-                <span>▣ 0 chats</span>
+                <span><span class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M22.75 12C22.75 6.06294 17.9371 1.25 12 1.25C6.06294 1.25 1.25 6.06294 1.25 12C1.25 13.7183 1.65371 15.3445 2.37213 16.7869C2.47933 17.0021 2.50208 17.2219 2.4526 17.4068L1.857 19.6328C1.44927 21.1566 2.84337 22.5507 4.3672 22.143L6.59324 21.5474C6.77814 21.4979 6.99791 21.5207 7.21315 21.6279C8.65553 22.3463 10.2817 22.75 12 22.75C17.9371 22.75 22.75 17.9371 22.75 12ZM12 2.75C17.1086 2.75 21.25 6.89137 21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C10.5189 21.25 9.12121 20.9025 7.88191 20.2852C7.38451 20.0375 6.78973 19.9421 6.20553 20.0984L3.97949 20.694C3.57066 20.8034 3.19663 20.4293 3.30602 20.0205L3.90163 17.7945C4.05794 17.2103 3.96254 16.6155 3.7148 16.1181C3.09752 14.8788 2.75 13.4811 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75Z" fill="currentColor"/></svg></span> 0 chats</span>
                 <span id="previewTokens">Hidden tokens</span>
               </div>
             </div>
@@ -163,9 +163,9 @@
             </div>
             <div class="avatar-helpers">
               <ul class="helper-list">
-                <li>Choose an image as your bot's avatar or import a <strong>Tavern PNG</strong> card.</li>
+                <li>Choose an image as your bot's avatar or import a <strong>PNG</strong> card.</li>
                 <li>Make sure your image follows Rosethorn's community guidelines.</li>
-                <li>Square or portrait images (1:1 or 3:4) look best on character cards.</li>
+                
               </ul>
               <div>
                 <button type="button" class="btn btn-ghost" id="removeAvatarBtn">× Remove Image</button>
@@ -181,8 +181,8 @@
             <input id="charName" class="input" type="text" placeholder="A unique name for your character" maxlength="60">
           </div>
           <div class="field">
-            <label class="field-label" for="chatName">Chat Name</label>
-            <input id="chatName" class="input" type="text" placeholder="Shown inside chat (optional)" maxlength="60">
+            <label class="field-label" for="chatName">Chat Name <span style="color:#ff4093">*</span></label>
+            <input id="chatName" class="input" type="text" required placeholder="Shown inside chat" maxlength="60">
             <p class="field-hint">Optional nickname used in chats and LLM prompts instead of the card title.</p>
           </div>
         </div>
@@ -206,13 +206,13 @@
             <!-- Rich Text Toolbar -->
             <div class="bio-toolbar" id="bioToolbar">
               <div class="tb-group">
-                <select class="tb-select" id="bioHeadingSelect" data-native-select="true" aria-label="Text style">
+                <select class="tb-select" id="bioHeadingSelect"  aria-label="Text style">
                   <option value="P">Paragraph</option>
                   <option value="H1">Heading 1</option>
                   <option value="H2">Heading 2</option>
                   <option value="H3">Heading 3</option>
                 </select>
-                <select id="bioFont" data-native-select="true" class="tb-select" aria-label="Text font"><option value="">Font</option></select>
+                <select id="bioFont"  class="tb-select" aria-label="Text font"><option value="">Font</option></select>
               </div>
 
               <div class="tb-group">
@@ -260,7 +260,7 @@
                 <textarea id="bioHtmlEditor" class="bio-html-editor" placeholder="Enter raw HTML/CSS for your character bio..."></textarea>
               </div>
 
-              <div class="bio-pane">
+              <div id="bioDivider" role="separator" aria-label="Editor width" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" tabindex="0"></div><div class="bio-pane">
                 <div class="bio-pane-head">
                   <span>Live Result</span>
                   <span class="live-tag">Synced Color</span>
@@ -537,7 +537,7 @@
             <p class="card-fs-subline" id="fsChatNameLine"></p>
           </div>
 
-          <div class="card-fs-tags" id="fsTags"><span class="preview-tag">#new</span></div>
+          <div class="card-fs-tags" id="fsTags"></div>
 
           <!-- Full Bio (Strictly Bio Only — No Music Pill Inside) -->
           <div class="card-fs-bio" id="fsBioContent"><p data-ui="p-opacity">No bio written yet.</p></div>
@@ -564,12 +564,12 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=media-5"></script>
-  <script src="js/header-menu.js"></script>
+  <script src="js/security.js?v=cards-6"></script>
+  <script src="js/header-menu.js?v=cards-6"></script>
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
-  <script type="application/json" data-member-src="js/create_character.js?v=media-5"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=cards-6"></script>
 
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

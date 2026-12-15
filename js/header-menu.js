@@ -120,6 +120,20 @@
     if (url) {
       imgEl.onload = () => { imgEl.classList.add('visible'); labelEl.style.display = 'none'; };
       imgEl.onerror = () => { imgEl.classList.remove('visible'); labelEl.style.display = 'block'; };
+      // Resample static photos once at high DPI for the small circular header.
+      if(/^data:image\/(png|jpeg|webp);/i.test(url)&&!url.includes('ANIM')){
+        const photo=new Image();
+        photo.onload=()=>{
+          if(imgEl.getAttribute('src')!==url||Math.min(photo.width,photo.height)<192)return;
+          if(url.startsWith('data:image/webp')&&atob(url.slice(url.indexOf(',')+1).slice(0,128)).includes('ANIM'))return;
+          const size=Math.min(photo.width,photo.height);
+          const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+          const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+          ctx.drawImage(photo,(photo.width-size)/2,(photo.height-size)/2,size,size,0,0,160,160);
+          imgEl.src=canvas.toDataURL('image/png');
+        };
+        photo.src=url;
+      }
       imgEl.src = url;
     } else {
       imgEl.removeAttribute('src');

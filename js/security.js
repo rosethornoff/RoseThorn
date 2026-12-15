@@ -308,6 +308,7 @@
       postTags:items.find(a=>a.kind==='tags')?.values||[],
       attachments:items.filter(a=>image(a.url))};
   }
+  let paletteWrite=Promise.resolve();
   async function route(path,method,b,query){
     await ready;
     const uid=session?.id;
@@ -353,14 +354,26 @@
     }
     if(path==='/notifications')return uid?(await db('notifications?order=created_at.desc&limit=100')).map(n=>({
       id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,icon:'✉',text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at})):[];
+    if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
+      if(!uid)fail(401);
+      const kind=path.slice(4);
+      if(method==='GET'){
+        await paletteWrite.catch(()=>{});
+        return (await db('rt_palettes?select=colors&kind=eq.'+kind+'&user_id=eq.'+uuid(uid)))[0]?.colors||[];
+      }
+      const colors=b.favoriteColors||b.colors;
+      if(method!=='PUT'||!Array.isArray(colors)||colors.some(c=>!/^#[a-f0-9]{6}$/i.test(c)))fail(400);
+      paletteWrite=paletteWrite.catch(()=>{}).then(()=>rpc('rt_store_palette',{p_kind:kind,p_colors:colors}));
+      await paletteWrite;return colors;
+    }
     if(path==='/tags')return db('tags?select=id,name,emoji,aliases');
     if(path==='/me/chats'||path==='/chats'||path.startsWith('/chats/')){
       if(!uid)fail(401);
       if(path==='/me/chats')return db('chats?order=updated_at.desc');
       if(path==='/chats'&&method==='POST'){
-        const c=first(await db('characters?select=id,name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
+        const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
-        const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.name,
+        const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.chat_name?.trim()||c.name,
           character_avatar:image(c.avatar_url),persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
           persona_avatar:image(persona.avatar_url||b.persona_avatar),persona_description:persona.description||b.persona_description,greeting_index:b.greeting_index||0}));
         const greeting=c.character_definitions?.greetings?.[b.greeting_index||0];
@@ -391,7 +404,8 @@
         if(rows.length<500)break;
       }
       if(chat.character_id){
-        const [c]=await db('characters?select=bio_html,soundtrack,character_definitions(personality,scenario,examples)&id=eq.'+chat.character_id);
+        const [c]=await db('characters?select=chat_name,name,bio_html,soundtrack,character_definitions(personality,scenario,examples)&id=eq.'+chat.character_id);
+        chat.character_name=c?.chat_name?.trim()||c?.name||chat.character_name;
         chat.soundtrack=c?.soundtrack??null;
         chat.character_context=c?.character_definitions||{};
         chat.character_bio=rich(c?.bio_html);
@@ -610,7 +624,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -642,7 +656,7 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
-  window.RT={prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  window.RT={cleanBio:html=>rich(html,true),prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

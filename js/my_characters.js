@@ -298,7 +298,7 @@ function renderCharacters() {
       </div>
       <div class="char-card-actions">
         <a class="card-edit-btn" href="${editHref}">✎ Edit</a>
-        <button type="button" class="card-del-btn" data-delete-id="${escapeHtml(c.id)}" aria-label="Delete ${escapeHtml(c.name)}" title="Delete">🗑</button>
+        <button type="button" class="card-del-btn" data-delete-id="${escapeHtml(c.id)}" aria-label="Delete ${escapeHtml(c.name)}" title="Delete"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6H20M16 6l-.73-2.19Q15 3 13 3H11Q9 3 8.73 3.81L8 6M18 6V16.2C18 20 17 21 13.2 21H10.8C7 21 6 20 6 16.2V6M14 10V17M10 10V17"/></svg></button>
       </div>
     `;
 

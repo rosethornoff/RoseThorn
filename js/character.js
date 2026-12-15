@@ -1226,20 +1226,20 @@ formats.addEventListener('change',async()=>{
     ? def.greetings.map(g => stripHtml(g)).filter(Boolean)
     : [];
   const cardPayload = {
-    name: BOT_DATA.name || 'Character',
+    name: BOT_DATA.chatName || BOT_DATA.name || 'Character',
     scenario: stripHtml(def.scenario || ''),
     personality: stripHtml(def.personality || ''),
     first_messages: greetings,
     example_dialogs: stripHtml(def.examples || '')
   };
-  const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:'',system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{}};
+  const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:stripHtml(BOT_DATA.bioHtml||''),system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{rosethorn:{title:BOT_DATA.name,bio:BOT_DATA.bioHtml,color:BOT_DATA.cardColor,rating:BOT_DATA.ratingType,soundtrack:BOT_DATA.soundtrack}}};
   Object.assign(cardPayload,{spec:'chara_card_v2',spec_version:'2.0',data});
   let blob;
   try{blob=format==='png'?await cardPNG(cardPayload):new Blob([JSON.stringify(cardPayload, null, 2)], { type: 'application/json' });
   }catch{return showToast('Could not export this image. Try JSON or upload the avatar directly.');}
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  const safeName = (BOT_DATA.name || 'character').replace(/[^a-z0-9_-]+/gi, '_');
+  const safeName = cardPayload.name.replace(/[^\p{L}\p{N}_ -]+/gu,'_');
   a.download = `${safeName}_card.${format}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1839,6 +1839,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   BOT_DATA.id = record.id || BOT_DATA.id;
   BOT_DATA.isLocalDraft = Boolean(isLocalDraft);
   BOT_DATA.authorId = record.authorId || record.author_id || `user-${record.author || 'creator'}`;
+  BOT_DATA.chatName=record.chatName?.trim()||record.chat_name?.trim();
   BOT_DATA.name = record.name || BOT_DATA.name;
   BOT_DATA.author = record.author || BOT_DATA.author;
   BOT_DATA.ratingType = record.ratingType || record.rating || BOT_DATA.ratingType;

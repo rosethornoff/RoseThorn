@@ -2472,12 +2472,12 @@ editor.addEventListener('mouseup', saveEditorSelection);
 editor.addEventListener('input', () => { saveEditorSelection(); updatePublishState(); });
 document.addEventListener('selectionchange', saveEditorSelection);
 function fontPicker(){
-  return '<select data-native-select="true" class="post-font" aria-label="Text font"><option value="">Font</option>'+postFonts.map(name=>'<option>'+name+'</option>').join('')+'</select>';
+  return '<select class="post-font" aria-label="Text font"><option value="">Font</option>'+postFonts.map(name=>'<option>'+name+'</option>').join('')+'</select>';
 }
 const postTextColor = document.getElementById('postTextColor');
 postTextColor.closest('label').insertAdjacentHTML('beforebegin',fontPicker());
 document.addEventListener('pointerdown',e=>{
-  if(!e.target.matches('.post-font'))return;
+  if(!e.target.matches('.post-font')&&!e.target.closest('.rt-csel:has(.post-font)'))return;
   const field=e.target.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor');
   if(field)saveInlineSelection(field);else saveEditorSelection();
 });
@@ -2489,7 +2489,7 @@ document.addEventListener('change',e=>{
   document.execCommand('styleWithCSS',false,true);
   document.execCommand('fontName',false,e.target.value);
   if(field)saveInlineSelection(field);else saveEditorSelection();
-  e.target.selectedIndex=0;
+  e.target.selectedIndex=0;window.RosethornCustomSelect?.sync(e.target);
 });
 postTextColor.addEventListener('pointerdown', saveEditorSelection);
 postTextColor.addEventListener('mousedown', saveEditorSelection);

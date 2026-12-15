@@ -12,14 +12,15 @@
   const draft = get('draft');
   const send = get('send');
   const sendStatus = get('sendStatus');
-  let characterName;
+  let characterName,accountAvatar='';
+  const account=fetch('/api/auth/me').then(r=>r.json()).then(data=>accountAvatar=data.user?.avatarUrl||'').catch(()=>'');
   let personaName;
   let activeChat, characterAvatar;
   function portrait(node, name, url) {
-    node.textContent=(name||'?').slice(0,1);
+    node.replaceChildren();const letter=document.createElement('span');letter.textContent=(name||'?').slice(0,1);node.append(letter);
     if(url) {
       const img=document.createElement('img'); img.alt=''; img.src=url;
-      img.onerror=()=>img.remove(); node.append(img);
+      img.onload=()=>letter.hidden=true;img.onerror=()=>img.remove(); node.append(img);
     }
   }
   let submitting = false;
@@ -46,7 +47,7 @@
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(/(«[^»]+»|"[^"]+")/g, '<span class="chat-dialogue">$1</span>');
       const face=document.createElement('div'); face.className='portrait';
-      portrait(face,author.textContent,user ? (message.persona_avatar ?? activeChat.persona_avatar ?? activeChat.persona?.avatar) : characterAvatar);
+      portrait(face,author.textContent,user ? (message.persona_avatar || activeChat.persona_avatar || activeChat.persona?.avatar || accountAvatar) : characterAvatar);
       const copy=document.createElement('div'); copy.className='turn-copy'; copy.append(author,body);
       row.append(face,copy);
       fragment.append(row);
@@ -64,7 +65,7 @@
     if (!chatId) return;
 
     try {
-      const chat = await store.open(chatId);
+      const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
       const character = chat.character || {};
       const characterId = chat.character_id ?? chat.characterId ?? character.id;
@@ -75,7 +76,7 @@
       document.title = characterName + ' · Rosethorn Chat';
       get('characterName').disabled=false;
       characterAvatar=chat.character_avatar || chat.characterAvatar || character.avatar || character.avatar_url || character.avatarUrl;
-      portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar);
+      portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar || accountAvatar);
       get('summaryBox').hidden=!chat.summary_text;
       get('summaryText').textContent=chat.summary_text||'';
       composer.hidden = false;
@@ -139,7 +140,9 @@
     }catch{}
     if(!Array.isArray(people)||!people.length)try{people=JSON.parse(localStorage.getItem(('rosethorn_personas_v1:' + window.RT.owner()))||'[]');}catch{people=[];}
     for(const person of [{id:null,name:'User'},...people]){
-      const btn=document.createElement('button');btn.textContent=person.name;
+      const btn=document.createElement('button');const face=document.createElement('span');face.className='portrait';
+      portrait(face,person.name,person.avatar||person.avatarUrl||person.avatar_url||accountAvatar);
+      btn.append(face,document.createTextNode(person.name));
       btn.onclick=async()=>{
         try{await store.update(chatId,{persona_id:person.id,persona_name:person.name,persona_avatar:person.avatar||person.avatarUrl||person.avatar_url||'',persona_description:person.appearance||person.desc||''});get('personaDialog').close();await load();}
         catch{btn.textContent='Could not switch persona. Retry';}

@@ -67,7 +67,7 @@ window.RosethornChats = (() => {
       character_bio: character.bioHtml || character.customBio || character.description || '',
       soundtrack: character.soundtrack || null,
       character_context: { scenario: character.definition.scenario, personality: character.definition.personality, examples: character.definition.examples },
-      character_name: character.name, character_avatar: character.avatarUrl,
+      character_name: character.chatName || character.name, character_avatar: character.avatarUrl,
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
       character_is_draft: character.isLocalDraft,
       persona_avatar: persona?.avatar || persona?.avatarUrl || '', persona_description: persona?.appearance || persona?.desc || '', persona_id: persona?.id ?? null, persona_name: persona?.name || 'User',

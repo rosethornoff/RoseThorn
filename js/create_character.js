@@ -22,7 +22,7 @@ const CREATOR_DB_CONFIG = {
 };
 
 const STORAGE_KEY = 'rosethorn_character_draft_v5';
-const FAV_COLORS_KEY = 'rosethorn_favorite_colors_v1';
+const FAV_COLORS_KEY = 'rosethorn_favorite_colors_v1:'+RT.owner();
 const SITE_TAGS_CACHE_KEY = 'rosethorn_site_tags_v1';
 const EDITOR_LAYOUT_KEY = 'rosethorn_editor_layout_v1';
 const urlQueryParams = new URLSearchParams(window.location.search);
@@ -283,11 +283,12 @@ async function loadFavoriteColorsFromDB() {
     if (!res.ok) return;
     const data = await res.json();
     const remoteColors = Array.isArray(data) ? data : (data.favoriteColors || data.colors || []);
+    if(paletteChanged)return;
     const valid = remoteColors
       .map(c => String(c).toUpperCase())
       .filter(c => /^#[0-9A-F]{6}$/.test(c))
       .slice(0, MAX_COLOR_SLOTS);
-    if (valid.length) {
+    if (Array.isArray(remoteColors)) {
       favoriteColors = valid;
       localStorage.setItem(FAV_COLORS_KEY, JSON.stringify(favoriteColors));
       renderColorSlots();
@@ -300,21 +301,24 @@ async function loadFavoriteColorsFromDB() {
 /**
  * Persists favorite colors locally and pushes them to the future database endpoint.
  */
+let paletteChanged=false;
 async function persistFavoriteColors() {
+  paletteChanged=true;
   try {
     localStorage.setItem(FAV_COLORS_KEY, JSON.stringify(favoriteColors));
   } catch (_) {}
 
   if (!CREATOR_DB_CONFIG.favoriteColorsUrl) return;
   try {
-    await fetch(CREATOR_DB_CONFIG.favoriteColorsUrl, {
+    const result=await fetch(CREATOR_DB_CONFIG.favoriteColorsUrl, {
       method: 'PUT',
       headers: CREATOR_DB_CONFIG.headers,
       credentials: 'include',
       body: JSON.stringify({ favoriteColors })
     });
+    if(!result.ok)throw Error();
   } catch (err) {
-    console.warn('Could not sync favorite colors to DB yet:', err);
+    showToast('Could not sync your colors. Please retry.',true);
   }
 }
 
@@ -541,9 +545,9 @@ function syncFullscreenCard() {
   }
 
   if (state.tags.length === 0) {
-    fsTags.innerHTML = '<span class="preview-tag">#new</span>';
+    fsTags.innerHTML = '';
   } else {
-    fsTags.innerHTML = getOrderedTags().map(t => `<span class="preview-tag">${formatTagDisplay(t)}</span>`).join('');
+    fsTags.innerHTML = getOrderedTags().map(t => `<span class="preview-tag">${escapeHtml(formatTagDisplay(t))}</span>`).join('');
   }
 
   // Strictly Bio content only — no music pill inside Bio
@@ -851,7 +855,7 @@ function renderTags() {
   toggleMusicTagBtn.textContent = hasMusic ? '🎵 Music Tag Added ✓' : '🎵 Add #Music Tag';
 
   if (state.tags.length === 0) {
-    previewTags.innerHTML = '<span class="preview-tag">#new</span>';
+    previewTags.innerHTML = '';
   } else {
     previewTags.innerHTML = state.tags.slice(0, 6).map(t => `<span class="preview-tag">${escapeHtml(formatTagDisplay(t))}</span>`).join('') +
       (state.tags.length > 6 ? `<span class="preview-tag">+${state.tags.length - 6}</span>` : '');
@@ -1011,6 +1015,84 @@ function renderAvatar() {
   }
 }
 
+const divider=document.getElementById('bioDivider');
+function setSplit(width){
+  const value=Math.round(Math.max(25,Math.min(75,width||50)));
+  divider.setAttribute('aria-valuenow',value);
+  bioSplit.style.setProperty('--left',value+'%');
+}
+setSplit(50);
+divider.onpointerdown=e=>{e.preventDefault();divider.setPointerCapture(e.pointerId)};
+divider.onpointermove=e=>{
+  if(!divider.hasPointerCapture(e.pointerId))return;
+  const rect=bioSplit.getBoundingClientRect();
+  setSplit((e.clientX-rect.left-6)*100/rect.width);
+};
+divider.ondblclick=()=>setSplit(50);
+divider.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();setSplit(+divider.getAttribute('aria-valuenow')+(e.key==='ArrowRight'?3:-3));
+};
+
+async function readCard(file){
+  if(file.size>5242880)return;
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const view=new DataView(bytes.buffer);
+  if(bytes.length<20||view.getUint32(0)!==0x89504e47||view.getUint32(4)!==0x0d0a1a0a)return;
+  const decode=arr=>new TextDecoder().decode(arr);
+  let candidate;
+  for(let pos=8;pos+12<=bytes.length;){
+    const len=view.getUint32(pos),end=pos+8+len;
+    if(end+4>bytes.length)break;
+    const type=decode(bytes.subarray(pos+4,pos+8)),chunk=bytes.subarray(pos+8,end);
+    pos=end+4;
+    if(type==='IEND')break;
+    if(type!=='tEXt'&&type!=='iTXt')continue;
+    const key=decode(chunk.subarray(0,5));
+    if(!['chara','ccv3\0'].includes(key))continue;
+    try{
+      let start=chunk.indexOf(0)+1;
+      if(type==='iTXt'){
+        if(chunk[start])continue;
+        start=chunk.indexOf(0,start+2)+1;
+        start=chunk.indexOf(0,start)+1;
+      }
+      const raw=decode(chunk.subarray(start)).trim();
+      const json=JSON.parse(raw.startsWith('{')?raw:decode(Uint8Array.from(atob(raw),c=>c.charCodeAt(0))));
+      const card=json.data||json;
+      if(typeof card.name!=='string'||!card.name.trim())continue;
+      if(key.startsWith('ccv3'))return card;
+      candidate=card;
+    }catch{/* Allow ordinary PNGs even with unreadable metadata. */}
+  }
+  return candidate;
+}
+function importCard(card){
+  const text=v=>typeof v==='string'?v:'';
+  const extra=card.extensions?.rosethorn||{};
+  const greetings=Array.isArray(card.first_messages)&&card.first_messages.length?card.first_messages:
+    [card.first_mes,...(Array.isArray(card.alternate_greetings)?card.alternate_greetings:[])];
+  const intro=text(card.description),traits=text(card.personality);
+  state.name=(text(extra.title)||card.name).slice(0,150);
+  state.chatName=card.name.trim().slice(0,60);
+  state.bioHtml=RT.cleanBio(text(extra.bio)||text(card.creator_notes)||intro.replace(/\n/g,'<br>'));
+  state.personality=[...new Set([intro,traits].filter(Boolean))].join('\n\n');
+  state.scenario=text(card.scenario);
+  state.exampleDialogs=text(card.mes_example)||text(card.example_dialogs);
+  state.firstMessages=greetings.map(text).filter(v=>v.trim()).slice(0,10);
+  if(!state.firstMessages.length)state.firstMessages=[''];
+  state.activeMsgIndex=0;
+  state.tags=[...new Set((Array.isArray(card.tags)?card.tags:[]).map(text).map(sanitizeTagName).filter(Boolean))].slice(0,MAX_TAGS);
+  if(/^#[a-f0-9]{6}$/i.test(extra.color))state.cardBgHex=extra.color;
+  if(['Shield','Limitless'].includes(extra.rating))state.rating=extra.rating;
+  if(['spotify','soundcloud'].includes(extra.soundtrack?.platform)){
+    state.musicPlatform=extra.soundtrack.platform;
+    state.musicUrl=text(extra.soundtrack.url);
+    state.musicVolume=Math.max(0,Math.min(100,Number(extra.soundtrack.volume)||0));
+  }
+  hydrateUI();
+}
+
 let avatarVersion=0;
 async function handleAvatarFile(file) {
   if (!file || !file.type.startsWith('image/')) {
@@ -1019,9 +1101,10 @@ async function handleAvatarFile(file) {
   }
   const version=++avatarVersion;
   try {
-    const src=await RT.prepareImage(file,1200);
+    const [src,card]=await Promise.all([RT.prepareImage(file,1200),readCard(file)]);
     if(version!==avatarVersion)return;
     state.avatarDataUrl=src;
+    if(card&&confirm('Import character data from this PNG? This replaces matching fields, including the scenario and initial messages. Cancel to use only the image.'))importCard(card);
     renderAvatar();
     saveDraft();
     showToast('Avatar image updated');
@@ -1217,7 +1300,7 @@ bioVisualEditor.addEventListener('mouseup',rememberBio);
 toolbar.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>formatBio(btn.dataset.cmd));
 fontList.onchange=()=>{
   if(RT.fonts.includes(fontList.value))formatBio('fontName',fontList.value);
-  fontList.selectedIndex=0;
+  fontList.selectedIndex=0;window.RosethornCustomSelect?.sync(fontList);
 };
 toolbar.querySelectorAll('[data-color-command]').forEach(input=>{
   const paint=()=>input.parentElement.style.setProperty('--ink',input.value);
@@ -1879,8 +1962,8 @@ async function loadExistingCharacterForEdit() {
     } catch (_) {}
   }
 
-  if (!record) return;
-
+  if (!record){showToast('Unable to load this character. Reload to retry.',true);return;}
+  document.getElementById('createCharBtn').disabled=false;
   existingRecordStatus = record.status || (record.isPublic === false ? 'private' : 'published');
   existingRecordIsPublic = Boolean(record.isPublic ?? record.settings?.isPublic ?? (existingRecordStatus === 'published'));
   state.name = record.name || '';
@@ -1919,6 +2002,11 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     showToast('Please enter a Character Name', true);
     return;
   }
+  if(!chatNameInput.value.trim()){
+    chatNameInput.focus();showToast('Enter a Chat Name',true);return;
+  }
+  state.chatName=chatNameInput.value.trim();
+  state.bioHtml=RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML);
   if (!state.personality.trim()) {
     personalityInput.focus();
     showToast('Please describe your character’s Personality', true);
@@ -1987,35 +2075,10 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     saveEditorLayout(savedId);
     if (!isEdit) localStorage.removeItem(STORAGE_KEY);
     showToast(isEdit ? `"${payload.name}" saved!` : `"${payload.name}" saved to Private!`);
-    window.location.href = 'my_characters.html';
+    window.location.href='character.html?id='+encodeURIComponent(savedId);
   } catch (err) {
-    console.info('Character save API not connected yet:', err);
-    try {
-      const draftsKey = ('rosethorn_character_drafts_v1:' + window.RT.owner());
-      const drafts = JSON.parse(localStorage.getItem(draftsKey) || '[]');
-      const draftId = editingDraftId || editingCharId || `draft-${Date.now()}`;
-      const existingIdx = drafts.findIndex(d => String(d.id) === String(draftId));
-      const existingDraft = existingIdx >= 0 ? drafts[existingIdx] : {};
-      const nowIso = new Date().toISOString();
-      const draftEntry = {
-        ...existingDraft,
-        ...payload,
-        id: draftId,
-        avatarDataUrl: state.avatarDataUrl,
-        author: currentUser?.username || existingDraft.author || 'creator',
-        status: existingDraft.status || payload.status || 'draft',
-        isPublic: existingDraft.isPublic ?? payload.isPublic ?? false,
-        createdAt: existingDraft.createdAt || nowIso,
-        updatedAt: nowIso
-      };
-      if (existingIdx >= 0) drafts[existingIdx] = draftEntry;
-      else drafts.unshift(draftEntry);
-      localStorage.setItem(draftsKey, JSON.stringify(drafts));
-      saveEditorLayout(draftId);
-      if (!isEdit) localStorage.removeItem(STORAGE_KEY);
-    } catch (_) {}
-    showToast(`"${payload.name}" saved to Private in My Characters!`);
-    setTimeout(() => { window.location.href = 'my_characters.html'; }, 550);
+    saveDraft();
+    showToast('Could not save your character. Your changes are still in the editor. Please retry.',true);
   } finally {
     btn.disabled = false;
     btn.innerHTML = isEdit ? '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Save' : '<svg class="rt-rose-bud" viewBox="0 0 100 100" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M93.6 70.3Q93.8 64.1 92.4 63.7Q91.0 63.3 87.9 64.8Q84.8 66.4 80.7 66.6Q76.6 66.8 70.7 65.2Q64.8 63.7 63.1 67.4Q61.3 71.1 63.7 73.4Q66.0 75.8 66.6 80.1Q67.2 84.4 64.8 89.1Q62.5 93.8 67.6 94.3Q72.7 94.9 80.9 92.0Q89.1 89.1 91.2 82.8Q93.4 76.6 93.6 70.3ZM16.6 50.4Q12.1 52.7 10.0 56.8Q7.8 60.9 7.6 64.8Q7.4 68.8 10.2 80.1Q12.9 91.4 29.5 93.4Q46.1 95.3 52.1 92.4Q58.2 89.5 60.0 85.7Q61.7 82.0 61.5 78.1Q61.3 74.2 53.5 74.6Q45.7 75.0 42.0 74.0Q38.3 73.0 32.6 68.8Q27.0 64.5 24.0 56.2Q21.1 48.0 16.6 50.4ZM45.7 35.4Q45.3 34.8 43.8 35.7Q42.2 36.7 41.6 38.3Q41.0 39.8 41.2 41.2Q41.4 42.6 42.6 44.3Q43.8 46.1 45.1 46.7Q46.5 47.3 47.7 47.3Q48.8 47.3 51.0 45.9Q53.1 44.5 53.7 43.4Q54.3 42.2 54.3 40.4Q54.3 38.7 53.3 37.3Q52.3 35.9 51.6 35.9Q50.8 35.9 51.2 37.7Q51.6 39.5 51.4 40.2Q51.2 41.0 50.6 41.4Q50.0 41.8 48.4 41.8Q46.9 41.8 45.9 40.8Q44.9 39.8 45.5 37.9Q46.1 35.9 45.7 35.4ZM44.9 28.5Q41.0 27.3 37.3 28.9Q33.6 30.5 30.9 33.4Q28.1 36.3 27.1 39.1Q26.2 41.8 26.4 46.7Q26.6 51.6 30.7 58.4Q34.8 65.2 38.5 67.2Q42.2 69.1 46.3 69.3Q50.4 69.5 53.3 67.8Q56.2 66.0 56.2 63.3Q56.2 60.5 50.6 58.4Q44.9 56.2 42.2 53.5Q39.5 50.8 37.5 46.7Q35.5 42.6 35.7 39.6Q35.9 36.7 37.5 34.8Q39.1 32.8 43.9 31.2Q48.8 29.7 44.9 28.5ZM17.8 29.3Q17.6 26.6 15.4 26.6Q13.3 26.6 11.1 27.3Q9.0 28.1 4.5 31.2Q0.0 34.4 1.0 39.3Q2.0 44.1 3.1 46.3Q4.3 48.4 5.7 49.4Q7.0 50.4 10.0 48.6Q12.9 46.9 15.4 46.3Q18.0 45.7 18.9 41.4Q19.9 37.1 18.9 34.6Q18.0 32.0 17.8 29.3ZM61.3 27.0Q57.8 26.2 56.2 27.0Q54.7 27.7 54.5 28.9Q54.3 30.1 56.8 33.2Q59.4 36.3 59.8 39.1Q60.2 41.8 57.4 45.7Q54.7 49.6 52.3 50.6Q50.0 51.6 52.3 53.3Q54.7 55.1 57.6 55.3Q60.5 55.5 62.9 54.3Q65.2 53.1 66.8 51.4Q68.4 49.6 69.3 47.1Q70.3 44.5 70.3 41.2Q70.3 37.9 69.1 34.6Q68.0 31.2 66.4 29.5Q64.8 27.7 61.3 27.0ZM77.9 21.3Q75.0 21.1 74.2 21.3Q73.4 21.5 73.0 24.8Q72.7 28.1 74.6 32.0Q76.6 35.9 76.6 40.6Q76.6 45.3 75.0 49.6Q73.4 53.9 70.7 56.4Q68.0 59.0 72.3 60.4Q76.6 61.7 80.3 61.7Q84.0 61.7 86.3 60.9Q88.7 60.2 91.8 57.4Q94.9 54.7 97.3 48.4Q99.6 42.2 96.5 36.3Q93.4 30.5 90.8 27.7Q88.3 25.0 84.6 23.2Q80.9 21.5 77.9 21.3ZM68.8 22.9Q68.8 19.5 66.8 16.2Q64.8 12.9 61.7 10.4Q58.6 7.8 54.3 6.2Q50.0 4.7 46.1 4.7Q42.2 4.7 38.3 6.4Q34.4 8.2 30.9 11.7Q27.3 15.2 25.6 18.8Q23.8 22.3 23.6 26.2Q23.4 30.1 24.2 31.4Q25.0 32.8 30.5 28.5Q35.9 24.2 46.1 22.7Q56.2 21.1 60.0 21.7Q63.7 22.3 66.2 24.2Q68.8 26.2 68.8 22.9Z"/></svg> Save';
@@ -2101,7 +2164,8 @@ function hydrateUI() {
 
 loadFavoriteColorsLocal();
 loadSiteTagsLocal();
-loadDraft();
+if(!editingCharId)loadDraft();
+else document.getElementById('createCharBtn').disabled=true;
 hydrateUI();
 loadFavoriteColorsFromDB();
 loadSiteTagsFromDB();
