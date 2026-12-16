@@ -228,24 +228,60 @@
 
   const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
-  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
-  const styleKeys=('transform transform-origin rotate scale translate flex-flow flex order grid grid-auto-flow grid-auto-columns grid-auto-rows grid-area grid-column grid-row grid-column-start grid-column-end grid-row-start grid-row-end justify-items justify-self align-content aspect-ratio box-sizing overflow-x overflow-y overflow-wrap word-break writing-mode direction float clear list-style-type list-style-position font-variant font-stretch font-kerning text-indent text-overflow text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-underline-offset text-align-last border-width border-style border-color border-image-slice background-clip background-origin background-blend-mode color background-color background-image background-position background-size background-repeat font-family font-weight font-style font-size line-height letter-spacing word-spacing text-align text-transform text-decoration text-shadow white-space vertical-align object-fit object-position display flex-direction flex-wrap flex-grow flex-basis flex-shrink align-items align-self justify-content row-gap column-gap grid-template-columns grid-template-rows min-width min-height width max-width height max-height margin padding border border-top border-bottom border-left border-right border-radius border-collapse border-spacing box-shadow table-layout opacity filter outline -webkit-text-stroke').split(' ');
+const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
+  const allowedStyleProps=new Set((
+    'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
+    'transform transform-origin transform-style perspective perspective-origin backface-visibility rotate scale translate clip-path opacity filter backdrop-filter -webkit-backdrop-filter mix-blend-mode isolation ' +
+    'display flex flex-flow flex-direction flex-wrap flex-grow flex-basis flex-shrink order ' +
+    'grid grid-auto-flow grid-auto-columns grid-auto-rows grid-template-columns grid-template-rows grid-template-areas grid-area grid-column grid-row grid-column-start grid-column-end grid-row-start grid-row-end ' +
+    'align-items align-self align-content justify-content justify-items justify-self place-items place-content place-self gap row-gap column-gap ' +
+    'box-sizing aspect-ratio width min-width max-width height min-height max-height ' +
+    'margin margin-top margin-right margin-bottom margin-left margin-inline margin-inline-start margin-inline-end margin-block margin-block-start margin-block-end ' +
+    'padding padding-top padding-right padding-bottom padding-left padding-inline padding-inline-start padding-inline-end padding-block padding-block-start padding-block-end ' +
+    'overflow overflow-x overflow-y float clear vertical-align ' +
+    'border border-width border-style border-color ' +
+    'border-top border-top-width border-top-style border-top-color ' +
+    'border-right border-right-width border-right-style border-right-color ' +
+    'border-bottom border-bottom-width border-bottom-style border-bottom-color ' +
+    'border-left border-left-width border-left-style border-left-color ' +
+    'border-radius border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius ' +
+    'border-collapse border-spacing border-image-slice box-shadow outline outline-width outline-style outline-color outline-offset ' +
+    'color background background-color background-image background-position background-position-x background-position-y background-size background-repeat background-clip -webkit-background-clip background-origin background-blend-mode -webkit-text-fill-color accent-color ' +
+    'font font-family font-weight font-style font-size font-variant font-stretch font-kerning ' +
+    'line-height letter-spacing word-spacing text-align text-align-last text-transform text-indent text-overflow text-wrap ' +
+    'text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-underline-offset text-shadow -webkit-text-stroke -webkit-text-stroke-width -webkit-text-stroke-color ' +
+    'white-space overflow-wrap word-wrap word-break hyphens writing-mode direction tab-size ' +
+    'list-style list-style-type list-style-position object-fit object-position table-layout columns column-count column-width column-rule'
+  ).split(/\s+/).filter(Boolean));
+
   // Read author styles in a detached tree. Only approved declarations survive,
   // and selectors never run against the surrounding site.
   function applyBioRules(root){
     if(typeof CSSStyleSheet==='undefined')return;
-    const sheet=new CSSStyleSheet(),matches=new Map();
+    const sheet=new CSSStyleSheet(),matches=new Map(),rootVars=[];
     for(const style of root.querySelectorAll('style')){
       try{sheet.replaceSync(style.textContent)}catch{continue}
       for(const rule of sheet.cssRules){
         if(!rule.selectorText||!rule.style||rule.selectorText.length>250)continue;
+        if(/^(?::root|html|body)$/i.test(rule.selectorText.trim())){
+          for(let i=0;i<rule.style.length;i++){
+            const k=rule.style[i];
+            if(k.startsWith('--'))rootVars.push(k+':'+rule.style.getPropertyValue(k));
+          }
+          continue;
+        }
         let nodes;
         try{nodes=root.querySelectorAll(rule.selectorText)}catch{continue}
         for(const node of nodes)matches.set(node,(matches.get(node)||'')+rule.style.cssText+';');
       }
     }
     for(const [node,css] of matches)node.style.cssText=css+node.style.cssText;
+    if(rootVars.length){
+      const varCss=rootVars.join(';')+';';
+      for(const el of root.children)if(el.style)el.style.cssText=varCss+el.style.cssText;
+    }
   }
+
   function cleanBio(raw){
     const t=document.createElement('template');t.innerHTML=String(raw||'');
     applyBioRules(t.content);
@@ -254,13 +290,20 @@
       if(node.namespaceURI!=='http://www.w3.org/1999/xhtml'||['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT','EMBED','FORM','NOSCRIPT'].includes(tag)){node.remove();continue}
       if(!allowedBio.has(tag)){node.replaceWith(...node.childNodes);continue}
       const attrs=Object.fromEntries([...node.attributes].map(a=>[a.name,a.value]));
-      const css=styleKeys.map(k=>[k,node.style.getPropertyValue(k)]);
+      const css=[];
+      for(let i=0;i<node.style.length;i++){
+        const key=node.style[i];
+        if(!allowedStyleProps.has(key)&&!/^--[a-z0-9_-]{1,60}$/i.test(key))continue;
+        css.push([key,node.style.getPropertyValue(key).trim()]);
+      }
       for(const k of Object.keys(attrs))node.removeAttribute(k);
       for(const [key,val] of css){
-        if(!val||/url\s*\(|image-set|cross-fade|element\(|var\(|expression|[\\<>@]/i.test(val))continue;
-        if(key==='background-image'&&!/^(linear|radial|repeating-linear|repeating-radial)-gradient\(/i.test(val))continue;
+        if(!val||/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
+        if(key==='background-image'&&!/^(?:(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\(|none$|inherit$|initial$|unset$|var\()/i.test(val))continue;
         if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
-        node.style.setProperty(key,val);
+        if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
+        const safeVal=(key==='min-width'&&/^\d+(?:\.\d+)?px$/i.test(val)&&parseFloat(val)>200)?`min(${val}, 100%)`:val;
+        node.style.setProperty(key,safeVal);
       }
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
         if(attrs[k]&&/^[\w#%, .-]{1,60}$/.test(attrs[k]))node.setAttribute(k,attrs[k]);
