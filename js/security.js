@@ -228,7 +228,7 @@
 
   const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
-const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
+  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
   const allowedStyleProps=new Set((
     'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
     'transform transform-origin transform-style perspective perspective-origin backface-visibility rotate scale translate clip-path opacity filter backdrop-filter -webkit-backdrop-filter mix-blend-mode isolation ' +
@@ -254,16 +254,21 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
     'list-style list-style-type list-style-position object-fit object-position table-layout columns column-count column-width column-rule'
   ).split(/\s+/).filter(Boolean));
 
+  const hasVw=val=>/(?:\d|\.)(?:d|s|l)?v[wi]\b/i.test(val);
+  const isBreakoutMargin=val=>hasVw(val)
+    || (/calc\(/i.test(val)&&/100%|50%/.test(val)&&val.includes('-'))
+    || (/^-\d+(?:\.\d+)?px$/i.test(val)&&parseFloat(val)<-40);
+
   function fitViewportUnits(key,val){
-    if(!/\bvw\b/i.test(val))return val;
+    if(!hasVw(val))return val;
     if(key==='width'){
-      const cap=val.match(/^min\(\s*(\d+(?:\.\d+)?px)\s*,.*vw.*\)$/i)
-             || val.match(/^min\(.*vw.*,\s*(\d+(?:\.\d+)?px)\s*\)$/i);
+      const cap=val.match(/^min\(\s*(\d+(?:\.\d+)?px)\s*,.*v[wi]\b.*\)$/i)
+             || val.match(/^min\(.*v[wi]\b.*,\s*(\d+(?:\.\d+)?px)\s*\)$/i);
       if(cap)return `min(${cap[1]}, 100%)`;
-      if(/^(?:calc\()?\s*(?:-\d+(?:\.\d+)?px\s*\+\s*)?100vw(?:\s*-\s*\d+(?:\.\d+)?px)?\s*\)?$/i.test(val))return '100%';
-      return `min(${val.replace(/vw\b/gi,'cqi')}, 100%)`;
+      if(/^(?:calc\()?\s*(?:-\d+(?:\.\d+)?px\s*\+\s*)?100(?:d|s|l)?v[wi](?:\s*-\s*\d+(?:\.\d+)?px)?\s*\)?$/i.test(val))return '100%';
+      return `min(${val.replace(/(\d)(?:d|s|l)?v[wi]\b/gi,'$1cqi')}, 100%)`;
     }
-    return val.replace(/vw\b/gi,'cqi');
+    return val.replace(/(\d)(?:d|s|l)?v[wi]\b/gi,'$1cqi');
   }
 
   // Read author styles in a detached tree. Only approved declarations survive,
@@ -310,25 +315,32 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
       }
       for(const k of Object.keys(attrs))node.removeAttribute(k);
 
-      let hadVwWidth=false, hadVwMargin=false;
+      let hadVwWidth=false, hadBreakoutMargin=false;
       for(const [key,val] of css){
         if(!val||/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
         if(key==='background-image'&&!/^(?:(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\(|none$|inherit$|initial$|unset$|var\()/i.test(val))continue;
         if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
         if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
-        if(key==='width'&&/\bvw\b/i.test(val))hadVwWidth=true;
-        if((key==='margin-left'||key==='margin-right')&&/\bvw\b/i.test(val)){hadVwMargin=true;continue;}
+        if(key==='width'&&hasVw(val))hadVwWidth=true;
+        if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val)){hadBreakoutMargin=true;continue;}
         node.style.setProperty(key,fitViewportUnits(key,val));
       }
-      // Keep full-bleed / Janitor-style vw breakouts centered inside the bio box
+      // Keep full-bleed / Janitor-style breakouts centered inside the bio box
       if(hadVwWidth){
         node.style.setProperty('max-width','100%');
-        if(!node.style.getPropertyValue('margin-left'))node.style.setProperty('margin-left','auto');
-        if(!node.style.getPropertyValue('margin-right'))node.style.setProperty('margin-right','auto');
+        const ml=node.style.getPropertyValue('margin-left');
+        const mr=node.style.getPropertyValue('margin-right');
+        if(!ml||ml==='0px')node.style.setProperty('margin-left','auto');
+        if(!mr||mr==='0px')node.style.setProperty('margin-right','auto');
       }
-      if(hadVwMargin){
+      if(hadBreakoutMargin){
         node.style.setProperty('margin-left','auto');
         node.style.setProperty('margin-right','auto');
+      }
+      if((hadVwWidth||hadBreakoutMargin)&&node.style.getPropertyValue('position')==='relative'&&node.style.getPropertyValue('left')==='50%'){
+        node.style.removeProperty('left');
+        node.style.removeProperty('right');
+        if(/^translatex\(\s*-50%\s*\)$/i.test(node.style.getPropertyValue('transform')))node.style.removeProperty('transform');
       }
 
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
@@ -352,7 +364,6 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
 
     for(const node of t.content.querySelectorAll('*')){
       if(isHTrack(node)){
-        // A max-content flex track must not be clamped to 100%, and needs a scrollable parent
         if(node.style.getPropertyValue('max-width')==='100%')node.style.removeProperty('max-width');
         let p=node.parentElement, hasScroll=false;
         while(p){if(isScrollHost(p)){hasScroll=true;break}p=p.parentElement;}
@@ -375,7 +386,6 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
         p=p.parentElement;
       }
       if(insideScroll){
-        // Keep carousel cards readable on mobile without breaking desktop scrolling
         const mw=node.style.getPropertyValue('min-width');
         if(mw&&/^min\((\d+(?:\.\d+)?px),\s*100%\)$/i.test(mw)){
           node.style.setProperty('min-width',mw.replace('100%','90cqi'));
