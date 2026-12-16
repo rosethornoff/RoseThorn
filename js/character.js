@@ -310,7 +310,7 @@ function renderBioAndDefinition() {
 
   const rawBio = (BOT_DATA.bioHtml || '').trim();
   document.getElementById('bioRichContent').innerHTML = rawBio
-    ? rawBio
+    ? RT.cleanBio(rawBio)
     : '<p class="bio-empty-state">No bio provided by the creator yet.</p>';
 
   document.getElementById('metaCreated').textContent = BOT_DATA.createdAt;
@@ -318,9 +318,9 @@ function renderBioAndDefinition() {
   document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
 
   // Definition contents
-  document.getElementById('defScenarioBody').innerHTML = BOT_DATA.definition.scenario || '<p><em>Empty</em></p>';
-  document.getElementById('defPersonalityBody').innerHTML = BOT_DATA.definition.personality || '<p><em>Empty</em></p>';
-  document.getElementById('defExamplesBody').innerHTML = BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>';
+  document.getElementById('defScenarioBody').innerHTML = RT.cleanBio(BOT_DATA.definition.scenario || '<p><em>Empty</em></p>');
+  document.getElementById('defPersonalityBody').innerHTML = RT.cleanBio(BOT_DATA.definition.personality || '<p><em>Empty</em></p>');
+  document.getElementById('defExamplesBody').innerHTML = RT.cleanBio(BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>');
   renderGreetings();
   updateDefinitionTokenUI();
 }
@@ -350,7 +350,7 @@ function renderGreetings() {
     });
     switcher.appendChild(btn);
   });
-  document.getElementById('defGreetingContent').innerHTML = (BOT_DATA.definition.greetings || [])[activeGreetingIdx] || '';
+  document.getElementById('defGreetingContent').innerHTML = RT.cleanBio((BOT_DATA.definition.greetings || [])[activeGreetingIdx] || '');
 }
 
 // =========================================================================
@@ -1313,7 +1313,9 @@ document.getElementById('startChatBtn').addEventListener('click', async event =>
   }
 });
 document.getElementById('shareBotBtn').addEventListener('click', () => {
-  copyTextFallback(window.location.href);
+  const shared=new URL('character.html',location.href);
+  shared.searchParams.set(BOT_DATA.isLocalDraft?'draft':'id',BOT_DATA.id);
+  copyTextFallback(shared.href);
   showToast('Character link copied to clipboard!');
 });
 

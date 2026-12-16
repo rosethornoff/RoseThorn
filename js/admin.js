@@ -41,7 +41,7 @@
       actions.append(view,remove);
     }else if(kind==='reports'){
       const link=node('a','Review reported page');
-      link.href=(r.target_type==='profile'?'profile.html?user=preview':'character.html?id='+r.target_id)+'&authorPreview='+r.target_id;
+      link.href=(['profile','account_closure'].includes(r.target_type)?'profile.html?user=preview':'character.html?id='+r.target_id)+'&authorPreview='+r.target_id;
       actions.append(link);
     }else{
       const remove=node('button','Delete');remove.className='danger';

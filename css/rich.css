@@ -50,17 +50,6 @@
 #bioCard>.rt-full-btn{display:block;margin:0 0 12px auto}
 html:has(.rt-full[open],.rt-crop[open]){overflow:hidden}
 
-/* Responsive bios. Old cards retained display:flex but lost their direction. */
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent,#bioVisualEditor) [style*="display: flex"]{
-  flex-direction:column;min-width:0;box-sizing:border-box;overflow-wrap:break-word
-}
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent,#bioVisualEditor) [style*="display: flex"]:has(> div[style*="display: flex"]:nth-child(3)){
-  flex-flow:row wrap;gap:14px
-}
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent,#bioVisualEditor) [style*="display: flex"]:has(> div[style*="display: flex"]:nth-child(3))>div{
-  flex:1 1 270px;min-width:0
-}
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent,#bioVisualEditor) [style*="display: flex"]>*{max-width:100%;box-sizing:border-box}
 #previewBioExcerpt{max-height:92px;overflow:hidden;cursor:default}
 @media(min-width:1001px){
   aside.sidebar[aria-label="Character editor sidebar"]{position:sticky;align-self:start;top:88px;max-height:calc(100dvh - 100px);overflow-y:auto;scrollbar-width:thin;padding-right:5px}
@@ -89,3 +78,41 @@ body .colored-bot :is(.bot-title,.bot-description,.bot-tags span){color:var(--bo
 .rt-saved-gifs section{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .rt-saved-gifs button,.gif-actions button{background:#e9478817;border:1px solid #ff85b344;color:inherit;cursor:pointer;padding:6px 10px;border-radius:10px}
 .rt-saved-gifs img{width:100%;height:100px;object-fit:contain}
+
+
+#notifBadge:not(.hidden),#rtNotifBadge:not(.hidden){
+ display:grid!important;place-items:center!important;box-sizing:border-box!important;min-width:21px!important;height:21px!important;width:auto!important;
+ padding:0 3px!important;line-height:1!important;font:700 11px/1 Arial,sans-serif!important;font-variant-numeric:tabular-nums!important
+}
+#oauthStatus{color:#ffaecf;font-size:.9rem;margin:10px 0}
+:is(#defPersonalityBody,#defScenarioBody,#defExamplesBody,#defGreetingContent){white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+#bioText.rt-bio{white-space:normal;line-height:1.55;overflow-wrap:break-word}
+#bioDialog{width:min(920px,94vw);max-height:88dvh}
+#viewCharacter{font:600 12px/1.2 inherit;text-decoration:none;padding:6px 12px;border:1px solid #ff96bf70;border-radius:20px;color:#ffb5d3;white-space:nowrap}
+.chat-header:has(#viewCharacter){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.chat-row-actions:has(.start-another){display:flex;gap:6px;max-width:100%;flex-wrap:nowrap;overflow-x:auto;align-items:center}
+.chat-row-actions:has(.start-another)>*{flex:none;white-space:nowrap}
+#bioHeightGrip{width:100%;height:24px;display:grid;place-items:center;border:0;border-top:1px solid #ff80b541;background:#ffffff09;cursor:ns-resize;touch-action:none}
+#bioHeightGrip:after,#bioDivider:after{content:'';border-radius:8px;background:#ff92bf;box-shadow:0 0 8px #fb328e44}
+#bioHeightGrip:after{width:56px;height:5px}
+#bioSplit{resize:none}
+#bioWrapper.is-collapsed #bioHeightGrip,.editing-bio #bioHeightGrip,.editing-bio .site-header{display:none!important}
+body.editing-bio{overflow:hidden}
+body.editing-bio #bioWrapper{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;border-radius:0;background:#0b1c16;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body.editing-bio #bioSplit{flex:1;min-height:0;max-height:none;height:auto!important}
+@media(max-width:700px){
+ #bioWrapper #bioSplit{grid-template-columns:100%;grid-template-rows:minmax(0,calc(var(--left,50%) - 11px)) 22px minmax(0,1fr)}
+ #bioWrapper #bioDivider{display:grid;cursor:row-resize;background:#ff8cbe12}
+ #bioWrapper #bioDivider:after{width:54px;height:5px;background:#ff94be}
+ #bioToolbar{padding:6px;display:flex;gap:4px;flex-wrap:wrap;max-height:30dvh;overflow-y:auto}
+ #bioToolbar .tb-group{border:0;padding:0;gap:3px;display:flex;flex-wrap:wrap;margin:0}
+ #bioToolbar :is(.tb-btn,.rt-size,.rt-csel-trigger){min-width:32px;min-height:34px;padding:4px}
+ #bioToolbar #bioModeToggle{width:auto;padding-inline:9px}
+ #bioWrapper .bio-pane-head{padding:4px 8px;min-height:32px;gap:6px;font-size:10px}
+ #bioWrapper .bio-pane-head:first-child>span:nth-child(2){display:none}
+ #bioSplit .bio-pane>:is(textarea,.bio-visual-editor,.bio-live-preview){min-height:0;overflow:auto}
+}
+
+
+dialog.rt-question input{display:block;width:100%;margin:16px 0;padding:12px;border:1px solid #ff84ae80;border-radius:12px;background:#091811;color:white}
+#sendStatus:not(:empty){background:#112520;color:#fff4fb;border-radius:8px;padding:5px 10px}

@@ -98,7 +98,7 @@
   }
   async function oauth(provider){
     const settings=await call('/auth/v1/settings');
-    if(!settings.external[provider])throw Error('This provider is not enabled yet.');
+    if(!settings.external?.[provider])throw Object.assign(Error('Provider not configured'),{disabled:true});
     const query=new URLSearchParams({provider,redirect_to:callback,...await challenge(provider)});
     location.assign(base+'/auth/v1/authorize?'+query);
   }
@@ -116,13 +116,13 @@
   }
   async function callbackFlow(){
     const fragment=new URLSearchParams(location.hash.slice(1));
-    if(location.pathname.endsWith('/index.html')&&fragment.get('type')==='signup'&&fragment.has('access_token')){
+    if((location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'))&&fragment.get('type')==='signup'&&fragment.has('access_token')){
       // Discard implicit tokens. Ask for a fresh login after email verification.
       history.replaceState(null,'','index.html?auth=login');
       return;
     }
-    if(!params.has('code')||!location.pathname.endsWith('/index.html'))return;
-    history.replaceState(null,'','index.html');
+    if(!params.has('code')||!(location.pathname.endsWith('/index.html')||location.pathname.endsWith('/')))return;
+    history.replaceState(null,'','./');
     const proof=JSON.parse(localStorage.getItem(verifier)||'null');
     if(!proof||Date.now()-proof.time>86400000)fail(400);
     localStorage.removeItem(verifier);
@@ -228,10 +228,27 @@
 
   const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
-  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK'.split(' '));
-  const styleKeys=('color background-color background-image background-position background-size background-repeat font-family font-weight font-style font-size line-height letter-spacing word-spacing text-align text-transform text-decoration text-shadow white-space vertical-align object-fit object-position display flex-direction flex-wrap flex-grow flex-basis flex-shrink align-items align-self justify-content row-gap column-gap grid-template-columns grid-template-rows min-width min-height width max-width height max-height margin padding border border-top border-bottom border-left border-right border-radius border-collapse border-spacing box-shadow table-layout opacity filter outline -webkit-text-stroke').split(' ');
+  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
+  const styleKeys=('transform transform-origin rotate scale translate flex-flow flex order grid grid-auto-flow grid-auto-columns grid-auto-rows grid-area grid-column grid-row grid-column-start grid-column-end grid-row-start grid-row-end justify-items justify-self align-content aspect-ratio box-sizing overflow-x overflow-y overflow-wrap word-break writing-mode direction float clear list-style-type list-style-position font-variant font-stretch font-kerning text-indent text-overflow text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-underline-offset text-align-last border-width border-style border-color border-image-slice background-clip background-origin background-blend-mode color background-color background-image background-position background-size background-repeat font-family font-weight font-style font-size line-height letter-spacing word-spacing text-align text-transform text-decoration text-shadow white-space vertical-align object-fit object-position display flex-direction flex-wrap flex-grow flex-basis flex-shrink align-items align-self justify-content row-gap column-gap grid-template-columns grid-template-rows min-width min-height width max-width height max-height margin padding border border-top border-bottom border-left border-right border-radius border-collapse border-spacing box-shadow table-layout opacity filter outline -webkit-text-stroke').split(' ');
+  // Read author styles in a detached tree. Only approved declarations survive,
+  // and selectors never run against the surrounding site.
+  function applyBioRules(root){
+    if(typeof CSSStyleSheet==='undefined')return;
+    const sheet=new CSSStyleSheet(),matches=new Map();
+    for(const style of root.querySelectorAll('style')){
+      try{sheet.replaceSync(style.textContent)}catch{continue}
+      for(const rule of sheet.cssRules){
+        if(!rule.selectorText||!rule.style||rule.selectorText.length>250)continue;
+        let nodes;
+        try{nodes=root.querySelectorAll(rule.selectorText)}catch{continue}
+        for(const node of nodes)matches.set(node,(matches.get(node)||'')+rule.style.cssText+';');
+      }
+    }
+    for(const [node,css] of matches)node.style.cssText=css+node.style.cssText;
+  }
   function cleanBio(raw){
     const t=document.createElement('template');t.innerHTML=String(raw||'');
+    applyBioRules(t.content);
     for(const node of t.content.querySelectorAll('*')){
       const tag=node.tagName;
       if(node.namespaceURI!=='http://www.w3.org/1999/xhtml'||['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT','EMBED','FORM','NOSCRIPT'].includes(tag)){node.remove();continue}
@@ -242,7 +259,7 @@
       for(const [key,val] of css){
         if(!val||/url\s*\(|image-set|cross-fade|element\(|var\(|expression|[\\<>@]/i.test(val))continue;
         if(key==='background-image'&&!/^(linear|radial|repeating-linear|repeating-radial)-gradient\(/i.test(val))continue;
-        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid)$/.test(val))continue;
+        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
         node.style.setProperty(key,val);
       }
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
@@ -255,7 +272,7 @@
         if(!image(attrs.src)){node.remove();continue}
         node.src=attrs.src;node.alt=attrs.alt||'';node.referrerPolicy='no-referrer';node.loading='lazy';node.decoding='async';
       }
-      if(['IMG','TABLE','DIV','FIGURE'].includes(tag)&&!node.style.maxWidth)node.style.maxWidth='100%';
+      if(tag==='DETAILS'&&'open' in attrs)node.open=true;
     }
     return t.innerHTML;
   }
@@ -448,6 +465,10 @@
       if(!uid)fail(401);
       return {id:await rpc('rt_report',{kind:b.characterId?'character':'profile',target:b.characterId||b.targetUsername,reason_text:b.reason,detail_text:b.details||''})};
     }
+    if(path==='/me/account'){
+      if(!uid||method!=='DELETE'||b.confirmation!=='DELETE')fail(403);
+      return {id:await rpc('rt_request_closure',{confirmation:b.confirmation})};
+    }
     if(path==='/me/notification-settings'){
       if(!uid)fail(401);
       if(method==='GET')return {settings:(await db('rt_preferences?select=prefs'))[0]?.prefs||{}};
@@ -522,7 +543,7 @@
         chat.character_name=c?.chat_name?.trim()||c?.name||chat.character_name;
         chat.soundtrack=c?.soundtrack??null;
         chat.character_context=c?.character_definitions||{};
-        chat.character_bio=rich(c?.bio_html);
+        chat.character_bio=cleanBio(c?.bio_html);
       }
       return {chat,messages};
     }
@@ -743,7 +764,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -822,7 +843,9 @@
     }else if(!location.pathname.endsWith('/admin.html')&&await RT.isAdmin().catch(()=>false)){
       const a=document.createElement('a');a.textContent='Moderation';a.href='admin.html';
       a.style.cssText='position:fixed;right:14px;bottom:15px;z-index:500;background:#ff2f87;color:white;border-radius:20px;padding:10px 18px';
-      document.body.append(a);
+      const tools=document.getElementById('toolsMenu');
+      if(tools){a.style.cssText='display:block;color:#ff93bd;padding:9px';tools.append(a)}
+      else document.body.append(a);
     }
   });
 })();
@@ -840,3 +863,8 @@ document.addEventListener('click',async e=>{
    }else btn.disabled=false;
  }catch(error){btn.textContent=error.status===409?'Already saved':'Could not complete';btn.disabled=false}
 });
+
+if(location.pathname.endsWith('/index.html')){
+  const home=new URL(location.href);home.pathname=home.pathname.slice(0,-10);
+  history.replaceState(history.state,'',home);
+}

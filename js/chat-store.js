@@ -90,7 +90,13 @@ window.RosethornChats = (() => {
     if (await window.RosethornProxy.enabled()) {
       const current = await open(id);
       if (current.messages.some(m => m.id === clientMessageId)) return current.messages;
-      reply = await window.RosethornProxy.reply(current, content);
+      try{reply = await window.RosethornProxy.reply(current, content);}
+      catch(error){
+        const reason=error.message||'';
+        const proxyMessage=/^Proxy returned HTTP \d{3}|^Empty response|^Increase context|^Streaming failed|^Cancelled|^Use a trusted/.test(reason)
+          ? reason : 'Proxy request failed. Check the endpoint, model, key and browser access (CORS).';
+        throw Object.assign(Error('Proxy unavailable'),{proxyMessage});
+      }
     }
     if (!isLocal(id)) {
       const payload = await request(endpoints.chatMessages(id), 'POST', {

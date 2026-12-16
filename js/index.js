@@ -406,7 +406,7 @@ function renderSubTabs() {
       btn.className = `sub-tab ${activePeriod === p.id ? 'active' : ''}`;
       btn.textContent = p.label;
       btn.addEventListener('click', () => {
-        activePeriod = p.id;
+        activePeriod = p.id;updateFeedLink();
         renderSubTabs();
         renderFeed();
       });
@@ -829,9 +829,18 @@ function updateCounters() {
   if (followingCount) followingCount.textContent = followedAuthors.size ? `(${followedAuthors.size})` : '';
 }
 
-function switchTab(tabId) {
+function updateFeedLink(){
+  const u=new URL(location.href);
+  if(activeTab==='trending')u.searchParams.delete('tab');else u.searchParams.set('tab',activeTab);
+  if(activePeriod&&activePeriod!==TAB_CONFIG[activeTab].defaultPeriod)u.searchParams.set('period',activePeriod);
+  else u.searchParams.delete('period');
+  history.replaceState(history.state,'',u);
+}
+function switchTab(tabId,period) {
   activeTab = tabId;
-  activePeriod = TAB_CONFIG[tabId].defaultPeriod;
+  const cfg=TAB_CONFIG[tabId];
+  activePeriod=cfg.periods?.some(p=>p.id===period)?period:cfg.defaultPeriod;
+  updateFeedLink();
   feedTabButtons.forEach(btn => {
     const isActive = btn.dataset.tab === tabId;
     btn.classList.toggle('active', isActive);
@@ -1517,7 +1526,14 @@ document.getElementById('togglePwBtn').addEventListener('click', () => {
 for(const provider of ['google','discord']){
   document.getElementById(provider+'AuthBtn').addEventListener('click',async()=>{
     if(authMode==='register'&&!authAgeCheck.checked)return showToast('Please confirm you are 18+');
-    try{await RT.oauth(provider);}catch{showToast('This sign-in provider is unavailable.');}
+    const button=document.getElementById(provider+'AuthBtn');
+    let note=document.getElementById('oauthStatus');
+    if(!note){note=document.createElement('p');note.id='oauthStatus';note.role='status';button.parentElement.after(note)}
+    const label=button.textContent.trim();
+    note.textContent='Connecting to '+label+'…';button.disabled=true;
+    try{await RT.oauth(provider)}catch(error){
+      note.textContent=error.disabled?label+' sign-in is not configured yet. Please use email.':'Could not start sign-in. Please check your connection and try again.';
+    }finally{button.disabled=false}
   });
 }
 document.getElementById('authForm').addEventListener('submit',async event=>{
@@ -1661,3 +1677,9 @@ async function initApp() {
 initApp();
 
 RT.watchPublications(()=>null,loadCharacters);
+
+{
+  const deepLink=new URLSearchParams(location.search);
+  const tab=deepLink.get('tab')||'trending';
+  if(Object.hasOwn(TAB_CONFIG,tab)&&(deepLink.has('tab')||deepLink.has('period')))switchTab(tab,deepLink.get('period'));
+}

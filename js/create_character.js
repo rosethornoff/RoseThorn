@@ -21,7 +21,7 @@ const CREATOR_DB_CONFIG = {
   headers: API.headers
 };
 
-const STORAGE_KEY = 'rosethorn_character_draft_v5';
+const STORAGE_KEY='rt-create-v6:'+RT.owner()+':'+(new URLSearchParams(location.search).get('id')||new URLSearchParams(location.search).get('draft')||'new');
 const FAV_COLORS_KEY = 'rosethorn_favorite_colors_v1:'+RT.owner();
 const SITE_TAGS_CACHE_KEY = 'rosethorn_site_tags_v1';
 const EDITOR_LAYOUT_KEY = 'rosethorn_editor_layout_v1';
@@ -1028,12 +1028,12 @@ divider.onpointerdown=e=>{e.preventDefault();divider.setPointerCapture(e.pointer
 divider.onpointermove=e=>{
   if(!divider.hasPointerCapture(e.pointerId))return;
   const rect=bioSplit.getBoundingClientRect();
-  setSplit((e.clientX-rect.left-6)*100/rect.width);
+  setSplit(matchMedia('(max-width:700px)').matches?(e.clientY-rect.top-11)*100/rect.height:(e.clientX-rect.left-6)*100/rect.width);
 };
 divider.ondblclick=()=>setSplit(50);
 divider.onkeydown=e=>{
-  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-  e.preventDefault();setSplit(+divider.getAttribute('aria-valuenow')+(e.key==='ArrowRight'?3:-3));
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();setSplit(+divider.getAttribute('aria-valuenow')+(['ArrowRight','ArrowDown'].includes(e.key)?3:-3));
 };
 
 async function readCard(file){
@@ -1211,7 +1211,7 @@ bioExpandFromBarBtn.addEventListener('click', () => {
 // Persistent ResizeObserver for Bio split container & Definition textareas
 if (typeof ResizeObserver !== 'undefined') {
   const bioResizeObserver = new ResizeObserver(entries => {
-    if (isRestoring || state.bioCollapsed) return;
+    if (isRestoring || state.bioCollapsed || document.body.classList.contains('editing-bio')) return;
     for (const entry of entries) {
       const h = Math.round(entry.target.getBoundingClientRect().height);
       if (h >= 200) {
@@ -2088,7 +2088,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     const saved = await res.json();
     const savedId = saved.id || saved.character?.id || editingCharId;
     saveEditorLayout(savedId);
-    if (!isEdit) localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     showToast(isEdit ? `"${payload.name}" saved!` : `"${payload.name}" saved to Private!`);
     window.location.href='character.html?id='+encodeURIComponent(savedId);
   } catch (err) {
@@ -2186,3 +2186,35 @@ loadFavoriteColorsFromDB();
 loadSiteTagsFromDB();
 loadCurrentUserFromDB();
 loadExistingCharacterForEdit();
+
+
+const bioFullButton=document.getElementById('expandBioEditor');
+function expandEditor(active){
+  document.body.classList.toggle('editing-bio',active);
+  bioFullButton.textContent=active?'Exit fullscreen':'⛶ Fullscreen';
+  bioFullButton.setAttribute('aria-pressed',String(active));
+  if(active)(bioMode==='html'?bioHtmlEditor:bioVisualEditor).focus({preventScroll:true});
+}
+bioFullButton.onclick=()=>expandEditor(!document.body.classList.contains('editing-bio'));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.body.classList.contains('editing-bio')&&!document.querySelector('dialog[open],.rt-picker,.rt-csel-menu.open'))expandEditor(false);
+});
+const mobileSplit=matchMedia('(max-width:700px)');
+function splitOrientation(){
+  divider.setAttribute('aria-orientation',mobileSplit.matches?'horizontal':'vertical');
+  divider.setAttribute('aria-label',mobileSplit.matches?'Editor height':'Editor width');
+}
+mobileSplit.onchange=splitOrientation;splitOrientation();
+const heightGrip=document.createElement('button');
+heightGrip.type='button';heightGrip.id='bioHeightGrip';
+heightGrip.setAttribute('aria-label','Resize bio workspace');bioSplit.after(heightGrip);
+let gripStart;
+heightGrip.onpointerdown=e=>{
+  heightGrip.setPointerCapture(e.pointerId);gripStart=bioSplit.offsetHeight-e.clientY;
+};
+heightGrip.onpointermove=e=>{
+  if(heightGrip.hasPointerCapture(e.pointerId))bioSplit.style.height=Math.max(260,gripStart+e.clientY)+'px';
+};
+heightGrip.onkeydown=e=>{
+  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();bioSplit.style.height=Math.max(260,bioSplit.offsetHeight+(e.key==='ArrowDown'?35:-35))+'px'}
+};

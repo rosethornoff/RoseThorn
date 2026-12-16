@@ -210,12 +210,16 @@ function renderStats(stats = {}) {
 }
 
 function renderProfile(profile) {
+  if(profile.username&&!profileParams.has('authorPreview')){
+    const u=new URL(location.href);u.searchParams.delete('author');u.searchParams.set('user',profile.username);
+    history.replaceState(history.state,'',u);
+  }
   currentProfile = profile;
   const name = profile.displayName || profile.username || 'Your creator name';
   document.getElementById('profileName').textContent = name;
   const bc = document.getElementById('breadcrumbName'); if (bc) bc.textContent = name;
   document.getElementById('profileHandle').textContent = profile.username ? `@${profile.username}` : '@username';
-  document.getElementById('joinedAt').textContent = profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : '—';
+  document.getElementById('joinedAt').textContent = profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString('en', { day:'numeric', month: 'short', year: 'numeric' }) : '—';
   const pronouns=document.getElementById('profilePronouns');
   pronouns.textContent=profile.pronouns||'';
   pronouns.hidden=!profile.pronouns;
@@ -2535,6 +2539,11 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
   document.querySelectorAll('.panel-view').forEach(panel => panel.classList.remove('active'));
   tab.classList.add('active'); tab.setAttribute('aria-selected', 'true');
   document.getElementById(tab.dataset.tab).classList.add('active');
+  if(!(tab.dataset.tab==='postsPanel'&&location.hash.startsWith('#post-'))){
+    const u=new URL(location.href);
+    u.hash=tab.dataset.tab==='charactersPanel'?'':tab.dataset.tab;
+    history.replaceState(history.state,'',u);
+  }
   loadActiveSection();
 }));
 
@@ -3040,6 +3049,7 @@ async function hydrateHeaderUser() {
 }
 hydrateHeaderUser();
 loadProfile();
+if(location.hash==='#lorebookPanel')document.querySelector('[data-tab="lorebookPanel"]').click();
 if(location.hash==='#postsPanel'||location.hash.startsWith('#post-')) {
   const openPosts=()=>document.querySelector('[data-tab="postsPanel"]').click();
   if(document.documentElement.dataset.access)openPosts();

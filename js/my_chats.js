@@ -16,6 +16,22 @@ const API = window.ROSETHORN_API || {
     const FOLDERS_KEY = ('rosethorn_chat_folders:' + window.RT.owner());
 
     let allChats = [];
+    document.addEventListener('click',async e=>{
+      const btn=e.target.closest('[data-start-chat]');
+      if(!btn||btn.disabled)return;
+      const item=allChats.find(row=>String(row.id)===btn.dataset.startChat);
+      if(!item)return;
+      btn.disabled=true;
+      try{
+        const s=window.RosethornChats;
+        let character={id:item.characterId};
+        if(s.isLocal(item.id)){
+          const local=await s.open(item.id);
+          character={...local.character,id:item.characterId,name:item.characterName,isLocalDraft:true};
+        }
+        location.assign(s.href(await s.start(character,null,0)));
+      }catch{btn.disabled=false;btn.textContent='Retry new chat'}
+    });
     let folders = [];
     let activeView = 'all';
     let searchQuery = '';
@@ -165,6 +181,7 @@ const API = window.ROSETHORN_API || {
       return `
         <div class="chat-row-actions">
           <a class="btn btn-outline btn-sm" href="${escapeHtml(chat.url)}">Open</a>
+          ${chat.characterId?'<button type="button" class="btn btn-outline btn-sm start-another" data-start-chat="'+escapeHtml(chat.id)+'">New chat</button><a class="btn btn-outline btn-sm" href="character.html?'+(window.RosethornChats.isLocal(chat.id)?'draft':'id')+'='+encodeURIComponent(chat.characterId)+'">View character</a>':''}
           <button type="button" class="icon-btn" data-assign-folder="${escapeHtml(chat.id)}" title="Move to folder" aria-label="Move to folder">
             <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="15" height="15"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"></path></svg>
           </button>

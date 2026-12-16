@@ -67,6 +67,11 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
+      const cid=chat.character_id??chat.characterId??chat.character?.id;
+      if(cid){
+        get('viewCharacter').href='character.html?'+(chat.character_is_draft?'draft':'id')+'='+encodeURIComponent(cid);
+        get('viewCharacter').hidden=false;
+      }
       const character = chat.character || {};
       const characterId = chat.character_id ?? chat.characterId ?? character.id;
       characterName = chat.character_name || chat.characterName || character.name || 'Character';
@@ -119,9 +124,9 @@
       pending = null;
       sendStatus.textContent = 'Message sent.';
     } catch (error) {
-      sendStatus.textContent = error.status === 401
+      sendStatus.textContent = error.proxyMessage|| (error.status === 401
         ? 'Your session expired. Sign in again to send this message.'
-        : 'Could not send the message. Try again.';
+        : 'Could not save your message. Check the connection and retry.');
     } finally {
       submitting = false;
       draft.readOnly = false;
@@ -177,16 +182,13 @@
       if(chat.character_is_draft){
         const drafts=JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner()))||'[]');
         bio=bioOf(drafts.find(c=>String(c.id)===String(id)))||bio;
-      }else if(id!=null){
+      }else if(!bio&&id!=null){
         const res=await fetch(window.ROSETHORN_API.endpoints.characterById(id),{credentials:'include'});
         if(res.ok){const data=await res.json();bio=bioOf(data.character||data.data||data)||bio;}
       }
       if(!bio){const cached=JSON.parse(sessionStorage.getItem(('rosethorn_active_bot:' + window.RT.owner()))||'null');if(cached && String(cached.id)===String(id))bio=bioOf(cached);}
     }catch{}
-    const template=document.createElement('template');template.innerHTML=bio||'';
-    template.content.querySelectorAll('script,style').forEach(n=>n.remove());
-    template.content.querySelectorAll('p,br,div,li').forEach(n=>n.after('\n'));
-    output.textContent=template.content.textContent.trim()||'No author biography available.';
+    output.innerHTML=RT.cleanBio(bio)||'No author biography available.';
   };
   retryLoad.addEventListener('click', load);
   load();

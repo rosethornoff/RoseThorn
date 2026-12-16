@@ -27,13 +27,54 @@
     }
     return value;
   }
+  let wrappingKey;
+  async function protect(data){
+    const value=forStorage(data);
+    if(!owner.startsWith('user:'))throw Error('Sign in before saving a connection.');
+    wrappingKey??=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const source=[data,...(data.profiles||[])];
+    const entries=[value,...(value.profiles||[])];
+    for(const [i,entry] of entries.entries()){
+      delete entry.sealed;
+      const secret=source[i].apiKey?.trim();
+      if(!secret||!entry.endpoint)continue;
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const additionalData=new TextEncoder().encode(owner+'|'+entry.endpoint);
+      const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData},wrappingKey,new TextEncoder().encode(secret));
+      entry.sealed={iv,bytes};entry.proxyEnabled=source[i].proxyEnabled;
+    }
+    return value;
+  }
+  async function restoreSecrets(data){
+    if(!data)return;
+    for(const entry of [data,...(data.profiles||[])]){
+      if(!entry.sealed)continue;
+      try{
+        const {iv,bytes}=entry.sealed;
+        const additionalData=new TextEncoder().encode(owner+'|'+entry.endpoint);
+        entry.apiKey=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData},wrappingKey,bytes));
+      }catch{entry.apiKey='';entry.proxyEnabled=false}
+      delete entry.sealed;
+    }
+  }
+  function promptName(title){
+    return new Promise(resolve=>{
+      const d=document.createElement('dialog');d.className='rt-question';
+      d.innerHTML='<form method="dialog"><label><strong></strong><input required maxlength="70" autofocus autocomplete="off"></label><footer><button value="cancel" formnovalidate type="button">Cancel</button><button value="save">Save</button></footer></form>';
+      d.querySelector('strong').textContent=title;
+      d.querySelector('button').onclick=()=>d.close();
+      d.onclose=()=>{resolve(d.returnValue==='save'?d.querySelector('input').value.trim():null);d.remove()};
+      document.body.append(d);d.showModal();
+    });
+  }
   async function initialize() {
     try {
       const res = await fetch(window.ROSETHORN_API.endpoints.me(), {credentials:'include'});
       const data = res.ok ? await res.json() : {};
       owner = (data.user || data).id;
     } catch {}
-    owner = owner == null ? 'device' : 'user:' + owner;
+    if(!owner||owner!==RT.owner())throw Error('Account unavailable');
+    owner='user:'+owner;
     db = await new Promise((resolve,reject) => {
       const q = indexedDB.open('rosethorn-chat-preferences',2);
       q.onupgradeneeded = () => {
@@ -49,6 +90,11 @@
       q.onsuccess = () => resolve(q.result);
       q.onerror = () => reject(q.error);
     });
+    wrappingKey=await new Promise((resolve,reject)=>{
+      const q=db.transaction('profiles').objectStore('profiles').get('key:'+owner);
+      q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+    });
+    await restoreSecrets(data);
     Object.assign(saved,data);
     if (!saved.roseTheme && saved.canvasColor==='#101e18') saved.canvasColor='#1a0a12';
     saved.roseTheme=true; delete saved.panelColor;
@@ -218,7 +264,7 @@
       row.append(handle,name,duplicate,remove,pencil,check);list.append(row);
     });
   }
-  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','proxyPrompt'];
+  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','manualModel','proxyPrompt'];
   let discovery;
   for(const name of ChatProviders.names)el('provider').add(new Option(name,name));
   function modelList(ids,selected){
@@ -244,7 +290,9 @@
   el('provider').onchange=()=>{el('apiKey').value='';editing.profileId='';profileList();updateEndpoint();};
   el('projectId').oninput=el('region').oninput=updateEndpoint;
   el('endpoint').oninput=()=>{el('apiKey').value='';invalidate();};el('apiKey').oninput=invalidate;
-  el('disconnectProvider').onclick=invalidate;
+  el('modelName').onchange=()=>{el('manualModel').value='';editing.proxyEnabled=!!el('modelName').value;connectionUI()};
+  el('manualModel').oninput=()=>{editing.proxyEnabled=!!(el('manualModel').value.trim()||el('modelName').value);connectionUI()};
+  el('disconnectProvider').onclick=()=>{el('manualModel').value='';el('apiKey').value='';invalidate()};
   el('connectProvider').onclick=async()=>{
     invalidate();
     discovery=new AbortController();const request=discovery;
@@ -262,7 +310,7 @@
     discovery?.abort();el('connectProvider').disabled=false;
     for(const k of connectionFields)if(k!=='modelName')el(k).value=p[k]||(k==='provider'?'Custom connection':k==='region'?'global':'');
     editing.proxyEnabled=!!p.proxyEnabled;editing.modelIds=p.modelIds||[];
-    modelList(editing.modelIds,p.modelName);connectionUI();
+    modelList(editing.modelIds,p.modelName);el('manualModel').value=p.manualModel||'';connectionUI();
     el('connectionStatus').textContent=editing.proxyEnabled?'Saved connection':'Connect to load models.';
   }
   function profileList(){
@@ -275,13 +323,13 @@
     const profile=editing.profiles.find(p=>p.id===editing.profileId);
     restoreConnection(profile||{});
   };
-  el('saveProfile').onclick=()=>{
-    const name=prompt('Connection profile name');if(!name?.trim())return;
+  el('saveProfile').onclick=async()=>{
+    const name=await promptName('Connection profile name');if(!name?.trim())return;
     const profile={name:name.trim(),id:window.RosethornChats.newId()};
     for(const k of connectionFields)profile[k]=el(k).value;
     Object.assign(profile,{modelIds:editing.modelIds,proxyEnabled:editing.proxyEnabled});editing.profiles.push(profile);editing.profileId=profile.id;profileList();
   };
-  el('removeProfile').onclick=()=>{if(!editing.profileId||!confirm('Remove this connection profile?'))return;editing.profiles=editing.profiles.filter(p=>p.id!==editing.profileId);editing.profileId='';profileList();};
+  el('removeProfile').onclick=async()=>{if(!editing.profileId||!await RT.ask('Remove connection?','The saved connection profile will be removed.','Remove'))return;editing.profiles=editing.profiles.filter(p=>p.id!==editing.profileId);editing.profileId='';profileList();};
   function choices() {
     el('presetChoice').replaceChildren(new Option('None',''),...editing.library.map(p => new Option(p.name,p.id)));
     el('presetChoice').value=editing.selected;
@@ -506,13 +554,13 @@
   el('promptTab').onclick=() => tabs('prompt');
   el('presetChoice').onchange=e => {remember();editing.selected=e.target.value;restore();choices();};
   el('blockSearch').oninput=renderBlocks;
-  function createPreset(){
-    remember();const name=prompt('Preset name');if(!name?.trim())return;
+  async function createPreset(){
+    remember();const name=await promptName('Preset name');if(!name?.trim())return;
     const preset={id:window.RosethornChats.newId(),name:name.trim(),blocks:[]};
     editing.library.push(preset);editing.selected=preset.id;choices();return preset;
   }
   el('newPreset').onclick=createPreset;
-  el('addBlock').onclick=()=>{const p=currentPreset()||createPreset();if(p){p.blocks.push({name:'New instruction',content:'',role:'system',enabled:true});el('blockSearch').value='';renderBlocks();}};
+  el('addBlock').onclick=async()=>{const p=currentPreset()||await createPreset();if(p){p.blocks.push({name:'New instruction',content:'',role:'system',enabled:true});el('blockSearch').value='';renderBlocks();}};
   el('deletePreset').onclick=()=>{if(currentPreset()&&confirm('Remove this preset?')){editing.library=editing.library.filter(p=>p.id!==editing.selected);editing.selected='';choices();}};
   el('exportPreset').onclick=()=>{
     const p=currentPreset();if(!p)return;remember();
@@ -558,7 +606,14 @@
       if(section==="settings" && editing.mode==="preset")remember();
       for(const key of fields) if(el(key)) editing[key]=el(key).value;
       for(const key of connectionFields)editing[key]=el(key).value;
+      if(section==='settings'&&editing.manualModel.trim()){
+        editing.proxyEnabled=true;
+        editing.modelName=editing.manualModel.trim();
+      }
       if(section==='settings' && editing.proxyEnabled) {
+        editing.apiKey=editing.apiKey.trim();
+        editing.endpoint=editing.endpoint.trim().replace(/\/+$/,'').replace(/\/models$/,'');
+        if(/\/v\d+(?:beta)?$/i.test(editing.endpoint))editing.endpoint+='/chat/completions';
         const url=new URL(editing.endpoint);
         if(url.protocol!=='https:'||url.search||url.hash||url.username||url.password||!editing.modelName.trim())throw Error('Enter a valid HTTPS endpoint without query parameters and model.');
       }
@@ -569,9 +624,11 @@
       const profile=editing.profiles?.find(p=>p.id===editing.profileId);
       if(profile){for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
       if(!db)throw Error('Browser storage is unavailable.');
+      const protectedData=await protect(editing);
       await new Promise((resolve,reject)=>{
         const tx=db.transaction('profiles','readwrite');
-        tx.objectStore('profiles').put(forStorage(editing),owner);
+        tx.objectStore('profiles').put(wrappingKey,'key:'+owner);
+        tx.objectStore('profiles').put(protectedData,owner);
         tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
       });
       saved=structuredClone(editing);apply();closeDrawer();
@@ -650,8 +707,23 @@
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
       const checked=new URL(p.endpoint);
       if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
-      const response=await fetch(p.endpoint,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
-      if(!response.ok)throw Error('Proxy returned HTTP '+response.status);
+      const submit=()=>fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
+      let response=await submit();
+      if(response.status===400||response.status===422){
+        const info=(await response.clone().json().catch(()=>({})))?.error?.message||'';
+        if(/unsupported|not supported|not permitted|unknown parameter/i.test(info)){
+          const rejected=Object.keys(body).filter(k=>!['model','messages'].includes(k)&&info.includes(k));
+          if(rejected.length){
+            if(rejected.includes('max_tokens')&&info.includes('max_completion_tokens'))body.max_completion_tokens=body.max_tokens;
+            for(const k of rejected)delete body[k];
+            response=await submit();
+          }
+        }
+      }
+      if(!response.ok){
+        const hint=({400:'Check model and generation settings.',401:'Check the API key.',403:'Check model access.',404:'Check endpoint and model ID.',402:'Insufficient credits.',429:'Rate limit reached. Try later.'})[response.status]||'Check provider availability.';
+        throw Error('Proxy returned HTTP '+response.status+'. '+hint);
+      }
       if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer='',finished=false;const alternatives=[];
@@ -677,7 +749,11 @@
         }finally{await reader.cancel();}
         return chooseReply(alternatives);
       }
-      return chooseReply((await response.json()).choices?.map(choice=>choice.message?.content)||[]);
+      const payload=await response.json();
+      return chooseReply((payload.choices||[]).map(choice=>{
+        const text=choice.message?.content??choice.text;
+        return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
+      }));
     }
   };
 

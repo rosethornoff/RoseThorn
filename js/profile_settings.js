@@ -1162,14 +1162,16 @@
       showToast('Type DELETE in capital letters to confirm');
       return;
     }
-    try {
-      if (API.endpoints.deleteAccount) {
-        await fetch(API.endpoints.deleteAccount(), { method: 'DELETE', credentials: 'include' });
-      }
-    } catch {}
-    e.target.reset();
-    closeModal('deleteAccountModal');
-    showToast('Account deactivation scheduled (30-day grace period)');
+    if(!await RT.ask('Confirm account deletion?','You have 30 days to cancel through support. Once deleted, your account and its data cannot be recovered.','Confirm deletion'))return;
+    const submit=e.target.querySelector('button[type=submit]');
+    submit.disabled=true;
+    try{
+      const response=await fetch(API.endpoints.deleteAccount(),{method:'DELETE',body:JSON.stringify({confirmation:confirmVal})});
+      if(!response.ok||!(await response.json()).id)throw Error();
+      e.target.reset();closeModal('deleteAccountModal');
+      showToast('Request sent to support. You have 30 days to cancel.');
+    }catch{showToast('Request failed. Please try again.')}
+    finally{submit.disabled=false}
   });
 
   document.getElementById('saveLanguageBtn')?.addEventListener('click', async () => {
