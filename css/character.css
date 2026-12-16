@@ -893,10 +893,8 @@ a { color: inherit; text-decoration: none; }
   color: var(--bio-fg);
 }
 .bio-rich-content img {
-  max-width: 100%;
+  max-width: 100% !important;
   height: auto;
-  border-radius: 12px;
-  margin: 8px 0;
 }
 .bio-rich-content a {
   color: var(--bio-link);
