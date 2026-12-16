@@ -16,27 +16,50 @@
 }
 #bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio{
   container-type:inline-size;
-  overflow-x:auto;
-}
-.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent{
-  position:relative;
-  overflow-wrap:anywhere;
-  isolation:isolate;
-  box-sizing:border-box;
+  overflow-x:hidden;
+  overflow-x:clip;
+  max-width:100%;
 }
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) *{
   box-sizing:border-box;
 }
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) img{
-  max-width:100%;
-  height:auto;
+  max-width:100%!important;
   vertical-align:middle;
 }
+:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) img:not([style*="object-fit"]){
+  height:auto!important;
+}
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) table{
   max-width:100%;
 }
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) table{
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: auto"],
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: scroll"],
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:auto"],
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:scroll"]{
   max-width:100%!important;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(199,216,223,.42) rgba(0,0,0,.18);
+}
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: auto"]::-webkit-scrollbar,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: scroll"]::-webkit-scrollbar,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:auto"]::-webkit-scrollbar,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:scroll"]::-webkit-scrollbar{
+  height:8px;
+}
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: auto"]::-webkit-scrollbar-track,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: scroll"]::-webkit-scrollbar-track,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:auto"]::-webkit-scrollbar-track,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:scroll"]::-webkit-scrollbar-track{
+  background:rgba(0,0,0,.18);
+  border-radius:999px;
+}
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: auto"]::-webkit-scrollbar-thumb,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x: scroll"]::-webkit-scrollbar-thumb,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:auto"]::-webkit-scrollbar-thumb,
+:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) [style*="overflow-x:scroll"]::-webkit-scrollbar-thumb{
+  background:rgba(199,216,223,.42);
+  border-radius:999px;
 }
 .rt-bio a{color:#ff8fbe;text-decoration:underline}
 .rt-bio.rt-excerpt.rt-excerpt,.bot-card:is(:hover,:focus-within) .rt-bio.rt-excerpt,.char-card:is(:hover,:focus-within) .rt-bio.rt-excerpt{display:block;position:relative;max-height:92px;overflow:hidden;cursor:zoom-in;transition:none;line-height:1.45;mask-image:linear-gradient(#000 84%,transparent)}
