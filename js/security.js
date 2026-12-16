@@ -238,7 +238,7 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
     'box-sizing aspect-ratio width min-width max-width height min-height max-height ' +
     'margin margin-top margin-right margin-bottom margin-left margin-inline margin-inline-start margin-inline-end margin-block margin-block-start margin-block-end ' +
     'padding padding-top padding-right padding-bottom padding-left padding-inline padding-inline-start padding-inline-end padding-block padding-block-start padding-block-end ' +
-    'overflow overflow-x overflow-y float clear vertical-align ' +
+    'overflow overflow-x overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y scroll-behavior scroll-snap-type scroll-snap-align scrollbar-width scrollbar-color -webkit-overflow-scrolling float clear vertical-align ' +
     'border border-width border-style border-color ' +
     'border-top border-top-width border-top-style border-top-color ' +
     'border-right border-right-width border-right-style border-right-color ' +
@@ -253,6 +253,18 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
     'white-space overflow-wrap word-wrap word-break hyphens writing-mode direction tab-size ' +
     'list-style list-style-type list-style-position object-fit object-position table-layout columns column-count column-width column-rule'
   ).split(/\s+/).filter(Boolean));
+
+  function fitViewportUnits(key,val){
+    if(!/\bvw\b/i.test(val))return val;
+    if(key==='width'){
+      const cap=val.match(/^min\(\s*(\d+(?:\.\d+)?px)\s*,.*vw.*\)$/i)
+             || val.match(/^min\(.*vw.*,\s*(\d+(?:\.\d+)?px)\s*\)$/i);
+      if(cap)return `min(${cap[1]}, 100%)`;
+      if(/^(?:calc\()?\s*(?:-\d+(?:\.\d+)?px\s*\+\s*)?100vw(?:\s*-\s*\d+(?:\.\d+)?px)?\s*\)?$/i.test(val))return '100%';
+      return `min(${val.replace(/vw\b/gi,'cqi')}, 100%)`;
+    }
+    return val.replace(/vw\b/gi,'cqi');
+  }
 
   // Read author styles in a detached tree. Only approved declarations survive,
   // and selectors never run against the surrounding site.
@@ -297,14 +309,28 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
         css.push([key,node.style.getPropertyValue(key).trim()]);
       }
       for(const k of Object.keys(attrs))node.removeAttribute(k);
+
+      let hadVwWidth=false, hadVwMargin=false;
       for(const [key,val] of css){
         if(!val||/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
         if(key==='background-image'&&!/^(?:(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\(|none$|inherit$|initial$|unset$|var\()/i.test(val))continue;
         if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
         if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
-        const safeVal=(key==='min-width'&&/^\d+(?:\.\d+)?px$/i.test(val)&&parseFloat(val)>200)?`min(${val}, 100%)`:val;
-        node.style.setProperty(key,safeVal);
+        if(key==='width'&&/\bvw\b/i.test(val))hadVwWidth=true;
+        if((key==='margin-left'||key==='margin-right')&&/\bvw\b/i.test(val)){hadVwMargin=true;continue;}
+        node.style.setProperty(key,fitViewportUnits(key,val));
       }
+      // Keep full-bleed / Janitor-style vw breakouts centered inside the bio box
+      if(hadVwWidth){
+        node.style.setProperty('max-width','100%');
+        if(!node.style.getPropertyValue('margin-left'))node.style.setProperty('margin-left','auto');
+        if(!node.style.getPropertyValue('margin-right'))node.style.setProperty('margin-right','auto');
+      }
+      if(hadVwMargin){
+        node.style.setProperty('margin-left','auto');
+        node.style.setProperty('margin-right','auto');
+      }
+
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
         if(attrs[k]&&/^[\w#%, .-]{1,60}$/.test(attrs[k]))node.setAttribute(k,attrs[k]);
       }
@@ -316,6 +342,57 @@ const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SU
         node.src=attrs.src;node.alt=attrs.alt||'';node.referrerPolicy='no-referrer';node.loading='lazy';node.decoding='async';
       }
       if(tag==='DETAILS'&&'open' in attrs)node.open=true;
+    }
+
+    // Second pass: contain layout inside the bio box while preserving horizontal scroll galleries
+    const isScrollHost=el=>/^(?:auto|scroll)$/i.test(el.style.getPropertyValue('overflow-x'));
+    const isHTrack=el=>/^(?:inline-)?flex$/i.test(el.style.getPropertyValue('display'))
+      && !/^column/i.test(el.style.getPropertyValue('flex-direction'))
+      && /^max-content$/i.test(el.style.getPropertyValue('width'));
+
+    for(const node of t.content.querySelectorAll('*')){
+      if(isHTrack(node)){
+        // A max-content flex track must not be clamped to 100%, and needs a scrollable parent
+        if(node.style.getPropertyValue('max-width')==='100%')node.style.removeProperty('max-width');
+        let p=node.parentElement, hasScroll=false;
+        while(p){if(isScrollHost(p)){hasScroll=true;break}p=p.parentElement;}
+        if(!hasScroll&&node.parentElement){
+          node.parentElement.style.setProperty('overflow-x','auto');
+          node.parentElement.style.setProperty('max-width','100%');
+        }
+      }
+      if(isScrollHost(node)){
+        if(!node.style.getPropertyValue('max-width')||node.style.getPropertyValue('max-width')==='none'){
+          node.style.setProperty('max-width','100%');
+        }
+      }
+    }
+
+    for(const node of t.content.querySelectorAll('*')){
+      let insideScroll=false, p=node.parentElement;
+      while(p){
+        if(isScrollHost(p)||isHTrack(p)){insideScroll=true;break}
+        p=p.parentElement;
+      }
+      if(insideScroll){
+        // Keep carousel cards readable on mobile without breaking desktop scrolling
+        const mw=node.style.getPropertyValue('min-width');
+        if(mw&&/^min\((\d+(?:\.\d+)?px),\s*100%\)$/i.test(mw)){
+          node.style.setProperty('min-width',mw.replace('100%','90cqi'));
+        }
+        continue;
+      }
+      if(node.style.getPropertyValue('max-width')==='none'){
+        node.style.setProperty('max-width','100%');
+      }
+      const w=node.style.getPropertyValue('width');
+      if(/^\d+(?:\.\d+)?px$/i.test(w)&&parseFloat(w)>260&&!node.style.getPropertyValue('max-width')){
+        node.style.setProperty('max-width','100%');
+      }
+      const mw=node.style.getPropertyValue('min-width');
+      if(/^\d+(?:\.\d+)?px$/i.test(mw)&&parseFloat(mw)>260){
+        node.style.setProperty('min-width',`min(${mw}, 100%)`);
+      }
     }
     return t.innerHTML;
   }
