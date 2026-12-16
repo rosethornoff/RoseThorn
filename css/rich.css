@@ -18,21 +18,22 @@
   container-type:inline-size;
   overflow-x:auto;
 }
+.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent{
+  position:relative;
+  overflow-wrap:anywhere;
+  isolation:isolate;
+  box-sizing:border-box;
+}
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) *{
   box-sizing:border-box;
 }
-/* Картинки всегда вписываются в карточку; у круглых/квадратных аватарок с object-fit высота не ломается */
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) img{
-  max-width:100%!important;
+  max-width:100%;
+  height:auto;
   vertical-align:middle;
 }
-:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) img:not([style*="object-fit"]){
-  height:auto!important;
-}
-/* Широкие обёртки (width: 900px и т.п.) ужимаются до ширины самой карточки био (100cqi),
-   при этом мелкие декоративные элементы внутри маленьких блоков не сжимаются */
-:is(#bioRichContent,#bioLivePreview,#fsBioContent,#bioText.rt-bio) :is(a,div,section,article,center,figure,table,blockquote,main,header,footer){
-  max-width:100cqi!important;
+:is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) table{
+  max-width:100%;
 }
 :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent) table{
   max-width:100%!important;
