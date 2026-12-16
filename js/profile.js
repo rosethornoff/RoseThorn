@@ -496,7 +496,15 @@ function renderCharacters(characters, isFiltered = false,page=1) {
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
     return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(character.emojis?.[tag]||"🏷️")} ${escapeHTML(tag)}</span>`).join('')}</div></div></article>`;
   }).join('');
-  Array.from(grid.children).forEach((el,i)=>RT.cover(characters[i],el.querySelector('.bot-label')));
+  Array.from(grid.children).forEach((el,i)=>{
+    const c=characters[i];
+    RT.cover(c,el.querySelector('.bot-label'));
+    if(/^#[a-f0-9]{6}$/i.test(c.cardColor)){
+      el.style.setProperty('--bot-fill',c.cardColor);
+      el.style.setProperty('--bot-ink',isLightHex(c.cardColor)?'#111':'#fff');
+      el.classList.add('colored-bot');
+    }
+  });
 }
 
 // Open a creator's character card using the same character detail route as the homepage.
@@ -524,11 +532,12 @@ function renderLorebooks(lorebooks) {
 
 }
 
-function renderAttachment(attachment) {
+function renderAttachment(attachment,postId) {
   const url = safeUrl(attachment.url);
   if (!url) return '';
   const mime = String(attachment.mimeType || '').toLowerCase();
   const fileName = escapeHTML(attachment.fileName || 'Attachment');
+  if(mime==='image/gif')return '<div class="post-attachment"><img src="'+escapeHTML(url)+'" alt="GIF" loading="lazy">'+RT.gifButtons(postId)+'</div>';
   if (mime.startsWith('video/')) return `<div class="post-attachment"><video src="${escapeHTML(url)}" controls preload="metadata" aria-label="${fileName}"></video></div>`;
   if (mime.startsWith('image/')) return `<div class="post-attachment"><img src="${escapeHTML(url)}" alt="${fileName}" loading="lazy" /></div>`;
   return '';
@@ -629,7 +638,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     const postId = escapeHTML(post.id || '');
     const content = (post.title?'<strong>'+escapeHTML(post.title)+'</strong><br>':'')+(post.contentHtml ? sanitizeRichHtml(post.contentHtml) : escapeHTML(post.content || '').replace(/\n/g, '<br>'));
     const flairsHtml = renderPostFlairsHtml(post);
-    const attachments = (post.attachments || []).map(renderAttachment).join('');
+    const attachments = (post.attachments || []).map(a=>renderAttachment(a,post.id)).join('');
     const liked = Boolean(post.likedByViewer);
     const likesCount = likesOf(post);
     const commentsCount = commentsOf(post);
@@ -740,7 +749,7 @@ function renderCommentItem(comment) {
   const roleBadge = renderStatusBadgeHtml(comment.authorStatus || comment.authorRole || comment.role);
   const text = comment.text || '';
   const gifUrl = safeUrl(comment.gifUrl || '');
-  const gifMarkup = gifUrl ? `<img class="comment-gif-display" src="${escapeHTML(gifUrl)}" alt="GIF attachment" loading="lazy" />` : '';
+  const gifMarkup = gifUrl ? `<img class="comment-gif-display" src="${escapeHTML(gifUrl)}" alt="GIF attachment" loading="lazy" /><div class="gif-actions"><button type="button" class="pc-act-btn" data-gif-action="save">♡ Save GIF</button>${comment.isOwn?'':'<button type="button" class="pc-act-btn" data-gif-action="report" data-id="'+escapeHTML(cid)+'">Report GIF</button>'}</div>` : '';
   const canInteract = Boolean(currentProfile?.viewer?.canInteract || currentProfile?.isDemo || currentProfile?.isOwner);
   const canDelete = Boolean(currentProfile?.isOwner || currentProfile?.isDemo || comment.isOwn);
 
@@ -1086,6 +1095,31 @@ async function saveInlinePost(postCard) {
   }
 }
 
+document.getElementById('savedPostGifs').onclick=async()=>{
+  const dialog=document.createElement('dialog');
+  dialog.className='rt-saved-gifs';
+  dialog.innerHTML='<header>Saved GIFs <button type="button">Close ×</button></header><section>Loading…</section>';
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  dialog.showModal();
+  const box=dialog.querySelector('section');
+  try{
+    const gifs=await RT.gifs();
+    box.textContent=gifs.length?'':'Save a GIF from a post or comment first.';
+    for(const row of gifs){
+      const btn=document.createElement('button'),pic=new Image();
+      pic.alt='Attach GIF';pic.src=safeUrl(row.src);btn.append(pic);box.append(btn);
+      btn.onclick=async()=>{
+        try{
+          const data=await (await fetch(pic.src,{referrerPolicy:'no-referrer'})).blob();
+          if(data.type!=='image/gif'||data.size>5242880)throw Error();
+          addFiles([new File([data],row.key+'.gif',{type:data.type})]);dialog.close();
+        }catch{btn.textContent='GIF unavailable'}
+      };
+    }
+  }catch{box.textContent='Could not load saved GIFs'}
+};
 function addFiles(files) {
   const supported = [...files].filter(file => file && (file.type.startsWith('image/') || file.type.startsWith('video/')));
   const skipped = [...files].length - supported.length;
@@ -1394,7 +1428,8 @@ function rgbToHsl(r, g, b) {
 function isLightHex(hex) {
   const rgb = hexToRgb(hex);
   if (!rgb) return false;
-  return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.6;
+  const [r,g,b]=rgb.map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b>.179;
 }
 
 function drawProfileWheel() {
@@ -2042,17 +2077,59 @@ const emojiExpressionPanel = document.getElementById('emojiExpressionPanel');
 const gifExpressionPanel = document.getElementById('gifExpressionPanel');
 let emojiPickerLoadPromise = null;
 let commentEmojiClickBound = false;
-const USER_GIFS_KEY = 'rosethorn_user_gifs_v1';
-function loadUserGifs() {
-  try {
-    const list = JSON.parse(localStorage.getItem(USER_GIFS_KEY) || '[]');
-    return Array.isArray(list) ? list.filter(Boolean) : [];
-  } catch { return []; }
+let gifItems=[],gifRequest=0;
+// Older versions used a shared browser collection. Only copy it on request.
+try{
+  const legacy=JSON.parse(localStorage.getItem('rosethorn_user_gifs_v1')||'[]')
+    .filter(src=>typeof src==='string'&&/^data:image\/gif;base64,R0lGOD/i.test(src)&&src.length<=6990530);
+  if(legacy.length){
+    const copy=document.createElement('button');
+    copy.type='button';copy.className='gif-tool-button';copy.textContent='Import browser GIFs';
+    document.getElementById('commentGifUpload').before(copy);
+    copy.onclick=async()=>{
+      if(!await RT.ask('Import browser GIFs?', 'Copy '+legacy.length+' GIFs saved in this browser to your account? On a shared device these may belong to another user.', 'Import'))return;
+      copy.disabled=true;
+      let failed=0;
+      for(const src of legacy){
+        try{await RT.saveGif(src)}catch(error){if(error.status!==409)failed++}
+      }
+      if(!failed)copy.remove();else copy.disabled=false;
+      showToast(failed?'Some GIFs could not be copied':'GIFs imported');
+      await refreshGifs();
+    };
+  }
+}catch{}
+async function refreshGifs(){
+  const request=++gifRequest;
+  try{
+    const rows=await RT.gifs();
+    if(request!==gifRequest)return;
+    gifItems=rows.filter(row=>safeUrl(row.src));
+    renderUserGifLibrary();
+  }catch{showToast('Could not load saved GIFs')}
 }
-function saveUserGifs(list) {
-  try { localStorage.setItem(USER_GIFS_KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+async function rememberGif(src){
+  try{
+    await RT.saveGif(src);
+    showToast('GIF saved');
+  }catch(err){
+    showToast(err.status===409?'Already saved':'Could not save this GIF');
+  }
+  await refreshGifs();
 }
-
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('[data-gif-action]');
+  if(!btn)return;
+  btn.disabled=true;
+  try{
+    if(btn.dataset.gifAction==='save')await rememberGif(btn.closest('.gif-actions').previousElementSibling.src);
+    else if(await RT.ask('Report GIF?','Moderators will review this GIF and its comment.','Report')){
+      await RT.reportGif(btn.dataset.id);
+      showToast('Report sent');
+    }
+  }catch{showToast('Report not sent. Check whether you already reported this GIF.')}
+  finally{btn.disabled=false}
+});
 function bindCommentEmojiClick() {
   if (commentEmojiClickBound) return;
   commentEmojiElement.addEventListener('emoji-click', event => {
@@ -2088,6 +2165,7 @@ function setExpressionTab(tab) {
   emojiExpressionPanel.hidden = !isEmoji;
   gifExpressionPanel.hidden = isEmoji;
   if (!isEmoji) {
+    refreshGifs();
     renderUserGifLibrary();
   }
 }
@@ -2136,7 +2214,7 @@ function insertCommentEmoji(emoji) {
 
 function renderUserGifLibrary() {
   const results = document.getElementById('gifResults');
-  const saved = loadUserGifs();
+  const saved = gifItems.map(item=>item.src);
   if (!saved.length) {
     results.innerHTML = `<div class="gif-picker-empty"><span class="gif-empty-icon">▧</span><strong>Your GIF collection is empty</strong><p>Upload a GIF from your gallery or paste one directly from your clipboard.</p></div>`;
     return;
@@ -2151,10 +2229,8 @@ function renderUserGifLibrary() {
   results.querySelectorAll('[data-del-user-gif]').forEach(btn => {
     btn.addEventListener('click', event => {
       event.stopPropagation();
-      const list = loadUserGifs();
-      list.splice(Number(btn.dataset.delUserGif), 1);
-      saveUserGifs(list);
-      renderUserGifLibrary();
+      const item=gifItems[Number(btn.dataset.delUserGif)];
+      RT.forgetGif(item.key).then(refreshGifs).catch(()=>showToast('Could not remove GIF'));
     });
   });
   results.querySelectorAll('[data-gif-url]').forEach(card => {
@@ -2166,12 +2242,7 @@ function selectCommentGif(url, shouldSave = true) {
   if (!activeCommentForm) return;
   const cleanUrl = safeUrl(url);
   if (!cleanUrl) { showToast('This GIF link is not valid.'); return; }
-  if (shouldSave) {
-    const list = loadUserGifs().filter(item => item !== cleanUrl);
-    list.unshift(cleanUrl);
-    saveUserGifs(list);
-    renderUserGifLibrary();
-  }
+  if(shouldSave)rememberGif(cleanUrl);
   const hiddenInput = activeCommentForm.elements.gifUrl;
   hiddenInput.value = cleanUrl;
   const preview = activeCommentForm.nextElementSibling;
@@ -2197,7 +2268,7 @@ function addLocalCommentGif(file) {
   const reader = new FileReader();
   reader.onload = () => selectCommentGif(String(reader.result || ''), true);
   reader.onerror = () => showToast('Could not read this GIF.');
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(file.cardSource?.type==="image/gif"?file.cardSource:file);
 }
 
 document.querySelectorAll('[data-expression-tab]').forEach(button => button.addEventListener('click', async () => {
@@ -2580,7 +2651,12 @@ postsFeed.addEventListener('click', async event => {
       : comment;
     if (!targetObj) return;
     document.querySelectorAll('.pc-react-popup.open').forEach(p => p.classList.remove('open'));
+    const previous=structuredClone(targetObj.reactions||{});
     if (togglePostCommentReaction(targetObj, emoji)) {
+      if(!currentProfile.isDemo){
+        try{await RT.react(targetObj.id,targetObj.reactions[emoji]?.active?emoji:null)}
+        catch{targetObj.reactions=previous;showToast('Could not save reaction')}
+      }
       rerenderPostCommentsList(postCard, post);
     }
     return;

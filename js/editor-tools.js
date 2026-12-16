@@ -77,8 +77,10 @@ function color(h,s,v){
  const part=n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')};
  return '#'+part(5)+part(3)+part(1);
 }
-let panel;
+let panel, pickerAnchor;
 function openPicker(button,prop){
+ if(panel?.isConnected && pickerAnchor===button){panel.remove();return}
+ pickerAnchor=button;
  panel?.remove();
  const size=prop==='fontSize',target=field(button),range=saved;
  const p=panel=make('div','rt-picker',size?
@@ -128,7 +130,7 @@ function openPicker(button,prop){
  p.style.left=Math.max(6,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
  p.style.top=Math.max(6,r.bottom+p.offsetHeight+10>innerHeight?r.top-p.offsetHeight-6:r.bottom+6)+'px';
 }
-document.addEventListener('pointerdown',e=>{if(!panel?.contains(e.target))panel?.remove()},true);
+document.addEventListener('pointerdown',e=>{if(!panel?.contains(e.target)&&!pickerAnchor?.contains(e.target))panel?.remove()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')panel?.remove()},true);
 function bind(root){
  for(const input of root.querySelectorAll('input[data-color-command],#postTextColor,[data-inline-color]')){
@@ -194,7 +196,7 @@ async function crop(file){
 }
 const replay=new WeakSet();
 for(const name of ['change','drop','paste'])window.addEventListener(name,async e=>{
- if(replay.has(e))return;
+ if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile')return;
  const el=e.target,files=[...(el.files||e.clipboardData?.files||e.dataTransfer?.files||[])];
  const eligible=f=>f.type.startsWith('image/')&&f.size<=5242880;
  if(!files.some(eligible)||files.some(f=>f.type.startsWith('image/')&&f.size>5242880))return;
@@ -241,4 +243,33 @@ document.addEventListener('dblclick',async e=>{
  const img=e.target.closest('#bioVisualEditor img');if(!img)return;
  try{const src=await cropUrl(img.src);if(src){img.src=src;one('#bioVisualEditor').dispatchEvent(new Event('input'))}}catch{cropError()}
 });
+})();
+
+// Character tags have several renderers, including the search suggestions.
+(()=>{
+ const tags='.char-tag,.selected-tag-chip,.pf-tag-btn,#availableTagsList,.tags,.tag-pill,.tags-option-btn,.preview-tag,.hero-tag,.home-selected-chip,.home-tag-opt,.bot-tags,.char-tags,.tag-chip,.tag-option,.tag-badge,.tag-list,.tag-filter,#toggleMusicTagBtn,[data-tag]';
+ function decorate(root){
+   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+   const matches=[];
+   while(walker.nextNode()){
+     const n=walker.currentNode;
+     if(!/^(?:\s*Add )?[^a-z0-9]*music(?:ofthorns)?(?:\s*✓)?\s*$/i.test(n.data))continue;
+     const el=n.parentElement;
+     if(!el?.closest(tags)||el.closest('.rt-bio,[contenteditable],option')||n.previousSibling?.classList?.contains('thorn-music'))continue;
+     matches.push(n);
+   }
+   for(const n of matches){
+     const icon=new Image(18,18);icon.className='thorn-music';icon.alt='';
+     icon.src='https://i.postimg.cc/Rhr5Y83Y/f6513532-3b69-439f-97a2-f2d6fb4ddf09.webp';
+     const before=/Add /i.test(n.data)?'Add ':'',after=n.data.includes('✓')?' ✓':'';
+     n.replaceWith(before,icon,' MusicOfThorns'+after);
+   }
+ }
+ decorate(document.body);
+ new MutationObserver(records=>{
+   for(const record of records)for(const n of record.addedNodes){
+     if(n.nodeType===1&&!n.matches('img,script,style,.rt-bio'))decorate(n);
+     else if(n.nodeType===3&&/music/i.test(n.data)&&record.target.closest?.(tags))decorate(record.target);
+   }
+ }).observe(document.body,{childList:true,subtree:true});
 })();

@@ -16,8 +16,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=studio8">
-  <script defer src="js/editor-tools.js?v=studio8"></script>
+  <link rel="stylesheet" href="css/rich.css?v=garden9">
+  <script defer src="js/editor-tools.js?v=garden9"></script>
 </head>
 <body class="">
   <!-- ================= STICKY HEADER ================= -->
@@ -81,7 +81,7 @@
                 <h3 class="preview-name" id="previewName">Preview</h3>
                 <span class="preview-author" id="previewAuthor">@user</span>
               </div>
-              <div class="preview-bio-excerpt rt-bio rt-excerpt" tabindex="0" id="previewBioExcerpt"></div>
+              <div class="preview-bio-excerpt rt-bio" id="previewBioExcerpt"></div>
               <div class="preview-tags" id="previewTags"></div>
               <div class="preview-stats">
                 <span><span class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M22.75 12C22.75 6.06294 17.9371 1.25 12 1.25C6.06294 1.25 1.25 6.06294 1.25 12C1.25 13.7183 1.65371 15.3445 2.37213 16.7869C2.47933 17.0021 2.50208 17.2219 2.4526 17.4068L1.857 19.6328C1.44927 21.1566 2.84337 22.5507 4.3672 22.143L6.59324 21.5474C6.77814 21.4979 6.99791 21.5207 7.21315 21.6279C8.65553 22.3463 10.2817 22.75 12 22.75C17.9371 22.75 22.75 17.9371 22.75 12ZM12 2.75C17.1086 2.75 21.25 6.89137 21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C10.5189 21.25 9.12121 20.9025 7.88191 20.2852C7.38451 20.0375 6.78973 19.9421 6.20553 20.0984L3.97949 20.694C3.57066 20.8034 3.19663 20.4293 3.30602 20.0205L3.90163 17.7945C4.05794 17.2103 3.96254 16.6155 3.7148 16.1181C3.09752 14.8788 2.75 13.4811 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75Z" fill="currentColor"/></svg></span> 0 chats</span>
@@ -164,7 +164,7 @@
               <div class="dropzone-text">Drag &amp; drop an image or <strong>click to browse</strong></div>
               <img class="dropzone-preview" id="dropzonePreview" alt="Uploaded avatar">
             </div>
-            <div class="avatar-helpers"><button id="jsonImport" type="button">Import JSON</button><input id="jsonCard" type="file" accept=".json,application/json" hidden>
+            <div class="avatar-helpers"><button id="jsonImport" type="button">Import JSON / PNG</button><input id="jsonCard" type="file" accept=".json,application/json,.png,image/png" hidden>
               <ul class="helper-list">
                 <li>Choose an image as your bot's avatar or import a <strong>PNG</strong> card.</li>
                 <li>Make sure your image follows Rosethorn's community guidelines.</li>
@@ -186,7 +186,7 @@
           <div class="field">
             <label class="field-label" for="chatName">Chat Name <span style="color:#ff4093">*</span></label>
             <input id="chatName" class="input" type="text" required placeholder="Shown inside chat" maxlength="60">
-            <p class="field-hint">Optional nickname used in chats and LLM prompts instead of the card title.</p>
+            <p class="field-hint">Name used in chats and LLM prompts instead of the card title.</p>
           </div>
         </div>
 
@@ -307,7 +307,7 @@
                 </div>
                 <span class="music-type-note">♪ Track or Playlist</span>
               </div>
-              <button type="button" class="btn btn-secondary" id="toggleMusicTagBtn">♪ Add #Music Tag</button>
+              <button type="button" class="btn btn-secondary" id="toggleMusicTagBtn">Add MusicOfThorns</button>
             </div>
 
             <div class="music-input-row">
@@ -567,12 +567,12 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=studio8"></script>
-  <script src="js/header-menu.js?v=cards-6"></script>
+  <script src="js/security.js?v=garden9"></script>
+  <script src="js/header-menu.js?v=garden9"></script>
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
-  <script type="application/json" data-member-src="js/create_character.js?v=studio8"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=garden9"></script>
 
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

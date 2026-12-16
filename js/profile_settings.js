@@ -511,7 +511,7 @@
         });
         if (res.ok) {
           const apiData = await res.json();
-          saved = { ...saved, ...(apiData.settings || apiData) };
+          saved = apiData.settings || apiData;
         }
       }
     } catch {}
@@ -530,20 +530,25 @@
     try { localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(settings)); } catch {}
     try {
       if (API.endpoints.notificationSettings) {
-        await fetch(API.endpoints.notificationSettings(), {
+        const response=await fetch(API.endpoints.notificationSettings(), {
           method: 'PUT',
           credentials: 'include',
           headers: API.headers,
           body: JSON.stringify(settings)
         });
+        return response.ok;
       }
-    } catch {}
+    } catch {return false}
   }
 
   document.querySelectorAll('[data-notif]').forEach(el => {
     el.addEventListener('change', async () => {
-      await saveNotificationSettings();
-      showToast('Notification setting updated');
+      const inputs=document.querySelectorAll('[data-notif]');
+      inputs.forEach(i=>i.disabled=true);
+      const ok=await saveNotificationSettings();
+      inputs.forEach(i=>i.disabled=false);
+      if(!ok)el.checked=!el.checked;
+      showToast(ok?'Notification setting updated':'Could not save your settings');
     });
   });
 

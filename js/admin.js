@@ -15,7 +15,31 @@
       const author=node('a','Author preview');author.href=path+'&authorPreview='+r.id;
       actions.append(link,author);
     }
-    if(kind==='reports'){
+    if(kind==='reports'&&['gif','post_gif'].includes(r.target_type)){
+      const view=node('button','Review GIF');
+      view.onclick=async()=>{
+        if(r.target_type==='post_gif'){
+          const urls=await RT.reviewPostGifs(r.target_id).catch(()=>[]);
+          view.textContent=urls.length?'GIFs':'GIF unavailable';view.disabled=true;
+          for(const url of urls){
+            const pic=new Image();pic.src=url;pic.style.maxWidth='min(100%,340px)';view.after(pic);
+          }
+          return;
+        }
+        const src=await RT.reviewGif(r.target_id).catch(()=>null);
+        if(!src){view.textContent='GIF unavailable';return}
+        const img=new Image();img.referrerPolicy='no-referrer';img.src=src;img.style.maxWidth='min(100%,340px)';
+        view.replaceWith(img);
+      };
+      if(r.target_type==='post_gif'){actions.append(view);article.append(actions);return article}
+      const remove=node('button','Delete comment');
+      remove.onclick=async()=>{
+        if(await RT.ask('Delete reported comment?','This removes the comment and its GIF.','Delete')){
+          try{await RT.mod('delete','post_comments',r.target_id);load()}catch{$('status').textContent='Could not remove comment'}
+        }
+      };
+      actions.append(view,remove);
+    }else if(kind==='reports'){
       const link=node('a','Review reported page');
       link.href=(r.target_type==='profile'?'profile.html?user=preview':'character.html?id='+r.target_id)+'&authorPreview='+r.target_id;
       actions.append(link);

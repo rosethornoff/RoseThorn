@@ -688,6 +688,7 @@ function getCoreTagIndex(tagName) {
 }
 
 function getOrderedTags() {
+  state.tags=[...new Set(state.tags.map(t=>/^#?music(ofthorns)?$/i.test(t)?'MusicOfThorns':t))];
   const core = [];
   const others = [];
   state.tags.forEach(tag => {
@@ -851,8 +852,8 @@ function renderTags() {
 
   tagCountLabel.textContent = `${state.tags.length} / ${MAX_TAGS} tags`;
 
-  const hasMusic = state.tags.some(t => t.toLowerCase() === 'music');
-  toggleMusicTagBtn.textContent = hasMusic ? '🎵 Music Tag Added ✓' : '🎵 Add #Music Tag';
+  const hasMusic = state.tags.some(t => t.toLowerCase() === 'musicofthorns');
+  toggleMusicTagBtn.textContent = hasMusic ? 'MusicOfThorns ✓' : 'Add MusicOfThorns';
 
   if (state.tags.length === 0) {
     previewTags.innerHTML = '';
@@ -863,6 +864,7 @@ function renderTags() {
 }
 
 function toggleTagSelection(tagName) {
+  if(/^#?music(ofthorns)?$/i.test(tagName))tagName='MusicOfThorns';
   const core = findCoreTag(tagName);
   const site = findExistingSiteTag(tagName);
   const canonical = core ? core.name : (site ? site.name : sanitizeTagName(tagName));
@@ -946,7 +948,7 @@ document.addEventListener('click', e => {
 });
 
 toggleMusicTagBtn.addEventListener('click', () => {
-  toggleTagSelection('Music');
+  toggleTagSelection('MusicOfThorns');
   if (tagsControlWrap.classList.contains('is-open')) renderTagsDropdown();
 });
 

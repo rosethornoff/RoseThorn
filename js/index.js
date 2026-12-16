@@ -444,7 +444,7 @@ const feedCards=new Map();
 function feedCard(char){
   const cached=feedCards.get(char.id);
   if(cached?.data===char&&cached.liked===favoriteIds.has(char.id)){
-    cached.element.querySelector('.bot-date').textContent=formatRelativeTime(char.publishedAt);
+
     return cached.element;
   }
   const element=createCardElement(char);
@@ -501,9 +501,7 @@ function createCardElement(char, options = {}) {
       </div>
       ${RT.cardBio(char,'bot-desc')}
       <div class="tags">${tagsHtml}</div>
-      <div class="bot-stats">
-        <span class="bot-date" title="Published date">${formatRelativeTime(char.publishedAt)}</span>
-      </div>
+      
     </div>
   `;
 
@@ -1079,7 +1077,7 @@ function renderNotifications() {
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}`;
     btn.innerHTML = `
-      <span class="notif-item-icon">${item.icon}</span>
+      <span class="notif-item-icon"><img alt="" class="rt-notice-picture ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
         <p class="notif-item-text">${escapeHtml(item.text)}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>

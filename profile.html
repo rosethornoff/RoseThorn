@@ -17,8 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=account-3">
-  <link rel="stylesheet" href="css/rich.css?v=studio8">
-  <script defer src="js/editor-tools.js?v=studio8"></script>
+  <link rel="stylesheet" href="css/rich.css?v=garden9">
+  <script defer src="js/editor-tools.js?v=garden9"></script>
 </head>
 <body>
   <div class="profile-bg-layer" id="profileBgLayer" aria-hidden="true"></div>
@@ -134,12 +134,12 @@
           <button class="tool-button" type="button" data-format="insertOrderedList" title="Numbered list">1.</button>
           <span class="toolbar-divider"></span>
           <div class="rt-toolbar-right">
-            <button class="tool-button tags-tool" type="button" id="postTagsToggleBtn" aria-expanded="false" aria-haspopup="true" title="Add tags to post">
+            <button class="tool-button tags-tool" type="button" id="postTagsToggleBtn" aria-label="Tags" aria-expanded="false" aria-haspopup="true" title="Add tags to post">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
               <span>Tags</span>
               <span class="tags-tool-count" id="postTagsBtnCount" hidden>0</span>
             </button>
-            <button class="tool-button attach-tool" type="button" id="attachButton" title="Attach images, GIFs or video">＋ <span>Attach</span></button>
+            <button class="tool-button" type="button" id="savedPostGifs" title="Saved GIFs">GIF</button><button class="tool-button attach-tool" type="button" id="attachButton" title="Attach images, GIFs or video">＋ <span>Attach</span></button>
           </div>
           <input id="postFiles" type="file" accept="image/*,video/*" multiple hidden />
         </div>
@@ -165,7 +165,7 @@
 
     <section class="content-section" id="creator-content">
       <div class="section-heading">
-        <div><div class="eyebrow">A glimpse into your universe</div><h2 id="contentHeading">Your corner of Rosethorn</h2><p class="section-sub">Your characters, lorebooks, and posts will live here.</p></div>
+        <div><div class="eyebrow">A glimpse into your universe</div><h2 id="contentHeading">Your corner of Rosethorn</h2></div>
         <div class="tabs" role="tablist" aria-label="Creator content">
           <button class="tab active" role="tab" aria-selected="true" data-tab="charactersPanel">Characters <span id="charactersTabCount">—</span></button>
           <button class="tab" role="tab" aria-selected="false" data-tab="lorebookPanel">Lorebook</button>
@@ -527,9 +527,9 @@
   <script src="js/core-tags.js"></script>
   <script src="js/post-content.js?v=studio8"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=studio8"></script>
-  <script src="js/header-menu.js?v=cards-6"></script>
-  <script src="js/profile.js?v=studio8"></script>
+  <script src="js/security.js?v=garden9"></script>
+  <script src="js/header-menu.js?v=garden9"></script>
+  <script src="js/profile.js?v=garden9"></script>
   <footer class="rt-footer"><a class="brand" href="index.html" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>

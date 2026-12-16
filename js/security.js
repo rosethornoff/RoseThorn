@@ -229,7 +229,7 @@
   const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
   const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK'.split(' '));
-  const styleKeys=('color background-color background-image background-position background-size background-repeat font-family font-weight font-style font-size line-height letter-spacing word-spacing text-align text-transform text-decoration text-shadow white-space vertical-align object-fit object-position display width max-width height max-height margin padding border border-top border-bottom border-left border-right border-radius border-collapse border-spacing box-shadow table-layout opacity filter outline -webkit-text-stroke').split(' ');
+  const styleKeys=('color background-color background-image background-position background-size background-repeat font-family font-weight font-style font-size line-height letter-spacing word-spacing text-align text-transform text-decoration text-shadow white-space vertical-align object-fit object-position display flex-direction flex-wrap flex-grow flex-basis flex-shrink align-items align-self justify-content row-gap column-gap grid-template-columns grid-template-rows min-width min-height width max-width height max-height margin padding border border-top border-bottom border-left border-right border-radius border-collapse border-spacing box-shadow table-layout opacity filter outline -webkit-text-stroke').split(' ');
   function cleanBio(raw){
     const t=document.createElement('template');t.innerHTML=String(raw||'');
     for(const node of t.content.querySelectorAll('*')){
@@ -242,7 +242,7 @@
       for(const [key,val] of css){
         if(!val||/url\s*\(|image-set|cross-fade|element\(|var\(|expression|[\\<>@]/i.test(val))continue;
         if(key==='background-image'&&!/^(linear|radial|repeating-linear|repeating-radial)-gradient\(/i.test(val))continue;
-        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|flex|grid)$/.test(val))continue;
+        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid)$/.test(val))continue;
         node.style.setProperty(key,val);
       }
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
@@ -448,8 +448,26 @@
       if(!uid)fail(401);
       return {id:await rpc('rt_report',{kind:b.characterId?'character':'profile',target:b.characterId||b.targetUsername,reason_text:b.reason,detail_text:b.details||''})};
     }
-    if(path==='/notifications')return uid?(await db('notifications?order=created_at.desc&limit=100')).map(n=>({
-      id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,icon:'✉',text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at})):[];
+    if(path==='/me/notification-settings'){
+      if(!uid)fail(401);
+      if(method==='GET')return {settings:(await db('rt_preferences?select=prefs'))[0]?.prefs||{}};
+      await rpc('rt_save_preferences',{settings:b});return {settings:b};
+    }
+    if(path==='/notifications'){
+      if(!uid)return [];
+      const list=await db('notifications?order=created_at.desc&limit=100');
+      const actor=n=>/^(posts|post_likes|post_comments|reply|post_reaction|reply_reaction)$/.test(n.kind)
+        ? n.payload.message?.match(/^@(\w+)/)?.[1]||n.payload.author : null;
+      async function pictures(table,key,ids){
+        const values=[...new Set(ids.filter(v=>v&&/^[\w-]+$/.test(v)))];
+        if(!values.length)return new Map();
+        const rows=await db(table+'?select='+key+',avatar_display&'+key+'=in.('+values.join(',')+')').catch(()=>[]);
+        return new Map(rows.map(row=>[row[key],image(row.avatar_display)]));
+      }
+      const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
+      return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,
+        avatar:bots.get(n.payload.characterId)||people.get(actor(n)),text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
+    }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
       if(!uid)fail(401);
       const kind=path.slice(4);
@@ -562,9 +580,12 @@
         if((!content&&!gif)||content.length>1000)fail(400);
         saved=first(await db('post_comments','POST',{post_id:id,content:content||'\u200b',gif_url:gif,parent_id:b.parentCommentId?uuid(b.parentCommentId):null}));
       }
-      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status)&order=created_at,id');
+      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status),rt_reactions(user_id,emoji)&order=created_at,id');
       const map=new Map(rows.map(x=>[x.id,{id:x.id,authorName:x.profiles?.display_name||x.profiles?.username,authorStatus:x.profiles?.account_status,
-        text:x.content,gifUrl:image(x.gif_url),createdAt:x.created_at,isOwn:x.user_id===uid,replies:[]}]));
+        reactions:(x.rt_reactions||[]).reduce((out,r)=>{
+          const item=out[r.emoji]??={count:0,active:false};
+          item.count++;if(r.user_id===uid)item.active=true;return out;
+        },{}),text:x.content,gifUrl:image(x.gif_url),createdAt:x.created_at,isOwn:x.user_id===uid,replies:[]}]));
       if(saved)return {comment:map.get(saved.id),commentsCount:rows.length};
       const roots=[];
       for(const row of rows){
@@ -722,7 +743,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -776,7 +797,17 @@
     addEventListener('pageshow',e=>{if(e.persisted)update()});
     setTimeout(check,1800);setInterval(check,20000);
   }
-  window.RT={watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+  window.RT={
+    gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',
+    gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
+    saveGif:src=>db('rt_saved_gifs?select=key','POST',{src}),
+    forgetGif:key=>db('rt_saved_gifs?key=eq.'+encodeURIComponent(key),'DELETE'),
+    reviewPostGifs:async id=>((await db('posts?select=attachments&id=eq.'+uuid(id)))[0]?.attachments||[]).filter(a=>a.mimeType==='image/gif').map(a=>image(a.url)).filter(Boolean),
+    reportPostGif:id=>rpc('rt_report',{kind:'post_gif',target:uuid(id),reason_text:'GIF in post',detail_text:'Review GIF attachments.'}),
+    reviewGif:async id=>image((await db('post_comments?select=gif_url&id=eq.'+uuid(id)))[0]?.gif_url),
+    reportGif:id=>rpc('rt_report',{kind:'gif',target:uuid(id),reason_text:'GIF in post comment',detail_text:'Review the attached GIF.'}),
+    react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
+    watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};
@@ -795,3 +826,17 @@
     }
   });
 })();
+
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-post-gif]');
+ if(!btn)return;
+ btn.disabled=true;
+ try{
+   if(btn.dataset.postGif==='save'){
+     await RT.saveGif(btn.parentElement.previousElementSibling.src);
+     btn.textContent='Saved ✓';
+   }else if(await RT.ask('Report GIF?','Moderators will review GIFs attached to this post.','Report')){
+     await RT.reportPostGif(btn.dataset.post);btn.textContent='Reported ✓';
+   }else btn.disabled=false;
+ }catch(error){btn.textContent=error.status===409?'Already saved':'Could not complete';btn.disabled=false}
+});

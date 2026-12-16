@@ -51,6 +51,7 @@ function renderFeedPost(author, post) {
     const media = card.appendChild(document.createElement(kind === 'image' ? 'img' : 'video'));
     media.src = url;
     if (kind === 'image') {
+      if(attachment.mimeType==='image/gif')media.insertAdjacentHTML('afterend',RT.gifButtons(post.id));
       media.alt = attachment.fileName || 'Post image';
       media.loading = 'lazy';
     } else {
