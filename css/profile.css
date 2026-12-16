@@ -620,8 +620,6 @@ body.no-scroll { overflow:hidden; }
 /* ================= PROFILE STYLE PRESETS (WHOLE PROFILE) ================= */
 /* 1. LIQUID GLASS — clear tinted glass with a rounded optical rim. No diagonal streaks. */
 body.profile-style-liquid-glass .profile-panel,
-body.profile-style-liquid-glass .post-composer,
-body.profile-style-liquid-glass .post-card,
 body.profile-style-liquid-glass .bot-card,
 body.profile-style-liquid-glass .lorebook-card,
 body.profile-style-liquid-glass .panel-intro,
@@ -656,8 +654,6 @@ body.profile-style-liquid-glass .profile-panel {
 }
 /* Smooth, broad reflections mimic a curved glass sheet. Radial lighting only — no stripes. */
 body.profile-style-liquid-glass .profile-panel::after,
-body.profile-style-liquid-glass .post-card::after,
-body.profile-style-liquid-glass .post-composer::after,
 body.profile-style-liquid-glass .bot-card::after,
 body.profile-style-liquid-glass .lorebook-card::after,
 body.profile-style-liquid-glass .panel-intro::after,
@@ -696,8 +692,6 @@ body.profile-style-liquid-glass .profile-panel::after {
     inset 0 0 30px rgba(255, 255, 255, .075);
 }
 body.profile-style-liquid-glass .profile-panel > *,
-body.profile-style-liquid-glass .post-composer > *,
-body.profile-style-liquid-glass .post-card > *,
 body.profile-style-liquid-glass .bot-card > *,
 body.profile-style-liquid-glass .lorebook-card > *,
 body.profile-style-liquid-glass .panel-intro > *,
@@ -722,8 +716,6 @@ body.profile-style-liquid-glass .stat {
 /* 2. CHROME — polished mirror metal reflections, inspired by liquid chrome objects.
    Highlights are soft organic reflections, not diagonal bands. The chosen fill remains underneath. */
 body.profile-style-chrome .profile-panel,
-body.profile-style-chrome .post-composer,
-body.profile-style-chrome .post-card,
 body.profile-style-chrome .bot-card,
 body.profile-style-chrome .lorebook-card,
 body.profile-style-chrome .panel-intro,
@@ -754,8 +746,6 @@ body.profile-style-chrome .profile-panel {
 }
 /* Chrome is defined by bright specular areas against deep reflected shadows, not stripes. */
 body.profile-style-chrome .profile-panel::after,
-body.profile-style-chrome .post-composer::after,
-body.profile-style-chrome .post-card::after,
 body.profile-style-chrome .bot-card::after,
 body.profile-style-chrome .lorebook-card::after,
 body.profile-style-chrome .panel-intro::after,
@@ -796,8 +786,6 @@ body.profile-style-chrome .profile-panel::after {
     inset 0 0 0 1px rgba(255,255,255,.18);
 }
 body.profile-style-chrome .profile-panel > *,
-body.profile-style-chrome .post-composer > *,
-body.profile-style-chrome .post-card > *,
 body.profile-style-chrome .bot-card > *,
 body.profile-style-chrome .lorebook-card > *,
 body.profile-style-chrome .panel-intro > *,
@@ -935,8 +923,6 @@ body.profile-style-no-containers .rich-editor {
 
 /* Clean Liquid Glass & Chrome: ZERO borders/outlines, smooth glass (no blotchy spots), clean rounded stat corners */
 body.profile-style-liquid-glass .profile-panel,
-body.profile-style-liquid-glass .post-composer,
-body.profile-style-liquid-glass .post-card,
 body.profile-style-liquid-glass .bot-card,
 body.profile-style-liquid-glass .lorebook-card,
 body.profile-style-liquid-glass .panel-intro,
@@ -948,8 +934,6 @@ body.profile-style-liquid-glass .tabs {
   box-shadow: 0 20px 50px rgba(0, 0, 0, .24) !important;
 }
 body.profile-style-liquid-glass .profile-panel::after,
-body.profile-style-liquid-glass .post-card::after,
-body.profile-style-liquid-glass .post-composer::after,
 body.profile-style-liquid-glass .bot-card::after,
 body.profile-style-liquid-glass .lorebook-card::after,
 body.profile-style-liquid-glass .panel-intro::after,
@@ -962,8 +946,6 @@ body.profile-style-liquid-glass .tabs::after {
 }
 
 body.profile-style-chrome .profile-panel,
-body.profile-style-chrome .post-composer,
-body.profile-style-chrome .post-card,
 body.profile-style-chrome .bot-card,
 body.profile-style-chrome .lorebook-card,
 body.profile-style-chrome .panel-intro,
@@ -973,8 +955,6 @@ body.profile-style-chrome .tabs {
   box-shadow: 0 22px 54px rgba(0, 0, 0, .32) !important;
 }
 body.profile-style-chrome .profile-panel::after,
-body.profile-style-chrome .post-composer::after,
-body.profile-style-chrome .post-card::after,
 body.profile-style-chrome .bot-card::after,
 body.profile-style-chrome .lorebook-card::after,
 body.profile-style-chrome .panel-intro::after,

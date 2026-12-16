@@ -16,8 +16,9 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=account-3">
-  <link rel="stylesheet" href="css/rich.css?v=petal10">
+  <link rel="stylesheet" href="css/rich.css?v=bloom11">
   <script defer src="js/editor-tools.js?v=petal10"></script>
+  <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body>
   <header class="site-header">
@@ -153,6 +154,8 @@
 
           <!-- ==================== 2. PRIVACY & DISPLAY ==================== -->
           <section id="panel-privacy" class="settings-panel" role="tabpanel" aria-labelledby="tab-privacy">
+<label class="notif-row"><span>Play GIFs only when tapped on this device</span>
+<span class="switch"><input type="checkbox" id="manualGif"><span class="switch-slider"></span></span></label>
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Privacy &amp; Display</h2>
@@ -283,6 +286,7 @@
               <!-- Characters -->
               <div>
                 <h3 class="notif-group-title">Characters</h3>
+<label class="notif-row">Replies to my comments<span class="switch"><input type="checkbox" checked data-notif="comment-replied"><span class="switch-slider"></span></span></label>
                 <div class="notif-group-list">
                   <label class="notif-row" for="new-review-to-creator">
                     <p class="notif-row-label">New comment on your character</p>
@@ -321,6 +325,9 @@
 <!-- Following -->
               <div>
                 <h3 class="notif-group-title">Following</h3>
+<label class="notif-row"><span>Show who follows me in my notifications and follower list</span>
+<span class="switch"><input type="checkbox" id="showFollowers" data-notif="show-followers"><span class="switch-slider"></span></span></label>
+<details id="myFollowers" hidden><summary>My followers</summary><ul></ul></details>
                 <div class="notif-group-list">
                   <label class="notif-row" for="new-character-created">
                     <p class="notif-row-label">New character from a creator you follow</p>
@@ -600,11 +607,11 @@
   <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=petal10"></script>
+  <script src="js/security.js?v=bloom11"></script>
   <script src="js/core-tags.js"></script>
-  <script src="js/header-menu.js?v=garden9"></script>
+  <script src="js/header-menu.js?v=bloom11"></script>
   <script src="js/site-layout.js"></script>
-  <script type="application/json" data-member-src="js/profile_settings.js?v=petal10"></script>
+  <script type="application/json" data-member-src="js/profile_settings.js?v=bloom11"></script>
   <script defer src="js/access.js?v=account-3"></script>
 </body>
 </html>

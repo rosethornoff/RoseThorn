@@ -551,48 +551,26 @@ function totalCommentReactions(c) {
   return Object.values(r).reduce((sum, item) => sum + (item.count || 0), 0);
 }
 
-function toggleCommentReaction(c, emoji) {
-  const r = ensureCommentReactions(c);
-  const prevEntry = Object.entries(r).find(([, v]) => v && v.active);
-  const prevEmoji = prevEntry ? prevEntry[0] : null;
-
-  // Clicking the same active reaction removes it
-  if (prevEmoji === emoji) {
-    r[emoji].active = false;
-    r[emoji].count = Math.max(0, r[emoji].count - 1);
-    if (r[emoji].count === 0) delete r[emoji];
-    c.likes = totalCommentReactions(c);
-    c.liked = false;
+let threadBusy=false;
+async function saveAction(action,id,value){
+  if(threadBusy)return false;
+  threadBusy=true;
+  try{
+    await RT.thread(BOT_DATA.id,action,id,value);
+    const res=await fetch(API.endpoints.characterComments(BOT_DATA.id));
+    if(!res.ok)throw Error();
+    comments=await res.json();
     renderComments();
-    return;
+    return true;
+  }catch{showToast('Unable to update comments. Check your connection and sign-in.');return false}
+  finally{threadBusy=false}
+}
+function toggleCommentReaction(c,emoji){
+  const r=ensureCommentReactions(c);
+  if(!r[emoji]&&Object.keys(r).length>=MAX_REACTIONS_PER_COMMENT&&!Object.values(r).some(x=>x.active&&x.count===1)){
+    showToast('Maximum 4 reactions per comment');return;
   }
-
-  // Check 4-reaction-type limit per comment (accounting for removal of previous emoji if its count drops to 0)
-  const activeKeys = Object.keys(r).filter(k => r[k] && r[k].count > 0);
-  const willDropPrevKey = prevEmoji && r[prevEmoji] && r[prevEmoji].count <= 1;
-  const effectiveDistinctCount = activeKeys.length - (willDropPrevKey ? 1 : 0);
-  const isNewEmojiForComment = !r[emoji] || r[emoji].count === 0;
-
-  if (isNewEmojiForComment && effectiveDistinctCount >= MAX_REACTIONS_PER_COMMENT) {
-    showToast(`Maximum ${MAX_REACTIONS_PER_COMMENT} reactions per comment`);
-    return;
-  }
-
-  // Remove user's previous reaction (1 reaction per user per comment)
-  if (prevEmoji && r[prevEmoji]) {
-    r[prevEmoji].active = false;
-    r[prevEmoji].count = Math.max(0, r[prevEmoji].count - 1);
-    if (r[prevEmoji].count === 0) delete r[prevEmoji];
-  }
-
-  // Add new reaction
-  if (!r[emoji]) r[emoji] = { count: 0, active: false };
-  r[emoji].active = true;
-  r[emoji].count += 1;
-
-  c.likes = totalCommentReactions(c);
-  c.liked = true;
-  renderComments();
+  saveAction('reaction',c.id,r[emoji]?.active?'':emoji);
 }
 
 document.addEventListener('click', e => {
@@ -773,7 +751,7 @@ function renderComments() {
         const rf = li.querySelector(`[data-reply-form="${c.id}"]`);
         if (!rf) return;
         const targetAuthor = btn.dataset.replyAuthor || '';
-        rf.dataset.replyToAuthor = targetAuthor;
+        rf.dataset.replyId = btn.dataset.replyToReply;
         rf.classList.add('open');
         const inp = rf.querySelector('input');
         inp.placeholder = targetAuthor ? `Reply to @${targetAuthor}...` : 'Write a reply...';
@@ -787,31 +765,14 @@ function renderComments() {
       const inp = rf.querySelector('input');
       const txt = inp.value.trim();
       if (!txt) return;
-      const replyTo = rf.dataset.replyToAuthor || '';
-      delete rf.dataset.replyToAuthor;
-      c.replies.push({
-        id: `r-${Date.now()}`,
-        author: getCurrentCommentAuthor(),
-        replyTo,
-        isCreator: authorAccess,
-        color: '#FF2F87',
-        text: txt,
-        likes: 0,
-        liked: false,
-        reactions: {},
-        time: 'Just now'
-      });
-      renderComments();
-      showToast('Reply posted');
+      saveAction('reply',rf.dataset.replyId||c.id,txt).then(ok=>{if(ok)showToast('Reply posted')});
     });
 
     const pinBtn = li.querySelector(`[data-pin-id="${c.id}"]`);
     if (pinBtn) {
       pinBtn.addEventListener('click', () => {
         if (!isCurrentUserAuthor()) return;
-        c.pinned = !c.pinned;
-        renderComments();
-        showToast(c.pinned ? 'Comment pinned' : 'Comment unpinned');
+        saveAction('pin',c.id,c.pinned?'':'1').then(ok=>{if(ok)showToast(c.pinned?'Comment unpinned':'Comment pinned')});
       });
     }
 

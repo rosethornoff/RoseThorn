@@ -167,7 +167,7 @@ const API = window.ROSETHORN_API || {
       const img = chat.personaAvatar
         ? `<img src="${escapeHtml(chat.personaAvatar)}" alt="" loading="lazy" />`
         : '';
-      return `<span class="persona-chip" title="as ${escapeHtml(chat.personaName)}">${img}<span>as ${escapeHtml(chat.personaName)}</span></span>`;
+      return `<span class="persona-chip" title="as ${escapeHtml(chat.personaName)}">${img}<span>${escapeHtml(chat.personaName)}</span></span>`;
     }
 
     function renderStatusChip(status) {

@@ -606,7 +606,12 @@
     }
     if(path==='/notifications'){
       if(!uid)return [];
-      const list=await db('notifications?order=created_at.desc&limit=100');
+      const [list,preferences]=await Promise.all([db('notifications?order=created_at.desc&limit=100'),db('rt_preferences?select=prefs').catch(()=>[])]);
+      const reveal=preferences[0]?.prefs?.['show-followers']===true;
+      for(const n of list){
+        if(n.kind==='follows'&&!reveal)n.payload={message:'Someone followed you.'};
+        if(n.kind==='character_likes')n.payload.message=n.payload.message.replace(/^@\S+ /,'Someone ');
+      }
       const actor=n=>/^(posts|post_likes|post_comments|reply|post_reaction|reply_reaction)$/.test(n.kind)
         ? n.payload.message?.match(/^@(\w+)/)?.[1]||n.payload.author : null;
       async function pictures(table,key,ids){
@@ -634,7 +639,17 @@
     if(path==='/tags')return db('tags?select=id,name,emoji,aliases');
     if(path==='/me/chats'||path==='/chats'||path.startsWith('/chats/')){
       if(!uid)fail(401);
-      if(path==='/me/chats')return db('chats?order=updated_at.desc');
+      if(path==='/me/chats'){
+        const [rows,personas,[me]]=await Promise.all([db('chats?order=updated_at.desc'),db('personas?select=id,name,avatar_url,is_default').catch(()=>[]),db('profiles?select=username,display_name,avatar_display&id=eq.'+uuid(uid)).catch(()=>[])]);
+        const byId=new Map(personas.map(p=>[p.id,p]));
+        const fallback=personas.find(p=>p.is_default);
+        for(const row of rows){
+          const p=byId.get(row.persona_id)||(!row.persona_id&&row.persona_name==='User'?fallback:null);
+          row.persona_name=p?.name||(row.persona_name!=='User'&&row.persona_name)||me?.display_name||me?.username||'User';
+          row.persona_avatar=image(p?.avatar_url)||image(row.persona_avatar)||image(me?.avatar_display);
+        }
+        return rows;
+      }
       if(path==='/chats'&&method==='POST'){
         const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
@@ -710,8 +725,25 @@
         if(method==='DELETE')return first(await db('character_comments'+filter+'&id=eq.'+uuid(reaction[4]),'DELETE'));
         if(method==='POST')await db('character_comments','POST',{character_id:id,content:String(b.text||'').trim()});
         const rows=await allRows('character_comments'+filter+'&select=*,profiles!character_comments_user_id_fkey(username,account_status)&order=created_at.desc,id');
-        return rows.map(x=>({id:x.id,author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
+        const roots=rows.map(x=>({id:x.id,author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
           text:x.content,time:new Date(x.created_at).toLocaleString(),color:'#ff8fbe',reactions:{},replies:[],likes:0}));
+        if(uid&&roots.length){
+          const events=await rpc('rt_thread',{cid:id}).catch(()=>[]);
+          const nodes=new Map(roots.map(c=>[c.id,c]));
+          for(const e of events){
+            const root=nodes.get(e.root),parent=nodes.get(e.parent||e.root);
+            if(!root||!parent)continue;
+            if(e.kind==='reply'){
+              const reply={id:e.id,author:e.author,isCreator:e.creator,replyTo:e.parent?parent.author:'',text:e.body,time:new Date(e.created).toLocaleString(),reactions:{},likes:0};
+              nodes.set(e.id,reply);root.replies.push(reply);
+            }else if(e.kind==='pin')root.pinned=true;
+            else{
+              const r=parent.reactions[e.body]??={count:0,active:false};
+              r.count++;parent.likes++;r.active||=e.active;
+            }
+          }
+        }
+        return roots;
       }
       if(!uid)fail(401);
       if(reaction[3]==='like'&&method==='POST'){
@@ -829,7 +861,7 @@
         }
         return item;
       });
-      const popularTags=[...counts.values()].sort((a,b)=>b.usageCount-a.usageCount).slice(0,4);
+      const popularTags=[...counts.values()].sort((a,b)=>b.usageCount-a.usageCount);
       return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,
         joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,statusLocked:stats.statusLocked,
         customization:p.customization||{},theme:p.theme,unavailable,
@@ -949,6 +981,8 @@
     setTimeout(check,1800);setInterval(check,20000);
   }
   window.RT={
+    followers:()=>rpc('rt_my_followers'),
+    thread:(cid,action,item,value_text)=>rpc('rt_thread',{cid,action,item,value_text}),
     gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',
     gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
     saveGif:src=>db('rt_saved_gifs?select=key','POST',{src}),

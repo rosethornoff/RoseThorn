@@ -166,3 +166,47 @@ body.editing-bio #bioSplit{flex:1;min-height:0;max-height:none;height:auto!impor
 
 dialog.rt-question input{display:block;width:100%;margin:16px 0;padding:12px;border:1px solid #ff84ae80;border-radius:12px;background:#091811;color:white}
 #sendStatus:not(:empty){background:#112520;color:#fff4fb;border-radius:8px;padding:5px 10px}
+
+
+.hero-art,.hero-art *{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.hero-art :focus:not(:focus-visible),.hero-art:focus:not(:focus-visible){outline:none}
+.hero-art :focus-visible{outline:2px solid #ff84ae}
+body .persona-chip{border-radius:11px;gap:9px;padding:4px 12px 4px 4px;font-size:13px}
+body .persona-chip img{width:36px;height:36px;border-radius:8px;flex:none}
+body:has(#createCharBtn):not(.no-scroll){overflow-x:clip}
+body .editor-main .submit-bar{position:sticky!important;bottom:max(8px,env(safe-area-inset-bottom));box-shadow:0 6px 24px #0006;z-index:24}
+@media(max-width:640px){
+ body .submit-bar{flex-wrap:nowrap;padding:9px 12px;gap:6px}
+ .submit-bar .token-summary strong{font-size:11px}
+ .submit-bar .token-summary span{display:none}
+}
+#bioCard .rt-full-btn{color:inherit;border:1px solid currentColor;background:color-mix(in srgb,currentColor 8%,transparent)}
+#bioCard .rt-full-btn:hover{background:color-mix(in srgb,currentColor 17%,transparent)}
+body .role-badge.is-moderation{display:inline-flex;align-items:center;vertical-align:middle;line-height:1;gap:4px}
+.role-badge.is-moderation svg{display:block;flex:none;width:16px;height:16px}
+body .modal-close:has(svg){display:inline-grid;place-items:center;padding:0;line-height:1}
+body :is(.rt-notif-item-icon,.notif-item-icon):has(.rt-portrait){width:48px;height:64px}
+body .rt-notice-picture.rt-portrait{width:48px;height:64px;object-fit:cover}
+#myFollowers{padding:10px 14px;max-height:300px;overflow:auto}
+#myFollowers summary,#creatorTags button{cursor:pointer}
+#myFollowers a{color:#ffa3c5}
+#creatorTags button{font:inherit;padding:5px 11px;color:inherit}
+#profilePanel.rt-palette :is(.handle,.creator-meta,.stat span,.rank-label,.tag-title,.tag-empty,.tag-auto-note,.tag-chip,.tag-chip small,.bio-copy,#accountStatusLabel,.rt-award),
+.rt-palette :is(.post-author,.post-time,.post-content,.pc-act-btn,.composer-title,.section-subtitle){color:var(--tone)!important;opacity:1}
+#profilePanel.rt-palette :is(.tag-chip,.stat,.rank-box,.stat-grid){background:transparent!important;border-color:color-mix(in srgb,var(--ink) 24%,transparent)}
+.rt-palette.rt-mixed{background-image:linear-gradient(var(--veil),var(--veil)),var(--original-fill)!important}
+.rt-palette :is(h1,h2,h3,.post-body,.rich-editor){color:var(--ink)}
+body.profile-style-liquid-glass #profilePanel{box-shadow:inset 1px 1px 2px #fff8,inset -2px -2px 6px #ffffff38,0 14px 40px #0003!important}
+@supports(backdrop-filter:url("#rt-lens")){
+ body.profile-style-liquid-glass #profilePanel{backdrop-filter:url("#rt-lens") blur(2px) saturate(var(--profile-glass-saturation))!important}
+}
+
+
+html[data-manual-gif] img:is([src^="data:image/gif" i],[src$=".gif" i],[src*=".gif?" i],[src*=".gif#" i],[alt^="GIF" i],.comment-gif-display,[data-gif-state]):not([data-gif-state="playing"]){
+ content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='150' viewBox='0 0 260 150'%3E%3Crect width='260' height='150' rx='12' fill='%23112720'/%3E%3Ccircle cx='130' cy='58' r='28' fill='%23e52a77'/%3E%3Cpath d='M123 45L143 58L123 71Z' fill='white'/%3E%3Ctext x='130' y='112' fill='white' font-family='sans-serif' font-size='16' text-anchor='middle'%3EPlay GIF%3C/text%3E%3C/svg%3E")!important;
+ object-fit:contain!important;background:#112720!important
+}
+html[data-manual-gif] [style*="background" i]:is([style*=".gif" i],[style*="data:image/gif" i]){background-image:none!important}
+img[data-gif-state]{cursor:pointer;pointer-events:auto!important}
+img[data-gif-state]:focus-visible{outline:2px solid #ff8fbe}
+#bioCard .rt-full-btn{color:var(--bio-fg)}

@@ -1086,7 +1086,7 @@ function renderNotifications() {
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}`;
     btn.innerHTML = `
-      <span class="notif-item-icon"><img alt="" class="rt-notice-picture ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
+      <span class="notif-item-icon"><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
         <p class="notif-item-text">${escapeHtml(item.text)}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>

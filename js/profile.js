@@ -96,16 +96,29 @@ function renderPopularTags(tags = []) {
   const normalized = Array.isArray(tags) ? [...tags]
     .filter(tag => tag && (tag.name || tag.tag))
     .sort((a, b) => Number(b.usageCount ?? b.count ?? 0) - Number(a.usageCount ?? a.count ?? 0))
-    .slice(0, 4) : [];
+     : [];
   if (!normalized.length) {
     target.innerHTML = '<span class="tag-empty">Tags will appear automatically as you publish characters.</span>';
     return;
   }
-  target.innerHTML = normalized.map(tag => {
+  function draw(expanded){
+  const shown=expanded?normalized:normalized.slice(0,4);
+  target.innerHTML = [...shown].reverse().map(tag => {
     const name = escapeHTML(tag.name || tag.tag);
     const count = Number(tag.usageCount ?? tag.count ?? 0);
     return `<span class="tag-chip" title="Used by ${compactNumber(count)} of this creator’s characters">${escapeHTML(tag.emoji||"🏷️")} ${name}<small>${compactNumber(count)}</small></span>`;
   }).join('');
+  if(normalized.length>4){
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='tag-chip';
+    btn.setAttribute('aria-expanded',String(expanded));
+    btn.setAttribute('aria-label',expanded?'Show top four tags':'Show all core tags');
+    btn.textContent=expanded?'−':'+';
+    btn.onclick=()=>{draw(!expanded);target.querySelector('button').focus({preventScroll:true})};
+    target.append(btn);
+  }
+  }
+  draw(false);
 }
 
 /**
@@ -1797,7 +1810,8 @@ function applyProfileCustomization(custom = {}) {
   const hasCustomFill = Boolean(cardFill) && pStyle !== 'no-containers';
 
   cardTargets.forEach(el => {
-    if (pStyle === 'liquid-glass' && pStyle !== 'no-containers') {
+    setPalette(el,hasCustomFill?cardColors:[],custom.gradientDir);
+    if (pStyle === 'liquid-glass' && !el.matches('.post-card,.post-composer')) {
       const glassAlpha = .76 - effectStrength * .28;
       el.style.background = cardFill
         ? buildGlassColorFill(cardColors, custom.gradientDir || '135deg', glassAlpha)
@@ -1819,6 +1833,7 @@ function applyProfileCustomization(custom = {}) {
   const bgLayer = document.getElementById('profileBgLayer');
   const dimLayer = document.getElementById('profileBgDimLayer');
   const bgColors = Array.isArray(custom.bgColors) ? custom.bgColors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
+  document.querySelectorAll('.section-head,.section-heading,.universe-head').forEach(el=>setPalette(el,bgColors,custom.bgDir));
   const bgFill = buildColorFill(bgColors, custom.bgDir || '135deg');
   const customImg = safeUrl(custom.bgImageUrl);
 
@@ -3059,3 +3074,57 @@ if(location.hash==='#postsPanel'||location.hash.startsWith('#post-')) {
 RT.watchPublications(()=>currentProfile?.id,()=>{
   if(currentProfile&&!document.querySelector('[data-inline-editor]:not([hidden])'))loadProfile();
 });
+
+
+// Choose a tinted foreground using the weakest contrast across the gradient.
+function setPalette(el,colors,dir){
+  for(const key of ['--ink','--tone','--veil'])el.style.removeProperty(key);
+  el.classList.toggle('rt-palette',!!colors.length);
+  if(!colors.length)return;
+  el.style.setProperty('--original-fill',buildColorFill(colors,dir||'135deg').startsWith('#')?'linear-gradient('+colors[0]+','+colors[0]+')':buildColorFill(colors,dir||'135deg'));
+  const rgb=colors.map(hexToRgb);
+  const lum=c=>c.reduce((s,n,i)=>s+[.2126,.7152,.0722][i]*(n<=10?n/3294.6:((n/255+.055)/1.055)**2.4),0);
+  const levels=rgb.map(lum);
+  const low=Math.min(...levels),high=Math.max(...levels);
+  const dark=(low+.05)/.05>=1.05/(high+.05);
+  function tone(amount){
+    for(let i=amount;i>0;i-=.02){
+      const c=rgb[0].map(v=>Math.round((dark?0:255)*(1-i)+i*v));
+      if((dark?(low+.05)/(lum(c)+.05):(lum(c)+.05)/(high+.05))>=4.5)return 'rgb('+c.join(',')+')';
+    }
+    return dark?'black':'white';
+  }
+  el.style.setProperty('--ink',tone(.15));
+  el.style.setProperty('--tone',tone(.38));
+  el.style.setProperty('--veil',dark?'#ffffffba':'#000000aa');
+  el.classList.toggle('rt-mixed',low<.18&&high>.18);
+}
+
+
+// Map edge distance to inward refraction. The browser samples the live backdrop.
+function setupLens(){
+  if(!CSS.supports('backdrop-filter','url("#rt-lens")'))return;
+  const panel=document.getElementById('profilePanel');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width',0);svg.setAttribute('height',0);svg.style.position='absolute';
+  svg.innerHTML='<filter id="rt-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/><feDisplacementMap in="SourceGraphic" in2="rim" xChannelSelector="R" yChannelSelector="G" scale="16"/></filter>';
+  document.body.append(svg);
+  let size='';
+  function draw(){
+    if(!document.body.classList.contains('profile-style-liquid-glass'))return;
+    const w=Math.ceil(panel.clientWidth/3),h=Math.ceil(panel.clientHeight/3);
+    svg.querySelector('feDisplacementMap').setAttribute('scale',24*Number(document.documentElement.style.getPropertyValue('--profile-effect-strength')));
+    if(!w||!h||size===w+'x'+h)return;
+    size=w+'x'+h;
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d'),map=ctx.createImageData(w,h);
+    const bend=(v,max)=>Math.round(128+118*(Math.max(0,1-v/7)**2-Math.max(0,1-(max-1-v)/7)**2));
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=4*(w*y+x);map.data[i]=bend(x,w);map.data[i+1]=bend(y,h);map.data[i+3]=255;
+    }
+    ctx.putImageData(map,0,0);svg.querySelector('feImage').setAttribute('href',canvas.toDataURL());
+  }
+  new ResizeObserver(draw).observe(panel);
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+}
+setupLens();

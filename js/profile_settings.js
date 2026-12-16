@@ -500,9 +500,32 @@
     });
   });
 
+  const followers=document.getElementById('myFollowers');
+  const visibility=document.getElementById('showFollowers');
+  function syncFollowers(){
+    followers.hidden=!visibility.checked;
+    followers.open=false;
+    followers.querySelector('ul').replaceChildren();
+  }
+  followers.addEventListener('toggle',async()=>{
+    if(!followers.open||!visibility.checked)return;
+    const list=followers.querySelector('ul');
+    list.textContent='Loading…';
+    try{
+      const names=await RT.followers();
+      if(!followers.open)return;
+      list.replaceChildren(...names.map(p=>{
+        const li=document.createElement('li'),a=document.createElement('a');
+        a.href='profile.html?user='+encodeURIComponent(p.username);
+        a.textContent=(p.display_name||p.username)+' @'+p.username;
+        li.append(a);return li;
+      }));
+      if(!names.length)list.textContent='No followers yet.';
+    }catch{list.textContent='Could not load followers.'}
+  });
   async function loadNotificationSettings() {
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(NOTIF_PREFS_KEY) || '{}'); } catch {}
+    visibility.disabled=true;
     try {
       if (API.endpoints.notificationSettings) {
         const res = await fetch(API.endpoints.notificationSettings(), {
@@ -520,6 +543,7 @@
       const key = el.dataset.notif;
       if (key in saved) el.checked = Boolean(saved[key]);
     });
+    syncFollowers();visibility.disabled=false;
   }
 
   async function saveNotificationSettings() {
@@ -548,6 +572,7 @@
       const ok=await saveNotificationSettings();
       inputs.forEach(i=>i.disabled=false);
       if(!ok)el.checked=!el.checked;
+      syncFollowers();
       showToast(ok?'Notification setting updated':'Could not save your settings');
     });
   });
