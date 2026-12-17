@@ -1568,7 +1568,7 @@ function buildColorFill(colors, dir) {
 function buildGlassColorFill(colors, dir, alpha = .72) {
   const valid = Array.isArray(colors) ? colors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
   if (!valid.length) return '';
-  const a = Math.max(.34, Math.min(.94, Number(alpha) || .72));
+  const a = Math.max(.10, Math.min(.94, Number(alpha) || .72));
   const rgba = valid.map(hex => {
     const value = hex.slice(1);
     const r = parseInt(value.slice(0, 2), 16);
@@ -1584,7 +1584,7 @@ function buildGlassColorFill(colors, dir, alpha = .72) {
 }
 
 function buildGlassThemeFill(panel, alpha = .68) {
-  const a = Math.max(.34, Math.min(.94, Number(alpha) || .68));
+  const a = Math.max(.18, Math.min(.94, Number(alpha) || .68));
   if (panel?.classList.contains('theme-rosewood')) {
     return `linear-gradient(135deg, rgba(57,20,42,${a}) , rgba(17,22,19,${a}) 64%, rgba(53,16,39,${Math.max(.22,a*.66)}))`;
   }
@@ -1802,11 +1802,13 @@ function applyProfileCustomization(custom = {}) {
     Number.isFinite(Number(custom.effectIntensity)) ? Number(custom.effectIntensity) : 72));
   const effectStrength = effectIntensity / 100;
   document.documentElement.style.setProperty('--profile-effect-strength', effectStrength.toFixed(2));
-  // Glass: smooth frosted/liquid glass blur without blotchy spots.
-  document.documentElement.style.setProperty('--profile-glass-blur', `${4 + effectStrength * 14}px`);
-  document.documentElement.style.setProperty('--profile-glass-inner-blur', `${3 + effectStrength * 9}px`);
-  document.documentElement.style.setProperty('--profile-glass-saturation', `${145 + effectIntensity * .62}%`);
-  document.documentElement.style.setProperty('--profile-glass-reflection', (0.18 + effectStrength * 0.78).toFixed(2));
+  // Liquid Glass: crisp translucent gloss + optical refraction rim, adapting to user colors.
+  document.documentElement.style.setProperty('--profile-glass-blur', `${2 + effectStrength * 7}px`);
+  document.documentElement.style.setProperty('--profile-glass-lens-blur', `${1.2 + effectStrength * 3.2}px`);
+  document.documentElement.style.setProperty('--profile-glass-inner-blur', `${2 + effectStrength * 5}px`);
+  document.documentElement.style.setProperty('--profile-glass-saturation', `${140 + effectIntensity * .85}%`);
+  document.documentElement.style.setProperty('--profile-glass-reflection', (0.28 + effectStrength * 0.72).toFixed(2));
+  document.documentElement.style.setProperty('--profile-glass-rim', (0.38 + effectStrength * 0.62).toFixed(2));
   // Chrome: controls only the strength of neutral mirror reflections laid over the chosen color.
   document.documentElement.style.setProperty('--profile-chrome-opacity', (0.16 + effectStrength * 0.82).toFixed(2));
 
@@ -1824,7 +1826,6 @@ function applyProfileCustomization(custom = {}) {
   }
 
   // 3. Profile Card Fill (Solid OR 2-3 Color Gradient + Direction)
-  // Applied to Profile Card, Create Post composer, Posts, Tabs bar, Your Lorebook intro & Lorebook cards
   const panel = document.getElementById('profilePanel');
   const cardTargets = [
     panel,
@@ -1839,21 +1840,25 @@ function applyProfileCustomization(custom = {}) {
   const lightCount = cardColors.filter(isLightHex).length;
   const isLightCard = Boolean(cardColors.length) && lightCount > (cardColors.length / 2);
   const hasCustomFill = Boolean(cardFill) && pStyle !== 'no-containers';
+  const glassTint = cardColors[0] || (panel?.classList.contains('theme-rosewood') ? '#57203f' : panel?.classList.contains('theme-moonlit') ? '#2c3d55' : '#1b4737');
 
   cardTargets.forEach(el => {
-    setPalette(el,hasCustomFill?cardColors:[],custom.gradientDir);
-    if (pStyle === 'liquid-glass' && !el.matches('.post-card,.post-composer')) {
-      const glassAlpha = .76 - effectStrength * .28;
+    setPalette(el, hasCustomFill ? cardColors : [], custom.gradientDir);
+    if (pStyle === 'liquid-glass') {
+      const glassAlpha = .56 - effectStrength * .34;
+      el.style.setProperty('--glass-tint', glassTint);
       el.style.background = cardFill
         ? buildGlassColorFill(cardColors, custom.gradientDir || '135deg', glassAlpha)
         : buildGlassThemeFill(panel, glassAlpha);
       el.classList.toggle('is-light-card', isLightCard);
       el.classList.toggle('has-custom-card-bg', Boolean(cardFill));
     } else if (hasCustomFill) {
+      el.style.removeProperty('--glass-tint');
       el.style.background = cardFill;
       el.classList.toggle('is-light-card', isLightCard);
       el.classList.add('has-custom-card-bg');
     } else {
+      el.style.removeProperty('--glass-tint');
       el.style.background = '';
       el.classList.remove('is-light-card');
       el.classList.remove('has-custom-card-bg');
@@ -3133,30 +3138,59 @@ function setPalette(el,colors,dir){
 }
 
 
-// Map edge distance to inward refraction. The browser samples the live backdrop.
+// Map rounded-rect edge bevel + subtle fluid wave to live backdrop refraction.
 function setupLens(){
   if(!CSS.supports('backdrop-filter','url("#rt-lens")'))return;
   const panel=document.getElementById('profilePanel');
+  if(!panel)return;
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('width',0);svg.setAttribute('height',0);svg.style.position='absolute';
-  svg.innerHTML='<filter id="rt-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/><feDisplacementMap in="SourceGraphic" in2="rim" xChannelSelector="R" yChannelSelector="G" scale="16"/></filter>';
+  svg.setAttribute('width',0);svg.setAttribute('height',0);svg.style.cssText='position:absolute;pointer-events:none';
+  svg.innerHTML='<filter id="rt-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/><feDisplacementMap in="SourceGraphic" in2="rim" xChannelSelector="R" yChannelSelector="G" scale="22"/></filter>';
   document.body.append(svg);
   let size='';
   function draw(){
     if(!document.body.classList.contains('profile-style-liquid-glass'))return;
-    const w=Math.ceil(panel.clientWidth/3),h=Math.ceil(panel.clientHeight/3);
-    svg.querySelector('feDisplacementMap').setAttribute('scale',24*Number(document.documentElement.style.getPropertyValue('--profile-effect-strength')));
+    const strength=Number(document.documentElement.style.getPropertyValue('--profile-effect-strength'))||.72;
+    svg.querySelector('feDisplacementMap').setAttribute('scale',(12+24*strength).toFixed(1));
+    const w=Math.min(480,Math.max(160,Math.round(panel.clientWidth/2)));
+    const h=Math.min(320,Math.max(100,Math.round(panel.clientHeight/2)));
     if(!w||!h||size===w+'x'+h)return;
     size=w+'x'+h;
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d'),map=ctx.createImageData(w,h);
-    const bend=(v,max)=>Math.round(128+118*(Math.max(0,1-v/7)**2-Math.max(0,1-(max-1-v)/7)**2));
+    const bevel=Math.max(10,Math.min(20,Math.round(Math.min(w,h)*0.11)));
+    const rad=Math.min(20,bevel*1.15);
+    const hw=w/2,hh=h/2;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=4*(w*y+x);map.data[i]=bend(x,w);map.data[i+1]=bend(y,h);map.data[i+3]=255;
+      const px=x-hw,py=y-hh;
+      const qx=Math.abs(px)-(hw-rad),qy=Math.abs(py)-(hh-rad);
+      let d,nx=0,ny=0;
+      if(qx>0&&qy>0){
+        const len=Math.hypot(qx,qy)||1;
+        d=rad-len;
+        nx=(px>=0?1:-1)*(qx/len);
+        ny=(py>=0?1:-1)*(qy/len);
+      }else{
+        const dx=hw-Math.abs(px),dy=hh-Math.abs(py);
+        d=Math.min(dx,dy);
+        if(dx<dy)nx=px>=0?1:-1; else ny=py>=0?1:-1;
+      }
+      const t=Math.max(0,1-Math.max(0,d)/bevel);
+      const edge=Math.pow(t,2.1)*116;
+      // Subtle organic fluid sheen inside the glass without distorting readability
+      const waveX=Math.sin((x/w)*Math.PI*2.4+y/h*2.1)*7;
+      const waveY=Math.cos((y/h)*Math.PI*2.2-x/w*1.9)*7;
+      const i=4*(w*y+x);
+      map.data[i]=Math.max(0,Math.min(255,Math.round(128-nx*edge+waveX)));
+      map.data[i+1]=Math.max(0,Math.min(255,Math.round(128-ny*edge+waveY)));
+      map.data[i+2]=128;
+      map.data[i+3]=255;
     }
     ctx.putImageData(map,0,0);svg.querySelector('feImage').setAttribute('href',canvas.toDataURL());
   }
   new ResizeObserver(draw).observe(panel);
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['style']});
+  new MutationObserver(draw).observe(document.body,{attributes:true,attributeFilter:['class']});
+  draw();
 }
 setupLens();
