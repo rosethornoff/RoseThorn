@@ -777,17 +777,23 @@
       if(kind==='character'&&reaction[3]==='comments'){
         if(method==='DELETE')return first(await db('character_comments'+filter+'&id=eq.'+uuid(reaction[4]),'DELETE'));
         if(method==='POST')await db('character_comments','POST',{character_id:id,content:String(b.text||'').trim()});
-        const rows=await allRows('character_comments'+filter+'&select=*,profiles!character_comments_user_id_fkey(username,account_status)&order=created_at.desc,id');
-        const roots=rows.map(x=>({id:x.id,author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
+        const rows=await allRows('character_comments'+filter+'&select=*,profiles!character_comments_user_id_fkey(username,account_status,avatar_display)&order=created_at.desc,id');
+        const roots=rows.map(x=>({id:x.id,avatar:image(x.profiles?.avatar_display),author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
           text:x.content,time:new Date(x.created_at).toLocaleString(),color:'#ff8fbe',reactions:{},replies:[],likes:0}));
         if(uid&&roots.length){
           const events=await rpc('rt_thread',{cid:id}).catch(()=>[]);
+          const handles=[...new Set(events.filter(e=>e.kind==='reply').map(e=>e.author).filter(n=>/^[a-z0-9_]{3,24}$/i.test(n)))];
+          const portraits=new Map();
+          for(let i=0;i<handles.length;i+=50){
+            const people=await db('profiles?select=username,avatar_display&username=in.('+handles.slice(i,i+50).join(',')+')').catch(()=>[]);
+            for(const p of people)portraits.set(p.username,image(p.avatar_display))
+          }
           const nodes=new Map(roots.map(c=>[c.id,c]));
           for(const e of events){
             const root=nodes.get(e.root),parent=nodes.get(e.parent||e.root);
             if(!root||!parent)continue;
             if(e.kind==='reply'){
-              const reply={id:e.id,author:e.author,isCreator:e.creator,replyTo:e.parent?parent.author:'',text:e.body,time:new Date(e.created).toLocaleString(),reactions:{},likes:0};
+              const reply={id:e.id,avatar:portraits.get(e.author),author:e.author,isCreator:e.creator,replyTo:e.parent?parent.author:'',text:e.body,time:new Date(e.created).toLocaleString(),reactions:{},likes:0};
               nodes.set(e.id,reply);root.replies.push(reply);
             }else if(e.kind==='pin')root.pinned=true;
             else{

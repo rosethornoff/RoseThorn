@@ -666,7 +666,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     const commentForm = canInteract
       ? `<form class="comment-form" data-comment-form><input class="comment-input" name="comment" maxlength="1000" placeholder="Write a comment…" aria-label="Write a comment" /><input type="hidden" name="gifUrl" /><button class="comment-gif-button" type="button" data-open-comment-emoji aria-label="Open GIF and emoji picker" title="Open GIF and emoji picker" aria-expanded="false">GIFs</button><button class="btn btn-primary" type="submit">Send</button></form><div class="comment-gif-preview" data-comment-gif-preview hidden></div>`
       : '<div class="comment-login-note">Follow this creator to join the discussion.</div>';
-    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}</div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share">↗ Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
+    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}</div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
   }).join('');
   if(avatarUrl)feed.querySelectorAll('.post-avatar img').forEach(img=>img.src=avatarUrl);
   feed.querySelectorAll('[data-open-comment-emoji]').forEach(button => {
@@ -1756,7 +1756,38 @@ document.getElementById('resetCardFillBtn').addEventListener('click', () => {
   applyProfileCustomization(draftCustomStyle);
 });
 
+const cardSymbols={
+ Rose:null,
+ Star:['59 205 881 588','M677 205 622 384H940L632 547 503 760 416 613 59 793 335 538 217 384H458Z M601 310 474 423H302L391 537 269 652 432 572 499 685 595 524 788 423H562Z'],
+ Wings:['116.276 155 727.4 667','M470 289A195 215 0 0 0 292 405A188 205 0 0 1 470 300Z M490 289A195 215 0 0 1 668 405A188 205 0 0 0 490 300Z M470 681A195 195 0 0 1 325 612A190 185 0 0 0 470 670Z M490 681A195 195 0 0 0 635 612A190 185 0 0 1 490 670Z M480 155Q483 210 510 218Q483 226 481 260L484 395Q487 425 552 432Q488 438 485 480L483 732Q485 752 510 760Q485 768 480 822Q475 768 450 760Q475 752 477 732L475 480Q472 438 408 432Q473 425 476 395L479 260Q477 226 450 218Q477 210 480 155Z M450 582C425 510 210 440 118 218C105 310 165 405 315 472C385 505 428 538 450 582Z M328 480C225 445 152 395 120 342C138 425 215 478 328 480Z M358 502C275 492 198 475 158 455C192 508 265 535 358 502Z M385 524C320 528 262 532 222 528C258 562 318 568 385 524Z M412 545C365 558 325 572 295 576C332 595 378 588 412 545Z M434 564C405 582 382 602 362 612C395 616 425 598 434 564Z M510 582C535 510 750 440 842 218C855 310 795 405 645 472C575 505 532 538 510 582Z M632 480C735 445 808 395 840 342C822 425 745 478 632 480Z M602 502C685 492 762 475 802 455C768 508 695 535 602 502Z M575 524C640 528 698 532 738 528C702 562 642 568 575 524Z M548 545C595 558 635 572 665 576C628 595 582 588 548 545Z M526 564C555 582 578 602 598 612C565 616 535 598 526 564Z'],
+ Heart:['0 0 12 12','M3.5 2.5h2v1h1v-1h2v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-2h1v-1h1Z M3.5 3.5v1h-1v2h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v-2h-1v-1h-2v1h-1v-1Z'],
+ Flame:['0 0 16 16','M9.32 15.653a.812.812 0 0 1-.086-.855c.176-.342.245-.733.2-1.118a2.106 2.106 0 0 0-.267-.779 2.027 2.027 0 0 0-.541-.606 3.96 3.96 0 0 1-1.481-2.282c-1.708 2.239-1.053 3.51-.235 4.63a.748.748 0 0 1-.014.901.87.87 0 0 1-.394.283.838.838 0 0 1-.478.023c-1.105-.27-2.145-.784-2.85-1.603a4.686 4.686 0 0 1-.906-1.555 4.811 4.811 0 0 1-.263-1.797s-.133-2.463 2.837-4.876c0 0 3.51-2.978 2.292-5.18a.621.621 0 0 1 .112-.653.558.558 0 0 1 .623-.147l.146.058a7.63 7.63 0 0 1 2.96 3.5c.58 1.413.576 3.06.184 4.527.325-.292.596-.641.801-1.033l.029-.064c.198-.477.821-.325 1.055-.013.086.137 2.292 3.343 1.107 6.048a5.516 5.516 0 0 1-1.84 2.027 6.127 6.127 0 0 1-2.138.893.834.834 0 0 1-.472-.038.867.867 0 0 1-.381-.29zM7.554 7.892a.422.422 0 0 1 .55.146c.04.059.066.126.075.198l.045.349c.02.511.014 1.045.213 1.536.206.504.526.95.932 1.298a3.06 3.06 0 0 1 1.16 1.422c.22.564.25 1.19.084 1.773a4.123 4.123 0 0 0 1.39-.757l.103-.084c.336-.277.613-.623.813-1.017.201-.393.322-.825.354-1.269.065-1.025-.284-2.054-.827-2.972-.248.36-.59.639-.985.804-.247.105-.509.17-.776.19a.792.792 0 0 1-.439-.1.832.832 0 0 1-.321-.328.825.825 0 0 1-.035-.729c.412-.972.54-2.05.365-3.097a5.874 5.874 0 0 0-1.642-3.16c-.156 2.205-2.417 4.258-2.881 4.7a3.537 3.537 0 0 1-.224.194c-2.426 1.965-2.26 3.755-2.26 3.834a3.678 3.678 0 0 0 .459 2.043c.365.645.89 1.177 1.52 1.54C4.5 12.808 4.5 10.89 7.183 8.14l.372-.25z'],
+ Cat:['0 0 236.62 236.62','M197.023 225.545c-1.145-9.533-11.68-10.614-17.805-9.958c-6.521-24.554 16.225-61.151 17.563-69.82c1.438-9.312-6.658-63.5-7.513-90.938C188.389 26.662 147.48-4.433 140.65.524c-6.768 7.484 9.748 17.585 1.054 26.245c-8.398 8.367-10.588 13.99-16.824 23.46c-15.976 24.255 27.318 24.558 27.318 24.558s-33.882 25.112-41.421 37.768c-6.943 11.656-9.854 24.696-18.232 35.688c-19.094 25.051-14.791 68.729-14.791 68.729s-36.17-11.839-16.264-53.133C76.643 132.406 84.107 86.02 50.016 97.95c-13.189 4.616 2.949 14.325 5.734 17.435c9.318 10.4 1.441 27.896-4.174 38.012c-15.037 27.091-20.496 55.475 11.154 72.978c14.063 7.776 33.055 9.7 52.17 9.982l48.64.14C179.564 237.294 197.689 234.298 197.023 225.545Z'],
+ Flower:['200 200 624 624','M512 471.893c-65.77-40.107-98.667-120.32-65.77-180.48C479.104 251.307 512 231.253 512 211.2c0 20.053 32.896 40.107 65.77 80.213 32.897 60.16 0 140.373-65.77 180.48Z'],
+ None:null
+};
+const panelMark=document.getElementById('profilePanel');
+const symbols=document.getElementById('symbolOptions');
+for(const [name,item] of Object.entries(cardSymbols)){
+ const btn=document.createElement('button');btn.type='button';btn.title=name;btn.setAttribute('aria-label',name);
+ if(item){
+   const path='<path fill-rule="evenodd" d="'+item[1]+'"/>';
+   const body=name==='Flower'?Array.from({length:6},(_,i)=>'<g transform="rotate('+i*60+' 512 512)">'+path+'</g>').join('')+'<circle cx="512" cy="512" r="47"/>':path;
+   const mask='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+item[0]+'">'+body+'</svg>')+'")';
+   btn.style.setProperty('--symbol',mask)
+ }else if(name==='Rose')btn.style.setProperty('--symbol',getComputedStyle(panelMark,'::before').maskImage);
+ else btn.textContent='None';
+ btn.onclick=()=>{draftCustomStyle.symbol=name;applyProfileCustomization(draftCustomStyle)};
+ symbols.append(btn)
+}
 function applyProfileCustomization(custom = {}) {
+ const symbol=Object.hasOwn(cardSymbols,custom.symbol)?custom.symbol:'Rose';
+ panelMark.dataset.symbol=symbol;
+ for(const btn of symbols.children){
+   btn.setAttribute('aria-pressed',String(btn.title===symbol));
+   if(btn.title===symbol)panelMark.style.setProperty('--symbol',btn.style.getPropertyValue('--symbol'))
+ }
+
   // 1. Whole Profile Style (Default, Liquid Glass, Chrome, No Containers)
   const pStyle = ['liquid-glass', 'chrome', 'no-containers'].includes(custom.profileStyle)
     ? custom.profileStyle
@@ -1837,6 +1868,8 @@ function applyProfileCustomization(custom = {}) {
   const bgFill = buildColorFill(bgColors, custom.bgDir || '135deg');
   const customImg = safeUrl(custom.bgImageUrl);
 
+  document.body.style.isolation='isolate';
+  document.body.style.background=bgFill||'';
   bgLayer.style.filter = '';
   bgLayer.style.opacity = '1';
   dimLayer.style.opacity = '0';

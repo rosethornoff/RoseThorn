@@ -615,6 +615,7 @@ function renderComments() {
       return `
       <div class="reply-box" data-reply-id="${escapeHtml(r.id)}">
         <div class="comment-author-row">
+          ${r.avatar?'<img class="reply-portrait" loading="lazy" src="'+escapeHtml(r.avatar)+'" alt="">':''}
           <span class="comment-author ${r.isCreator ? 'is-creator' : ''}">@${escapeHtml(r.author)}</span>
           ${r.isCreator ? '<span class="pin-tag">Creator</span>' : ''}
           <span class="comment-time">${escapeHtml(r.time)}</span>
@@ -650,7 +651,7 @@ function renderComments() {
 
     li.innerHTML = `
       <div class="comment-top">
-        <div class="comment-avatar" style="background:${c.color}">${escapeHtml(c.author[0].toUpperCase())}</div>
+        <div class="comment-avatar" style="background:${c.color}">${c.avatar?'<img loading="lazy" src="'+escapeHtml(c.avatar)+'" alt="">':escapeHtml(c.author[0].toUpperCase())}</div>
         <div class="comment-main">
           <div class="comment-author-row">
             <span class="comment-author ${c.isCreator ? 'is-creator' : ''}">@${escapeHtml(c.author)}</span>
