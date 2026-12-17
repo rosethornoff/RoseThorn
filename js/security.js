@@ -114,8 +114,56 @@
     await auth((mode==='forgot'?'recover':'signup')+'?redirect_to='+enc(callback),{
       ...data,...await challenge(mode),...(mode==='register'?{password,data:{username}}:{})});
   }
+  async function handleField(input,hint){
+    const original=input.value;
+    input.readOnly=true;
+    hint.textContent='Checking username availability…';
+    try{
+      const info=await rpc('rt_handle_info');
+      if(!input.isConnected||original!==input.value)return;
+      const unlocked=()=>{input.readOnly=false;hint.textContent='3–24 letters (A–Z), digits or underscores. Changing your username updates your link and locks it for 7 days.'};
+      const next=new Date(info.next||0);
+      if(next>Date.now()){
+        hint.textContent='You can change your username again on '+next.toLocaleString()+'.';
+        setTimeout(()=>{if(input.isConnected&&input.value===original)unlocked()},next-Date.now()+250);
+      }else unlocked();
+    }catch{hint.textContent='Could not check the next change date. Reopen to retry.'}
+  }
+  function chooseName(user,profile){
+    if(document.getElementById('chooseName'))return;
+    const d=document.createElement('dialog');
+    d.id='chooseName';d.setAttribute('aria-labelledby','chooseNameTitle');
+    d.innerHTML = '<form><h2 id="chooseNameTitle">Choose your name</h2><label>Display name<input name="nickname" autocomplete="nickname" maxlength="40" required></label><label>Username<input name="handle" pattern="[A-Za-z0-9_]{3,24}" maxlength="24" required placeholder="your_username" autocapitalize="none" spellcheck="false"></label><small>Use 3–24 letters (A–Z), digits or underscores. This sets your profile link. You can change it once every 7 days.</small><p role="alert"></p><button type="submit">Save and continue</button><button type="button">Sign out</button></form>';
+    const f=d.querySelector('form'),msg=f.querySelector('p'),saveBtn=f.querySelector('button');
+    if(profile.display_name!==profile.username)f.elements.nickname.value=profile.display_name||'';
+    f.querySelector('[type=button]').onclick=logout;
+    d.oncancel=e=>e.preventDefault();
+    f.onsubmit=async e=>{
+      e.preventDefault();
+      const username=f.elements.handle.value,display_name=f.elements.nickname.value.trim();
+      if(!display_name){msg.textContent='Enter a display name.';return}
+      if(username===profile.username){msg.textContent='Choose a new username.';return}
+      saveBtn.disabled=true;msg.textContent='';
+      try{
+        first(await db('profiles?id=eq.'+uuid(user.id)+'&select=username','PATCH',{display_name,username}));
+        location.replace('./');
+      }catch(err){
+        msg.textContent=err.status===409?'That username is taken. Try another.':err.status===429?'Your username was updated in another window. Reload the page.':'Could not save your name. Please try again.';
+        saveBtn.disabled=false;
+      }
+    };
+    document.body.append(d);d.showModal();
+  }
   async function callbackFlow(){
     const fragment=new URLSearchParams(location.hash.slice(1));
+    if((params.has('error')||fragment.has('error'))&&(location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'))){
+      history.replaceState(null,'','./');
+      localStorage.removeItem(verifier);
+      const note=document.createElement('dialog');
+      note.id='signinFailure';
+      note.innerHTML='<form method="dialog"><h2>Sign-in failed</h2><p>We could not complete the sign-in. Please try again or use email.</p><button>Close</button></form>';
+      document.body.append(note);note.showModal();return;
+    }
     if((location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'))&&fragment.get('type')==='signup'&&fragment.has('access_token')){
       // Discard implicit tokens. Ask for a fresh login after email verification.
       history.replaceState(null,'','index.html?auth=login');
@@ -589,6 +637,10 @@
       }
       if(u.id!==uid)fail(401);
       const p=first(await headerProfile||await db('profiles?select=id,username,display_name,avatar_url:avatar_display&id=eq.'+uuid(uid)));
+      if(!preview&&['discord','google'].includes(u.app_metadata?.provider)){
+        const info=await rpc('rt_handle_info').catch(()=>null);
+        if(info?.pending&&session?.id===uid)chooseName(u,p);
+      }
       return {user:{id:u.id,email:u.email,username:p.username,avatarUrl:image(p.avatar_url),displayName:p.display_name}};
     }
     if(path==='/reports'&&method==='POST'){
@@ -981,6 +1033,7 @@
     setTimeout(check,1800);setInterval(check,20000);
   }
   window.RT={
+    handleField,
     followers:()=>rpc('rt_my_followers'),
     thread:(cid,action,item,value_text)=>rpc('rt_thread',{cid,action,item,value_text}),
     gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',

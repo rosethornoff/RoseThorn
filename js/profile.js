@@ -1357,6 +1357,7 @@ function syncRolePickerUI(selectedRole) {
 function openEditProfile() {
   if (!currentProfile?.isOwner) return;
   editForm.elements.username.value = currentProfile.username || '';
+  RT.handleField(editForm.elements.username,document.getElementById('handleHelp'));
   editForm.elements.displayName.value = currentProfile.displayName || '';
   editForm.elements.bio.value = currentProfile.bio || '';
   syncRolePickerUI(currentProfile.accountStatus || '');
@@ -2049,7 +2050,7 @@ async function saveProfileChanges(event) {
   if(button.disabled)return;
   const chosenStatus = editForm.elements.accountStatus.value.trim().toLowerCase();
   const patch = {
-    username: editForm.elements.username.value.trim(),
+    ...(editForm.elements.username.value.trim()!==currentProfile.username?{username:editForm.elements.username.value.trim()}:{}),
     displayName: editForm.elements.displayName.value.trim(),
     ...(!currentProfile.statusLocked && currentProfile.accountStatus !== 'moderation' && ['user','creator'].includes(chosenStatus) ? {accountStatus:chosenStatus} : {}),
     bio: editForm.elements.bio.value.trim()
@@ -2068,6 +2069,7 @@ async function saveProfileChanges(event) {
       Object.entries(patch).forEach(([key, value]) => formData.append(key, value));
 
       const response = await fetch('/api/profile/me', { method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData });
+      if(response.status===429){RT.handleField(editForm.elements.username,document.getElementById('handleHelp'));showToast('Username changes are limited to once every 7 days.');return;}
       if(response.status===409){showToast('That username is taken. Please choose another.');return;}
       if (!response.ok) throw new Error(`Profile update failed: ${response.status}`);
       const updated = await response.json();

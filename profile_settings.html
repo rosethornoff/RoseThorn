@@ -16,7 +16,7 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=account-3">
-  <link rel="stylesheet" href="css/rich.css?v=bloom11">
+  <link rel="stylesheet" href="css/rich.css?v=names12">
   <script defer src="js/editor-tools.js?v=petal10"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
@@ -131,7 +131,7 @@
                 </div>
                 <div class="form-field">
                   <label for="profUsername">Username</label>
-                  <input id="profUsername" class="form-input" type="text" placeholder="@username" readonly />
+                  <input id="profUsername" class="form-input" type="text" placeholder="username" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" autocapitalize="none" spellcheck="false" aria-describedby="profHandleHelp" readonly /><small id="profHandleHelp"></small>
                 </div>
                 <div class="form-field">
                   <label for="profPronouns">Pronouns</label>
@@ -607,11 +607,11 @@
   <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=bloom11"></script>
+  <script src="js/security.js?v=names12"></script>
   <script src="js/core-tags.js"></script>
   <script src="js/header-menu.js?v=bloom11"></script>
   <script src="js/site-layout.js"></script>
-  <script type="application/json" data-member-src="js/profile_settings.js?v=bloom11"></script>
+  <script type="application/json" data-member-src="js/profile_settings.js?v=names12"></script>
   <script defer src="js/access.js?v=account-3"></script>
 </body>
 </html>

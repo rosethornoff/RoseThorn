@@ -448,7 +448,7 @@
         const av = document.getElementById('profAvatarUrl');
         const bio = document.getElementById('profBio');
         if (dn) dn.value = p.displayName || p.name || '';
-        if (un) un.value = p.username ? `@${String(p.username).replace(/^@/, '')}` : '';
+        if(un){un.value=p.username||'';RT.handleField(un,document.getElementById('profHandleHelp'));}
         if (pr) pr.value = p.pronouns || '';
         if (av) setAvatarField(av,p.avatarUrl);
         if (bio) bio.value = p.bio || '';
@@ -1075,6 +1075,7 @@
     profileForm.addEventListener('submit', async e => {
       e.preventDefault();
       const payload = {
+        ...(document.getElementById('profUsername').value!==state.user.username?{username:document.getElementById('profUsername').value}:{}),
         displayName: document.getElementById('profDisplayName').value.trim(),
         pronouns: document.getElementById('profPronouns').value.trim(),
         ...(document.getElementById('profAvatarUrl').dataset.changed==='yes'?{avatarUrl:document.getElementById('profAvatarUrl').value.trim()}:{}),
@@ -1087,9 +1088,14 @@
           headers: API.headers,
           body: JSON.stringify(payload)
         });
+        if(res.status===409){showToast('That username is taken. Try another.');return}
+        if(res.status===429){showToast('You can change your username once every 7 days.');await loadAccountData();return}
         if (!res.ok) throw new Error('Save failed');
         const updated=await res.json();
         state.user=updated;
+        const handle=document.getElementById('profUsername');
+        handle.value=updated.username;
+        RT.handleField(handle,document.getElementById('profHandleHelp'));
         setAvatarField(document.getElementById('profAvatarUrl'),updated.avatarUrl);
         window.dispatchEvent(new CustomEvent('rt-avatar-changed',{detail:updated}));
         showToast('Profile saved');

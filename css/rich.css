@@ -210,3 +210,15 @@ html[data-manual-gif] [style*="background" i]:is([style*=".gif" i],[style*="data
 img[data-gif-state]{cursor:pointer;pointer-events:auto!important}
 img[data-gif-state]:focus-visible{outline:2px solid #ff8fbe}
 #bioCard .rt-full-btn{color:var(--bio-fg)}
+
+
+:is(#chooseName,#signinFailure){margin:auto;box-sizing:border-box;width:min(410px,94vw);padding:26px;border-radius:22px;border:1px solid #b05a7a;background:linear-gradient(150deg,#17392e,#0b1713);color:#fff2f8;box-shadow:0 16px 70px #0007}
+:is(#chooseName,#signinFailure)::backdrop{background:#030908ce;backdrop-filter:blur(8px)}
+:is(#chooseName,#signinFailure) form{display:grid;gap:14px}
+:is(#chooseName,#signinFailure) :is(h2,p){margin:0}
+#chooseName label{display:grid;gap:7px;font-size:14px;font-weight:600}
+#chooseName input{padding:12px;border-radius:12px;background:#0a1814;color:white;border:1px solid #ffffff40;font:inherit;width:100%;box-sizing:border-box}
+#chooseName small,#profHandleHelp{display:block;color:#abc8bf;font-size:12px;line-height:1.55}
+#chooseName [role=alert]{color:#ffadc9;font-size:14px}
+:is(#chooseName,#signinFailure) button{padding:12px;border-radius:15px;background:#da1767;color:white;font:inherit;font-weight:bold;border:0;cursor:pointer}
+#chooseName button[type=button]{background:transparent}
