@@ -694,13 +694,7 @@ body.profile-style-liquid-glass .tabs > * {
   z-index: 1;
 }
 
-/* Стеклянные плашки статуса, наград и 4 отдельные капсулы статистики */
-body.profile-style-liquid-glass .stat-grid {
-  background: transparent !important;
-  border: none !important;
-  gap: 10px !important;
-  overflow: visible !important;
-}
+
 
 body.profile-style-liquid-glass .rank-box,
 body.profile-style-liquid-glass .stat {
@@ -1005,18 +999,7 @@ body.profile-style-chrome .stat-grid {
   gap: 8px !important;
   overflow: visible !important;
 }
-body.profile-style-liquid-glass .rank-box,
-body.profile-style-liquid-glass .stat {
-  border: none !important;
-  outline: none !important;
-  border-radius: 13px !important;
-  overflow: hidden !important;
-  background-color: rgba(255, 255, 255, .11) !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .01)) !important;
-  -webkit-backdrop-filter: blur(var(--profile-glass-inner-blur, 10px)) saturate(160%) !important;
-  backdrop-filter: blur(var(--profile-glass-inner-blur, 10px)) saturate(160%) !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .14) !important;
-}
+
 body.profile-style-chrome .rank-box,
 body.profile-style-chrome .stat {
   border: none !important;
