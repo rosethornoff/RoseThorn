@@ -189,6 +189,7 @@ function setUnsaved(flag) {
 function renderPage() {
   if (!currentScript) return;
   const s = currentScript;
+  Routes.show(s.type==='lorebook'?'lorebook':'script',s.id,s.title);
   const isAdvanced = s.type === 'advanced';
   const hex = resolveThemeHex(s);
   const [r, g, b] = hexToRgb(hex);
@@ -498,9 +499,13 @@ async function initScriptPage() {
   } catch {}
 
   if (!currentScript && scripts.length) {
-    currentScript = scripts.find(s => String(s.id) === String(targetId)) || scripts[0];
+    currentScript = scripts.find(s => String(s.id) === String(targetId)) || (!targetId && scripts[0]);
   }
 
+  if(!currentScript&&targetId){
+    try{currentScript=await RT.scriptInfo(targetId)}catch{}
+  }
+  if(!currentScript&&targetId){document.getElementById('heroTitle').textContent='Script unavailable';return}
   if (!currentScript) {
     currentScript = {
       id: targetId || 'scr_preview',
@@ -519,6 +524,7 @@ async function initScriptPage() {
   }
 
   renderPage();
+  if(currentScript.readOnly)document.querySelectorAll('.bar-btn,#downloadSourceBtn,#copySourceBtn').forEach(el=>el.style.display='none');
 }
 
 initScriptPage();

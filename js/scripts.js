@@ -109,7 +109,7 @@ function getFilteredScripts() {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       const hay = `${s.title} ${s.description} ${s.type}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!Routes.matches([hay],q)) return false;
     }
     return true;
   });
@@ -186,7 +186,7 @@ function renderScripts() {
                 <span class="type-badge">${renderTypeIcon(s.type)} ${typeLabel}</span>
               </div>
               <div class="card-actions">
-                <a class="card-icon-btn" href="script.html?id=${encodeURIComponent(s.id)}" title="Open Script Page" aria-label="Open Script Page" onclick="event.stopPropagation();">
+                <a class="card-icon-btn" href="${Routes.url(s.type==='lorebook'?'lorebook':'script',s.id,s.title)}" title="Open Script Page" aria-label="Open Script Page" onclick="event.stopPropagation();">
                   <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
                 </a>
                 <button type="button" class="card-icon-btn" data-rename-script="${escapeHtml(s.id)}" title="Rename" aria-label="Rename script">

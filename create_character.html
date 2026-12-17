@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html data-members-only lang="en"><head>
+  <script src="js/routes.js?v=links13"></script>
   <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <meta name="referrer" content="no-referrer">
@@ -16,8 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=names12">
-  <script defer src="js/editor-tools.js?v=petal10"></script>
+  <link rel="stylesheet" href="css/rich.css?v=links13">
+  <script defer src="js/editor-tools.js?v=links13"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body class="">
@@ -135,7 +136,7 @@
     <!-- RIGHT MAIN CONTENT AREA -->
     <main class="editor-main">
       <div class="page-head">
-        <h1>Create a <em>Character</em></h1>
+        <a class="rt-view-bot" id="viewBot" hidden>View character ↗</a><h1>Create a <em>Character</em></h1>
         <p>Customize how your character looks, speaks, and behaves in chat.</p>
       </div>
 
@@ -290,7 +291,7 @@
               <div id="tagsDropdownContent"></div>
             </div>
           </div>
-          <p class="field-hint">Core tags with emojis always appear first. Additional tags are loaded from the site database — if a tag doesn't exist yet, type it to add a new one.</p>
+          <p class="field-hint">Tags appear in the order you select them. Additional tags are loaded from the site database — if a tag doesn't exist yet, type it to add a new one.</p>
         </div>
 
         <!-- 5. Music Integration (SoundCloud & Spotify + Track or Playlist Note + Playback & Volume) -->
@@ -568,12 +569,12 @@
 
   <script src="js/core-tags.js"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=names12"></script>
+  <script src="js/security.js?v=links13"></script>
   <script src="js/header-menu.js?v=bloom11"></script>
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
-  <script type="application/json" data-member-src="js/create_character.js?v=bloom11"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=links13"></script>
 
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
@@ -581,5 +582,5 @@
       </a>
     <nav aria-label="Footer"><button data-footer="About">About</button><span>Awards</span><button data-footer="Community">Community</button><span>Privacy</span><button data-footer="Support">Support</button></nav>
   </footer>
-  <script defer src="js/access.js"></script>
+  <script defer src="js/access.js?v=links13"></script>
 </body></html>

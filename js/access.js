@@ -1,6 +1,6 @@
 (() => {
   const root=document.documentElement;
-  const page=location.pathname.split('/').pop()||'index.html';
+  const page=Routes.path.split('/').pop()||'index.html';
   const params=new URLSearchParams(location.search);
   const ownProfile=page==='profile.html'&&!(params.get('user')||params.get('author'));
   const protectedPage=ownProfile||root.hasAttribute('data-members-only');
@@ -31,7 +31,7 @@
     let restricted=event.target.closest(requiresAccount);
     if(link){
       const url=new URL(link.href,location.href);
-      const file=url.pathname.split('/').pop();
+      const file=url.searchParams.has('page')?url.searchParams.get('page')+'.html':url.pathname.split('/').pop();
       if(url.origin===location.origin&&file.endsWith('.html')&&(!publicPages.has(file)||
         file==='profile.html'&&!(url.searchParams.get('user')||url.searchParams.get('author'))))restricted=true;
     }

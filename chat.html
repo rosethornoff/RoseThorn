@@ -1,6 +1,7 @@
 <!doctype html>
 <html data-members-only lang="en">
 <head>
+  <script src="js/routes.js?v=links13"></script>
   <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <meta name="referrer" content="no-referrer">
@@ -16,7 +17,7 @@
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=names12"></script>
+  <script defer src="js/security.js?v=links13"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=petal10"></script>
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=petal10"></script>
@@ -25,8 +26,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=names12">
-  <script defer src="js/editor-tools.js?v=petal10"></script>
+  <link rel="stylesheet" href="css/rich.css?v=links13">
+  <script defer src="js/editor-tools.js?v=links13"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body>
@@ -43,6 +44,7 @@
   <header class="site-bar">
     <a class="secondary" id="back" href="my_chats.html">← Back</a>
     <button class="secondary" id="settingsButton">Chat settings</button>
+    <a class="secondary" id="viewCharacter" hidden>View character ↗</a>
     <button class="secondary" type="button" id="musicButton" aria-controls="musicPanel" aria-expanded="false" hidden>
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>
       Music
@@ -72,7 +74,7 @@
   </header>
   <main class="chat" aria-labelledby="characterName">
     <header class="chat-header">
-      <h1><button id="characterName" type="button" aria-haspopup="dialog" disabled>Chat</button></h1><a id="viewCharacter" hidden>View character ↗</a>
+      <h1><button id="characterName" type="button" aria-haspopup="dialog" disabled>Chat</button></h1>
     </header>
     <section class="conversation" id="conversation" aria-label="Conversation" tabindex="0">
       <div class="chat-state" id="chatState">
@@ -326,6 +328,6 @@
     <footer><span id="optionStatus" role="status"></span><button class="send" type="submit">Save</button></footer>
   </form>
 </dialog>
-  <script defer src="js/access.js"></script>
+  <script defer src="js/access.js?v=links13"></script>
 </body>
 </html>

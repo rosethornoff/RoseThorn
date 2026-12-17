@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html data-members-only lang="en">
 <head>
+  <script src="js/routes.js?v=links13"></script>
   <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <meta name="referrer" content="no-referrer">
@@ -16,8 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=account-3">
-  <link rel="stylesheet" href="css/rich.css?v=names12">
-  <script defer src="js/editor-tools.js?v=petal10"></script>
+  <link rel="stylesheet" href="css/rich.css?v=links13">
+  <script defer src="js/editor-tools.js?v=links13"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body>
@@ -81,6 +82,13 @@
               </span>
               <span class="settings-nav-label">Following</span>
               <span class="settings-nav-badge" id="navFollowingCount">0</span>
+            </button>
+<button hidden id="tab-followers" type="button" role="tab" class="settings-nav-btn" data-tab="followers" aria-controls="panel-followers" aria-selected="false">
+              <span class="settings-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg>
+              </span>
+              <span class="settings-nav-label">Followers</span>
+              <span class="settings-nav-badge" id="navFollowersCount">0</span>
             </button>
 
             <button id="tab-blocks" type="button" role="tab" class="settings-nav-btn" data-tab="blocks" aria-controls="panel-blocks" aria-selected="false">
@@ -214,6 +222,33 @@
               </div>
             </div>
           </section>
+<section id="panel-followers" class="settings-panel" role="tabpanel" aria-labelledby="tab-followers">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title-row">
+                  <h2 class="panel-title">Followers</h2>
+                  <span class="panel-count-pill" id="followersCountPill">0</span>
+                </div>
+                <p class="panel-desc">People who follow you on Rosethorn.</p>
+              </div>
+            </div>
+
+            <div class="following-toolbar">
+              <div class="search-box">
+                <span class="search-box-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="M21 21l-5.2-5.2"/></svg>
+                </span>
+                <input id="followersSearchInput" type="search" placeholder="Search your followers..." aria-label="Search your followers" autocomplete="off" />
+              </div>
+            </div>
+
+            <div id="followersContainer">
+              <div class="spinner-wrap">
+                <div class="rt-spinner" aria-hidden="true"></div>
+                <span>Loading followers...</span>
+              </div>
+            </div>
+          </section>
 
           <!-- ==================== 4. BLOCKS ==================== -->
           <section id="panel-blocks" class="settings-panel" role="tabpanel" aria-labelledby="tab-blocks">
@@ -327,7 +362,7 @@
                 <h3 class="notif-group-title">Following</h3>
 <label class="notif-row"><span>Show who follows me in my notifications and follower list</span>
 <span class="switch"><input type="checkbox" id="showFollowers" data-notif="show-followers"><span class="switch-slider"></span></span></label>
-<details id="myFollowers" hidden><summary>My followers</summary><ul></ul></details>
+
                 <div class="notif-group-list">
                   <label class="notif-row" for="new-character-created">
                     <p class="notif-row-label">New character from a creator you follow</p>
@@ -607,11 +642,11 @@
   <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=names12"></script>
+  <script src="js/security.js?v=links13"></script>
   <script src="js/core-tags.js"></script>
   <script src="js/header-menu.js?v=bloom11"></script>
   <script src="js/site-layout.js"></script>
-  <script type="application/json" data-member-src="js/profile_settings.js?v=names12"></script>
-  <script defer src="js/access.js?v=account-3"></script>
+  <script type="application/json" data-member-src="js/profile_settings.js?v=links13"></script>
+  <script defer src="js/access.js?v=links13"></script>
 </body>
 </html>

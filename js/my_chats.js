@@ -156,10 +156,10 @@ const API = window.ROSETHORN_API || {
       if (!searchQuery) return true;
       const q = searchQuery.toLowerCase();
       return (
-        chat.characterName.toLowerCase().includes(q) ||
-        chat.lastMessage.toLowerCase().includes(q) ||
-        chat.title.toLowerCase().includes(q) ||
-        chat.personaName.toLowerCase().includes(q)
+        Routes.matches([chat.characterName],q) ||
+        Routes.matches([chat.lastMessage],q) ||
+        Routes.matches([chat.title],q) ||
+        Routes.matches([chat.personaName],q)
       );
     }
 

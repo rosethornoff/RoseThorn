@@ -160,21 +160,60 @@ async function crop(file){
  const url=URL.createObjectURL(file),img=new Image();img.src=url;
  try{
   await img.decode();
-  const d=modal('rt-crop','<h3>Crop image</h3><canvas width="720" height="520"></canvas><div class="rt-ratios"><button data-r="0">Original</button><button data-r="1">1:1</button><button data-r=".75">3:4</button><button data-r="1.77778">16:9</button></div><label>Zoom <input type="range" min="1" max="5" step=".01" value="1"></label><p>Drag to reposition. Cropping an animation saves a still image.</p><div class="rt-decide"><button class="cancel">Cancel</button><button class="skip">Keep original</button><button class="ok">Crop</button></div>');
-  const canvas=one('canvas',d),ctx=canvas.getContext('2d'),zoom=one('input',d);
-  let ratio=img.width/img.height,x=.5,y=.5,w,h,drag;
+  const d=modal('rt-crop','<h3>Crop image</h3><canvas></canvas><div class="rt-ratios"><button data-r="0">Reset</button><button data-r="1">1:1</button><button data-r=".75">3:4</button><button data-r="1.77778">16:9</button></div><p>Drag any edge or corner to crop. Drag inside to move. Cropping an animation saves a still image.</p><div class="rt-decide"><button class="cancel">Cancel</button><button class="skip">Keep original</button><button class="ok">Crop</button></div>');
+  const canvas=one('canvas',d),ctx=canvas.getContext('2d');
+  const scale=Math.min(1000/img.width,950/img.height);
+  const W=canvas.width=Math.max(1,Math.round(img.width*scale)),H=canvas.height=Math.max(1,Math.round(img.height*scale));
+  let x,y,w,h,l=0,r=W,t=0,b=H,drag;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
   function paint(){
-   canvas.width=Math.round(Math.min(800,600*ratio))||1;canvas.height=Math.round(canvas.width/ratio)||1;
-   w=Math.min(img.width,img.height*ratio)/zoom.value;h=w/ratio;
-   x=Math.min(1-w/img.width/2,Math.max(w/img.width/2,x));
-   y=Math.min(1-h/img.height/2,Math.max(h/img.height/2,y));
-   ctx.drawImage(img,x*img.width-w/2,y*img.height-h/2,w,h,0,0,canvas.width,canvas.height);
+    x=(l+r)/2/W;y=(t+b)/2/H;w=(r-l)*img.width/W;h=(b-t)*img.height/H;
+    ctx.clearRect(0,0,W,H);ctx.drawImage(img,0,0,W,H);
+    ctx.beginPath();ctx.rect(0,0,W,H);ctx.rect(l,t,r-l,b-t);
+    ctx.fillStyle='#070311ad';ctx.fill('evenodd');
+    const unit=W/(canvas.clientWidth||W);
+    ctx.lineWidth=unit;ctx.strokeStyle='#ffffff66';ctx.beginPath();
+    for(const f of [1/3,2/3]){
+      const a=l+f*(r-l),c=t+f*(b-t);
+      ctx.moveTo(a,t);ctx.lineTo(a,b);ctx.moveTo(l,c);ctx.lineTo(r,c);
+    }
+    ctx.stroke();ctx.strokeStyle=ctx.fillStyle='#ff70ac';ctx.lineWidth=2*unit;ctx.strokeRect(l,t,r-l,b-t);
+    for(const a of [l,(l+r)/2,r])for(const c of [t,(b+t)/2,b]){
+      if(a!==l&&a!==r&&c!==t&&c!==b)continue;
+      const s=Math.min(13*unit,W,H);
+      ctx.fillRect(clamp(a-s/2,0,W-s),clamp(c-s/2,0,H-s),s,s);
+    }
   }
-  for(const btn of d.querySelectorAll('[data-r]'))btn.onclick=()=>{ratio=+btn.dataset.r||img.width/img.height;paint()};
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e};
-  canvas.onpointermove=e=>{if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
-    x-=(e.clientX-drag.clientX)*w/canvas.clientWidth/img.width;y-=(e.clientY-drag.clientY)*h/canvas.clientHeight/img.height;drag=e;paint()};
-  zoom.oninput=paint;paint();
+  for(const btn of d.querySelectorAll('[data-r]'))btn.onclick=()=>{
+    const ratio=+btn.dataset.r||W/H;
+    l=(W-Math.min(W,H*ratio))/2;r=W-l;t=(H-Math.min(H,W/ratio))/2;b=H-t;paint()
+  };
+  canvas.onpointerdown=e=>{
+    if(drag)return;
+    const rect=canvas.getBoundingClientRect(),u=W/rect.width,v=H/rect.height;
+    const a=(e.clientX-rect.left)*u,c=(e.clientY-rect.top)*v;
+    const edge=(p,start,end,k)=>Math.min(Math.abs(p-start),Math.abs(p-end))>18*k?0:p<(start+end)/2?-1:1;
+    const i=edge(a,l,r,u),j=edge(c,t,b,v);
+    if(!i&&!j&&(a<l||a>r||c<t||c>b))return;
+    canvas.setPointerCapture(e.pointerId);
+    drag={e,l,r,t,b,i,j,u,v}
+  };
+  canvas.onlostpointercapture=()=>drag=null;
+  canvas.onpointermove=e=>{
+    if(!drag||drag.e.pointerId!==e.pointerId)return;
+    const {i,j,u,v}=drag,dx=(e.clientX-drag.e.clientX)*u,dy=(e.clientY-drag.e.clientY)*v;
+    if(!i&&!j){
+      const mx=clamp(dx,-drag.l,W-drag.r),my=clamp(dy,-drag.t,H-drag.b);
+      l=drag.l+mx;r=drag.r+mx;t=drag.t+my;b=drag.b+my;
+    }else{
+      if(i<0)l=clamp(drag.l+dx,0,r-Math.min(32*u,drag.r-drag.l));
+      if(i>0)r=clamp(drag.r+dx,l+Math.min(32*u,drag.r-drag.l),W);
+      if(j<0)t=clamp(drag.t+dy,0,b-Math.min(32*v,drag.b-drag.t));
+      if(j>0)b=clamp(drag.b+dy,t+Math.min(32*v,drag.b-drag.t),H);
+    }
+    paint()
+  };
+  paint();
   return await new Promise(resolve=>{
     let result=null;
     d.onclose=()=>{d.remove();resolve(result)};
@@ -186,7 +225,7 @@ async function crop(file){
       const c=out.getContext('2d');c.imageSmoothingQuality='high';
       c.drawImage(img,x*img.width-w/2,y*img.height-h/2,w,h,0,0,out.width,out.height);
       out.toBlob(blob=>{
-        if(!blob||blob.size>5242880){one('p',d).textContent='Crop exceeds 5 MB. Zoom in or keep the original.';return}
+        if(!blob||blob.size>5242880){one('p',d).textContent='Crop exceeds 5 MB. Select a smaller area or keep the original.';return}
         result=new File([blob],file.name.replace(/\.[^.]*$/,'')+'.webp',{type:blob.type});
         result.cardSource=file;d.close();
       },'image/webp',.94);

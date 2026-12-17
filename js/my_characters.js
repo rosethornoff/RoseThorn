@@ -196,7 +196,7 @@ function getFilteredCharacters() {
     else if (privacyFilter !== 'all' && c.visibility !== privacyFilter) return false;
     if (q) {
       const hay = [c.name, c.description, ...c.tags].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!Routes.matches([hay],q)) return false;
     }
     if (selectedTags.size) {
       const lowerTags = new Set(c.tags.map(normalizeTagFilter));

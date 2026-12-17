@@ -27,6 +27,11 @@ const SITE_TAGS_CACHE_KEY = 'rosethorn_site_tags_v1';
 const EDITOR_LAYOUT_KEY = 'rosethorn_editor_layout_v1';
 const urlQueryParams = new URLSearchParams(window.location.search);
 const editingCharId = urlQueryParams.get('id') || '';
+if(editingCharId){
+  const link=document.getElementById('viewBot');
+  link.href='character.html?id='+encodeURIComponent(editingCharId);
+  link.hidden=false;
+}
 const editingDraftId = urlQueryParams.get('draft') || '';
 const DEFAULT_CARD_BG = '#122D23';
 const DEFAULT_PRESET_COLORS = ['#122D23', '#3B1528', '#FF2F87', '#1E293B', '#F5E6D3', '#D8F3DC'];
@@ -689,15 +694,7 @@ function getCoreTagIndex(tagName) {
 
 function getOrderedTags() {
   state.tags=[...new Set(state.tags.map(t=>/^#?music(ofthorns)?$/i.test(t)?'MusicOfThorns':t))];
-  const core = [];
-  const others = [];
-  state.tags.forEach(tag => {
-    const idx = getCoreTagIndex(tag);
-    if (idx !== -1) core.push({ tag: CORE_TAGS[idx].name, idx });
-    else others.push(tag);
-  });
-  core.sort((a, b) => a.idx - b.idx);
-  return [...core.map(item => item.tag), ...others];
+  return state.tags.map(tag=>findCoreTag(tag)?.name||tag);
 }
 
 function formatTagDisplay(tag) {
@@ -831,7 +828,7 @@ function sanitizeTagName(raw) {
 }
 
 function renderTags() {
-  // Keep core tags strictly ordered first
+  // Keep selection order
   state.tags = getOrderedTags();
 
   tagsBox.querySelectorAll('.tag-pill').forEach(el => el.remove());

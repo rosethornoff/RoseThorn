@@ -773,7 +773,7 @@ function renderFeed() {
   let list = characters.filter(char => {
     if (query) {
       const haystack = [char.name, char.author, ...(char.tags || [])].join(' ').toLocaleLowerCase('en');
-      if (!haystack.includes(query)) return false;
+      if (!Routes.matches([haystack,char.authorDisplayName],query)) return false;
     }
     if (selectedHomeTags.size) {
       const charTagsLower = new Set((char.tags || []).map(t => String(t || '').replace(/^#+/, '').trim().toLowerCase()));
@@ -783,7 +783,7 @@ function renderFeed() {
       }
     }
     if (activeTab === 'trending' || activeTab === 'popular') {
-      return matchesTimeframe(char.publishedAt, activePeriod);
+      return !!query || matchesTimeframe(char.publishedAt, activePeriod);
     }
     if (activeTab === 'following') {
       return followedAuthors.has(window.RosethornFollowing.normalize(char.author));
@@ -830,7 +830,9 @@ function updateCounters() {
 }
 
 function updateFeedLink(){
+  const query=searchInput.value.trim();
   const u=new URL(location.href);
+  if(query)u.searchParams.set('q',query);else u.searchParams.delete('q');
   if(activeTab==='trending')u.searchParams.delete('tab');else u.searchParams.set('tab',activeTab);
   if(activePeriod&&activePeriod!==TAB_CONFIG[activeTab].defaultPeriod)u.searchParams.set('period',activePeriod);
   else u.searchParams.delete('period');
@@ -893,6 +895,7 @@ sortSelect.addEventListener('change', () => {
 
 const headerSearchInput = document.getElementById('headerSearch');
 function syncHomeSearch(val) {
+  updateFeedLink();
   if (searchInput && searchInput.value !== val) searchInput.value = val;
   if (headerSearchInput && headerSearchInput.value !== val) headerSearchInput.value = val;
   renderFeed();

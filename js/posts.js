@@ -86,7 +86,7 @@ async function loadFollowingPosts() {
       const query = search.value.trim().toLowerCase();
       const activeTag = tagSelect ? tagSelect.value : 'all';
       const visible = entries.filter(entry =>
-        entry.text.includes(query) && (!PT || PT.matchesCoreFilter(entry.post, activeTag))
+        Routes.matches([entry.text],query) && (!PT || PT.matchesCoreFilter(entry.post, activeTag))
       );
       visible.sort((a, b) => {
         if (sort.value === 'old') return a.date - b.date;

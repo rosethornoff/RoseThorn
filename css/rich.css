@@ -222,3 +222,23 @@ img[data-gif-state]:focus-visible{outline:2px solid #ff8fbe}
 #chooseName [role=alert]{color:#ffadc9;font-size:14px}
 :is(#chooseName,#signinFailure) button{padding:12px;border-radius:15px;background:#da1767;color:white;font:inherit;font-weight:bold;border:0;cursor:pointer}
 #chooseName button[type=button]{background:transparent}
+
+
+.rt-view-bot{float:right;padding:10px 15px;border-radius:20px;background:#ff408521;color:#ffb7d4;border:1px solid #ff408562;text-decoration:none}
+@media(max-width:620px){.rt-view-bot{float:none;display:inline-block;margin-bottom:12px}}
+.rt-view-bot[hidden],#viewCharacter[hidden],#tab-followers[hidden]{display:none!important}
+.site-bar #viewCharacter{color:inherit;margin-left:auto;font-size:12px}
+.site-bar #viewCharacter:not([hidden]) ~ :is(#musicButton,#appearanceButton){margin-left:0}
+.site-bar:has(#viewCharacter){flex-wrap:wrap;gap:6px}
+body .post-composer.has-custom-card-bg :is(.rt-size,.rt-paint,.rt-paint svg,.rt-csel-trigger svg){color:var(--tone,var(--ink))!important;border-color:color-mix(in srgb,currentColor 30%,transparent)!important}
+body .post-composer.has-custom-card-bg .rt-paint:after{background:currentColor}
+body input[type=radio]:not([hidden]){appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box;width:17px!important;height:17px!important;flex:0 0 17px;border-radius:50%!important;padding:0!important;border:1.5px solid #ac8b9b!important;background:#0d1919!important;cursor:pointer;vertical-align:middle}
+body input[type=radio]:checked{border-color:#ff5299!important;background:radial-gradient(circle,#ff5299 43%,#22171c 48%)!important;box-shadow:0 0 8px #ff40854a}
+body input[type=radio]:focus-visible{outline:2px solid #44efaf;outline-offset:3px}
+body input[type=radio]:disabled{opacity:.55}
+label:has(#showFollowers){margin-bottom:10px!important}
+
+
+.rt-results{position:fixed;z-index:2147483600;width:min(360px,calc(100vw - 16px));box-sizing:border-box;overflow:auto;background:#10241f;color:#ffedf6;border:1px solid #944564;border-radius:16px;box-shadow:0 12px 40px #0008;padding:10px;font:14px/1.5 system-ui}
+.rt-results a{display:block;color:inherit;text-decoration:none;padding:9px;border-radius:9px;overflow-wrap:anywhere}
+.rt-results a:hover,.rt-results .chosen{background:#ff45852e}

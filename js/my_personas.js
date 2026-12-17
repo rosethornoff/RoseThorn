@@ -123,7 +123,7 @@ function getFilteredPersonas() {
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       const hay = `${p.name} ${p.appearance} ${p.pronouns} ${getGroupName(p.groupId)}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!Routes.matches([hay],q)) return false;
     }
     return true;
   });

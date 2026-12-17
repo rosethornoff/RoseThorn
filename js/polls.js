@@ -355,7 +355,7 @@ function renderPolls() {
         p.tagInfo || '',
         ...(p.nominees || []).map(n => `${n.name || ''} ${n.username || ''}`)
       ].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!Routes.matches([hay],q)) return false;
     }
     return true;
   });

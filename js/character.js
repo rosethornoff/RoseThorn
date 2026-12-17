@@ -224,6 +224,7 @@ function renderBanner() {
   // Sync hero title, creator, rating, and avatar
   const initial = (BOT_DATA.name || '?').trim().charAt(0).toUpperCase();
   document.getElementById('heroCharName').textContent = BOT_DATA.name;
+  if(!BOT_DATA.isLocalDraft)Routes.show('character',BOT_DATA.id,BOT_DATA.name);
   document.title = `Rosethorn — ${BOT_DATA.name}`;
   const rating = document.getElementById('heroRatingPill');
   rating.hidden = !BOT_DATA.ratingType;
@@ -1276,7 +1277,7 @@ document.getElementById('startChatBtn').addEventListener('click', async event =>
 document.getElementById('shareBotBtn').addEventListener('click', () => {
   const shared=new URL('character.html',location.href);
   shared.searchParams.set(BOT_DATA.isLocalDraft?'draft':'id',BOT_DATA.id);
-  copyTextFallback(shared.href);
+  copyTextFallback(BOT_DATA.isLocalDraft?shared.href:Routes.url('character',BOT_DATA.id,BOT_DATA.name));
   showToast('Character link copied to clipboard!');
 });
 

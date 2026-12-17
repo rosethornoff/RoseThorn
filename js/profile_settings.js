@@ -29,7 +29,7 @@
   const VALID_TABS = new Set([
     'profile',
     'privacy',
-    'following',
+    'following','followers',
     'blocks',
     'notifications',
     'security',
@@ -99,8 +99,9 @@
 
   /* ================= TAB NAVIGATION ================= */
   function setActiveTab(tabId, pushUrl = true) {
-    const target = VALID_TABS.has(tabId) ? tabId : 'profile';
+    const target = VALID_TABS.has(tabId) && (tabId!=='followers'||!followers.hidden) ? tabId : 'profile';
     state.activeTab = target;
+    if(target==='followers')loadFollowers();
 
     document.querySelectorAll('.settings-nav-btn[data-tab]').forEach(btn => {
       const active = btn.dataset.tab === target;
@@ -260,8 +261,8 @@
     if (navBadge) navBadge.textContent = String(count);
   }
 
-  function renderFollowingList() {
-    const container = document.getElementById('followingContainer');
+  function renderFollowingList(inbound=false) {
+    const container = document.getElementById(inbound?'followersContainer':'followingContainer');
     if (!container) return;
     updateFollowingCounters();
 
@@ -278,16 +279,18 @@
       return;
     }
 
-    const q = state.followingQuery.trim().toLowerCase();
+    const q = (inbound?followerSearch.value:state.followingQuery).trim().replace(/^[@#]/,'').toLowerCase();
+    const people=inbound?followerRows:state.following;
     const filtered = q
-      ? state.following.filter(c =>
+      ? people.filter(c =>
           c.displayName.toLowerCase().includes(q) ||
           c.username.toLowerCase().includes(q) ||
           c.coreTags.some(t => t.name.toLowerCase().includes(q))
         )
-      : state.following;
+      : people;
 
-    if (!state.following.length) {
+    if (!people.length) {
+      if(inbound){container.textContent='No followers yet.';return}
       container.innerHTML = `
         <div class="state-card">
           <h3>You are not following anyone yet</h3>
@@ -354,6 +357,10 @@
     }).join('');
 
     container.innerHTML = `<div class="following-grid">${cardsHtml}</div>`;
+    if(inbound){
+      container.querySelectorAll('.creator-actions').forEach(el=>el.remove());
+      return;
+    }
     container.querySelectorAll('[data-unfollow]').forEach(btn => {
       btn.addEventListener('click', () => handleUnfollow(btn.dataset.unfollow, btn));
     });
@@ -500,29 +507,39 @@
     });
   });
 
-  const followers=document.getElementById('myFollowers');
+  const followers=document.getElementById('tab-followers');
   const visibility=document.getElementById('showFollowers');
+  const followerSearch=document.getElementById('followersSearchInput');
+  let followerRows=[],generation=0;
+  followerSearch.oninput=()=>renderFollowingList(true);
   function syncFollowers(){
     followers.hidden=!visibility.checked;
-    followers.open=false;
-    followers.querySelector('ul').replaceChildren();
+    generation++;
+    followerRows=[];
+    document.getElementById('followersContainer').replaceChildren();
+    if(followers.hidden){
+      if(state.activeTab==='followers')setActiveTab('notifications');
+    }else if(new URLSearchParams(location.search).get('tab')==='followers')setActiveTab('followers',false);
+    else loadFollowers();
   }
-  followers.addEventListener('toggle',async()=>{
-    if(!followers.open||!visibility.checked)return;
-    const list=followers.querySelector('ul');
-    list.textContent='Loading…';
+  async function loadFollowers(){
+    if(followers.hidden)return;
+    const run=++generation,container=document.getElementById('followersContainer');
     try{
       const names=await RT.followers();
-      if(!followers.open)return;
-      list.replaceChildren(...names.map(p=>{
-        const li=document.createElement('li'),a=document.createElement('a');
-        a.href='profile.html?user='+encodeURIComponent(p.username);
-        a.textContent=(p.display_name||p.username)+' @'+p.username;
-        li.append(a);return li;
-      }));
-      if(!names.length)list.textContent='No followers yet.';
-    }catch{list.textContent='Could not load followers.'}
-  });
+      if(run!==generation)return;
+      followerRows=names.map(normalizeCreator).filter(c=>c.username);
+      for(const id of ['navFollowersCount','followersCountPill'])document.getElementById(id).textContent=followerRows.length;
+      renderFollowingList(true);
+      if(state.activeTab!=='followers')return;
+      for(let i=0;i<followerRows.length;i+=4){
+        const rows=await Promise.all(followerRows.slice(i,i+4).map(enrichCreatorProfile));
+        if(run!==generation)return;
+        followerRows.splice(i,rows.length,...rows);
+        renderFollowingList(true);
+      }
+    }catch{if(run===generation)container.textContent='Could not load followers.'}
+  }
   async function loadNotificationSettings() {
     let saved = {};
     visibility.disabled=true;
