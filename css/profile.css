@@ -761,14 +761,13 @@ body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor {
   border-color: rgba(255, 255, 255, .68) !important;
 }
 
-/* Стеклянные кнопки (Edit profile, Customize, Share, Publish post) с сохранением кастомного цвета кнопок */
+/* Стеклянные кнопки с родным скруглением (11px у .btn и круг у .circle-action) */
 body.profile-style-liquid-glass .profile-actions-mini .btn,
 body.profile-style-liquid-glass .profile-actions-mini .circle-action,
 body.profile-style-liquid-glass .post-composer .btn-outline,
 body.profile-style-liquid-glass .post-composer .btn-primary,
 body.profile-style-liquid-glass .profile-panel .btn-outline,
 body.profile-style-liquid-glass .profile-panel .btn-primary {
-  border-radius: 999px;
   -webkit-backdrop-filter: blur(8px) saturate(175%);
   backdrop-filter: blur(8px) saturate(175%);
   border: 1px solid rgba(255, 255, 255, .38) !important;
