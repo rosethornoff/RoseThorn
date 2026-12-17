@@ -761,27 +761,6 @@ body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor {
   border-color: rgba(255, 255, 255, .68) !important;
 }
 
-/* Стеклянные кнопки с родным скруглением (11px у .btn и круг у .circle-action) */
-body.profile-style-liquid-glass .profile-actions-mini .btn,
-body.profile-style-liquid-glass .profile-actions-mini .circle-action,
-body.profile-style-liquid-glass .post-composer .btn-outline,
-body.profile-style-liquid-glass .post-composer .btn-primary,
-body.profile-style-liquid-glass .profile-panel .btn-outline,
-body.profile-style-liquid-glass .profile-panel .btn-primary {
-  -webkit-backdrop-filter: blur(8px) saturate(175%);
-  backdrop-filter: blur(8px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, .38) !important;
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, .24),
-    inset 0 1.2px 0.8px rgba(255, 255, 255, .72),
-    inset 0 -1px 1px rgba(255, 255, 255, .28),
-    inset 0 6px 12px -4px rgba(255, 255, 255, .18) !important;
-}
-
-body.profile-style-liquid-glass .profile-actions-mini .btn-outline,
-body.profile-style-liquid-glass .profile-actions-mini .circle-action {
-  background: color-mix(in srgb, var(--glass-tint, #ffffff) 14%, rgba(255, 255, 255, .10)) !important;
-}
 
 body.profile-style-liquid-glass .post-card .comment-bubble,
 body.profile-style-liquid-glass .post-card .comment-input,
