@@ -1,6 +1,6 @@
 
 #chatTabs:not([hidden]),.ruleActions,#historyBar,.rt-turn-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-#chatTabs{margin-bottom:16px;background:#080e10;border-radius:14px;padding:4px}
+#chatTabs{margin-bottom:16px;background:transparent;padding:0}
 #chatTabs button{flex:1 1 auto;padding:10px 6px;background:transparent;color:#ead6e1;border-radius:10px;font-weight:600;white-space:nowrap}
 #chatTabs button[aria-pressed=true]{background:#ad2159;color:white}
 #optionsDialog [hidden],#historyBar [hidden]{display:none!important}
