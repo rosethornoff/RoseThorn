@@ -4,6 +4,7 @@
   const targets=[
     ['#profilePanel',12],['#postComposer',11],['#avatarWrap',8],
     ['#eventMedalsBox',7],['#profilePanel .stat',9],
+    ['.tabs',7],['.tabs .tab',4],['#lorebookPanel .panel-intro',9],
     ['#postComposer .rich-toolbar',5],['#postEditor',5],['#publishPost',8]
   ];
   const plates=new Map(),painted=new WeakMap();
@@ -97,8 +98,9 @@
     style.setProperty('--chrome-tint',next.join(' '));
     style.setProperty('--chrome-base',pigment[0]);
     style.setProperty('--chrome-button',buttons[0]||pigment[0]);
-    const [r,g,b]=rgb(buttons[0]||pigment[0]);
-    style.setProperty('--button-ink',.299*r+.587*g+.114*b>145?'#160e16':'#fff');
+    const ink=([r,g,b])=>.299*r+.587*g+.114*b>145?'#160e16':'#fff';
+    style.setProperty('--button-ink',ink(rgb(buttons[0]||pigment[0])));
+    style.setProperty('--tab-ink',ink(rgb(pigment[0])));
     clearTimeout(delay);
     if(!tint){tint=next;schedule()}
     else if(next.join()!==tint.join()){

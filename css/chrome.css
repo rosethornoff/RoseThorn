@@ -4,14 +4,14 @@ body.profile-style-chrome {
   --shade:rgb(0 0 0 / calc(.42 * var(--profile-effect-strength)));
   --press:0 6px 10px -4px #000b,0 1px 2px #0009;
 }
-body.profile-style-chrome :is(#profilePanel,#postComposer,#avatarWrap,#eventMedalsBox,#profilePanel .stat,#postComposer .rich-toolbar,#publishPost) {
+body.profile-style-chrome :is(#profilePanel,#postComposer,#avatarWrap,#eventMedalsBox,#profilePanel .stat,#postComposer .rich-toolbar,#publishPost,.tabs,.tabs .tab.active,#lorebookPanel .panel-intro) {
   position:relative;
   isolation:isolate;
   border:0!important;
   box-shadow:var(--press)!important;
   backdrop-filter:none!important;
 }
-body.profile-style-chrome :is(#profilePanel,#postComposer,#avatarWrap,#eventMedalsBox,#profilePanel .stat,#postComposer .rich-toolbar,#publishPost)::after {
+body.profile-style-chrome :is(#profilePanel,#postComposer,#avatarWrap,#eventMedalsBox,#profilePanel .stat,#postComposer .rich-toolbar,#publishPost,.tabs,.tabs .tab.active,#lorebookPanel .panel-intro)::after {
   content:"";
   position:absolute;
   inset:0;
@@ -87,6 +87,33 @@ body.profile-style-chrome #postComposer #publishPost{
 }
 body.profile-style-chrome #postComposer #postEditor:empty::before{
   color:var(--tone,var(--ink,#ffeaf3));opacity:.8;
+}
+body.profile-style-chrome :is(.tabs,#lorebookPanel .panel-intro){
+  background-color:var(--chrome-base);
+  color:var(--ink,#fff);
+  --face:radial-gradient(ellipse 20% 140% at 64% 95%,var(--shine),transparent),
+    linear-gradient(110deg,var(--shade),transparent 40%,var(--shade));
+}
+body.profile-style-chrome .tabs{padding:9px;gap:4px}
+body.profile-style-chrome :is(.tabs,#lorebookPanel .panel-intro).rt-mixed{
+  color:white;
+  --face:linear-gradient(#06051955,#06051955),
+    radial-gradient(ellipse 20% 140% at 64% 95%,var(--shine),transparent),
+    linear-gradient(110deg,var(--shade),transparent 40%,var(--shade));
+}
+body.profile-style-chrome .tabs .tab{
+  color:inherit;border:0;min-width:0;
+  transition:background-color .18s;
+}
+body.profile-style-chrome .tabs .tab:hover{background-color:#ffffff20}
+body.profile-style-chrome .tabs .tab.active{
+  --face:linear-gradient(105deg,var(--shade),transparent 48%,var(--shade));
+  background:var(--chrome-base);color:var(--tab-ink);
+}
+body.profile-style-chrome #lorebookPanel .panel-intro :is(strong,p,.panel-intro-icon){color:inherit}
+body.profile-style-chrome #lorebookPanel .panel-intro-icon{background:color-mix(in srgb,currentColor 12%,transparent)}
+@media(max-width:480px){
+  body.profile-style-chrome .tabs .tab{padding-inline:5px;min-height:32px}
 }
 body.profile-style-chrome :is(#profilePanel,#postComposer).rt-mixed{
   background-image:linear-gradient(var(--veil),var(--veil)),var(--original-fill)!important;
