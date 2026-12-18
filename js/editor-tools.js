@@ -80,6 +80,7 @@ function apply(target,selection,prop,value){
          if(prop==='color')p.removeAttribute('color');
          if(prop==='backgroundColor'){p.style.background='';p.style.border='';p.style.outline='';p.removeAttribute('bgcolor')}
          if(prop==='fontSize')p.removeAttribute('size');
+         if(prop==='fontFamily')p.removeAttribute('face');
          child=p;
        }
      }else{
@@ -90,6 +91,19 @@ function apply(target,selection,prop,value){
  }
  target.dispatchEvent(new Event('input',{bubbles:true}));remember();
 }
+// Restore the actual text selection before a native or custom menu steals focus.
+document.addEventListener('change',e=>{
+ const menu=e.target;
+ if(!menu.matches('.post-font,#bioFont')||!saved)return;
+ const target=field(menu),choice=menu.value;
+ if(!target||target!==saved.owner||!target.contains(saved.range.commonAncestorContainer))return;
+ if(choice&&!RT.fonts.includes(choice))return;
+ const selection=saved;
+ if(selection.range.collapsed)return;
+ e.stopImmediatePropagation();
+ apply(target,selection,'fontFamily',choice);
+ if(choice)document.fonts?.load('16px "' + choice + '"','Hello Привет').catch(()=>{});
+},true);
 function color(h,s,v){
  const part=n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')};
  return '#'+part(5)+part(3)+part(1);

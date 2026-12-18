@@ -269,6 +269,18 @@ function renderProfile(profile) {
   const avatar = document.getElementById('profileAvatar');
   const fallback = document.getElementById('avatarPlaceholder');
   const avatarUrl = safeUrl(profile.avatarUrl);
+  const wrap=avatar.parentElement;
+  wrap.classList.toggle('cutout',/^(data:image\/png;)|\.png(?:[?#]|$)/i.test(avatarUrl||''));
+  avatar.onload=()=>{
+    if(wrap.classList.contains('cutout'))return;
+    // PNG uploads can be stored as transparent WebP thumbnails.
+    try{
+      const c=document.createElement('canvas');c.width=c.height=64;
+      const ctx=c.getContext('2d');ctx.drawImage(avatar,0,0,64,64);
+      const rgba=ctx.getImageData(0,0,64,64).data;
+      for(let i=3;i<rgba.length;i+=4)if(rgba[i]<245){wrap.classList.add('cutout');break}
+    }catch{/* External images without CORS use the URL test. */}
+  };
   if (avatarUrl) { avatar.src = avatarUrl; avatar.hidden = false; fallback.hidden = true; }
   else { avatar.removeAttribute('src'); avatar.hidden = true; fallback.hidden = false; }
 
@@ -1329,6 +1341,7 @@ async function loadComments(postCard) {
 
 async function submitComment(postCard, form) {
   if (!currentProfile?.isDemo && !currentProfile?.viewer?.canInteract) { showToast('Follow this creator to comment.'); return; }
+  if(form.querySelector('button[type=submit]')?.disabled)return;
   const input = form.elements.comment;
   const text = input.value.trim();
   const gifUrl = safeUrl(form.elements.gifUrl?.value || '');
@@ -1411,7 +1424,7 @@ function openEditProfile() {
   editBackdrop.classList.add('open');
   editBackdrop.setAttribute('aria-hidden', 'false');
   document.body.classList.add('no-scroll');
-  document.getElementById('editDisplayName').focus();
+  if(matchMedia('(pointer:fine) and (min-width:800px)').matches)document.getElementById('editDisplayName').focus({preventScroll:true});
 }
 
 // Status can be changed anytime, always guarded by a confirmation modal
@@ -1543,6 +1556,9 @@ function positionWheelHandle(hex) {
   profileWheelHandle.style.top = `${r + Math.sin(rad) * dist}px`;
   profileWheelHandle.style.background = hex;
   wheelLightSlider.value = wheelL;
+  wheelLightSlider.style.setProperty('background','linear-gradient(to right,#000,'+rgbToHex(...hslToRgb(wheelH,wheelS,50)) + ',#fff)','important');
+  wheelHexInput.style.setProperty('border-left','28px solid '+hex,'important');
+  wheelHexInput.style.setProperty('box-shadow','0 0 0 1px #ffffff38');
   updateRangeFill(wheelLightSlider);
   wheelLightVal.textContent = `${wheelL}%`;
   wheelHexInput.value = hex;
@@ -1551,7 +1567,7 @@ function positionWheelHandle(hex) {
 function loadColorIntoWheel(hex) {
   const rgb = hexToRgb(hex) || [16, 40, 31];
   const [h, s, l] = rgbToHsl(...rgb);
-  wheelH = h; wheelS = s; wheelL = Math.max(6, Math.min(92, l));
+  wheelH = h; wheelS = s; wheelL = l;
   drawProfileWheel();
   positionWheelHandle(rgbToHex(...rgb));
 }
@@ -1819,7 +1835,7 @@ const cardSymbols={
 const panelMark=document.getElementById('profilePanel');
 const symbols=document.getElementById('symbolOptions');
 for(const [name,item] of Object.entries(cardSymbols)){
- const btn=document.createElement('button');btn.type='button';btn.title=name;btn.setAttribute('aria-label',name);
+ const btn=document.createElement('button');btn.type='button';btn.title=name;btn.dataset.mark=name;btn.setAttribute('aria-label',name);
  if(item){
    const path='<path fill-rule="evenodd" d="'+item[1]+'"/>';
    const body=name==='Flower'?Array.from({length:6},(_,i)=>'<g transform="rotate('+i*60+' 512 512)">'+path+'</g>').join('')+'<circle cx="512" cy="512" r="47"/>':path;
@@ -1833,9 +1849,9 @@ for(const [name,item] of Object.entries(cardSymbols)){
 function applyProfileCustomization(custom = {}) {
  const symbol=Object.hasOwn(cardSymbols,custom.symbol)?custom.symbol:'Rose';
  panelMark.dataset.symbol=symbol;
- for(const btn of symbols.children){
-   btn.setAttribute('aria-pressed',String(btn.title===symbol));
-   if(btn.title===symbol)panelMark.style.setProperty('--symbol',btn.style.getPropertyValue('--symbol'))
+ for(const btn of symbols.querySelectorAll('button[data-mark]')){
+   btn.setAttribute('aria-pressed',String(btn.dataset.mark===symbol));
+   if(btn.dataset.mark===symbol)panelMark.style.setProperty('--symbol',btn.style.getPropertyValue('--symbol'))
  }
 
   // 1. Whole Profile Style (Default, Liquid Glass, Chrome, No Containers)
@@ -2669,7 +2685,7 @@ editor.addEventListener('mouseup', saveEditorSelection);
 editor.addEventListener('input', () => { saveEditorSelection(); updatePublishState(); });
 document.addEventListener('selectionchange', saveEditorSelection);
 function fontPicker(){
-  return '<select class="post-font" aria-label="Text font"><option value="">Font</option>'+postFonts.map(name=>'<option>'+name+'</option>').join('')+'</select>';
+  return '<select translate="no" class="post-font" aria-label="Text font"><option value="">Font</option>'+postFonts.map(name=>'<option value="'+name+'">'+name+'</option>').join('')+'</select>';
 }
 const postTextColor = document.getElementById('postTextColor');
 postTextColor.closest('label').insertAdjacentHTML('beforebegin',fontPicker());
@@ -2685,6 +2701,7 @@ document.addEventListener('change',e=>{
   if(!(field||editor).contains(getSelection()?.anchorNode))return;
   document.execCommand('styleWithCSS',false,true);
   document.execCommand('fontName',false,e.target.value);
+  (field||editor).dispatchEvent(new Event('input',{bubbles:true}));
   if(field)saveInlineSelection(field);else saveEditorSelection();
   window.RosethornCustomSelect?.sync(e.target);
 });

@@ -517,8 +517,7 @@ function getCurrentCommentAuthor() {
 }
 
 function hasUserAlreadyCommented() {
-  const me = getCurrentCommentAuthor().toLowerCase();
-  return comments.some(c => String(c.author || '').replace(/^@/, '').toLowerCase() === me);
+  return comments.some(c=>c.authorId===RT.owner());
 }
 
 function syncCommentComposerLimit() {
@@ -677,7 +676,7 @@ function renderComments() {
             </div>
             <button type="button" class="c-act-btn" data-reply-toggle="${c.id}">${SVG_REPLY} <span>Reply</span></button>
             ${authorAccess ? `<button type="button" class="c-act-btn" data-pin-id="${c.id}">${SVG_PIN} <span>${c.pinned ? 'Unpin' : 'Pin'}</span></button>` : ''}
-            ${authorAccess ? `<button type="button" class="c-act-btn" data-del-id="${c.id}" style="color:var(--rose);">${SVG_TRASH} <span>Delete</span></button>` : ''}
+            ${authorAccess || c.authorId===RT.owner() ? `<button type="button" class="c-act-btn" data-del-id="${c.id}" style="color:var(--rose);">${SVG_TRASH} <span>Delete</span></button>` : ''}
           </div>
         </div>
       </div>
@@ -782,7 +781,7 @@ function renderComments() {
     const delBtn = li.querySelector(`[data-del-id="${c.id}"]`);
     if (delBtn) {
       delBtn.addEventListener('click', () => {
-        if (!isCurrentUserAuthor()) return;
+        if (!isCurrentUserAuthor() && c.authorId!==RT.owner()) return;
         pendingDeleteCommentId = c.id;
         document.getElementById('deleteCommentPreview').textContent = `@${c.author}: "${c.text}"`;
         openModal('deleteCommentModal');
@@ -1216,9 +1215,9 @@ document.getElementById('commentModSelect').addEventListener('change', e => {
   syncSettingsUI();
 });
 
-// Confirm Comment Delete (Author-only)
+// Review owner or character creator.
 document.getElementById('confirmDeleteCommentBtn').addEventListener('click', async () => {
-  if (!isCurrentUserAuthor() || !pendingDeleteCommentId) return;
+  if (!pendingDeleteCommentId || !(isCurrentUserAuthor() || comments.some(c=>c.id===pendingDeleteCommentId && c.authorId===RT.owner()))) return;
   const res=await fetch(API.endpoints.characterCommentById(BOT_DATA.id,pendingDeleteCommentId),{method:'DELETE'});
   if(!res.ok)return showToast('Could not remove comment.');
   comments = comments.filter(item => item.id !== pendingDeleteCommentId);
@@ -1238,13 +1237,19 @@ document.getElementById('commentForm').addEventListener('submit', async e => {
   const inp = document.getElementById('commentInput');
   const txt = inp.value.trim();
   if (!txt) return;
-  const authorAccess = isCurrentUserAuthor();
+  const form=e.currentTarget;
+  if(form.dataset.sending)return;
+  form.dataset.sending='1';
+  form.querySelector('[type=submit]').disabled=true;
+  try{
   const res=await fetch(API.endpoints.characterComments(BOT_DATA.id),{method:'POST',body:JSON.stringify({text:txt})});
   if(!res.ok)return showToast('Could not save comment.');
   comments=await res.json();
   inp.value = '';
   renderComments();
   showToast('Comment published!');
+  }catch{showToast('Could not save comment.')}
+  finally{delete form.dataset.sending;syncCommentComposerLimit()}
 });
 
 document.getElementById('commentSortSelect').addEventListener('change', renderComments);

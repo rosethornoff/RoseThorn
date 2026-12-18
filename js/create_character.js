@@ -366,7 +366,7 @@ function selectHexColor(hex) {
   const [h, s, l] = rgbToHsl(...rgb);
   state.cardHue = h;
   state.cardSat = s;
-  state.cardLight = Math.max(8, Math.min(92, l));
+  state.cardLight = l;
   state.cardBgHex = hex.toUpperCase();
   drawColorWheel();
   applyCardColor(true, hex.toUpperCase());
@@ -465,7 +465,7 @@ function applyCardColor(save = true, exactHexOverride = null) {
   brightnessVal.textContent = `${state.cardLight}%`;
 
   const [pureR, pureG, pureB] = hslToRgb(state.cardHue, state.cardSat, 50);
-  brightnessSlider.style.background = `linear-gradient(90deg, #0a0a0a, rgb(${pureR},${pureG},${pureB}), #ffffff)`;
+  brightnessSlider.style.background = `linear-gradient(90deg, #000, rgb(${pureR},${pureG},${pureB}), #ffffff)`;
 
   const radius = colorWheelCanvas.width / 2;
   const rad = (state.cardHue * Math.PI) / 180;
@@ -1277,6 +1277,7 @@ bioModeToggle.addEventListener('click', () => {
 
 const toolbar=document.getElementById('bioToolbar');
 const fontList=document.getElementById('bioFont');
+fontList.translate=false;
 for(const font of RT.fonts){
   const opt=new Option(font,font);
   opt.style.fontFamily=font;

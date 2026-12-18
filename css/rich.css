@@ -1,5 +1,8 @@
-@import url("https://fonts.googleapis.com/css2?family=Alumni+Sans+Collegiate+One&family=Caveat:wght@400;700&family=Comic+Neue&family=Great+Vibes&family=Lobster&family=Marck+Script&family=Montserrat+Alternates:wght@400;700&family=Play:wght@400;700&family=Press+Start+2P&family=Roboto+Slab:wght@400;700&family=Yeseva+One&display=swap");
-[style*="Comic Sans MS" i]{font-family:"Comic Sans MS","Comic Neue",cursive!important}
+@import url("https://fonts.googleapis.com/css2?family=Play:wght@400;700&family=Montserrat+Alternates:wght@400;700&family=Press+Start+2P&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Marck+Script&family=Yeseva+One&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Alumni+Sans+Collegiate+One&family=Comic+Neue&family=Great+Vibes&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Lobster&family=Roboto+Slab:wght@400;700&display=swap");
+[style*="Comic Sans MS" i]{font-family:"Comic Sans MS","Comic Neue","Caveat",cursive!important}
 .rt-question{width:min(410px,92vw);box-sizing:border-box;padding:24px;color:#ffe9f2;background:linear-gradient(145deg,#193a30,#0c1e19);border:1px solid #ff77ae80;border-radius:20px;box-shadow:0 20px 70px #0009}
 .rt-question::backdrop{background:#030908bf;backdrop-filter:blur(7px)}
 .rt-question h3{margin:0;font:700 21px/1.3 system-ui}
@@ -378,3 +381,17 @@ body:not(.profile-style-chrome) :is(#postComposer,.inline-editor-toolbar,.post-c
 }
 body:not(.profile-style-chrome) :is(#postComposer,.inline-editor-toolbar,.post-composer) .rt-csel:has(.post-font) .rt-csel-trigger :is(svg,.rt-csel-label){color:inherit!important}
 #chooseName input[type=checkbox]{height:auto;padding:0;accent-color:#ef347e}
+
+body #profilePanel #avatarWrap.cutout,body #profilePanel #avatarWrap.cutout #profileAvatar {
+ background:none!important;border:none!important;box-shadow:none!important;
+ border-radius:0!important;outline:0!important;object-fit:contain!important;
+}
+body #profilePanel #avatarWrap.cutout::before,body #profilePanel #avatarWrap.cutout::after{content:none!important;display:none!important}
+#symbolOptions button::before{pointer-events:none}
+#symbolOptions button[aria-pressed=true]{box-shadow:0 0 0 2px #ff82b4!important}
+@media (max-width:820px),(pointer:coarse){
+ body #editProfileForm :is(input,textarea,select),body #editDisplayName,body #customizeStyleForm :is(input,textarea,select),
+ body :is(.modal-backdrop,dialog,.edit-field) :is(input,textarea,select),
+ body :is(#postEditor,#bioVisualEditor,#bioHtmlEditor,.inline-rich-editor,#commentInput){font-size:16px!important}
+}
+:is(.rt-bio,.rich-editor,.post-content,#postEditor,.inline-rich-editor,#bioVisualEditor) [style*="Comic Neue" i]{font-family:"Comic Neue","Caveat",cursive!important}
