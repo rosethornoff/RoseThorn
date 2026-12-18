@@ -165,7 +165,7 @@
   for(const [key,[title,min,max,step]] of Object.entries(tuning)){
     const label=document.createElement('label');label.textContent=title;
     const input=document.createElement('input');Object.assign(input,{id:key,type:'number',min,max,step,placeholder:'Provider default'});
-    label.append(input);el('advancedFields').append(label);
+    label.append(input);if(key==='context')input.placeholder='16384';el('advancedFields').append(label);
   }
   for(const [key,title,values] of [['reasoning_effort','Reasoning effort',['low','medium','high']],['verbosity','Verbosity',['low','medium','high']]]){
     const label=document.createElement('label');label.textContent=title;
@@ -531,7 +531,7 @@
       el('optionStatus').textContent='';
       el('presetFile').value=el('backgroundFile').value='';
       el('removeImage').disabled=!editing.image;
-      profileList(); tabs(editing.mode); choices(); dialog.showModal();
+      profileList(); tabs(editing.mode); choices(); window.ChatTools.open(which);dialog.showModal();
       dialog.querySelector('.options-scroll').scrollTop=0;
     });
   }
@@ -602,6 +602,10 @@
   el('removeImage').onclick=()=>{if(!confirm('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
   el('optionsForm').onsubmit=async e=>{
     e.preventDefault();
+    if(section==='settings'&&window.ChatTools.tab()!=='proxy'){
+      try{await window.ChatTools.save();closeDrawer()}catch(err){el('optionStatus').textContent=err.message}
+      return;
+    }
     try {
       if(section==="settings" && editing.mode==="preset")remember();
       for(const key of fields) if(el(key)) editing[key]=el(key).value;
@@ -649,7 +653,21 @@
   }
   window.RosethornProxy={
     async enabled(){await ready;return saved.proxyEnabled;},
+    preset:()=>saved.selected||'default',
+    budget:()=>Number(saved.context)||16384,
+    async pick(answers){
+      if(answers.length<2)return 0;
+      const chosen=await chooseReply(answers).catch(()=>answers[0]);
+      return answers.indexOf(chosen);
+    },
     async reply(chat,content,utility=false){
+      await ready;
+      if(!saved.proxyEnabled)throw Error('Connect and save a proxy first.');
+      const finish=values=>{
+        const choices=values.filter(x=>typeof x==='string'&&x.trim());
+        if(!choices.length)throw Error('Empty response.');
+        return utility?choices[0]:choices;
+      };
       const p=saved;
       const preset=p.library.find(item=>item.id===p.selected);
       const character=chat.character_name||chat.character?.name||'Character';
@@ -669,11 +687,14 @@
       if(p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
       const history=chat.messages.map(m=>({role:m.role,content:m.content??m.text}));
       const tail=[{role:'user',content}];
+      const processed=await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
+      history.forEach((m,i)=>m.content=processed[i]);
+      if(!utility)tail[0].content=processed.at(-1);
       if(!utility && p.mode==='prompt' && p.prefill)tail.push({role:'assistant',content:p.prefill});
       const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(b.content||markerText[b.identifier])})).filter(m=>m.content);
-      if(Number(p.context)>0){
+      if(history.length){
         const cost=m=>Math.ceil(m.content.length/3)+4;
-        let remaining=Number(p.context)-Number(p.maxTokens||0)-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
+        let remaining=(Number(p.context)||16384)-Number(p.maxTokens||0)-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
         if(remaining<0)throw Error('Increase context budget.');
         let i=history.length;
         while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
@@ -747,10 +768,10 @@
             if(done)break;
           }
         }finally{await reader.cancel();}
-        return chooseReply(alternatives);
+        return finish(alternatives);
       }
       const payload=await response.json();
-      return chooseReply((payload.choices||[]).map(choice=>{
+      return finish((payload.choices||[]).map(choice=>{
         const text=choice.message?.content??choice.text;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));

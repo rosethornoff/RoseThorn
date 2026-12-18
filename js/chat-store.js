@@ -78,44 +78,95 @@ window.RosethornChats = (() => {
   }
 
   async function open(id) {
-    if (isLocal(id)) return getLocal(id);
+    if(isLocal(id)){
+      const page=await history(id,'read');
+      return {...getLocal(id),messages:page.messages,head:page.head,summary_text:page.memory};
+    }
     const payload = await request(endpoints.chatById(id));
     const chat = payload?.chat || payload?.data || payload;
     if (!chat || typeof chat !== 'object' || Array.isArray(chat)) throw new Error('Chat not found.');
     return { ...chat, messages: payload.messages || chat.messages || [] };
   }
 
-  async function send(id, content, clientMessageId) {
-    let reply;
-    if (await window.RosethornProxy.enabled()) {
-      const current = await open(id);
-      if (current.messages.some(m => m.id === clientMessageId)) return current.messages;
-      try{reply = await window.RosethornProxy.reply(current, content);}
-      catch(error){
-        const reason=error.message||'';
-        const proxyMessage=/^Proxy returned HTTP \d{3}|^Empty response|^Increase context|^Streaming failed|^Cancelled|^Use a trusted/.test(reason)
-          ? reason : 'Proxy request failed. Check the endpoint, model, key and browser access (CORS).';
-        throw Object.assign(Error('Proxy unavailable'),{proxyMessage});
+  async function history(id,op,args={}){
+    if(!isLocal(id)){
+      const page=await RT.chatHistory(id,op,args);
+      for(const m of page.messages||[])if(m.portrait)m.persona_avatar=page.portraits[m.portrait];
+      return page;
+    }
+    const c=getLocal(id);
+    if(c.head===undefined){
+      c.head=null;
+      for(const m of c.messages){m.id ||= newId();m.parent_id=c.head;c.head=m.id}
+      if(c.head&&c.summary_text){c.messages.at(-1).memory=c.summary_text;c.summary_text=''}
+      saveLocal(c);
+    }
+    const nodes=new Map(c.messages.map(m=>[m.id,m]));
+    const target=nodes.get(args.target);
+    if(args.target&&!target)throw Error('Missing message');
+    if(op==='read'){
+      const messages=[];let memory;
+      for(let m=target||nodes.get(c.head);m;m=nodes.get(m.parent_id)){
+        if(messages.length<60)messages.unshift(m);
+        memory??=m.memory;
+        if(messages.length===60&&memory!=null)break;
       }
+      return {messages,head:c.head,memory:memory??c.summary_text??''};
     }
-    if (!isLocal(id)) {
-      const payload = await request(endpoints.chatMessages(id), 'POST', {
-        content, client_message_id: clientMessageId, ...(reply ? { assistant_reply: reply } : {})
-      });
-      const messages = payload?.messages || payload?.chat?.messages;
-      if (!Array.isArray(messages)) throw new Error('Chat history missing.');
-      return messages;
+    if(op==='branches'){
+      const parents=new Set(c.messages.map(m=>m.parent_id));
+      return c.messages.filter(m=>!parents.has(m.id)).reverse().slice(args.offset,args.offset+40).map(m=>({...m,preview:m.content.slice(0,150)}));
     }
+    if(args.head!==c.head)throw Error('Reload the chat.');
+    const ids=[];
+    const append=(role,content,parent_id,persona=c)=>{
+      const m={id:newId(),parent_id,role,content,created_at:new Date().toISOString()};
+      if(role==='user')Object.assign(m,{persona_name:persona.persona_name,persona_avatar:persona.persona_avatar});
+      c.messages.push(m);return m.id;
+    };
+    if(op==='memory'){if(c.head)nodes.get(c.head).memory=args.text;else c.summary_text=args.text}
+    if(op==='select')c.head=target.id;
+    if(op==='edit')c.head=append(target.role,args.text,target.parent_id,target);
+    if(op==='turn'||op==='reroll'){
+      const base=op==='turn'?append('user',args.text,c.head):target.id;
+      for(const answer of args.answers)ids.push(append('assistant',answer,base));
+      c.head=ids[0]||base;
+    }
+    c.updated_at=new Date().toISOString();c.message_count=c.messages.length;
+    c.last_message=c.messages.find(m=>m.id===c.head)?.content;
+    saveLocal(c);return {head:c.head,ids};
+  }
 
-    const chat = getLocal(id);
-    if (chat.messages.some(message => message.id === clientMessageId)) return chat.messages;
-    const now = new Date().toISOString();
-    chat.messages.push({ id: clientMessageId, role: 'user', persona_name: chat.persona_name, persona_avatar: chat.persona_avatar, content, created_at: now });
-    if (reply) chat.messages.push({ role: 'assistant', content: reply, created_at: now });
-    chat.message_count = chat.messages.length;
-    chat.last_message = reply || content;
-    chat.updated_at = now;
-    return saveLocal(chat).messages;
+  async function context(chat,target=null){
+    const page=target?await history(chat.id,'read',{target,context:true}):null;
+    let messages=page?.messages||chat.messages;
+    const budget=RosethornProxy.budget();
+    let size=messages.reduce((n,m)=>n+m.content.length,0);
+    while(messages[0]?.parent_id&&(!budget||size<budget*3)){
+      const prev=await history(chat.id,'read',{target:messages[0].parent_id});
+      if(!prev.messages.length)break;
+      size+=prev.messages.reduce((n,m)=>n+m.content.length,0);
+      messages=prev.messages.concat(messages);
+    }
+    return {...chat,messages,summary_text:page?.memory??chat.summary_text};
+  }
+
+  async function generate(chat,pending,target){
+    const proxy=RosethornProxy;
+    const enabled=await proxy.enabled();
+    if(target&&!enabled)throw Error('Connect and save a proxy first.');
+    if(!pending.answers){
+      if(enabled){
+        const ctx=await context(chat,target);
+        const content=target?ctx.messages.pop().content:pending.content;
+        pending.answers=await proxy.reply(ctx,content);
+      }else pending.answers=[];
+    }
+    const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers});
+    if(result.ids.length>1){
+      const index=await proxy.pick(pending.answers);
+      if(index)await history(chat.id,'select',{head:result.head,target:result.ids[index]});
+    }
   }
 
   function moveLocal(id, folderId) {
@@ -123,7 +174,7 @@ window.RosethornChats = (() => {
   }
 
   return {
-    href, isLocal, newId, start, open, send, localChats, moveLocal,
+    href, isLocal, newId, start, open, history, context, generate, localChats, moveLocal,
     async update(id, patch) {
       if (!isLocal(id)) return request(endpoints.chatById(id),'PATCH',patch);
       const chat=getLocal(id);

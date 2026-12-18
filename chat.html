@@ -17,12 +17,14 @@
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=studio14"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=petal10"></script>
+  <script defer src="js/security.js?v=tree1"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=tree1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=petal10"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=tree1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=petal10"></script>
+  <link rel="stylesheet" href="css/chat-history.css?v=tree1">
+  <script type="application/json" data-member-src="js/chat-history.js?v=tree1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=tree1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
@@ -82,6 +84,7 @@
         <button type="button" class="secondary" id="retryLoad" hidden>Try again</button>
         <a class="back-link" id="signIn" href="./?auth=login" hidden>Sign in</a>
       </div>
+      <div id="historyBar"><button id="older" hidden>Earlier messages</button><button id="branches">Branches</button></div>
       <ol class="messages" id="messages" aria-label="Messages"></ol>
     </section>
     <form class="composer" id="composer" hidden>
@@ -108,6 +111,16 @@
   <form id="optionsForm">
     <header><h2 id="dialogTitle"></h2><button type="button" id="closeOptions" aria-label="Close">×</button></header>
     <div class="options-scroll">
+      <nav id="chatTabs" aria-label="Chat settings"><button type="button" data-tab-page="proxy">Proxy</button><button type="button" data-tab-page="regex">Regex</button><button type="button" data-tab-page="memory">Chat memory</button></nav>
+      <section id="regexPanel" hidden></section>
+      <section id="memoryPanel" hidden>
+        <label>Context &amp; summary<textarea id="chatMemory" maxlength="60000" rows="9" placeholder="Important events, relationships and facts to remember…"></textarea></label>
+        <small>Saved for this branch. Included in future requests to your provider.</small>
+        <label>Summary prompt<textarea id="summaryPrompt" rows="5"></textarea></label>
+        <button type="button" id="resetSummary">Reset prompt</button>
+        <button type="button" id="autoSummary">Auto-summarize</button>
+        <p id="memoryStatus" role="status">Uses your saved proxy and context budget. Review the result before saving.</p>
+      </section>
       <fieldset id="connection"><legend>Connection</legend>
         <label>Provider<select id="provider"></select></label>
         <div id="vertexFields" hidden><label>Google Cloud project<input id="projectId"></label><label>Location<input id="region" value="global"></label></div>

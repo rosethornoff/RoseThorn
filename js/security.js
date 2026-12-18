@@ -750,12 +750,10 @@
         await rpc('rt_turn',{cid,client_id:b.client_message_id,question:b.content,answer:b.assistant_reply||null});
       }else if(method!=='GET')fail(404);
       const chat=first(await db(filter));
-      const messages=[];
-      for(;;){
-        const rows=await db('messages?chat_id=eq.'+cid+'&order=created_at.asc,id.asc&limit=500&offset='+messages.length);
-        messages.push(...rows);
-        if(rows.length<500)break;
-      }
+      const page=await rpc('rt_history',{cid,op:'read',args:{}});
+      const messages=page.messages;
+      for(const m of messages)if(m.portrait)m.persona_avatar=page.portraits[m.portrait];
+      chat.head=page.head;chat.summary_text=page.memory;
       if(chat.character_id){
         const [c]=await db('characters?select=chat_name,name,bio_html,soundtrack,character_definitions(personality,scenario,examples)&id=eq.'+chat.character_id);
         chat.character_name=c?.chat_name?.trim()||c?.name||chat.character_name;
@@ -1080,6 +1078,8 @@
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
     templates:()=>db('bio_templates?select=id,title,html,category&order=created_at.desc'),
+    exportChat:async id=>allRows('messages?select=id,parent_id,role,content,created_at,persona_name,memory_note&chat_id=eq.'+uuid(id)+'&order=created_at,id'),
+    chatHistory:(cid,op,args)=>rpc('rt_history',{cid:uuid(cid),op,args}),
     deleteTemplate:id=>rpc('rt_delete_bio_template',{target:uuid(id)}),
     publishTemplate:(title,html,category)=>db('bio_templates','POST',{title,html,category}),
     freeze:(target,enabled)=>rpc('rt_freeze',{target:uuid(target),enabled}),

@@ -1,0 +1,23 @@
+
+#chatTabs:not([hidden]),.ruleActions,#historyBar,.rt-turn-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#chatTabs{margin-bottom:16px;background:#080e10;border-radius:14px;padding:4px}
+#chatTabs button{flex:1 1 auto;padding:10px 6px;background:transparent;color:#ead6e1;border-radius:10px;font-weight:600;white-space:nowrap}
+#chatTabs button[aria-pressed=true]{background:#ad2159;color:white}
+#optionsDialog [hidden],#historyBar [hidden]{display:none!important}
+#optionsDialog #regexPanel,#optionsDialog #memoryPanel{min-width:0;overflow-wrap:anywhere}
+#optionsDialog :is(#regexPanel,#memoryPanel) textarea{width:100%;resize:vertical;min-height:68px}
+#optionsDialog #chatMemory{min-height:180px}
+#optionsDialog #summaryPrompt{min-height:130px}
+#regexPanel details{border:1px solid #ffffff25;border-radius:12px;padding:12px;margin:10px 0}
+#regexPanel summary{cursor:pointer;color:#ff9ac4}
+#regexPanel pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#regexPanel select{display:block;width:100%;padding:8px;background:#281421;color:#fff;border-radius:9px}
+.ruleActions{margin:10px 0}
+#historyBar{justify-content:center;margin:10px auto}
+.rt-turn-actions{margin-top:8px}
+#historyBar button,.rt-turn-actions button{background:#12141dc9;color:#ffe9f3;border:1px solid #fff3;border-radius:9px;padding:5px 10px;font:500 12px/1.35 system-ui}
+#historyBar button:hover,.rt-turn-actions button:hover{border-color:#ff75af}
+.rt-history-list{width:min(510px,92vw);max-height:80dvh;overflow:auto;background:#10261f;color:#fff;border:1px solid #ff92bd66;border-radius:16px;padding:18px}
+.rt-history-list button,.rt-history-list textarea{display:block;text-align:left;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:12px;border:1px solid #ffffff30;background:#ffffff0b;color:white;border-radius:12px}
+.rt-history-list button:hover{background:#b12455}
+.rt-history-list::backdrop{background:#000a}

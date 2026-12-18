@@ -26,10 +26,88 @@
   let submitting = false;
   let pending;
 
-  function renderMessages(history) {
+  function syncMemory(){
+    get('summaryBox').hidden=!activeChat.summary_text;
+    get('summaryText').textContent=activeChat.summary_text||'';
+  }
+  async function refresh(){
+    activeChat=await store.open(chatId);syncMemory();
+    await renderMessages(activeChat.messages);
+  }
+  ChatTools.attach(()=>activeChat,async text=>{
+    const current=activeChat;
+    await store.history(chatId,'memory',{head:current.head,text});
+    current.summary_text=text;syncMemory();
+  },()=>renderMessages(activeChat.messages));
+  async function operate(fn){
+    if(submitting)return;
+    submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
+    try{await fn();sendStatus.textContent='';pending=null}
+    catch(e){sendStatus.textContent=e.message||'Could not update chat. Reload and retry.'}
+    finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim()}
+  }
+  function button(label,fn){
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>operate(fn);return b;
+  }
+  async function select(target){
+    await store.history(chatId,'select',{head:activeChat.head,target});await refresh();
+  }
+  get('older').onclick=()=>operate(async()=>{
+    const page=await store.history(chatId,'read',{target:activeChat.messages[0].parent_id});
+    const height=conversation.scrollHeight,top=conversation.scrollTop;
+    activeChat.messages.unshift(...page.messages);await renderMessages(activeChat.messages);
+    conversation.scrollTop=top+conversation.scrollHeight-height;
+  });
+  get('branches').onclick=()=>operate(async()=>{
+    const d=document.createElement('dialog');d.className='rt-history-list';
+    const title=document.createElement('h2');title.textContent='Branches & alternatives';
+    const close=document.createElement('button');close.textContent='Close ×';close.onclick=()=>d.close();
+    d.append(title,close,button('Export all branches · JSON',async()=>{
+      const rows=store.isLocal(chatId)?store.localChats().find(c=>c.id===chatId).messages:await RT.exportChat(chatId);
+      const data={character:characterName,head:activeChat.head,summary:activeChat.summary_text,messages:rows};
+      const a=document.createElement('a');a.download='rosethorn-conversation.json';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }));let offset=0;
+    async function more(){
+      const rows=await store.history(chatId,'branches',{offset});
+      for(const row of rows){
+        const label=(row.id===activeChat.head?'✓ ':'')+new Date(row.created_at).toLocaleString()+' · '+row.role+' — '+row.preview;
+        d.append(button(label,async()=>{d.close();await select(row.id)}));
+      }
+      offset+=rows.length;
+      if(rows.length===40){const next=button('More',async()=>{next.remove();await more()});d.append(next)}
+      if(!offset)d.append('No saved messages yet.');
+    }
+    await more();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+  });
+  function actions(m){
+    const bar=document.createElement('div');bar.className='rt-turn-actions';
+    if(m.id!==activeChat.head)bar.append(button('Rewind',async()=>{
+      if(await RT.ask('Rewind here?','Later messages will remain available in Branches.','Rewind'))await select(m.id);
+    }));
+    bar.append(button('Edit',async()=>{
+      const d=document.createElement('dialog');d.className='rt-history-list';
+      d.innerHTML='<h2>Edit as a new branch</h2><textarea rows="9"></textarea><button>Cancel</button><button>Save version</button>';
+      const input=d.querySelector('textarea');input.value=m.content;
+      const [cancel,save]=d.querySelectorAll('button');cancel.onclick=()=>d.close();
+      save.onclick=()=>{if(input.value.trim())d.close('save')};
+      document.body.append(d);d.showModal();await new Promise(r=>d.onclose=r);d.remove();
+      if(d.returnValue==='save'&&input.value!==m.content){
+        await store.history(chatId,'edit',{target:m.id,text:input.value,key:store.newId(),head:activeChat.head});await refresh();
+      }
+    }));
+    const target=m.role==='user'?m.id:m.parent_id;
+    if(target&&m.id===activeChat.head)bar.append(button(m.role==='user'?'Generate reply':'Reroll',async()=>{
+      await store.generate(activeChat,{id:store.newId()},target);await refresh();
+    }));
+    return bar;
+  }
+  async function renderMessages(history) {
+    get('older').hidden=!history[0]?.parent_id;
+    const displayed=await ChatTools.transform(history,'display');
     const fragment = document.createDocumentFragment();
-    for (const message of history) {
-      const content = message.content ?? message.text;
+    for (const [i,message] of history.entries()) {
+      const content = displayed[i] || message.content;
       if (typeof content !== 'string' || !content.trim()) continue;
       const user = message.role === 'user';
       const row = document.createElement('li');
@@ -48,7 +126,7 @@
         .replace(/(«[^»]+»|"[^"]+")/g, '<span class="chat-dialogue">$1</span>');
       const face=document.createElement('div'); face.className='portrait';
       portrait(face,author.textContent,user ? (message.persona_avatar || activeChat.persona_avatar || activeChat.persona?.avatar || accountAvatar) : characterAvatar);
-      const copy=document.createElement('div'); copy.className='turn-copy'; copy.append(author,body);
+      const copy=document.createElement('div'); copy.className='turn-copy'; copy.append(author,body,actions(message));
       row.append(face,copy);
       fragment.append(row);
     }
@@ -67,6 +145,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
+      if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
       const cid=chat.character_id??chat.characterId??chat.character?.id;
       if(cid){
         get('viewCharacter').href='character.html?'+(chat.character_is_draft?'draft':'id')+'='+encodeURIComponent(cid);
@@ -85,7 +164,7 @@
       get('summaryBox').hidden=!chat.summary_text;
       get('summaryText').textContent=chat.summary_text||'';
       composer.hidden = false;
-      renderMessages(chat.messages);
+      await renderMessages(chat.messages);
     } catch (error) {
       composer.hidden = true;
       if (error.status === 401) {
@@ -118,13 +197,13 @@
     draft.readOnly = true;
     sendStatus.textContent = 'Sending…';
     try {
-      const history = await store.send(chatId, content, pending.id);
-      renderMessages(history);
+      await store.generate(activeChat,pending);
+      await refresh();
       draft.value = '';
       pending = null;
       sendStatus.textContent = 'Message sent.';
     } catch (error) {
-      sendStatus.textContent = error.proxyMessage|| (error.status === 401
+      sendStatus.textContent = error.proxyMessage||error.message|| (error.status === 401
         ? 'Your session expired. Sign in again to send this message.'
         : 'Could not save your message. Check the connection and retry.');
     } finally {
@@ -161,10 +240,10 @@
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{
-      const chat=await store.open(chatId);
+      const chat=action==='summary'?null:await store.context(activeChat);
       const task={improve:'Edit the following player draft. Preserve its voice and intent. Return only the revised draft.',write:'Draft the next message as the player persona. Return only the draft.',summary:'Summarize the conversation so far, preserving important events and relationships.'}[action];
-      const result=await window.RosethornProxy.reply(chat,action==='improve'?task+'\n'+draft.value:task,action);
-      if(action==='summary'){await store.update(chatId,{summary_text:result});get('summaryText').textContent=result;get('summaryBox').hidden=false;get('summaryBox').open=true;}
+      const result=action==='summary'?await ChatTools.summary():await window.RosethornProxy.reply(chat,action==='improve'?task+'\n'+draft.value:task,action);
+      if(action==='summary'){await ChatTools.saveMemory(result);get('summaryText').textContent=result;get('summaryBox').hidden=false;get('summaryBox').open=true;}
       else draft.value=result;
       sendStatus.textContent='';
     }catch{sendStatus.textContent='Could not complete the action. Check the proxy connection.';}
