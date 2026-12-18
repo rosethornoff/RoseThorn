@@ -69,7 +69,7 @@ a { color: inherit; text-decoration: none; }
 
 /* Data-driven creator profile header */
 .profile-panel { display: grid; grid-template-columns: 238px minmax(0,1fr); gap: 28px; padding: 24px; border: 1px solid var(--line); border-radius: 25px; background: linear-gradient(135deg, rgba(16,40,31,.86), rgba(11,22,18,.91) 65%, rgba(35,14,26,.42)); box-shadow: 0 22px 65px rgba(0,0,0,.2); position: relative; overflow: hidden; }
-.profile-panel::before { content: ""; position: absolute; right: 24px; top: -20px; width: 210px; height: 210px; background: rgba(255,143,190,.08); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M93.6%2070.3Q93.8%2064.1%2092.4%2063.7Q91.0%2063.3%2087.9%2064.8Q84.8%2066.4%2080.7%2066.6Q76.6%2066.8%2070.7%2065.2Q64.8%2063.7%2063.1%2067.4Q61.3%2071.1%2063.7%2073.4Q66.0%2075.8%2066.6%2080.1Q67.2%2084.4%2064.8%2089.1Q62.5%2093.8%2067.6%2094.3Q72.7%2094.9%2080.9%2092.0Q89.1%2089.1%2091.2%2082.8Q93.4%2076.6%2093.6%2070.3ZM16.6%2050.4Q12.1%2052.7%2010.0%2056.8Q7.8%2060.9%207.6%2064.8Q7.4%2068.8%2010.2%2080.1Q12.9%2091.4%2029.5%2093.4Q46.1%2095.3%2052.1%2092.4Q58.2%2089.5%2060.0%2085.7Q61.7%2082.0%2061.5%2078.1Q61.3%2074.2%2053.5%2074.6Q45.7%2075.0%2042.0%2074.0Q38.3%2073.0%2032.6%2068.8Q27.0%2064.5%2024.0%2056.2Q21.1%2048.0%2016.6%2050.4ZM45.7%2035.4Q45.3%2034.8%2043.8%2035.7Q42.2%2036.7%2041.6%2038.3Q41.0%2039.8%2041.2%2041.2Q41.4%2042.6%2042.6%2044.3Q43.8%2046.1%2045.1%2046.7Q46.5%2047.3%2047.7%2047.3Q48.8%2047.3%2051.0%2045.9Q53.1%2044.5%2053.7%2043.4Q54.3%2042.2%2054.3%2040.4Q54.3%2038.7%2053.3%2037.3Q52.3%2035.9%2051.6%2035.9Q50.8%2035.9%2051.2%2037.7Q51.6%2039.5%2051.4%2040.2Q51.2%2041.0%2050.6%2041.4Q50.0%2041.8%2048.4%2041.8Q46.9%2041.8%2045.9%2040.8Q44.9%2039.8%2045.5%2037.9Q46.1%2035.9%2045.7%2035.4ZM44.9%2028.5Q41.0%2027.3%2037.3%2028.9Q33.6%2030.5%2030.9%2033.4Q28.1%2036.3%2027.1%2039.1Q26.2%2041.8%2026.4%2046.7Q26.6%2051.6%2030.7%2058.4Q34.8%2065.2%2038.5%2067.2Q42.2%2069.1%2046.3%2069.3Q50.4%2069.5%2053.3%2067.8Q56.2%2066.0%2056.2%2063.3Q56.2%2060.5%2050.6%2058.4Q44.9%2056.2%2042.2%2053.5Q39.5%2050.8%2037.5%2046.7Q35.5%2042.6%2035.7%2039.6Q35.9%2036.7%2037.5%2034.8Q39.1%2032.8%2043.9%2031.2Q48.8%2029.7%2044.9%2028.5ZM17.8%2029.3Q17.6%2026.6%2015.4%2026.6Q13.3%2026.6%2011.1%2027.3Q9.0%2028.1%204.5%2031.2Q0.0%2034.4%201.0%2039.3Q2.0%2044.1%203.1%2046.3Q4.3%2048.4%205.7%2049.4Q7.0%2050.4%2010.0%2048.6Q12.9%2046.9%2015.4%2046.3Q18.0%2045.7%2018.9%2041.4Q19.9%2037.1%2018.9%2034.6Q18.0%2032.0%2017.8%2029.3ZM61.3%2027.0Q57.8%2026.2%2056.2%2027.0Q54.7%2027.7%2054.5%2028.9Q54.3%2030.1%2056.8%2033.2Q59.4%2036.3%2059.8%2039.1Q60.2%2041.8%2057.4%2045.7Q54.7%2049.6%2052.3%2050.6Q50.0%2051.6%2052.3%2053.3Q54.7%2055.1%2057.6%2055.3Q60.5%2055.5%2062.9%2054.3Q65.2%2053.1%2066.8%2051.4Q68.4%2049.6%2069.3%2047.1Q70.3%2044.5%2070.3%2041.2Q70.3%2037.9%2069.1%2034.6Q68.0%2031.2%2066.4%2029.5Q64.8%2027.7%2061.3%2027.0ZM77.9%2021.3Q75.0%2021.1%2074.2%2021.3Q73.4%2021.5%2073.0%2024.8Q72.7%2028.1%2074.6%2032.0Q76.6%2035.9%2076.6%2040.6Q76.6%2045.3%2075.0%2049.6Q73.4%2053.9%2070.7%2056.4Q68.0%2059.0%2072.3%2060.4Q76.6%2061.7%2080.3%2061.7Q84.0%2061.7%2086.3%2060.9Q88.7%2060.2%2091.8%2057.4Q94.9%2054.7%2097.3%2048.4Q99.6%2042.2%2096.5%2036.3Q93.4%2030.5%2090.8%2027.7Q88.3%2025.0%2084.6%2023.2Q80.9%2021.5%2077.9%2021.3ZM68.8%2022.9Q68.8%2019.5%2066.8%2016.2Q64.8%2012.9%2061.7%2010.4Q58.6%207.8%2054.3%206.2Q50.0%204.7%2046.1%204.7Q42.2%204.7%2038.3%206.4Q34.4%208.2%2030.9%2011.7Q27.3%2015.2%2025.6%2018.8Q23.8%2022.3%2023.6%2026.2Q23.4%2030.1%2024.2%2031.4Q25.0%2032.8%2030.5%2028.5Q35.9%2024.2%2046.1%2022.7Q56.2%2021.1%2060.0%2021.7Q63.7%2022.3%2066.2%2024.2Q68.8%2026.2%2068.8%2022.9Z%22/%3E%3C/svg%3E") no-repeat center / contain; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M93.6%2070.3Q93.8%2064.1%2092.4%2063.7Q91.0%2063.3%2087.9%2064.8Q84.8%2066.4%2080.7%2066.6Q76.6%2066.8%2070.7%2065.2Q64.8%2063.7%2063.1%2067.4Q61.3%2071.1%2063.7%2073.4Q66.0%2075.8%2066.6%2080.1Q67.2%2084.4%2064.8%2089.1Q62.5%2093.8%2067.6%2094.3Q72.7%2094.9%2080.9%2092.0Q89.1%2089.1%2091.2%2082.8Q93.4%2076.6%2093.6%2070.3ZM16.6%2050.4Q12.1%2052.7%2010.0%2056.8Q7.8%2060.9%207.6%2064.8Q7.4%2068.8%2010.2%2080.1Q12.9%2091.4%2029.5%2093.4Q46.1%2095.3%2052.1%2092.4Q58.2%2089.5%2060.0%2085.7Q61.7%2082.0%2061.5%2078.1Q61.3%2074.2%2053.5%2074.6Q45.7%2075.0%2042.0%2074.0Q38.3%2073.0%2032.6%2068.8Q27.0%2064.5%2024.0%2056.2Q21.1%2048.0%2016.6%2050.4ZM45.7%2035.4Q45.3%2034.8%2043.8%2035.7Q42.2%2036.7%2041.6%2038.3Q41.0%2039.8%2041.2%2041.2Q41.4%2042.6%2042.6%2044.3Q43.8%2046.1%2045.1%2046.7Q46.5%2047.3%2047.7%2047.3Q48.8%2047.3%2051.0%2045.9Q53.1%2044.5%2053.7%2043.4Q54.3%2042.2%2054.3%2040.4Q54.3%2038.7%2053.3%2037.3Q52.3%2035.9%2051.6%2035.9Q50.8%2035.9%2051.2%2037.7Q51.6%2039.5%2051.4%2040.2Q51.2%2041.0%2050.6%2041.4Q50.0%2041.8%2048.4%2041.8Q46.9%2041.8%2045.9%2040.8Q44.9%2039.8%2045.5%2037.9Q46.1%2035.9%2045.7%2035.4ZM44.9%2028.5Q41.0%2027.3%2037.3%2028.9Q33.6%2030.5%2030.9%2033.4Q28.1%2036.3%2027.1%2039.1Q26.2%2041.8%2026.4%2046.7Q26.6%2051.6%2030.7%2058.4Q34.8%2065.2%2038.5%2067.2Q42.2%2069.1%2046.3%2069.3Q50.4%2069.5%2053.3%2067.8Q56.2%2066.0%2056.2%2063.3Q56.2%2060.5%2050.6%2058.4Q44.9%2056.2%2042.2%2053.5Q39.5%2050.8%2037.5%2046.7Q35.5%2042.6%2035.7%2039.6Q35.9%2036.7%2037.5%2034.8Q39.1%2032.8%2043.9%2031.2Q48.8%2029.7%2044.9%2028.5ZM17.8%2029.3Q17.6%2026.6%2015.4%2026.6Q13.3%2026.6%2011.1%2027.3Q9.0%2028.1%204.5%2031.2Q0.0%2034.4%201.0%2039.3Q2.0%2044.1%203.1%2046.3Q4.3%2048.4%205.7%2049.4Q7.0%2050.4%2010.0%2048.6Q12.9%2046.9%2015.4%2046.3Q18.0%2045.7%2018.9%2041.4Q19.9%2037.1%2018.9%2034.6Q18.0%2032.0%2017.8%2029.3ZM61.3%2027.0Q57.8%2026.2%2056.2%2027.0Q54.7%2027.7%2054.5%2028.9Q54.3%2030.1%2056.8%2033.2Q59.4%2036.3%2059.8%2039.1Q60.2%2041.8%2057.4%2045.7Q54.7%2049.6%2052.3%2050.6Q50.0%2051.6%2052.3%2053.3Q54.7%2055.1%2057.6%2055.3Q60.5%2055.5%2062.9%2054.3Q65.2%2053.1%2066.8%2051.4Q68.4%2049.6%2069.3%2047.1Q70.3%2044.5%2070.3%2041.2Q70.3%2037.9%2069.1%2034.6Q68.0%2031.2%2066.4%2029.5Q64.8%2027.7%2061.3%2027.0ZM77.9%2021.3Q75.0%2021.1%2074.2%2021.3Q73.4%2021.5%2073.0%2024.8Q72.7%2028.1%2074.6%2032.0Q76.6%2035.9%2076.6%2040.6Q76.6%2045.3%2075.0%2049.6Q73.4%2053.9%2070.7%2056.4Q68.0%2059.0%2072.3%2060.4Q76.6%2061.7%2080.3%2061.7Q84.0%2061.7%2086.3%2060.9Q88.7%2060.2%2091.8%2057.4Q94.9%2054.7%2097.3%2048.4Q99.6%2042.2%2096.5%2036.3Q93.4%2030.5%2090.8%2027.7Q88.3%2025.0%2084.6%2023.2Q80.9%2021.5%2077.9%2021.3ZM68.8%2022.9Q68.8%2019.5%2066.8%2016.2Q64.8%2012.9%2061.7%2010.4Q58.6%207.8%2054.3%206.2Q50.0%204.7%2046.1%204.7Q42.2%204.7%2038.3%206.4Q34.4%208.2%2030.9%2011.7Q27.3%2015.2%2025.6%2018.8Q23.8%2022.3%2023.6%2026.2Q23.4%2030.1%2024.2%2031.4Q25.0%2032.8%2030.5%2028.5Q35.9%2024.2%2046.1%2022.7Q56.2%2021.1%2060.0%2021.7Q63.7%2022.3%2066.2%2024.2Q68.8%2026.2%2068.8%2022.9Z%22/%3E%3C/svg%3E") no-repeat center / contain; pointer-events: none; }
+.profile-panel::before { content: ""; position: absolute; right: 10px; top: 12px; width: min(36%, 190px); height: min(34vw, 180px); background: rgba(255,143,190,.08); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M93.6%2070.3Q93.8%2064.1%2092.4%2063.7Q91.0%2063.3%2087.9%2064.8Q84.8%2066.4%2080.7%2066.6Q76.6%2066.8%2070.7%2065.2Q64.8%2063.7%2063.1%2067.4Q61.3%2071.1%2063.7%2073.4Q66.0%2075.8%2066.6%2080.1Q67.2%2084.4%2064.8%2089.1Q62.5%2093.8%2067.6%2094.3Q72.7%2094.9%2080.9%2092.0Q89.1%2089.1%2091.2%2082.8Q93.4%2076.6%2093.6%2070.3ZM16.6%2050.4Q12.1%2052.7%2010.0%2056.8Q7.8%2060.9%207.6%2064.8Q7.4%2068.8%2010.2%2080.1Q12.9%2091.4%2029.5%2093.4Q46.1%2095.3%2052.1%2092.4Q58.2%2089.5%2060.0%2085.7Q61.7%2082.0%2061.5%2078.1Q61.3%2074.2%2053.5%2074.6Q45.7%2075.0%2042.0%2074.0Q38.3%2073.0%2032.6%2068.8Q27.0%2064.5%2024.0%2056.2Q21.1%2048.0%2016.6%2050.4ZM45.7%2035.4Q45.3%2034.8%2043.8%2035.7Q42.2%2036.7%2041.6%2038.3Q41.0%2039.8%2041.2%2041.2Q41.4%2042.6%2042.6%2044.3Q43.8%2046.1%2045.1%2046.7Q46.5%2047.3%2047.7%2047.3Q48.8%2047.3%2051.0%2045.9Q53.1%2044.5%2053.7%2043.4Q54.3%2042.2%2054.3%2040.4Q54.3%2038.7%2053.3%2037.3Q52.3%2035.9%2051.6%2035.9Q50.8%2035.9%2051.2%2037.7Q51.6%2039.5%2051.4%2040.2Q51.2%2041.0%2050.6%2041.4Q50.0%2041.8%2048.4%2041.8Q46.9%2041.8%2045.9%2040.8Q44.9%2039.8%2045.5%2037.9Q46.1%2035.9%2045.7%2035.4ZM44.9%2028.5Q41.0%2027.3%2037.3%2028.9Q33.6%2030.5%2030.9%2033.4Q28.1%2036.3%2027.1%2039.1Q26.2%2041.8%2026.4%2046.7Q26.6%2051.6%2030.7%2058.4Q34.8%2065.2%2038.5%2067.2Q42.2%2069.1%2046.3%2069.3Q50.4%2069.5%2053.3%2067.8Q56.2%2066.0%2056.2%2063.3Q56.2%2060.5%2050.6%2058.4Q44.9%2056.2%2042.2%2053.5Q39.5%2050.8%2037.5%2046.7Q35.5%2042.6%2035.7%2039.6Q35.9%2036.7%2037.5%2034.8Q39.1%2032.8%2043.9%2031.2Q48.8%2029.7%2044.9%2028.5ZM17.8%2029.3Q17.6%2026.6%2015.4%2026.6Q13.3%2026.6%2011.1%2027.3Q9.0%2028.1%204.5%2031.2Q0.0%2034.4%201.0%2039.3Q2.0%2044.1%203.1%2046.3Q4.3%2048.4%205.7%2049.4Q7.0%2050.4%2010.0%2048.6Q12.9%2046.9%2015.4%2046.3Q18.0%2045.7%2018.9%2041.4Q19.9%2037.1%2018.9%2034.6Q18.0%2032.0%2017.8%2029.3ZM61.3%2027.0Q57.8%2026.2%2056.2%2027.0Q54.7%2027.7%2054.5%2028.9Q54.3%2030.1%2056.8%2033.2Q59.4%2036.3%2059.8%2039.1Q60.2%2041.8%2057.4%2045.7Q54.7%2049.6%2052.3%2050.6Q50.0%2051.6%2052.3%2053.3Q54.7%2055.1%2057.6%2055.3Q60.5%2055.5%2062.9%2054.3Q65.2%2053.1%2066.8%2051.4Q68.4%2049.6%2069.3%2047.1Q70.3%2044.5%2070.3%2041.2Q70.3%2037.9%2069.1%2034.6Q68.0%2031.2%2066.4%2029.5Q64.8%2027.7%2061.3%2027.0ZM77.9%2021.3Q75.0%2021.1%2074.2%2021.3Q73.4%2021.5%2073.0%2024.8Q72.7%2028.1%2074.6%2032.0Q76.6%2035.9%2076.6%2040.6Q76.6%2045.3%2075.0%2049.6Q73.4%2053.9%2070.7%2056.4Q68.0%2059.0%2072.3%2060.4Q76.6%2061.7%2080.3%2061.7Q84.0%2061.7%2086.3%2060.9Q88.7%2060.2%2091.8%2057.4Q94.9%2054.7%2097.3%2048.4Q99.6%2042.2%2096.5%2036.3Q93.4%2030.5%2090.8%2027.7Q88.3%2025.0%2084.6%2023.2Q80.9%2021.5%2077.9%2021.3ZM68.8%2022.9Q68.8%2019.5%2066.8%2016.2Q64.8%2012.9%2061.7%2010.4Q58.6%207.8%2054.3%206.2Q50.0%204.7%2046.1%204.7Q42.2%204.7%2038.3%206.4Q34.4%208.2%2030.9%2011.7Q27.3%2015.2%2025.6%2018.8Q23.8%2022.3%2023.6%2026.2Q23.4%2030.1%2024.2%2031.4Q25.0%2032.8%2030.5%2028.5Q35.9%2024.2%2046.1%2022.7Q56.2%2021.1%2060.0%2021.7Q63.7%2022.3%2066.2%2024.2Q68.8%2026.2%2068.8%2022.9Z%22/%3E%3C/svg%3E") no-repeat center / contain; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%20fill%3D%22%23000%22%20fill-rule%3D%22evenodd%22%3E%3Cpath%20d%3D%22M93.6%2070.3Q93.8%2064.1%2092.4%2063.7Q91.0%2063.3%2087.9%2064.8Q84.8%2066.4%2080.7%2066.6Q76.6%2066.8%2070.7%2065.2Q64.8%2063.7%2063.1%2067.4Q61.3%2071.1%2063.7%2073.4Q66.0%2075.8%2066.6%2080.1Q67.2%2084.4%2064.8%2089.1Q62.5%2093.8%2067.6%2094.3Q72.7%2094.9%2080.9%2092.0Q89.1%2089.1%2091.2%2082.8Q93.4%2076.6%2093.6%2070.3ZM16.6%2050.4Q12.1%2052.7%2010.0%2056.8Q7.8%2060.9%207.6%2064.8Q7.4%2068.8%2010.2%2080.1Q12.9%2091.4%2029.5%2093.4Q46.1%2095.3%2052.1%2092.4Q58.2%2089.5%2060.0%2085.7Q61.7%2082.0%2061.5%2078.1Q61.3%2074.2%2053.5%2074.6Q45.7%2075.0%2042.0%2074.0Q38.3%2073.0%2032.6%2068.8Q27.0%2064.5%2024.0%2056.2Q21.1%2048.0%2016.6%2050.4ZM45.7%2035.4Q45.3%2034.8%2043.8%2035.7Q42.2%2036.7%2041.6%2038.3Q41.0%2039.8%2041.2%2041.2Q41.4%2042.6%2042.6%2044.3Q43.8%2046.1%2045.1%2046.7Q46.5%2047.3%2047.7%2047.3Q48.8%2047.3%2051.0%2045.9Q53.1%2044.5%2053.7%2043.4Q54.3%2042.2%2054.3%2040.4Q54.3%2038.7%2053.3%2037.3Q52.3%2035.9%2051.6%2035.9Q50.8%2035.9%2051.2%2037.7Q51.6%2039.5%2051.4%2040.2Q51.2%2041.0%2050.6%2041.4Q50.0%2041.8%2048.4%2041.8Q46.9%2041.8%2045.9%2040.8Q44.9%2039.8%2045.5%2037.9Q46.1%2035.9%2045.7%2035.4ZM44.9%2028.5Q41.0%2027.3%2037.3%2028.9Q33.6%2030.5%2030.9%2033.4Q28.1%2036.3%2027.1%2039.1Q26.2%2041.8%2026.4%2046.7Q26.6%2051.6%2030.7%2058.4Q34.8%2065.2%2038.5%2067.2Q42.2%2069.1%2046.3%2069.3Q50.4%2069.5%2053.3%2067.8Q56.2%2066.0%2056.2%2063.3Q56.2%2060.5%2050.6%2058.4Q44.9%2056.2%2042.2%2053.5Q39.5%2050.8%2037.5%2046.7Q35.5%2042.6%2035.7%2039.6Q35.9%2036.7%2037.5%2034.8Q39.1%2032.8%2043.9%2031.2Q48.8%2029.7%2044.9%2028.5ZM17.8%2029.3Q17.6%2026.6%2015.4%2026.6Q13.3%2026.6%2011.1%2027.3Q9.0%2028.1%204.5%2031.2Q0.0%2034.4%201.0%2039.3Q2.0%2044.1%203.1%2046.3Q4.3%2048.4%205.7%2049.4Q7.0%2050.4%2010.0%2048.6Q12.9%2046.9%2015.4%2046.3Q18.0%2045.7%2018.9%2041.4Q19.9%2037.1%2018.9%2034.6Q18.0%2032.0%2017.8%2029.3ZM61.3%2027.0Q57.8%2026.2%2056.2%2027.0Q54.7%2027.7%2054.5%2028.9Q54.3%2030.1%2056.8%2033.2Q59.4%2036.3%2059.8%2039.1Q60.2%2041.8%2057.4%2045.7Q54.7%2049.6%2052.3%2050.6Q50.0%2051.6%2052.3%2053.3Q54.7%2055.1%2057.6%2055.3Q60.5%2055.5%2062.9%2054.3Q65.2%2053.1%2066.8%2051.4Q68.4%2049.6%2069.3%2047.1Q70.3%2044.5%2070.3%2041.2Q70.3%2037.9%2069.1%2034.6Q68.0%2031.2%2066.4%2029.5Q64.8%2027.7%2061.3%2027.0ZM77.9%2021.3Q75.0%2021.1%2074.2%2021.3Q73.4%2021.5%2073.0%2024.8Q72.7%2028.1%2074.6%2032.0Q76.6%2035.9%2076.6%2040.6Q76.6%2045.3%2075.0%2049.6Q73.4%2053.9%2070.7%2056.4Q68.0%2059.0%2072.3%2060.4Q76.6%2061.7%2080.3%2061.7Q84.0%2061.7%2086.3%2060.9Q88.7%2060.2%2091.8%2057.4Q94.9%2054.7%2097.3%2048.4Q99.6%2042.2%2096.5%2036.3Q93.4%2030.5%2090.8%2027.7Q88.3%2025.0%2084.6%2023.2Q80.9%2021.5%2077.9%2021.3ZM68.8%2022.9Q68.8%2019.5%2066.8%2016.2Q64.8%2012.9%2061.7%2010.4Q58.6%207.8%2054.3%206.2Q50.0%204.7%2046.1%204.7Q42.2%204.7%2038.3%206.4Q34.4%208.2%2030.9%2011.7Q27.3%2015.2%2025.6%2018.8Q23.8%2022.3%2023.6%2026.2Q23.4%2030.1%2024.2%2031.4Q25.0%2032.8%2030.5%2028.5Q35.9%2024.2%2046.1%2022.7Q56.2%2021.1%2060.0%2021.7Q63.7%2022.3%2066.2%2024.2Q68.8%2026.2%2068.8%2022.9Z%22/%3E%3C/svg%3E") no-repeat center / contain; pointer-events: none; }
 .profile-aside, .profile-main { position: relative; z-index: 1; min-width: 0; }
 .avatar-wrap { position: relative; overflow: hidden; aspect-ratio: 1 / 1; border-radius: 19px; border: 1px solid rgba(255,143,190,.3); background: #17211D; box-shadow: 0 14px 35px rgba(0,0,0,.25); }
 .avatar-wrap img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -318,7 +318,7 @@ body.no-scroll { overflow:hidden; }
 .attachment-preview { position:relative; min-height:84px; overflow:hidden; border:1px solid var(--line); border-radius:11px; background:#08100D; }
 .attachment-preview img, .attachment-preview video { display:block; width:100%; height:100px; object-fit:cover; }
 .remove-attachment { position:absolute; top:5px; right:5px; width:24px; height:24px; border:1px solid rgba(255,255,255,.25); border-radius:50%; color:#fff; background:rgba(8,15,13,.82); }
-.composer-footer { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:11px; }
+.composer-footer { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:10px; margin-top:11px; }
 .composer-footer span { color:var(--sage); font-size:10px; }
 .composer-footer-actions { display:flex; align-items:center; gap:8px; }
 .post-owner-actions { display:flex; gap:7px; margin-left:auto; }
@@ -629,7 +629,7 @@ body.profile-style-liquid-glass .panel-intro,
 body.profile-style-liquid-glass .tabs {
   position: relative;
   isolation: isolate;
-  border: 1px solid rgba(255, 255, 255, calc(.24 * var(--profile-glass-rim, .86))) !important;
+  border: 1px solid transparent !important;
   background-color: transparent !important;
   background-image:
     var(--glass-fluid-img, none),
@@ -641,10 +641,6 @@ body.profile-style-liquid-glass .tabs {
   box-shadow:
     0 24px 58px rgba(0, 0, 0, .44),
     0 2px 10px rgba(0, 0, 0, .22),
-    inset 0 1.5px 1px rgba(255, 255, 255, calc(.62 * var(--profile-glass-rim, .86))),
-    inset 1.5px 0 1px rgba(255, 255, 255, calc(.36 * var(--profile-glass-rim, .86))),
-    inset 0 -1.5px 1.2px rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .86))),
-    inset -1.5px 0 1px rgba(255, 255, 255, calc(.22 * var(--profile-glass-rim, .86))),
     inset 0 10px 24px -10px rgba(255, 255, 255, calc(.22 * var(--profile-glass-reflection, .78))),
     inset 0 -14px 26px -12px rgba(0, 0, 0, .42) !important;
   transform: translateZ(0);
@@ -665,34 +661,6 @@ body.profile-style-liquid-glass .post-composer {
 
 body.profile-style-liquid-glass .post-card {
   overflow: visible;
-}
-
-/* Crisp curved optical rim (mask ring — never fogs the center) */
-body.profile-style-liquid-glass .profile-panel::after,
-body.profile-style-liquid-glass .post-composer::after,
-body.profile-style-liquid-glass .post-card::after,
-body.profile-style-liquid-glass .bot-card::after,
-body.profile-style-liquid-glass .lorebook-card::after,
-body.profile-style-liquid-glass .panel-intro::after,
-body.profile-style-liquid-glass .tabs::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  padding: 1.5px;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: var(--profile-glass-rim, .86);
-  background: linear-gradient(145deg,
-    rgba(255, 255, 255, .86) 0%,
-    rgba(255, 255, 255, .20) 22%,
-    rgba(255, 255, 255, .06) 52%,
-    rgba(255, 255, 255, .30) 80%,
-    rgba(255, 255, 255, .68) 100%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
 }
 
 body.profile-style-liquid-glass .profile-panel > *,
@@ -728,11 +696,11 @@ body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card).
 }
 
 body.profile-style-liquid-glass #avatarWrap {
-  border: 1px solid rgba(255, 255, 255, .30) !important;
+  border: none !important;
   border-radius: 19px !important;
   box-shadow:
     0 14px 32px rgba(0, 0, 0, .42),
-    inset 0 1px 0 rgba(255, 255, 255, .52) !important;
+    inset 0 4px 11px -7px #ffffff54 !important;
 }
 
 /* Rounded 14px glass capsules for Moderation/Awards & 4 stats (no nested backdrop-filter) */
@@ -748,54 +716,26 @@ body.profile-style-liquid-glass #profilePanel .stat-grid > .stat {
   position: relative;
   border-radius: 14px !important;
   overflow: hidden !important;
-  background-color: color-mix(in srgb, var(--glass-base, #4b1024) 24%, rgba(16, 6, 12, .20)) !important;
-  background-image:
-    linear-gradient(90deg,
-      rgba(255, 255, 255, .04) 0%,
-      rgba(255, 255, 255, .18) 18%,
-      rgba(255, 255, 255, .04) 40%,
-      rgba(0, 0, 0, .26) 62%,
-      rgba(0, 0, 0, .14) 84%,
-      rgba(255, 255, 255, .14) 100%),
-    linear-gradient(180deg,
-      rgba(255, 255, 255, .22) 0%,
-      rgba(255, 255, 255, .03) 26%,
-      transparent 66%,
-      rgba(255, 255, 255, .12) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.34 * var(--profile-glass-rim, .86))) !important;
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, .22),
-    inset 0 1.2px 0.8px rgba(255, 255, 255, calc(.68 * var(--profile-glass-rim, .86))),
-    inset 1px 0 1px rgba(255, 255, 255, calc(.34 * var(--profile-glass-rim, .86))),
-    inset 0 -1px 1px rgba(255, 255, 255, calc(.28 * var(--profile-glass-rim, .86))),
-    inset -1px 0 1px rgba(255, 255, 255, calc(.22 * var(--profile-glass-rim, .86))) !important;
-}
-body.profile-style-liquid-glass #profilePanel .rank-row > .rank-box {
-  background-image:
-    radial-gradient(ellipse 68% 120% at 62% -10%, rgba(255, 255, 255, .24) 0%, transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, .02) 32%, rgba(0, 0, 0, .22) 78%, rgba(255, 255, 255, .10) 100%) !important;
-}
-body.profile-style-liquid-glass #profilePanel.is-light-card .rank-row > .rank-box,
-body.profile-style-liquid-glass #profilePanel.is-light-card .stat-grid > .stat {
-  background-color: rgba(255, 255, 255, .28) !important;
-  border-color: rgba(255, 255, 255, .64) !important;
+  background: radial-gradient(ellipse 95% 150% at 20% -45%, rgb(255 255 255 / calc(.29 * var(--profile-glass-reflection))), transparent 76%),
+    color-mix(in srgb, var(--glass-base, #4b1024) 16%, transparent) !important;
+  border: none !important;
+  box-shadow: 0 8px 18px -5px #0004, inset 0 4px 10px -6px #ffffff57, inset 0 -6px 12px -8px #0005 !important;
 }
 
 body.profile-style-liquid-glass .post-composer .rich-toolbar {
   border-radius: 15px 15px 0 0 !important;
   background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(210, 200, 208, .12) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .86))) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, .14) !important;
-  box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, .52) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 4px 11px -7px #ffffff54 !important;
 }
 body.profile-style-liquid-glass .post-composer .rich-editor {
   border-radius: 0 0 15px 15px !important;
   background: linear-gradient(180deg, rgba(218, 210, 214, .20) 0%, rgba(168, 158, 166, .16) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.28 * var(--profile-glass-rim, .86))) !important;
+  border-color: transparent !important;
   border-top: 0 !important;
   box-shadow:
     0 12px 26px rgba(0, 0, 0, .20),
-    inset 0 -1.2px 1px rgba(255, 255, 255, .30),
+    inset 0 4px 11px -7px #ffffff54,
     inset 0 8px 18px -10px rgba(0, 0, 0, .22) !important;
 }
 body.profile-style-liquid-glass .post-composer:not(.is-light-card) .rich-editor:empty::before {
@@ -804,7 +744,7 @@ body.profile-style-liquid-glass .post-composer:not(.is-light-card) .rich-editor:
 body.profile-style-liquid-glass .post-composer.is-light-card .rich-toolbar,
 body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor {
   background: rgba(255, 255, 255, .36) !important;
-  border-color: rgba(255, 255, 255, .66) !important;
+  border-color: transparent !important;
 }
 body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor:empty::before {
   color: rgba(16, 20, 20, .54) !important;
@@ -815,17 +755,16 @@ body.profile-style-liquid-glass .profile-actions-mini .btn,
 body.profile-style-liquid-glass .post-composer .btn,
 body.profile-style-liquid-glass .profile-panel .btn {
   border-radius: 11px !important;
-  border: 1px solid rgba(255, 255, 255, calc(.32 * var(--profile-glass-rim, .86))) !important;
+  border-color: transparent !important;
   box-shadow:
     0 8px 20px rgba(0, 0, 0, .28),
-    inset 0 1.2px 0.8px rgba(255, 255, 255, .56),
-    inset 0 -1px 0.8px rgba(255, 255, 255, .22) !important;
+    inset 0 4px 11px -7px #ffffff54 !important;
 }
 body.profile-style-liquid-glass .profile-actions-mini .circle-action {
   border-radius: 50% !important;
-  border: 1px solid rgba(255, 255, 255, calc(.32 * var(--profile-glass-rim, .86))) !important;
+  border-color: transparent !important;
   background: color-mix(in srgb, var(--glass-base, #ffffff) 22%, rgba(255, 255, 255, .10)) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .48) !important;
+  box-shadow: inset 0 4px 11px -7px #ffffff54 !important;
 }
 body.profile-style-liquid-glass .profile-actions-mini .btn-outline {
   background: color-mix(in srgb, var(--glass-base, #3a1222) 28%, rgba(255, 255, 255, .12)) !important;
@@ -840,8 +779,8 @@ body.profile-style-liquid-glass .post-card .comment-bubble,
 body.profile-style-liquid-glass .post-card .comment-input,
 body.profile-style-liquid-glass .tag-chip {
   background: color-mix(in srgb, var(--glass-base, #3a1222) 20%, rgba(255, 255, 255, .09)) !important;
-  border: 1px solid rgba(255, 255, 255, .24) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -1px 0 rgba(255, 255, 255, .12);
+  border-color: transparent !important;
+  box-shadow: inset 0 4px 11px -7px #ffffff54;
 }
 
 /* 3. No Containers (Buttons & Text Only) */
@@ -1580,3 +1519,14 @@ html body [data-ui="edit-form-actions-margin-top-2"] { margin-top:16px; }
 .post-composer .rich-toolbar .post-font,.post-card .inline-editor-toolbar .post-font{min-height:30px!important;height:30px!important;max-height:30px;padding:2px!important}
 
 
+
+body > footer.rt-footer { background: transparent !important; border: 0; box-shadow: none; backdrop-filter: none; }
+@media (max-width: 900px) {
+  #profileBgLayer, #profileBgDimLayer {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100lvh;
+    transform: translateZ(0);
+  }
+}

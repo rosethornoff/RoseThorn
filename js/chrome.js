@@ -14,12 +14,15 @@
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   let enabled=false,frame=0,tint,delay;
   function draw(el,depth){
-    const w=el.offsetWidth,h=el.offsetHeight;
+    const avatar=el.id==='avatarWrap';
+    const edge=avatar?getComputedStyle(el,'::after'):null;
+    const inset=edge?parseFloat(edge.top)||0:0;
+    const w=el.offsetWidth-2*inset,h=el.offsetHeight-2*inset;
     if(!w||!h)return;
     const css=getComputedStyle(el);
     const radii=['TopLeft','TopRight','BottomLeft','BottomRight'].map(c=>
       Math.min(w/2,h/2,parseFloat(css['border'+c+'Radius'])||0));
-    if(el.id==='avatarWrap')radii.fill(innerWidth<=700?19:25);
+    if(edge)radii.fill(parseFloat(edge.borderTopLeftRadius));
     const scale=Math.min(2,Math.max(1.5,devicePixelRatio));
     const key=[w,h,scale,...radii,...tint].join('/');
     if(painted.get(el)===key)return;
@@ -39,17 +42,13 @@
         if(d<0||d>depth)continue;
         const nx=(x<w/2?-1:1)*(len?a/len:dx<dy?1:0);
         const ny=(y<h/2?-1:1)*(len?b/len:dx<dy?0:1);
-        const t=d/depth,curve=2*Math.abs(nx*ny);
+        // Follow the same reflection bands continuously around the corner.
+        const z=d/depth;
         const u=x/w,v=y/h;
-        // Curved corners sweep across alternating dark and bright studio panels.
-        const angle=Math.atan2(ny,nx);
-        const bend=curve*(.13*Math.sin(5*angle)+.08*Math.sin(11*angle));
-        const z=t+bend*(1-t);
         const sweep=.53+.31*Math.cos(u*6.4+v*2.7+.9)+.14*Math.sin(u*11-v*6)
           +.72*bell(u-.86,.17)*(1-v)+.55*bell(u-.69,.15)*v;
         const top=clamp(.53-.46*ny+.18*nx);
-        const facet=curve*(.27*Math.sin(11*angle+z*4)+.21*Math.cos(18*angle-z*3));
-        const light=.28+.13*top+.19*sweep+facet+.12*curve
+        const light=.28+.13*top+.19*sweep
           +.18*bell(z-.64,.12)*v+.12*Math.abs(nx)*bell(z-.51,.21)
           +(.22+.16*top)*bell(z-.12,.098)
           -.14*bell(z-.27,.1)
@@ -62,7 +61,7 @@
         const peak=clamp((light-1.09)*3.2);
         for(let c=0;c<3;c++)pixels[k+c]=bright?tint[c]+(255-tint[c])*peak:0;
         pixels[k+3]=255*clamp(bright?(light-.55)*1.26:(.55-light)*1.1)
-          *clamp((1-t)*12)*clamp(d*scale);
+          *clamp((1-z)*12)*clamp(d*scale);
       }
     }
     ctx.putImageData(image,0,0);

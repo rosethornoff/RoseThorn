@@ -61,19 +61,6 @@ const MAX_NOMINEES = 15;
 // Empty poll shells — all nominees, vote counts, timers, standings, and winners load from DB
 const DEFAULT_POLLS = [
   {
-    id: 'best-creator-month',
-    category: 'main',
-    title: 'Best Creator of the Month',
-    description: 'Vote for the creator whose stories, characters, and worlds defined this month.',
-    tagLabel: '👑 Monthly Award',
-    tagInfo: 'Top 15 creators from Popular · This Month.',
-    icon: 'crown',
-    sourceFeed: { tab: 'popular', period: '30d', kind: 'creators', limit: MAX_NOMINEES },
-    endsIn: '',
-    totalVotes: 0,
-    nominees: []
-  },
-  {
     id: 'best-creator-week',
     category: 'main',
     title: 'Best Creator of the Week',
@@ -82,6 +69,19 @@ const DEFAULT_POLLS = [
     tagInfo: 'Top 15 creators from Trending · Last 7 Days.',
     icon: 'trophy',
     sourceFeed: { tab: 'trending', period: '7d', kind: 'creators', limit: MAX_NOMINEES },
+    endsIn: '',
+    totalVotes: 0,
+    nominees: []
+  },
+  {
+    id: 'best-creator-month',
+    category: 'main',
+    title: 'Best Creator of the Month',
+    description: 'Vote for the creator whose stories, characters, and worlds defined this month.',
+    tagLabel: '👑 Monthly Award',
+    tagInfo: 'Top 15 creators from Popular · This Month.',
+    icon: 'crown',
+    sourceFeed: { tab: 'popular', period: '30d', kind: 'creators', limit: MAX_NOMINEES },
     endsIn: '',
     totalVotes: 0,
     nominees: []

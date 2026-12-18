@@ -128,6 +128,12 @@ body .colored-bot :is(.bot-title,.bot-description,.bot-tags span){color:var(--bo
 .rt-saved-gifs section{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .rt-saved-gifs button,.gif-actions button{background:#e9478817;border:1px solid #ff85b344;color:inherit;cursor:pointer;padding:6px 10px;border-radius:10px}
 .rt-saved-gifs img{width:100%;height:100px;object-fit:contain}
+@media(max-width:700px){
+ .rt-saved-gifs{width:min(96vw,540px);padding:12px;max-height:86dvh;overflow:auto}
+ .rt-saved-gifs section:has(button){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .rt-saved-gifs section button{min-width:0;width:100%;padding:2px;overflow:hidden}
+ .rt-saved-gifs section img{display:block;width:100%;height:auto;border-radius:8px}
+}
 
 
 #notifBadge:not(.hidden),#rtNotifBadge:not(.hidden){
@@ -138,9 +144,9 @@ body .colored-bot :is(.bot-title,.bot-description,.bot-tags span){color:var(--bo
 :is(#defPersonalityBody,#defScenarioBody,#defExamplesBody,#defGreetingContent){white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
 #bioText.rt-bio{white-space:normal;line-height:1.55;overflow-wrap:break-word}
 #bioDialog{width:min(920px,94vw);max-height:88dvh}
-#viewCharacter{font:600 12px/1.2 inherit;text-decoration:none;padding:6px 12px;border:1px solid #ff96bf70;border-radius:20px;color:#ffb5d3;white-space:nowrap}
+#viewCharacter{text-decoration:none}
 .chat-header:has(#viewCharacter){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
-.chat-row-actions:has(.start-another){display:flex;gap:6px;max-width:100%;flex-wrap:nowrap;overflow-x:auto;align-items:center}
+.chat-row-actions:has(.start-another){display:flex;gap:6px;max-width:100%;flex-wrap:nowrap;overflow-x:auto;align-items:center;padding-block:4px}
 .chat-row-actions:has(.start-another)>*{flex:none;white-space:nowrap}
 #bioHeightGrip{width:100%;height:24px;display:grid;place-items:center;border:0;border-top:1px solid #ff80b541;background:#ffffff09;cursor:ns-resize;touch-action:none}
 #bioHeightGrip:after,#bioDivider:after{content:'';border-radius:8px;background:#ff92bf;box-shadow:0 0 8px #fb328e44}
@@ -229,7 +235,7 @@ img[data-gif-state]:focus-visible{outline:2px solid #ff8fbe}
 .rt-view-bot{float:right;padding:10px 15px;border-radius:20px;background:#ff408521;color:#ffb7d4;border:1px solid #ff408562;text-decoration:none}
 @media(max-width:620px){.rt-view-bot{float:none;display:inline-block;margin-bottom:12px}}
 .rt-view-bot[hidden],#viewCharacter[hidden],#tab-followers[hidden]{display:none!important}
-.site-bar #viewCharacter{color:inherit;margin-left:auto;font-size:12px}
+.site-bar #viewCharacter{margin-left:auto}
 .site-bar #viewCharacter:not([hidden]) ~ :is(#musicButton,#appearanceButton){margin-left:0}
 .site-bar:has(#viewCharacter){flex-wrap:wrap;gap:6px}
 body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.has-custom-card-bg :is(.rt-size,.rt-paint,.rt-paint svg,.rt-csel-trigger svg){color:var(--tone,var(--ink))!important;border-color:color-mix(in srgb,currentColor 30%,transparent)!important}
@@ -264,3 +270,4 @@ body.profile-style-chrome #avatarWrap,body.profile-style-chrome #profileAvatar{i
 #symbolOptions button[aria-pressed=true]{border-color:#ff5299;background:#541f36}
 .comment-avatar img,.reply-portrait{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .reply-portrait{width:26px;height:26px}
+

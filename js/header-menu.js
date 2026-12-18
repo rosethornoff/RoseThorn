@@ -80,6 +80,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             <span>My Characters</span>
           </a>
+          <a class="rt-pm-item" role="menuitem" href="./?tab=favorites" data-rt-action="favorites"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.6 12.5C-1 7.7 5.3.2 10.4 4.9L12 6.5l1.6-1.6C18.7.2 25 7.7 20.4 12.5Z"/></svg><span>Favorites</span></a>
           <a class="rt-pm-item" role="menuitem" href="my_chats.html" data-rt-action="my-chats">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
             <span>My Chats</span>
@@ -322,6 +323,7 @@
               'my-chats': 'my_chats.html',
               'my-personas': 'my_personas.html',
               'scripts': 'scripts.html',
+              'favorites': './?tab=favorites',
               'following': 'profile_settings.html?tab=following',
               'blocks': 'profile_settings.html?tab=blocks',
               'settings': 'profile_settings.html?tab=profile'

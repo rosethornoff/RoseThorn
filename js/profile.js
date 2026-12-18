@@ -936,7 +936,6 @@ function resetPostComposer() {
   renderComposerFlairs();
   clearPendingAttachments();
   document.getElementById('composer-heading-title').textContent = 'Create a post';
-  document.getElementById('postComposerHint').textContent = 'Your post will appear in the Posts tab.';
   updatePublishState();
 }
 

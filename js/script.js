@@ -18,7 +18,7 @@ const NAMED_THEMES = {
 
 let scripts = [];
 let currentScript = null;
-let currentUserHandle = 'creator';
+let currentUserHandle = '';
 let hasUnsaved = false;
 let rawSourceText = '';
 
@@ -225,10 +225,11 @@ function renderPage() {
   document.getElementById('heroTitle').textContent = s.title;
   document.getElementById('heroTypeBadge').innerHTML = `${typeSvg(s.type, 14, 1.6)} ${isAdvanced ? 'Advanced Script' : 'Lorebook'}`;
 
-  const creatorName = s.creatorName || currentUserHandle || 'creator';
+  const creatorName = (s.readOnly ? s.creatorName : currentUserHandle || s.creatorName)?.replace(/^@/, '');
   const authorLink = document.getElementById('authorLink');
-  authorLink.textContent = `@${creatorName.replace(/^@/, '')}`;
-  authorLink.href = `profile.html?user=${encodeURIComponent(creatorName.replace(/^@/, ''))}`;
+  authorLink.textContent = creatorName ? '@' + creatorName : 'Unknown author';
+  if (creatorName) authorLink.href = 'profile.html?user=' + encodeURIComponent(creatorName);
+  else authorLink.removeAttribute('href');
 
   document.getElementById('createdLabel').textContent = `Created ${formatRelativeTime(s.createdAt)}`;
   document.getElementById('updatedLabel').textContent = `Updated ${formatRelativeTime(s.updatedAt)}`;
@@ -614,7 +615,7 @@ document.getElementById('downloadSourceBtn').addEventListener('click', () => {
 async function initScriptPage() {
   // Load signed-in handle if available
   try {
-    const meRes = await fetch(API.endpoints.authMe(), { credentials: 'include', headers: API.headers });
+    const meRes = await fetch((API.endpoints.me || API.endpoints.authMe)(), { credentials: 'include', headers: API.headers });
     if (meRes.ok) {
       const me = await meRes.json();
       const u = me.user || me;
@@ -654,8 +655,13 @@ async function initScriptPage() {
     currentScript = scripts.find(s => String(s.id) === String(targetId)) || (!targetId && scripts[0]);
   }
 
-  if(!currentScript&&targetId){
-    try{currentScript=await RT.scriptInfo(targetId)}catch{}
+  // Local drafts have no remote author. Refresh ownership for database IDs even on cache hits.
+  if(targetId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(targetId)){
+    try{
+      const latest=await RT.scriptInfo(targetId);
+      if(!currentScript || latest.readOnly) currentScript=latest;
+      else Object.assign(currentScript,{creatorName:latest.creatorName,readOnly:false});
+    }catch{ /* Local drafts remain available offline. */ }
   }
   if(!currentScript&&targetId){document.getElementById('heroTitle').textContent='Script unavailable';return}
   if (!currentScript) {
