@@ -895,7 +895,7 @@
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
       const unavailable=[];
       const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
-      const [stats,chars,feed,fullProfile]=await Promise.all([
+      const [stats,chars,feed,fullProfile,eventMedals]=await Promise.all([
         section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
         section('characters',Promise.resolve(snap?.characters||allRows(compactCards+'&'+filter)).then(async rows=>{
           const items=rows.map(c=>card(c));
@@ -907,7 +907,7 @@
           await section('post statistics',activity(items,'post'));
           return items;
         }),[]):[],
-        profileRow
+        profileRow,section('awards',profileMedals(p.id),[])
       ]);
       if(direct)Object.assign(p,fullProfile);
       const counts=new Map();
@@ -926,7 +926,7 @@
         joinedAt:p.created_at,verified:p.verified,accountStatus:p.account_status,isOwner:own,statusLocked:stats.statusLocked,
         customization:p.customization||{},theme:p.theme,unavailable,
         viewer:{isAuthenticated:!!uid,isFollowing:stats.isFollowing,canInteract:!!uid&&(own||stats.isFollowing)},
-        stats,characters,popularTags,eventMedals:[],posts:feed,
+        stats,characters,popularTags,eventMedals,posts:feed,
         lazyPosts:!!uid&&!snap,lazyBooks:true,lorebooks:[]};
     }
     if(path==='/me/characters'||path==='/characters'&&method==='GET'){
@@ -1041,7 +1041,29 @@
     addEventListener('pageshow',e=>{if(e.persisted)update()});
     setTimeout(check,1800);setInterval(check,20000);
   }
+  async function profileMedals(id){
+    const rows=await allRows('profile_awards?select=id,code,earned_at,poll_id,award_catalog(title,image_url)&recipient=eq.'+uuid(id)+'&order=earned_at.desc,id');
+    return rows.map(a=>({code:a.code,title:a.award_catalog.title,imageUrl:image(a.award_catalog.image_url),
+      earnedAt:a.earned_at,eventName:a.poll_id?'Poll winner':'Community award',
+      description:a.poll_id?'Won a Rosethorn community vote.':'Granted by the Rosethorn team.'}));
+  }
   window.RT={
+    pollBoard:async()=>{await ready;return rpc('rt_poll_board')},
+    vote:async(round,choice)=>{
+      await ready;
+      if(preview||!session)fail(403);
+      return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
+    },
+    canAward:async()=>{
+      await ready;
+      return !preview&&session?.id==='65d67074-6c6d-49c9-83b4-79101dd69e41'&&await RT.isAdmin();
+    },
+    medalCatalog:()=>db('award_catalog?select=code,title,image_url&order=title'),
+    grantMedal:async(recipient,code)=>{
+      if(preview)fail(403);
+      await db('profile_awards','POST',{recipient:uuid(recipient),code});
+      return profileMedals(recipient);
+    },
     handleField,
     search:async term=>{await ready;return rpc('rt_site_search',{term})},
     scriptInfo:async id=>{

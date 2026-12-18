@@ -3220,3 +3220,58 @@ function setupLens(){
 }
 setupLens();
 
+
+// The database independently checks the moderator session for each grant.
+const grantButton=document.getElementById('grantAward');
+const awardDialog=document.getElementById('awardDialog');
+const awardStatus=document.getElementById('awardStatus');
+const confirmAward=document.getElementById('confirmAward');
+RT.canAward().then(allowed=>{grantButton.hidden=!allowed}).catch(()=>{});
+document.getElementById('closeAward').onclick=()=>awardDialog.close();
+grantButton.onclick=async()=>{
+  const target=currentProfile;
+  if(!target?.id)return;
+  const choices=document.getElementById('awardChoices');
+  choices.replaceChildren();
+  document.getElementById('awardRecipient').textContent='For @'+target.username;
+  awardStatus.textContent='Loading awards…';
+  confirmAward.disabled=true;
+  awardDialog.showModal();
+  try{
+    const catalog=await RT.medalCatalog();
+    if(!awardDialog.open||currentProfile?.id!==target.id)return;
+    const earned=new Set(currentEventMedals.map(m=>m.code));
+    awardStatus.textContent='Select a medal to give.';
+    for(const medal of catalog){
+      const label=document.createElement('label');
+      const radio=document.createElement('input');
+      radio.type='radio';radio.name='award';radio.value=medal.code;
+      radio.disabled=earned.has(medal.code);
+      const img=new Image();
+      img.src=safeUrl(medal.image_url);img.alt='';
+      label.append(radio,img,medal.title+(radio.disabled?' · Earned':''));
+      choices.append(label);
+      radio.onchange=()=>{
+        confirmAward.disabled=false;
+        awardStatus.textContent='Give '+medal.title+' to @'+target.username+'?';
+      };
+    }
+    confirmAward.onclick=async()=>{
+      const selected=choices.querySelector('input:checked');
+      if(!selected||currentProfile?.id!==target.id)return;
+      confirmAward.disabled=true;
+      choices.inert=true;
+      awardStatus.textContent='Saving…';
+      try{
+        const medals=await RT.grantMedal(target.id,selected.value);
+        if(currentProfile?.id!==target.id)return;
+        currentProfile.eventMedals=medals;
+        renderEventMedals(medals);
+        awardDialog.close();
+        showToast('Award given to @'+target.username);
+      }catch(error){
+        awardStatus.textContent=error.status===409?'Already awarded.':'Could not confirm the award. Refresh to check.';
+      }finally{choices.inert=false}
+    };
+  }catch{awardStatus.textContent='Unable to load medals.'}
+};

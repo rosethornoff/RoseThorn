@@ -1,16 +1,3 @@
-const API = window.ROSETHORN_API || {
-  baseUrl: '/api',
-  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-  endpoints: {
-    polls: () => '/api/polls',
-    pollVote: id => `/api/polls/${encodeURIComponent(id)}/vote`,
-    pollStandings: () => '/api/polls/standings',
-    pollWinners: () => '/api/polls/winners'
-  }
-};
-
-const VOTES_STORAGE_KEY = 'rosethorn_user_poll_votes_v1';
-
 const POLL_ICONS = {
   crown: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 44L6 20l15 11 11-17 11 17 15-11-4 24H10z" fill="rgba(255,47,135,.18)"/><path d="M10 44h44v6a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3v-6z"/><circle cx="32" cy="11" r="2.5" fill="currentColor"/><circle cx="6" cy="17" r="2" fill="currentColor"/><circle cx="58" cy="17" r="2" fill="currentColor"/></svg>`,
   hourglass: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8h32M16 56h32"/><path d="M20 8v10c0 7 12 10 12 14s-12 7-12 14v10h24V46c0-7-12-10-12-14s12-7 12-14V8H20z" fill="rgba(255,47,135,.16)"/><path d="M25 50h14l-7-9-7 9z" fill="currentColor" opacity=".75"/></svg>`,
@@ -207,10 +194,6 @@ let userVotes = {};
 let activeVotePollId = null;
 let selectedNomineeId = null;
 
-try {
-  userVotes = JSON.parse(localStorage.getItem(VOTES_STORAGE_KEY) || '{}') || {};
-} catch { userVotes = {}; }
-
 window.showToast = function (msg) {
   const el = document.getElementById('rtToast');
   el.textContent = msg;
@@ -382,7 +365,7 @@ function renderPolls() {
       : iconSvg;
     const hasNominees = Array.isArray(p.nominees) && p.nominees.length > 0;
     const btnLabel = votedId ? 'Change / View Vote →' : 'Vote →';
-    const endsLabel = p.endsIn ? `Ends in: ${escapeHtml(p.endsIn)}` : 'Synced via DB';
+    const endsLabel = p.ends_at ? 'Ends ' + new Date(p.ends_at).toLocaleDateString() : 'Awaiting next round';
 
     return `
       <article class="poll-card" data-poll-id="${escapeHtml(p.id)}">
@@ -508,34 +491,18 @@ document.getElementById('finalConfirmVoteBtn').addEventListener('click', async (
   const poll = polls.find(p => String(p.id) === String(activeVotePollId));
   if (!poll) return;
 
-  const prevVote = userVotes[poll.id];
-  if (prevVote !== selectedNomineeId) {
-    if (prevVote) {
-      const oldNom = (poll.nominees || []).find(n => n.id === prevVote);
-      if (oldNom) oldNom.votes = Math.max(0, Number(oldNom.votes || 0) - 1);
-    } else {
-      poll.totalVotes = Number(poll.totalVotes || 0) + 1;
-    }
-    const newNom = (poll.nominees || []).find(n => n.id === selectedNomineeId);
-    if (newNom) newNom.votes = Number(newNom.votes || 0) + 1;
-    userVotes[poll.id] = selectedNomineeId;
-    try { localStorage.setItem(VOTES_STORAGE_KEY, JSON.stringify(userVotes)); } catch {}
-  }
-
+  const button = document.getElementById('finalConfirmVoteBtn');
+  button.disabled = true;
   try {
-    const ep = API.endpoints.pollVote ? API.endpoints.pollVote(poll.id) : `/api/polls/${encodeURIComponent(poll.id)}/vote`;
-    await fetch(ep, {
-      method: 'POST',
-      credentials: 'include',
-      headers: API.headers,
-      body: JSON.stringify({ nomineeId: selectedNomineeId })
-    });
-  } catch {}
-
-  closeModal('confirmVoteModal');
-  renderPolls();
-  renderSidebar();
-  window.showToast('Your vote has been confirmed!');
+    await RT.vote(poll.roundId, selectedNomineeId);
+    closeModal('confirmVoteModal');
+    window.showToast('Your vote has been confirmed!');
+    await loadPollsData();
+  } catch {
+    closeModal('confirmVoteModal');
+    window.showToast(RT.owner()==='guest'?'Sign in to vote.':'Vote not saved. Check the current round and try again.');
+    await loadPollsData();
+  } finally { button.disabled = false; }
 });
 
 document.getElementById('pollsGrid').addEventListener('click', e => {
@@ -565,136 +532,29 @@ document.getElementById('openFullStandingsBtn').addEventListener('click', () => 
   openModal('standingsModal');
 });
 
-// Derive up to 15 unique authors or top 15 characters from Trending 7d / Popular 30d DB feeds
-// when the backend /api/polls endpoint hasn't pre-populated nominees yet
-async function hydrateNomineesFromTrendFeeds() {
-  const charEndpoint = API.endpoints.characters ? API.endpoints.characters() : '/api/characters';
-  const needsTrending = polls.some(p =>
-    (p.id === 'best-creator-week' || p.id === 'best-character-week') && (!p.nominees || !p.nominees.length)
-  );
-  const needsPopular = polls.some(p =>
-    (p.id === 'best-creator-month' || p.id === 'best-character-month') && (!p.nominees || !p.nominees.length)
-  );
-
-  const fetchFeed = async (tab, period) => {
-    try {
-      const res = await fetch(`${charEndpoint}?tab=${encodeURIComponent(tab)}&period=${encodeURIComponent(period)}&sort=messages_desc&limit=${MAX_NOMINEES}`, {
-        credentials: 'include',
-        headers: API.headers
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
-      const list = Array.isArray(data) ? data : (data.characters || data.data || []);
-      return list.slice(0, MAX_NOMINEES);
-    } catch {
-      return [];
-    }
-  };
-
-  const toCreatorNominees = (chars) => {
-    const seen = new Set();
-    const out = [];
-    for (const ch of chars) {
-      const username = String(ch.author || ch.creatorUsername || ch.username || '').trim().replace(/^@/, '');
-      if (!username) continue;
-      const key = username.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        id: key,
-        name: ch.authorDisplayName || ch.authorName || username,
-        username,
-        avatarUrl: ch.authorAvatarUrl || ch.author_avatar || '',
-        votes: 0
-      });
-      if (out.length >= MAX_NOMINEES) break;
-    }
-    return out;
-  };
-
-  const toCharacterNominees = (chars) => {
-    return chars.slice(0, MAX_NOMINEES).map(ch => ({
-      id: String(ch.id || ch.characterId || ''),
-      name: ch.name || 'Character',
-      username: String(ch.author || ch.creatorUsername || '').replace(/^@/, ''),
-      avatarUrl: ch.avatarUrl || ch.avatar_url || '',
-      votes: 0
-    })).filter(n => n.id);
-  };
-
-  const [trendChars, popChars] = await Promise.all([
-    needsTrending ? fetchFeed('trending', '7d') : Promise.resolve([]),
-    needsPopular ? fetchFeed('popular', '30d') : Promise.resolve([])
-  ]);
-
-  if (trendChars.length) {
-    const cw = polls.find(p => p.id === 'best-creator-week');
-    const chw = polls.find(p => p.id === 'best-character-week');
-    if (cw && !cw.nominees.length) cw.nominees = toCreatorNominees(trendChars);
-    if (chw && !chw.nominees.length) chw.nominees = toCharacterNominees(trendChars);
-  }
-
-  if (popChars.length) {
-    const cm = polls.find(p => p.id === 'best-creator-month');
-    const chm = polls.find(p => p.id === 'best-character-month');
-    if (cm && !cm.nominees.length) cm.nominees = toCreatorNominees(popChars);
-    if (chm && !chm.nominees.length) chm.nominees = toCharacterNominees(popChars);
+let refreshTimer;
+async function loadPollsData(){
+  clearTimeout(refreshTimer);
+  try{
+    const board=await RT.pollBoard();
+    const rounds=new Map(board.polls.map(row=>[row.award_code,row]));
+    userVotes={};
+    polls=DEFAULT_POLLS.map(shell=>{
+      const round=rounds.get(shell.id);
+      if(!round)return shell;
+      userVotes[shell.id]=round.chosen;
+      return {...shell,roundId:round.id,ends_at:round.ends_at,nominees:round.nominees,
+        totalVotes:round.nominees.reduce((sum,n)=>sum+Number(n.votes),0)};
+    });
+    winners=board.winners;
+    renderPolls();
+    renderSidebar();
+    const next=Math.min(...board.polls.map(p=>Date.parse(p.ends_at)));
+    const wait=rounds.size<DEFAULT_POLLS.length?60000:Math.min(86400000,Math.max(60000,next-Date.now()+61000));
+    refreshTimer=setTimeout(loadPollsData,wait);
+  }catch{
+    window.showToast('Could not refresh polls. Retrying shortly.');
+    refreshTimer=setTimeout(loadPollsData,30000);
   }
 }
-
-async function loadPollsData() {
-  polls = JSON.parse(JSON.stringify(DEFAULT_POLLS));
-  winners = [];
-  dbStandings = null;
-
-  try {
-    const pollsUrl = API.endpoints.polls ? API.endpoints.polls() : '/api/polls';
-    const standingsBase = API.endpoints.pollStandings ? API.endpoints.pollStandings() : '/api/polls/standings';
-    const standingsUrl = `${standingsBase}?pollId=best-creator-month`;
-    const winnersUrl = API.endpoints.pollWinners ? API.endpoints.pollWinners() : '/api/polls/winners';
-
-    const [pRes, sRes, wRes] = await Promise.allSettled([
-      fetch(pollsUrl, { credentials: 'include', headers: API.headers }),
-      fetch(standingsUrl, { credentials: 'include', headers: API.headers }),
-      fetch(winnersUrl, { credentials: 'include', headers: API.headers })
-    ]);
-
-    if (pRes.status === 'fulfilled' && pRes.value.ok) {
-      const data = await pRes.value.json();
-      const list = Array.isArray(data) ? data : (data.polls || data.data || []);
-      if (list.length) {
-        // Merge DB poll data into default shells (preserving images & enforcing 15-nominee cap)
-        const byId = new Map(list.filter(p => p && p.status !== 'ended').map(p => [String(p.id), p]));
-        polls = polls.map(shell => {
-          const remote = byId.get(shell.id);
-          if (!remote) return shell;
-          const nominees = Array.isArray(remote.nominees) ? remote.nominees.slice(0, MAX_NOMINEES) : [];
-          return {
-            ...shell,
-            ...remote,
-            nominees,
-            totalVotes: Number(remote.totalVotes ?? remote.total_votes ?? nominees.reduce((s, n) => s + Number(n.votes || 0), 0))
-          };
-        });
-      }
-    }
-
-    if (sRes.status === 'fulfilled' && sRes.value.ok) {
-      const data = await sRes.value.json();
-      const list = Array.isArray(data) ? data : (data.standings || data.data || []);
-      if (list.length) dbStandings = list.slice(0, MAX_NOMINEES);
-    }
-
-    if (wRes.status === 'fulfilled' && wRes.value.ok) {
-      const data = await wRes.value.json();
-      const list = Array.isArray(data) ? data : (data.winners || data.data || []);
-      if (list.length) winners = list;
-    }
-  } catch {}
-
-  await hydrateNomineesFromTrendFeeds();
-  renderPolls();
-  renderSidebar();
-}
-
 loadPollsData();
