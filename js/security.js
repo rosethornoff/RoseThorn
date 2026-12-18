@@ -822,8 +822,9 @@
         if((!content&&!gif)||content.length>1000)fail(400);
         saved=first(await db('post_comments','POST',{post_id:id,content:content||'\u200b',gif_url:gif,parent_id:b.parentCommentId?uuid(b.parentCommentId):null}));
       }
-      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status),rt_reactions(user_id,emoji)&order=created_at,id');
+      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status,avatar_display),rt_reactions(user_id,emoji)&order=created_at,id');
       const map=new Map(rows.map(x=>[x.id,{id:x.id,authorName:x.profiles?.display_name||x.profiles?.username,authorStatus:x.profiles?.account_status,
+        authorAvatar:image(x.profiles?.avatar_display),
         reactions:(x.rt_reactions||[]).reduce((out,r)=>{
           const item=out[r.emoji]??={count:0,active:false};
           item.count++;if(r.user_id===uid)item.active=true;return out;

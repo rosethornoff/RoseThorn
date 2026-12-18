@@ -60,6 +60,18 @@ body > .rt-footer {
   padding:16px max(16px,calc((100vw - 1280px)/2)) calc(16px + env(safe-area-inset-bottom));
 }
 .rt-footer .brand-mark { width:32px; height:32px; }
+@media (max-width: 768px) {
+  body > footer.rt-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  body > footer.rt-footer > :is(.brand, nav) {
+    margin-inline: auto;
+    justify-content: center;
+    max-width: 100%;
+  }
+}
 .rt-footer button, .footer-dialog button { background:transparent; color:inherit; font:inherit; border:0; cursor:pointer; padding:0; }
 .rt-footer button:hover { color:#ff91bd; }
 .footer-dialog { color:#f7e6ee; background:#10231b; border:1px solid #63404e; border-radius:20px; padding:22px; width:min(360px,calc(100% - 32px)); }

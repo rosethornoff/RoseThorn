@@ -759,6 +759,13 @@ function buildPostReactionControls(obj, kind, commentId, replyId = '') {
   return `<div class="pc-react-wrap">${pills}<button type="button" class="pc-act-btn" data-pc-react-trigger aria-label="Add reaction">${PC_SVG_REACT}<span>React</span></button><div class="pc-react-popup" role="menu">${popupEmojis}</div></div>`;
 }
 
+function postCommentAvatar(item, name) {
+  const src = safeUrl(item.authorAvatar);
+  const initial = escapeHTML(Array.from(name)[0].toUpperCase());
+  const picture = src ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" decoding="async" data-avatar-fallback="${initial}">` : initial;
+  return `<span class="comment-avatar">${picture}</span>`;
+}
+
 function renderCommentItem(comment) {
   if (!comment.id) comment.id = `comment-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
   if (!Array.isArray(comment.replies)) comment.replies = [];
@@ -779,7 +786,7 @@ function renderCommentItem(comment) {
     const mention = reply.replyTo ? `<span class="pc-reply-mention">@${escapeHTML(reply.replyTo)}</span> ` : '';
     const canDelReply = Boolean(currentProfile?.isOwner || currentProfile?.isDemo || reply.isOwn);
     return `<div class="pc-reply-item" data-pc-reply-id="${escapeHTML(rid)}">
-      <div class="comment-author">${escapeHTML(rName)}${rBadge}</div>
+      <div class="comment-author">${postCommentAvatar(reply, rName)}${escapeHTML(rName)}${rBadge}</div>
       <div class="comment-text">${mention}${escapeHTML(reply.text || '')}</div>
       <div class="pc-actions">
         ${canInteract ? buildPostReactionControls(reply, 'reply', cid, rid) : ''}
@@ -790,7 +797,7 @@ function renderCommentItem(comment) {
   }).join('');
 
   return `<div class="comment-item" data-pc-id="${escapeHTML(cid)}">
-    <div class="comment-avatar">${escapeHTML(name.slice(0,1).toUpperCase())}</div>
+    ${postCommentAvatar(comment, name)}
     <div class="comment-bubble">
       <div class="comment-author">${escapeHTML(name)}${roleBadge}</div>
       ${text ? `<div class="comment-text">${escapeHTML(text)}</div>` : ''}
