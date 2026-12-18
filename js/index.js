@@ -1331,6 +1331,10 @@ function authFeedback(message='',canResend=false){
 authEmail.addEventListener('input',()=>authFeedback());
 function authFailure(error,canResend=false){
   const messages={
+    email_address_not_authorized:'Email delivery is restricted by the mail service. Please contact support.',
+    user_already_exists:'An account already exists. Sign in or reset your password.',
+    email_address_invalid:'Enter a valid email address.',
+    user_banned:'This account is blocked.',
     email_not_confirmed:'Confirm your email before logging in. Check your inbox and spam folder for the confirmation link.',
     invalid_credentials:'Incorrect email or password. Check both fields or use Forgot password.',
     captcha_failed:'Security check failed. Complete the new Cloudflare check and try again.',
@@ -1392,6 +1396,7 @@ function setAuthMode(mode) {
 
   authUsernameField.style.display = isReg ? 'grid' : 'none';
   authUsername.required = isReg;
+  document.getElementById('authNickname').required=isReg;
   authConfirmField.style.display = isReg ? 'grid' : 'none';
   authPasswordConfirm.required = isReg;
   authAgeField.style.display = isReg ? 'flex' : 'none';
@@ -1522,7 +1527,7 @@ document.getElementById('togglePwBtn').addEventListener('click', () => {
 
 for(const provider of ['google','discord']){
   document.getElementById(provider+'AuthBtn').addEventListener('click',async()=>{
-    if(authMode==='register'&&!authAgeCheck.checked)return showToast('Please confirm you are 18+');
+
     const button=document.getElementById(provider+'AuthBtn');
     let note=document.getElementById('oauthStatus');
     if(!note){note=document.createElement('p');note.id='oauthStatus';note.role='status';button.parentElement.after(note)}
@@ -1536,6 +1541,8 @@ for(const provider of ['google','discord']){
 document.getElementById('authForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(authSubmitBtn.disabled)return;
+  const nickname=document.getElementById('authNickname').value.trim();
+  if(authMode==='register'&&!nickname)return showToast('Enter your display name.');
   const username=authUsername.value.trim().replace(/^@/,'');
   if(authMode==='register'){
     if(!/^[a-zA-Z0-9_]{3,24}$/.test(username))return showToast('Username must be 3–24 letters, numbers or underscores.');
@@ -1549,11 +1556,11 @@ document.getElementById('authForm').addEventListener('submit',async event=>{
   authFeedback();
   try{
     const proof=captcha,email=authEmail.value.trim();captcha='';
-    await RT.signin(mode,email,authPassword.value,username,proof);
+    await RT.signin(mode,email,authPassword.value,username,proof,nickname);
     if(mode!=='login'){
       event.target.reset();setAuthMode('login');
       authEmail.value=email;
-      authFeedback(mode==='register'?'Confirm your email before logging in. Open the link in the same browser and check your spam folder if needed.':'Check your email for a password reset link. Open it in the same browser.',mode==='register');
+      authFeedback(mode==='register'?'Confirm your email before logging in. Use the latest link on any device. Check spam or resend below.':'Check your email for a password reset link. Open it in the same browser.',mode==='register');
     }
   }catch(error){authFailure(error);}
   finally{authSubmitBtn.disabled=false;resetTurnstile();}
@@ -1658,7 +1665,7 @@ document.querySelectorAll('[data-toast]').forEach(button => button.addEventListe
 function closeMobileNav() {}
 
 if (new URLSearchParams(window.location.search).get('auth') === 'login' && RT.owner()==='guest') {
-  setTimeout(() => { setAuthMode('login'); openModal(loginModal); }, 120);
+  RT.ready.then(()=>{setAuthMode('login'); openModal(loginModal); if(RT.mailVerified)authFeedback('Email verified. Sign in using the same method you registered with.');});
 }
 
 // Initial load

@@ -102,7 +102,7 @@
     const query=new URLSearchParams({provider,redirect_to:callback,...await challenge(provider)});
     location.assign(base+'/auth/v1/authorize?'+query);
   }
-  async function signin(mode,email,password,username,captcha){
+  async function signin(mode,email,password,username,captcha,nickname){
     if(!captcha)fail(400);
     const data={email,gotrue_meta_security:{captcha_token:captcha}};
     if(mode==='resend')return auth('resend?redirect_to='+enc(callback),{...data,type:'signup'});
@@ -111,8 +111,10 @@
       location.replace('index.html');
       return;
     }
-    await auth((mode==='forgot'?'recover':'signup')+'?redirect_to='+enc(callback),{
-      ...data,...await challenge(mode),...(mode==='register'?{password,data:{username}}:{})});
+    if(mode==='forgot')return auth('recover?redirect_to='+enc(callback),{...data,...await challenge(mode)});
+    const result=await auth('signup?redirect_to='+enc(callback),{...data,password,data:{username,display_name:nickname}});
+    if(result?.access_token){save(result);location.replace('./')}
+    else if(result?.identities?.length===0)throw Object.assign(Error(),{code:'user_already_exists'});
   }
   async function handleField(input,hint){
     const original=input.value;
@@ -133,7 +135,7 @@
     if(document.getElementById('chooseName'))return;
     const d=document.createElement('dialog');
     d.id='chooseName';d.setAttribute('aria-labelledby','chooseNameTitle');
-    d.innerHTML = '<form><h2 id="chooseNameTitle">Choose your name</h2><label>Display name<input name="nickname" autocomplete="nickname" maxlength="40" required></label><label>Username<input name="handle" pattern="[A-Za-z0-9_]{3,24}" maxlength="24" required placeholder="your_username" autocapitalize="none" spellcheck="false"></label><small>Use 3–24 letters (A–Z), digits or underscores. This sets your profile link. You can change it once every 7 days.</small><p role="alert"></p><button type="submit">Save and continue</button><button type="button">Sign out</button></form>';
+    d.innerHTML = '<form><h2 id="chooseNameTitle">Choose your name</h2><label>Display name<input name="nickname" autocomplete="nickname" maxlength="40" required></label><label>Username<input name="handle" pattern="[A-Za-z0-9_]{3,24}" maxlength="24" required placeholder="your_username" autocapitalize="none" spellcheck="false"></label><small>Use 3–24 letters (A–Z), digits or underscores. This sets your profile link. You can change it once every 7 days.</small><label><input type="checkbox" required style="width:auto;display:inline"> I am 18 or older</label><p role="alert"></p><button type="submit">Send verification email</button><button type="button">Sign out</button></form>';
     const f=d.querySelector('form'),msg=f.querySelector('p'),saveBtn=f.querySelector('button');
     if(profile.display_name!==profile.username)f.elements.nickname.value=profile.display_name||'';
     f.querySelector('[type=button]').onclick=logout;
@@ -145,8 +147,8 @@
       if(username===profile.username){msg.textContent='Choose a new username.';return}
       saveBtn.disabled=true;msg.textContent='';
       try{
-        first(await db('profiles?id=eq.'+uuid(user.id)+'&select=username','PATCH',{display_name,username}));
-        location.replace('./');
+        await rpc('rt_finish_name',{nickname:display_name,handle:username});
+        d.remove();verifyMail(user,true);
       }catch(err){
         msg.textContent=err.status===409?'That username is taken. Try another.':err.status===429?'Your username was updated in another window. Reload the page.':'Could not save your name. Please try again.';
         saveBtn.disabled=false;
@@ -154,6 +156,51 @@
     };
     document.body.append(d);d.showModal();
   }
+  function verifyMail(user,auto=false){
+    if(document.getElementById('chooseName'))return;
+    if(typeof window.loadCheck!=='function'){location.replace('./');return}
+    const d=document.createElement('dialog');
+    d.id='chooseName';
+    d.innerHTML='<form><h2>Confirm your email</h2><p></p><div></div><p role="status"></p><button type="submit">Send link</button><button type="button">Sign out</button></form>';
+    const [address,msg]=d.querySelectorAll('p'),btn=d.querySelector('button'),box=d.querySelector('div');
+    address.textContent='Open the latest email link for '+user.email+' to finish registration. Check spam if needed.';
+    d.querySelector('[type=button]').onclick=logout;
+    d.oncancel=e=>e.preventDefault();
+    let widget,busy=false;
+    const check=async()=>{
+      if(busy)return;
+      busy=btn.disabled=true;msg.textContent='Checking…';
+      const retry=message=>{msg.textContent=message;busy=btn.disabled=false};
+      try{
+        await window.loadCheck();
+        if(widget!==undefined)turnstile.remove(widget);
+        widget=turnstile.render(box,{sitekey:window.ROSETHORN_API.turnstileSiteKey,theme:'dark',size:'flexible',
+          'error-callback':()=>retry('Verification failed. Try again.'),
+          callback:async captcha_token=>{
+            if(!d.isConnected||!busy)return;
+            msg.textContent='Sending…';
+            try{
+              await auth('otp?redirect_to='+enc(callback),{email:user.email,create_user:false,gotrue_meta_security:{captcha_token}});
+              msg.textContent='Link sent. Return here after confirming.';
+              btn.textContent='Resend link';box.hidden=true;
+              setTimeout(()=>{busy=btn.disabled=box.hidden=false},60000);
+            }catch(err){
+              retry(err.status===429?'Please wait before requesting another link.':err.code==='email_address_not_authorized'?'Email delivery is restricted. Contact support.':'Could not send the link. Try again.');
+            }
+          }});
+      }catch{retry('Security check unavailable. Reload to try again.')}
+    };
+    d.querySelector('form').onsubmit=e=>{e.preventDefault();check()};
+    document.body.append(d);d.showModal();
+    const refresh=async()=>{
+      if(!d.isConnected){removeEventListener('focus',refresh);return}
+      const state=await rpc('rt_handle_info').catch(()=>null);
+      if(state?.email===false)location.reload();
+    };
+    addEventListener('focus',refresh);
+    if(auto)check();
+  }
+  let mailVerified=false;
   async function callbackFlow(){
     const fragment=new URLSearchParams(location.hash.slice(1));
     if((params.has('error')||fragment.has('error'))&&(Routes.path.endsWith('/index.html')||Routes.path.endsWith('/'))){
@@ -164,9 +211,13 @@
       note.innerHTML='<form method="dialog"><h2>Sign-in failed</h2><p>We could not complete the sign-in. Please try again or use email.</p><button>Close</button></form>';
       document.body.append(note);note.showModal();return;
     }
-    if((Routes.path.endsWith('/index.html')||Routes.path.endsWith('/'))&&fragment.get('type')==='signup'&&fragment.has('access_token')){
+    if((Routes.path.endsWith('/index.html')||Routes.path.endsWith('/'))&&['signup','magiclink','email'].includes(fragment.get('type'))&&fragment.has('access_token')){
       // Discard implicit tokens. Ask for a fresh login after email verification.
-      history.replaceState(null,'','index.html?auth=login');
+      history.replaceState(null,'',session?'./':'./?auth=login');
+      const verified=await call('/auth/v1/user','GET',undefined,fragment.get('access_token'));
+      if(!verified?.email_confirmed_at)fail(400);
+      mailVerified=true;
+      if(session)window.addEventListener('load',()=>ask('Email verified','Your email has been confirmed.','Done'),{once:true});
       return;
     }
     if(!params.has('code')||!(Routes.path.endsWith('/index.html')||Routes.path.endsWith('/')))return;
@@ -660,7 +711,10 @@
       const p=first(await headerProfile||await db('profiles?select=id,username,display_name,avatar_url:avatar_display&id=eq.'+uuid(uid)));
       if(!preview&&['discord','google'].includes(u.app_metadata?.provider)){
         const info=await rpc('rt_handle_info').catch(()=>null);
-        if(info?.pending&&session?.id===uid)chooseName(u,p);
+        if(session?.id===uid){
+          if(info?.pending)chooseName(u,p);
+          else if(info?.email)verifyMail(u);
+        }
       }
       return {user:{id:u.id,email:u.email,username:p.username,avatarUrl:image(p.avatar_url),displayName:p.display_name}};
     }
@@ -1130,7 +1184,7 @@
     reviewGif:async id=>image((await db('post_comments?select=gif_url&id=eq.'+uuid(id)))[0]?.gif_url),
     reportGif:id=>rpc('rt_report',{kind:'gif',target:uuid(id),reason_text:'GIF in post comment',detail_text:'Review the attached GIF.'}),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};

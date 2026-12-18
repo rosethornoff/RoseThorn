@@ -369,3 +369,12 @@ body .rt-round img{display:block!important;margin:0!important}
   #bioToolbar .tb-group:last-child button{font-size:10px;padding:0 1px}
  }
 }
+
+body:not(.profile-style-chrome) :is(#postComposer,.inline-editor-toolbar,.post-composer) .rt-csel:has(.post-font) .rt-csel-trigger {
+  background:var(--filter-fill,color-mix(in srgb,currentColor 10%,transparent))!important;
+  color:var(--filter-ink,var(--ink,inherit))!important;
+  border-color:color-mix(in srgb,currentColor 32%,transparent)!important;
+  box-shadow:none!important;
+}
+body:not(.profile-style-chrome) :is(#postComposer,.inline-editor-toolbar,.post-composer) .rt-csel:has(.post-font) .rt-csel-trigger :is(svg,.rt-csel-label){color:inherit!important}
+#chooseName input[type=checkbox]{height:auto;padding:0;accent-color:#ef347e}

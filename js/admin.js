@@ -3,6 +3,20 @@
   const tabs={reports:'Reports',profiles:'Profiles',characters:'Characters',posts:'Posts',character_comments:'Character comments',post_comments:'Post comments',scripts:'Scripts'};
   const node=(type,label)=>{const n=document.createElement(type);n.textContent=label;return n;};
   let active='reports',offset=0,request=0;
+  function confirmRemoval(title,message,word){
+    const d=node('dialog','');d.className='rt-question';
+    const form=node('form',''),input=node('input',''),buttons=node('footer','');
+    const cancel=node('button','Cancel'),ok=node('button',title);
+    cancel.type='button';cancel.onclick=()=>d.close();
+    input.autocomplete='off';input.required=true;input.placeholder=word;
+    ok.disabled=true;ok.value='yes';
+    input.oninput=()=>ok.disabled=input.value!==word;
+    form.onsubmit=e=>{e.preventDefault();if(input.value===word)d.close('yes')};
+    buttons.append(cancel,ok);
+    form.append(node('h2',title),node('p',message+' This cannot be undone. Type '+word+' to confirm.'),input,buttons);
+    d.append(form);document.body.append(d);
+    return new Promise(resolve=>{d.onclose=()=>{d.remove();resolve(d.returnValue==='yes')};d.showModal()});
+  }
   function row(r,kind){
     const article=node('article','');
     article.append(node('h2',r.name||r.username||r.title||r.reason||tabs[kind]),
@@ -31,6 +45,19 @@
       const link=node('a','Public view');link.href=path;
       const author=node('a','Author preview');author.href=path+'&authorPreview='+r.id;
       actions.append(link,author);
+    }
+    const target=kind==='profiles'?r.id:r.user_id;
+    if(kind!=='reports'&&target&&![RT.owner(),'65d67074-6c6d-49c9-83b4-79101dd69e41','214a384d-8fde-4f22-a7d3-4bd59cd67f2c'].includes(target)){
+      const ban=node('button',kind==='profiles'?'Ban & delete account':'Ban & delete author');
+      ban.className='danger';
+      ban.onclick=async()=>{
+        const who=kind==='profiles'?'@'+r.username:target;
+        if(!await confirmRemoval('Ban & delete account','Permanently block sign-in for '+who+' and delete their profile, posts, characters and associated chats for all users. The blocked login will remain.','BAN'))return;
+        ban.disabled=true;
+        try{await RT.mod('ban','profiles',target);await load()}
+        catch{$('status').textContent='Ban failed. Check access and reload.';ban.disabled=false}
+      };
+      actions.append(ban);
     }
     if(kind==='reports'&&['gif','post_gif'].includes(r.target_type)){
       const view=node('button','Review GIF');
@@ -70,7 +97,7 @@
       const remove=node('button','Delete');remove.className='danger';
       remove.onclick=async()=>{
         const warning=kind==='profiles'?'This permanently removes the profile and linked data including its private chats. The Auth identity remains. ':'This permanently deletes this item and dependent records. ';
-        if(prompt(warning+'Type DELETE to confirm '+r.id)!=='DELETE')return;
+        if(!await confirmRemoval('Delete '+tabs[kind],warning+(kind==='characters'?'All users’ chats with this character will also be deleted. ':'')+r.id,'DELETE'))return;
         remove.disabled=true;
         try{await RT.mod('delete',kind,r.id);await load();}
         catch{$('status').textContent='Delete failed.';remove.disabled=false;}
