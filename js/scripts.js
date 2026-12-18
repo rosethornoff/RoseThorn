@@ -84,6 +84,7 @@ function normalizeScript(raw, idx = 0) {
     thumbnailUrl: raw.thumbnailUrl || raw.thumbnail_url || '',
     depth: Number(raw.settings?.depth ?? raw.depth ?? 3),
     description: raw.description || '',
+    aboutHtml: raw.aboutHtml || '',
     code: raw.code || '',
     entries: Array.isArray(raw.entries) ? raw.entries : [],
     messageCount: Number(raw.message_count ?? raw.messageCount ?? 0),
@@ -272,7 +273,7 @@ function openScriptModal(script = null) {
   document.getElementById('scriptModalTitle').textContent = script ? 'Edit Script' : 'New Script';
   document.getElementById('scriptTitleInput').value = script ? script.title : '';
   document.getElementById('scriptTypeSelect').value = script ? script.type : 'lorebook';
-  document.getElementById('scriptDescInput').value = script ? script.description : '';
+  document.getElementById('scriptDescInput').value = script ? script.aboutHtml || script.description : '';
   document.getElementById('scriptCodeInput').value = script ? script.code : '';
   setSelectedTheme(script ? script.theme : 'purple');
   draftEntries = script ? script.entries.map(e => ({ ...e })) : [{ title: '', keywords: '', content: '' }];
@@ -320,7 +321,7 @@ document.getElementById('scriptForm').addEventListener('submit', async e => {
     title,
     type,
     theme: selectedTheme,
-    description: document.getElementById('scriptDescInput').value.trim(),
+    ...window.RTDescription(document.getElementById('scriptDescInput')),
     code: type === 'advanced' ? document.getElementById('scriptCodeInput').value : '',
     entries: type === 'lorebook' ? draftEntries.filter(x => x.title.trim() || x.content.trim()) : [],
     updatedAt: new Date().toISOString()

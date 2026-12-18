@@ -173,13 +173,20 @@ bind(document);
 new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches('label,[data-inline-editor],.inline-editor-toolbar,.post-card')||n.nodeType===1&&n.querySelector('[data-inline-color]'))bind(n)}).observe(document.body,{subtree:true,childList:true});
 
 document.addEventListener('click',async e=>{
- if(!e.target.closest('#rtTemplates'))return;
+ const launch=e.target.closest('#rtTemplates,[data-description-templates]');
+ if(!launch)return;
+ const desc=document.getElementById(launch.dataset.descriptionTemplates||'');
  const d=modal('rt-library',`
    <header><strong>Bio templates</strong><button type="button" aria-label="Close">×</button></header>
    <div class="rt-categories"></div><input type="search" placeholder="Search templates" aria-label="Search templates">
    <div class="rt-library-grid"><nav aria-label="Templates"></nav><section>
    <article class="rt-bio"></article><details open><summary>Edit HTML</summary><textarea spellcheck="false" aria-label="HTML"></textarea></details>
-   <div class="rt-colors"><div class="rt-wheel" title="Hue and saturation"></div><div><div class="rt-swatches"></div><input type="range" min="0" max="100" value="100" aria-label="Brightness"><input type="color" aria-label="Selected color"></div></div>
+   <div class="rt-colors" hidden>
+     <div class="rt-sv" title="Saturation and brightness"><i></i></div>
+     <div class="rt-color-tools"><div class="rt-swatches"></div>
+       <input class="rt-hue" type="range" min="0" max="360" aria-label="Hue">
+       <div class="rt-hex"><i></i><input aria-label="Hex color" maxlength="7" spellcheck="false"></div>
+     </div></div>
    <footer><button type="button" disabled>Copy HTML</button><button type="button" disabled>Insert template</button></footer>
    </section></div><output>Loading…</output>
    <details hidden><summary>＋ Publish a template</summary><form>
@@ -189,7 +196,8 @@ document.addEventListener('click',async e=>{
  const [copy,insert]=d.querySelectorAll('footer button'),form=one('form',d);
  one('header button',d).onclick=()=>d.close();d.onclose=()=>d.remove();
  let entries=[],category='All',activeColor=0,hue=0,sat=0;
- const tabs=one('.rt-categories',d),choice=one('select',form),wheel=one('.rt-wheel',d),swatches=one('.rt-swatches',d),brightness=one('[type=range]',d),picker=one('[type=color]',d);
+ const tabs=one('.rt-categories',d),choice=one('select',form),square=one('.rt-sv',d),swatches=one('.rt-swatches',d),slider=one('.rt-hue',d),picker=one('.rt-hex input',d);
+ let val=1;
  const drafts=new Map();
  let selected;
  for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons','Footers']){
@@ -214,8 +222,14 @@ document.addEventListener('click',async e=>{
    const max=Math.max(r,g,b),delta=max-Math.min(r,g,b);
    sat=max?delta/max:0;
    hue=delta?((max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta)*60+360)%360:0;
-   brightness.value=Math.round(max/2.55);
+   val=max/255;slider.value=hue;
    picker.value='#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+   syncColor();
+ }
+ function syncColor(){
+   square.style.backgroundColor=color(hue,1,1);
+   one('i',square).style.cssText='left:'+sat*100+'%;top:'+(1-val)*100+'%';
+   one('.rt-hex i',d).style.backgroundColor=picker.value;
  }
  function repaint(){
    preview.innerHTML=RT.cleanBio(code.value);
@@ -228,27 +242,31 @@ document.addEventListener('click',async e=>{
      const btn=make('button','');btn.type='button';btn.style.backgroundColor=raw;btn.title=raw;btn.setAttribute('aria-label','Color '+(i+1)+' '+raw);
      btn.onclick=()=>choose(i);swatches.append(btn);
    });
-   wheel.parentElement.hidden=!swatches.children.length;
+   square.parentElement.hidden=!swatches.children.length;
    if(swatches.children.length)choose(0);
  };
  function paint(hex){
    const t=tokens()[activeColor];if(!t)return;
    code.setRangeText(hex,t.start,t.start+t.raw.length,'preserve');
-   const btn=swatches.children[activeColor];btn.style.backgroundColor=hex;btn.title=hex;picker.value=hex;repaint();
+   const btn=swatches.children[activeColor];btn.style.backgroundColor=hex;btn.title=hex;btn.setAttribute('aria-label','Color '+(activeColor+1)+' '+hex);picker.value=hex;syncColor();repaint();
  }
- picker.oninput=()=>{paint(picker.value);choose(activeColor)};
- brightness.oninput=()=>paint(color(hue,sat,+brightness.value/100));
- wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheel.onpointermove(e)};
- wheel.onpointermove=e=>{
-   if(!wheel.hasPointerCapture(e.pointerId))return;
-   const rect=wheel.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
-   hue=(Math.atan2(y,x)*180/Math.PI+360)%360;sat=Math.min(1,2*Math.hypot(x,y)/rect.width);
-   if(+brightness.value===0)brightness.value=100;
-   brightness.oninput();
+ picker.oninput=()=>{
+   if(!/^#?[a-f0-9]{6}$/i.test(picker.value))return;
+   paint('#'+picker.value.replace('#',''));choose(activeColor);
+ };
+ picker.onblur=()=>{if(swatches.children[activeColor])choose(activeColor)};
+ slider.oninput=()=>{hue=+slider.value;paint(color(hue,sat,val))};
+ square.onpointerdown=e=>{square.setPointerCapture(e.pointerId);square.onpointermove(e)};
+ square.onpointermove=e=>{
+   if(!square.hasPointerCapture(e.pointerId))return;
+   const r=square.getBoundingClientRect();
+   sat=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+   val=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+   paint(color(hue,sat,val));
  };
  function draw(){
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(category===b.textContent));
-   wheel.parentElement.hidden=true;selected=null;
+   square.parentElement.hidden=true;selected=null;
    nav.replaceChildren();preview.replaceChildren();code.value='';copy.disabled=insert.disabled=true;
    for(const t of entries.filter(t=>(category==='All'||t.category===category)&&t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
      const b=make('button','');b.type='button';b.textContent=t.title;
@@ -265,6 +283,12 @@ document.addEventListener('click',async e=>{
  insert.onclick=()=>{
    const raw=one('#bioHtmlEditor'),clean=RT.cleanBio(code.value);
    const block='<div style="padding:8px 0">'+clean+'</div>';
+   if(desc){
+     const prior=window.RTDescription(desc).aboutHtml;
+     const next=[prior,block].filter(Boolean).join('\n\n');
+     if(next.length>desc.maxLength){status.textContent='Description is too long.';return}
+     desc.value=next;desc.dispatchEvent(new Event('input',{bubbles:true}));d.close();desc.focus();return;
+   }
    if(raw.classList.contains('active'))raw.setRangeText('\n\n'+block+'\n\n',raw.selectionStart,raw.selectionEnd,'end');
    else raw.value=one('#bioVisualEditor').innerHTML+'\n\n'+block;
    raw.dispatchEvent(new Event('input',{bubbles:true}));d.close();
@@ -283,6 +307,14 @@ document.addEventListener('click',async e=>{
  try{entries=await RT.templates();draw();form.parentElement.hidden=!await RT.isAdmin()}
  catch{status.textContent='Could not load template library.'}
 });
+
+// Store formatted descriptions separately from plain card text and search results.
+window.RTDescription=field=>{
+ const value=field.value.trim(),box=document.createElement('div');
+ if(/<[a-z][^>]*>/i.test(value))box.innerHTML=RT.cleanBio(value);
+ else{box.textContent=value;box.innerHTML=box.innerHTML.replace(/\n/g,'<br>')}
+ return {aboutHtml:box.innerHTML,description:(box.innerText||box.textContent).trim().slice(0,500)};
+};
 
 // Preserve original metadata for PNG card import while using the cropped image for display.
 async function crop(file){

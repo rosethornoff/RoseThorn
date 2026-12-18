@@ -17,8 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
-  <link rel="stylesheet" href="css/rich.css?v=shine1">
-  <script defer src="js/editor-tools.js?v=studio14"></script>
+  <link rel="stylesheet" href="css/rich.css?v=palette21">
+  <script defer src="js/editor-tools.js?v=palette21"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body class="rt-create-script">
@@ -182,9 +182,10 @@
           <div class="form-section">
             <div class="label-row">
               <label class="field-label" for="scriptDesc">Description <span class="opt-tag">(optional)</span></label>
-              <span class="char-count" id="descCount">0/500</span>
+              <span class="char-count" id="descCount">0/120000</span>
             </div>
-            <textarea id="scriptDesc" class="text-area" maxlength="500" rows="4" placeholder="Describe what this script or lorebook does..."></textarea>
+            <button type="button" class="rt-full-btn rt-desc-templates" data-description-templates="scriptDesc">Templates</button>
+          <textarea id="scriptDesc" class="text-area" maxlength="120000" rows="4" placeholder="Describe what this script or lorebook does..."></textarea>
           </div>
 
           <!-- Thumbnail Image -->
@@ -255,9 +256,9 @@
   <div class="rt-toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=studio14"></script>
+  <script src="js/security.js?v=palette21"></script>
   <script src="js/header-menu.js?v=shine1"></script>
-  <script type="application/json" data-member-src="js/create_script.js?v=cards-6"></script>
+  <script type="application/json" data-member-src="js/create_script.js?v=palette21"></script>
 
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">

@@ -268,9 +268,10 @@ window.RosethornScriptConfigModal = (() => {
           <div class="rt-scfg-sec">
             <div class="rt-scfg-label-row">
               <label class="rt-scfg-label" for="rtScfgDesc">Description<span class="rt-scfg-opt">(optional)</span></label>
-              <span class="rt-scfg-count" id="rtScfgDescCount">0/500</span>
+              <span class="rt-scfg-count" id="rtScfgDescCount">0/120000</span>
             </div>
-            <textarea id="rtScfgDesc" class="rt-scfg-textarea" maxlength="500" rows="3" placeholder="Describe what this script or lorebook does..."></textarea>
+            <button type="button" class="rt-full-btn rt-desc-templates" data-description-templates="rtScfgDesc">Templates</button>
+          <textarea id="rtScfgDesc" class="rt-scfg-textarea" maxlength="120000" rows="3" placeholder="Describe what this script or lorebook does..."></textarea>
           </div>
 
           <div class="rt-scfg-sec">
@@ -355,7 +356,7 @@ window.RosethornScriptConfigModal = (() => {
       document.getElementById('rtScfgNameCount').textContent = `${nameEl.value.length}/100`;
     });
     descEl.addEventListener('input', () => {
-      document.getElementById('rtScfgDescCount').textContent = `${descEl.value.length}/500`;
+      document.getElementById('rtScfgDescCount').textContent = `${descEl.value.length}/120000`;
     });
 
     // Wheel pointer events
@@ -455,7 +456,7 @@ window.RosethornScriptConfigModal = (() => {
         title,
         theme: colorState.themeHex,
         themeColor: colorState.themeHex,
-        description: descEl.value.trim(),
+        ...window.RTDescription(descEl),
         thumbnailUrl: draftThumbUrl,
         isPublic: document.getElementById('rtScfgPublic').checked,
         allowCopyDownload: document.getElementById('rtScfgCopyDownload').checked,
@@ -498,9 +499,9 @@ window.RosethornScriptConfigModal = (() => {
     const nameEl = document.getElementById('rtScfgName');
     const descEl = document.getElementById('rtScfgDesc');
     nameEl.value = script.title || '';
-    descEl.value = script.description || '';
+    descEl.value = script.aboutHtml || script.description || '';
     document.getElementById('rtScfgNameCount').textContent = `${nameEl.value.length}/100`;
-    document.getElementById('rtScfgDescCount').textContent = `${descEl.value.length}/500`;
+    document.getElementById('rtScfgDescCount').textContent = `${descEl.value.length}/120000`;
 
     setFromHex(script.themeColor || script.theme || DEFAULT_THEME_HEX);
     loadSavedColors();

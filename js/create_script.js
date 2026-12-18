@@ -359,7 +359,7 @@ function syncTypeUI() {
 function syncPreviewAndSubmit() {
   const t = titleInput.value;
   titleCount.textContent = `${t.length}/100`;
-  descCount.textContent = `${descInput.value.length}/500`;
+  descCount.textContent = `${descInput.value.length}/120000`;
   previewTitle.textContent = t.trim() || 'Untitled Script';
   previewTypeBadge.textContent = state.type === 'advanced' ? 'Advanced' : 'Lorebook';
   const depthVal = depthInput.value || 3;
@@ -454,7 +454,7 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
     code: starterCode,
     themeColor: state.themeHex,
     theme: state.themeHex,
-    description: descInput.value.trim(),
+    ...window.RTDescription(descInput),
     thumbnailUrl: state.thumbnailDataUrl,
     settings: { depth },
     depth,
@@ -548,7 +548,7 @@ async function initPage() {
       document.getElementById('formHeading').textContent = 'Edit Script';
       submitBtn.textContent = 'Save Changes';
       titleInput.value = existing.title || '';
-      descInput.value = existing.description || '';
+      descInput.value = existing.aboutHtml || existing.description || '';
       depthInput.value = existing.settings?.depth ?? existing.depth ?? 3;
       state.type = existing.type === 'advanced' ? 'advanced' : 'lorebook';
       state.template = existing.template && ADVANCED_TEMPLATES[existing.template] ? existing.template : 'basic';

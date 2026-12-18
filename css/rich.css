@@ -305,10 +305,16 @@ body :is(.rich-toolbar,.inline-editor-toolbar,#bioToolbar) .rt-csel:has(:is(.pos
 .rt-library .rt-categories button{padding:7px 10px;font-size:12px;border-radius:20px}
 .rt-library .rt-colors:not([hidden]){display:flex;align-items:center;gap:16px;margin:12px 0}
 .rt-colors>div:last-child{flex:1;min-width:0}
-.rt-library .rt-wheel{flex:none;width:108px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:radial-gradient(circle,white,transparent 71%),conic-gradient(from 90deg,red,yellow,lime,cyan,blue,magenta,red)}
 .rt-library .rt-swatches button{width:24px;height:24px;min-width:0;min-height:0;border-radius:50%;padding:0;border:1px solid #fff6}
 .rt-library .rt-swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
-.rt-library .rt-colors input{padding:0;height:24px;margin:5px 0;accent-color:#ff72aa}
+.rt-library .rt-colors .rt-sv{width:44%;height:118px;flex:none;box-shadow:inset 0 0 0 1px #ffffff20}
+.rt-library .rt-colors input.rt-hue{appearance:none;display:block;padding:0;width:100%;margin:16px 0;height:12px;border:0;border-radius:20px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);cursor:pointer}
+.rt-hue::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border:3px solid white;box-shadow:0 1px 5px #000b;border-radius:50%;background:transparent}
+.rt-hue::-moz-range-thumb{width:13px;height:13px;border:3px solid white;border-radius:50%;background:transparent}
+.rt-hex{display:flex;align-items:center;gap:8px;background:#071713;border:1px solid #ffffff30;border-radius:10px;padding:5px 9px}
+.rt-hex i{width:22px;height:22px;border-radius:6px;flex:none;border:1px solid #fff4}
+.rt-library .rt-hex input{min-width:0;font:14px monospace;border:0;background:none;margin:0;padding:4px}
+.rt-desc-templates{margin:4px 0 8px;cursor:pointer}
 .rt-library textarea{font:13px/1.5 monospace}
 body #eventMedalsList,body #eventMedalsList .medal-badge{background:none!important;box-shadow:none!important;border:none!important;padding:0!important}
 body #eventMedalsList .medal-badge img{width:38px!important;height:38px!important;object-fit:contain}
@@ -325,12 +331,41 @@ body .rt-round img{display:block!important;margin:0!important}
 #bioToolbar .tb-group{gap:3px;padding:0 4px;margin:0}
 #bioToolbar .tb-group:last-child{margin-left:auto;display:flex;align-items:center;gap:5px}
 #bioToolbar :is(#expandBioEditor,#rtTemplates,#bioModeToggle){height:31px;width:auto;line-height:1;justify-content:center;padding:0 7px}
-@container (min-width:720px) and (max-width:1050px){
- #bioToolbar .tb-group{padding:0 2px;gap:2px}
- #bioToolbar .tb-group :is(.tb-btn,.rt-paint,.rt-size):not(#bioModeToggle){min-width:25px;width:25px;padding:2px}
+@container (min-width:840px){
+ #bioToolbar .tb-group{gap:4px;padding:0 3px}
+ #bioToolbar .tb-group :is(.tb-btn,.rt-paint,.rt-size):not(#bioModeToggle){min-width:30px;width:30px;padding:3px}
+ #bioToolbar .tb-group .rt-size{width:auto!important}
  #bioToolbar :is(#expandBioEditor,#rtTemplates,#bioModeToggle){padding:0 5px;font-size:11px}
 }
-@media(max-width:720px){#bioToolbar .tb-group:last-child{margin:0;justify-content:center;flex:1 0 100%;padding:3px 0}}
-
+@media(max-width:720px){
+ #bioToolbar{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px 2px;padding:9px 7px}
+ #bioToolbar .tb-group{margin:0;padding:0;border:0;gap:2px;min-width:0;justify-content:space-evenly}
+ #bioToolbar .tb-group:nth-child(1){grid-column:span 6}
+ #bioToolbar .tb-group:nth-child(2){grid-column:span 3}
+ #bioToolbar .tb-group:nth-child(3){grid-column:span 4}
+ #bioToolbar .tb-group:nth-child(4){grid-column:span 3}
+ #bioToolbar .tb-group:nth-child(5){grid-column:span 2}
+ #bioToolbar .tb-group:last-child{grid-column:1/-1;margin:0;width:100%;border-top:1px solid #ffffff1a;padding-top:7px;gap:6px}
+ #bioToolbar .tb-group:last-child button{flex:1;padding:0 3px;white-space:nowrap}
+ #bioToolbar .tb-group:last-child #expandBioEditor{flex:1.55}
+ #bioToolbar .tb-group:last-child #rtTemplates{flex:1.25}
+ #bioToolbar .tb-group:not(:last-child) :is(.tb-btn,.rt-size,.rt-paint){flex:1;min-width:0;width:auto;height:32px;padding:1px;font-size:11px}
+ #bioToolbar .tb-group:first-child .rt-csel{min-width:0;flex:1}
+ #bioToolbar .tb-group:first-child .rt-csel-trigger{min-width:0;width:100%;padding:0 5px;gap:3px;font-size:11px}
+ #bioToolbar .tb-group:first-child .rt-csel .rt-csel-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #bioToolbar.raw-mode .tb-group:nth-child(5){grid-column:1/-1;justify-content:center}
+ #bioToolbar.raw-mode .tb-group:nth-child(5) button{flex:none;width:38px}
+}
 .rt-frozen-viewer :is(#postComposer,#editProfileButton,#customizeStyleButton,#followButton,#commentForm){display:none!important}
 .rt-frozen-viewer .rt-follow-toast{white-space:normal;width:min(420px,92vw)}
+
+@media(max-width:720px){
+ @container (max-width:249px){
+  #bioToolbar .tb-group:first-child,#bioToolbar .tb-group:nth-child(4){grid-column:span 9}
+  #bioToolbar .tb-group:nth-child(4){grid-row:3;grid-column:span 5}
+  #bioToolbar .tb-group:nth-child(5){grid-column:span 4}
+  #bioToolbar .tb-group:nth-child(2){grid-column:span 4}
+  #bioToolbar .tb-group:nth-child(3){grid-column:span 5}
+  #bioToolbar .tb-group:last-child button{font-size:10px;padding:0 1px}
+ }
+}

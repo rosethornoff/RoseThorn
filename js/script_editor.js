@@ -131,6 +131,7 @@ function normalizeScript(raw, idx = 0) {
     theme: hex,
     themeColor: hex,
     description: raw.description || '',
+    aboutHtml: raw.aboutHtml || '',
     thumbnailUrl: raw.thumbnailUrl || raw.thumbnail_url || '',
     depth: Number(raw.settings?.depth ?? raw.depth ?? 3),
     code: typeof raw.code === 'string' && raw.code.trim() ? raw.code : (type === 'advanced' ? defaultStarterCode(title) : ''),
