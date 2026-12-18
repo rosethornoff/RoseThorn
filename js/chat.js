@@ -173,6 +173,7 @@
     more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
     tools.hidden=true;header.append(tools,more);
     tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
+      icon('copy','Copy message',()=>navigator.clipboard.writeText(m.content)),
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
       }));
