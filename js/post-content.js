@@ -1,4 +1,4 @@
-const postFonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
+const postFonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','Roboto Slab','monospace'];
     function sanitizeRichHtml(dirty) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(dirty || '', 'text/html');
