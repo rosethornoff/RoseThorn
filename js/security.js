@@ -1080,6 +1080,7 @@
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
     templates:()=>db('bio_templates?select=id,title,html,category&order=created_at.desc'),
+    deleteTemplate:id=>rpc('rt_delete_bio_template',{target:uuid(id)}),
     publishTemplate:(title,html,category)=>db('bio_templates','POST',{title,html,category}),
     freeze:(target,enabled)=>rpc('rt_freeze',{target:uuid(target),enabled}),
     notice(kind,target){

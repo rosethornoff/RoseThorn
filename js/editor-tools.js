@@ -199,7 +199,23 @@ document.addEventListener('click',async e=>{
  const tabs=one('.rt-categories',d),choice=one('select',form),square=one('.rt-sv',d),swatches=one('.rt-swatches',d),slider=one('.rt-hue',d),picker=one('.rt-hex input',d);
  let val=1;
  const drafts=new Map();
- let selected;
+ let selected,removing=false;
+ const remove=make('button','rt-delete-template','Delete template');
+ remove.type='button';remove.disabled=true;
+ remove.style.cssText='color:#ff95ae;border-color:#ff658a80';
+ remove.onclick=async()=>{
+   const entry=selected;
+   if(!entry?.id||removing)return;
+   if(!await RT.ask('Delete template?', 'Remove “'+entry.title+'” from the library for everyone? This cannot be undone. Existing bios and descriptions will stay unchanged.', 'Delete'))return;
+   removing=true;remove.disabled=true;
+   try{
+     const deleted=await RT.deleteTemplate(entry.id);
+     entries=entries.filter(t=>t.id!==entry.id);
+     drafts.delete(entry);draw();
+     status.textContent=deleted?'Template deleted.':'Template already removed.';
+   }catch{status.textContent='Could not delete the template. Please try again.'}
+   finally{removing=false;remove.disabled=!selected?.id}
+ };
  for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons','Footers']){
    if(name!=='All')choice.add(new Option(name,name));
    const b=make('button','',name);b.type='button';tabs.append(b);
@@ -266,13 +282,13 @@ document.addEventListener('click',async e=>{
  };
  function draw(){
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(category===b.textContent));
-   square.parentElement.hidden=true;selected=null;
+   square.parentElement.hidden=true;selected=null;remove.disabled=true;
    nav.replaceChildren();preview.replaceChildren();code.value='';copy.disabled=insert.disabled=true;
    for(const t of entries.filter(t=>(category==='All'||t.category===category)&&t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
      const b=make('button','');b.type='button';b.textContent=t.title;
      b.onclick=()=>{
        for(const entry of nav.children)entry.setAttribute('aria-pressed',String(entry===b));
-       selected=t;code.value=drafts.get(t)??t.html;code.oninput();
+       selected=t;remove.disabled=removing||!t.id;code.value=drafts.get(t)??t.html;code.oninput();
      };
      nav.append(b);
    }
@@ -299,12 +315,12 @@ document.addEventListener('click',async e=>{
    try{
      const title=one('input',form).value.trim(),html=RT.cleanBio(one('textarea',form).value.trim());
      if(!title||!html)throw Error();
-     await RT.publishTemplate(title,html,choice.value);category=choice.value;entries.unshift({title,html,category});
+     const [published]=await RT.publishTemplate(title,html,choice.value);category=published.category;entries.unshift(published);
      form.reset();form.parentElement.open=false;search.value='';draw();status.textContent='Published';
    }catch{status.textContent='Could not publish. Check the name and HTML.'}
    finally{send.disabled=false}
  };
- try{entries=await RT.templates();draw();form.parentElement.hidden=!await RT.isAdmin()}
+ try{entries=await RT.templates();draw();if(await RT.isAdmin()){form.parentElement.hidden=false;copy.after(remove)}}
  catch{status.textContent='Could not load template library.'}
 });
 
