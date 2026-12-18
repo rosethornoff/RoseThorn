@@ -49,3 +49,13 @@
 #removeBar{justify-content:center;margin-bottom:8px}
 #removeBar button:first-of-type{background:#b22345}
 @media(max-width:620px){.turn-side{width:46px}.turn-side>span{font-size:10px;padding:2px 3px}.turn-head button{min-width:28px}.turn-head{flex-wrap:wrap}}
+
+#messages .message.editing-turn{width:100%;max-width:100%}
+#messages .editing-turn .rt-turn-actions{display:none}
+#messages .turn-input{display:block;width:100%;box-sizing:border-box;min-height:84px;max-height:62dvh;resize:vertical;overflow:auto;white-space:pre-wrap;padding:13px 15px;border-radius:14px;border:1px solid #ff93b9;background:var(--character,#14251e);color:inherit;font:inherit;line-height:1.55;outline:none}
+#messages .user .turn-input{background:var(--user,#382734)}
+#messages .turn-input:focus{box-shadow:0 0 0 3px #ff82ad33}
+.editing-turn .turn-tools button{min-width:36px;min-height:34px}
+.editing-turn .turn-tools button:nth-child(2){background:#14674d}
+.editing-turn .turn-tools button:last-child{background:#922748}
+@media(max-width:720px){#messages .turn-input{font-size:16px}}

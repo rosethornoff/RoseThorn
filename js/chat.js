@@ -81,6 +81,8 @@
     await more();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   });
   const paths={
+    save:'M4 12l5 5L20 6',
+    cancel:'M5 5l14 14M19 5L5 19',
     more:'M4 12h.1M12 12h.1M20 12h.1',
     edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
     copy:'M9 9h12v12H9zM5 15H3V3h12v2',
@@ -119,24 +121,58 @@
       check.checked=selected.has(m.id);row.classList.toggle('chosen',check.checked);countPicked();
     },true);
   }
+  let editingMessage=false;
+  async function revise(m,header,more,tools){
+    const row=header.closest('.message'),body=row.querySelector('.message-body');
+    const input=document.createElement('textarea'),controls=document.createElement('span');
+    input.className='message-body turn-input';input.value=m.content;input.setAttribute('aria-label','Edit message');
+    controls.className='turn-tools';
+    const copy=icon('copy','Copy message'),save=icon('save','Save changes'),cancel=icon('cancel','Cancel editing');
+    controls.append(copy,save,cancel);
+    more.setAttribute('aria-expanded','false');tools.hidden=true;more.replaceWith(controls);
+    editingMessage=true;row.classList.add('editing-turn');body.replaceWith(input);
+    sendStatus.textContent='';
+    const size=()=>{input.style.height='auto';input.style.height=input.scrollHeight+4+'px';save.disabled=!input.value.trim()};
+    input.oninput=size;size();input.focus({preventScroll:true});
+    await new Promise(resolve=>{
+      function close(){
+        row.classList.remove('editing-turn');input.replaceWith(body);controls.replaceWith(more);
+        editingMessage=false;resolve();
+      }
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(input.value);sendStatus.textContent='Copied'}
+        catch{input.select();sendStatus.textContent='Copy the selected text manually.'}
+      };
+      cancel.onclick=close;
+      input.onkeydown=e=>{
+        if(e.isComposing)return;
+        if(e.key==='Escape'){e.preventDefault();cancel.click()}
+        if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();save.click()}
+      };
+      save.onclick=async()=>{
+        if(input.value===m.content)return close();
+        if(!input.value.trim())return;
+        save.disabled=cancel.disabled=input.readOnly=true;
+        try{
+          await store.history(chatId,'revise',{head:activeChat.head,target:m.id,original:m.content,text:input.value});
+        }catch{
+          sendStatus.textContent='Could not save. Check the connection or reload if the message changed.';
+          save.disabled=cancel.disabled=input.readOnly=false;return;
+        }
+        m.content=input.value;
+        if(m.stats)delete m.stats.tokens;
+        const top=conversation.scrollTop;
+        try{await renderMessages(activeChat.messages);conversation.scrollTop=top}finally{close()}
+      };
+    });
+  }
   function actions(m,header){
     const bar=document.createElement('div');bar.className='rt-turn-actions';
     const tools=document.createElement('span');tools.className='turn-tools';
     const more=icon('more','Message actions',null);more.setAttribute('aria-expanded','false');
     more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
     tools.hidden=true;header.append(tools,more);
-    tools.append(icon('edit','Edit message',async()=>{
-      const d=document.createElement('dialog');d.className='rt-history-list';
-      d.innerHTML='<h2>Edit as a new branch</h2><textarea rows="9"></textarea><button>Cancel</button><button>Save version</button>';
-      const input=d.querySelector('textarea');input.value=m.content;
-      const [cancel,save]=d.querySelectorAll('button');cancel.onclick=()=>d.close();
-      save.onclick=()=>{if(input.value.trim())d.close('save')};
-      document.body.append(d);d.showModal();await new Promise(r=>d.onclose=r);d.remove();
-      if(d.returnValue==='save'&&input.value!==m.content){
-        await store.history(chatId,'edit',{target:m.id,text:input.value,key:store.newId(),head:activeChat.head});await refresh();
-      }
-    }));
-    tools.append(icon('copy','Copy message',async()=>{await navigator.clipboard.writeText(m.content)}),
+    tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
       }));
@@ -161,7 +197,7 @@
     }
     return bar;
   }
-  document.addEventListener('chat-display-change',()=>{if(activeChat)renderMessages(activeChat.messages)});
+  document.addEventListener('chat-display-change',()=>{if(activeChat&&!editingMessage)renderMessages(activeChat.messages)});
   async function renderMessages(history) {
     get('older').hidden=!history[0]?.parent_id;
     const displayed=await ChatTools.transform(history,'display');

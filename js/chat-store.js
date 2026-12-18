@@ -134,6 +134,11 @@ window.RosethornChats = (() => {
       for(const m of c.messages)m.parent_id=kept(m.parent_id);
     }
     if(op==='select')c.head=target.id;
+    if(op==='revise'){
+      if(target.content!==args.original||!args.text.trim())throw Error('Message changed. Reload the chat.');
+      target.content=args.text;
+      if(target.stats)delete target.stats.tokens;
+    }
     if(op==='edit'){
       c.head=append(target.role,args.text,target.parent_id,target);
       if(args.text===target.content)Object.assign(c.messages.at(-1),{memory:target.memory,stats:target.stats});
