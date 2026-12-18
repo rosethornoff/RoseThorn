@@ -44,7 +44,7 @@
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{await fn();sendStatus.textContent='';pending=null}
     catch(e){sendStatus.textContent=e.message||'Could not update chat. Reload and retry.'}
-    finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim()}
+    finally{submitting=false;draft.readOnly=selecting;send.disabled=selecting||!draft.value.trim()}
   }
   function button(label,fn){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>operate(fn);return b;
@@ -80,12 +80,52 @@
     }
     await more();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   });
-  function actions(m){
+  const paths={
+    more:'M4 12h.1M12 12h.1M20 12h.1',
+    edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
+    copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+    branch:'M6 3v13m0 0c0-7 12-2 12-8M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+    trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7'
+  };
+  function icon(key,title,fn){
+    const b=button('',fn);b.title=title;b.setAttribute('aria-label',title);
+    b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+    return b;
+  }
+  let selecting=false;
+  const selected=new Set(),removeBar=get('removeBar');
+  const trash=icon('trash','Delete selected messages',async()=>{
+    if(!selected.size||!await RT.ask('Delete '+selected.size+' messages?','These messages will be removed permanently from all branches that share them. Other messages will stay.','Delete'))return;
+    await store.history(chatId,'remove',{ids:[...selected],head:activeChat.head});
+    mode(false);await refresh();
+  });
+  const total=document.createElement('span');
+  removeBar.append(total,trash,button('Cancel',async()=>mode(false)));
+  function mode(on){
+    selecting=on;selected.clear();messages.classList.toggle('picking',on);
+    removeBar.hidden=!on;draft.readOnly=on;send.disabled=on||!draft.value.trim();
+    for(const row of messages.children){row.classList.remove('chosen');row.querySelector('input.pick').checked=false}
+    countPicked();
+  }
+  function countPicked(){total.textContent=selected.size+' selected';trash.disabled=!selected.size}
+  function selectable(row,m){
+    const check=document.createElement('input');check.type='checkbox';check.className='pick';check.setAttribute('aria-label','Select message '+m.num);
+    check.checked=selected.has(m.id);row.classList.toggle('chosen',check.checked);row.append(check);
+    row.addEventListener('click',e=>{
+      if(!selecting)return;
+      e.stopPropagation();if(e.target!==check)e.preventDefault();
+      if(submitting)return;
+      if(selected.has(m.id))selected.delete(m.id);else selected.add(m.id);
+      check.checked=selected.has(m.id);row.classList.toggle('chosen',check.checked);countPicked();
+    },true);
+  }
+  function actions(m,header){
     const bar=document.createElement('div');bar.className='rt-turn-actions';
-    if(m.id!==activeChat.head)bar.append(button('Rewind',async()=>{
-      if(await RT.ask('Rewind here?','Later messages will remain available in Branches.','Rewind'))await select(m.id);
-    }));
-    bar.append(button('Edit',async()=>{
+    const tools=document.createElement('span');tools.className='turn-tools';
+    const more=icon('more','Message actions',null);more.setAttribute('aria-expanded','false');
+    more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
+    tools.hidden=true;header.append(tools,more);
+    tools.append(icon('edit','Edit message',async()=>{
       const d=document.createElement('dialog');d.className='rt-history-list';
       d.innerHTML='<h2>Edit as a new branch</h2><textarea rows="9"></textarea><button>Cancel</button><button>Save version</button>';
       const input=d.querySelector('textarea');input.value=m.content;
@@ -96,6 +136,10 @@
         await store.history(chatId,'edit',{target:m.id,text:input.value,key:store.newId(),head:activeChat.head});await refresh();
       }
     }));
+    tools.append(icon('copy','Copy message',async()=>{await navigator.clipboard.writeText(m.content)}),
+      icon('branch','Create branch',async()=>{
+        await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
+      }));
     if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
       await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
     }));
@@ -117,9 +161,11 @@
     }
     return bar;
   }
+  document.addEventListener('chat-display-change',()=>{if(activeChat)renderMessages(activeChat.messages)});
   async function renderMessages(history) {
     get('older').hidden=!history[0]?.parent_id;
     const displayed=await ChatTools.transform(history,'display');
+    await RosethornProxy.enabled().catch(()=>false);
     const fragment = document.createDocumentFragment();
     for (const [i,message] of history.entries()) {
       const content = displayed[i] ?? message.content;
@@ -145,8 +191,24 @@
         .replace(/(«[^»]+»|"[^"]+")/g, '<span class="chat-dialogue">$1</span>');
       const face=document.createElement('div'); face.className='portrait';
       portrait(face,author.textContent,user ? (message.persona_avatar || activeChat.persona_avatar || activeChat.persona?.avatar || accountAvatar) : characterAvatar);
-      const copy=document.createElement('div'); copy.className='turn-copy'; copy.append(author,body,actions(message));
-      row.append(face,copy);
+      const side=document.createElement('div');side.className='turn-side';side.append(face);
+      const badge=(value,title)=>{const chip=document.createElement('span');chip.title=title;chip.textContent=value;side.append(chip)};
+      badge('#'+(message.num||i+1),'Message number');
+      const stats=message.stats;
+      if(!user){
+        badge((stats?.tokens||'≈'+Math.ceil(message.content.length/3))+' tok','Response tokens');
+        if(stats?.ms!=null)badge((stats.ms/1000).toFixed(1)+' s','Generation time');
+      }
+      const copy=document.createElement('div');copy.className='turn-copy';
+      const header=document.createElement('div');header.className='turn-head';header.append(author);
+      const controls=actions(message,header);
+      copy.append(header);
+      if(!user&&stats?.note&&RosethornProxy.reasoningVisible()){
+        const details=document.createElement('details'),label=document.createElement('summary');
+        details.className='turn-note';label.textContent='Reasoning';details.append(label,document.createTextNode(stats.note));copy.append(details);
+      }
+      copy.append(body,controls);
+      row.append(side,copy);selectable(row,message);
       fragment.append(row);
     }
     chatState.hidden = fragment.childElementCount > 0;
@@ -208,7 +270,7 @@
   composer.addEventListener('submit', async event => {
     event.preventDefault();
     const content = draft.value.trim();
-    if (!content || submitting) return;
+    if (!content || submitting || selecting) return;
     if (pending?.content !== content) pending = { content, id: store.newId() };
 
     submitting = true;
@@ -255,6 +317,8 @@
   get('toolsMenu').onclick=async event=>{
     const action=event.target.dataset.action;if(!action||submitting)return;
     get('toolsMenu').hidePopover();
+    if(action==='delete'){mode(!selecting);return}
+    if(selecting)return;
     if(!await window.RosethornProxy.enabled()){sendStatus.textContent='Connect a provider in Chat settings and save your selection first.';return;}
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';

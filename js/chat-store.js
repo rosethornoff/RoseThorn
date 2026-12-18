@@ -111,6 +111,8 @@ window.RosethornChats = (() => {
         memory??=m.memory;
         if(messages.length===60&&memory!=null)break;
       }
+      let num=0;for(let m=target||nodes.get(c.head);m;m=nodes.get(m.parent_id))num++;
+      messages.forEach((m,i)=>m.num=num-messages.length+i+1);
       return {messages,head:c.head,memory:memory??c.summary_text??''};
     }
     if(op==='branches'){
@@ -125,11 +127,20 @@ window.RosethornChats = (() => {
       c.messages.push(m);return m.id;
     };
     if(op==='memory'){if(c.head)nodes.get(c.head).memory=args.text;else c.summary_text=args.text}
+    if(op==='remove'){
+      const ids=new Set(args.ids);
+      function kept(id){while(ids.has(id))id=nodes.get(id).parent_id;return id}
+      c.head=kept(c.head);c.messages=c.messages.filter(m=>!ids.has(m.id));
+      for(const m of c.messages)m.parent_id=kept(m.parent_id);
+    }
     if(op==='select')c.head=target.id;
-    if(op==='edit')c.head=append(target.role,args.text,target.parent_id,target);
+    if(op==='edit'){
+      c.head=append(target.role,args.text,target.parent_id,target);
+      if(args.text===target.content)Object.assign(c.messages.at(-1),{memory:target.memory,stats:target.stats});
+    }
     if(op==='turn'||op==='reroll'){
-      const base=op==='turn'?append('user',args.text,c.head):target.role==='assistant'?null:target.id;
-      for(const answer of args.answers)ids.push(append('assistant',answer,base));
+      const base=op==='turn'?append('user',args.text,c.head):target.role==='assistant'?target.parent_id:target.id;
+      for(const [i,answer] of args.answers.entries()){ids.push(append('assistant',answer,base));c.messages.at(-1).stats=args.stats?.[i]}
       c.head=ids[0]||base;
     }
     c.updated_at=new Date().toISOString();c.message_count=c.messages.length;
@@ -159,13 +170,14 @@ window.RosethornChats = (() => {
       if(enabled){
         const ctx=await context(chat,target);
         const previous=target?ctx.messages.pop():null;
-        const opening=previous?.role==='assistant';
+        const opening=previous?.role==='assistant'&&!previous.parent_id;
+        if(previous?.role==='assistant'&&!opening)ctx.messages.push(previous);
         if(opening)ctx.summary_text='';
-        const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.content??pending.content;
+        const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.role==='assistant'?'Continue in character.':previous?.content??pending.content;
         pending.answers=await proxy.reply(ctx,content);
       }else pending.answers=[];
     }
-    const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers});
+    const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers,stats:pending.answers.stats});
     if(result.ids.length>1){
       const index=await proxy.pick(pending.answers);
       if(index)await history(chat.id,'select',{head:result.head,target:result.ids[index]});

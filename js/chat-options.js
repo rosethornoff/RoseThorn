@@ -167,13 +167,13 @@
     const input=document.createElement('input');Object.assign(input,{id:key,type:'number',min,max,step,placeholder:'Provider default'});
     label.append(input);if(key==='context')input.placeholder='16384';el('advancedFields').append(label);
   }
-  for(const [key,title,values] of [['reasoning_effort','Reasoning effort',['low','medium','high']],['verbosity','Verbosity',['low','medium','high']]]){
+  for(const [key,title,values] of [['reasoning_effort','Reasoning effort',['low','medium','high']],['showReasoning','Show provider reasoning',['on','off']],['verbosity','Verbosity',['low','medium','high']]]){
     const label=document.createElement('label');label.textContent=title;
-    const select=document.createElement('select');select.id=key;select.add(new Option('Provider default',''));
+    const select=document.createElement('select');select.id=key;select.add(new Option(key==='showReasoning'?'Off by default':'Provider default',''));
     for(const value of values)select.add(new Option(value,value));label.append(select);el('advancedFields').append(label);
   }
   const parameters=['temperature','maxTokens',...Object.keys(tuning),'reasoning_effort','verbosity','delivery','mergeSystem','logitBias'];
-  fields.push(...parameters.slice(2),'banned','prefill','proxyPrompt');
+  fields.push('showReasoning',...parameters.slice(2),'banned','prefill','proxyPrompt');
   const currentPreset=()=>editing.library.find(p=>p.id===editing.selected);
   function remember(){const p=currentPreset();if(p)p.params=Object.fromEntries(parameters.map(k=>[k,el(k).value]));}
   function restore(){for(const k of parameters)el(k).value=currentPreset()?.params?.[k]??saved[k]??'';}
@@ -635,7 +635,7 @@
         tx.objectStore('profiles').put(protectedData,owner);
         tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
       });
-      saved=structuredClone(editing);apply();closeDrawer();
+      saved=structuredClone(editing);apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
     } catch(err){el('optionStatus').textContent=err.message||'Could not save settings.';}
   };
   async function chooseReply(values){
@@ -660,13 +660,25 @@
       const chosen=await chooseReply(answers).catch(()=>answers[0]);
       return answers.indexOf(chosen);
     },
+    reasoningVisible:()=>saved.showReasoning==='on',
     async reply(chat,content,utility=false){
+      const notes=[],started=performance.now();let tokens;
+      function capture(i,item){
+        if(saved.showReasoning!=='on'||utility)return;
+        const note=item?.reasoning_content??item?.reasoning??item?.reasoning_summary;
+        if(typeof note==='string')notes[i]=(notes[i]||'')+note;
+      }
       await ready;
       if(!saved.proxyEnabled)throw Error('Connect and save a proxy first.');
       const finish=values=>{
         const choices=values.filter(x=>typeof x==='string'&&x.trim());
         if(!choices.length)throw Error('Empty response.');
-        return utility?choices[0]:choices;
+        if(utility)return choices[0];
+        choices.stats=values.flatMap((v,i)=>typeof v==='string'&&v.trim()?[{
+          ms:Math.round(performance.now()-started),tokens:choices.length===1?tokens:undefined,
+          note:notes[i]?.slice(0,32000)||undefined
+        }]:[]);
+        return choices;
       };
       const p=saved;
       const preset=p.library.find(item=>item.id===p.selected);
@@ -760,7 +772,9 @@
               if(!data)continue;
               const chunk=JSON.parse(data);
               if(chunk.error)throw Error('Streaming failed.');
+              tokens=chunk.usage?.completion_tokens??tokens;
               for(const choice of chunk.choices||[]){
+                capture(choice.index||0,choice.delta);
                 const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
               }
               el('sendStatus').textContent=alternatives[0]||'';
@@ -771,7 +785,9 @@
         return finish(alternatives);
       }
       const payload=await response.json();
-      return finish((payload.choices||[]).map(choice=>{
+      tokens=payload.usage?.completion_tokens;
+      return finish((payload.choices||[]).map((choice,i)=>{
+        capture(i,choice.message);
         const text=choice.message?.content??choice.text;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));

@@ -323,6 +323,11 @@ document.addEventListener('click',async e=>{
    else raw.value=one('#bioVisualEditor').innerHTML+'\n\n'+block;
    raw.dispatchEvent(new Event('input',{bubbles:true}));d.close();
  };
+ const draftHtml=one('textarea',form),live=make('article','rt-bio');
+ live.style.cssText='grid-column:1/-1;width:100%;max-height:42vh;overflow:auto;contain:paint';
+ live.hidden=true;draftHtml.after(live);
+ draftHtml.oninput=()=>{live.innerHTML=RT.cleanBio(draftHtml.value);live.hidden=!draftHtml.value.trim()};
+ form.addEventListener('reset',()=>{live.hidden=true;live.replaceChildren()});
  search.oninput=draw;
  form.onsubmit=async ev=>{
    ev.preventDefault();const send=one('button',form);send.disabled=true;

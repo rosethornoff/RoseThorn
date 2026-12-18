@@ -18,18 +18,18 @@
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
   <script defer src="js/security.js?v=tree1"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=swipe25"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=turn26"></script>
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=tree1"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=turn26"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
-  <link rel="stylesheet" href="css/chat-history.css?v=tree2">
+  <link rel="stylesheet" href="css/chat-history.css?v=turn26">
   <script type="application/json" data-member-src="js/chat-history.js?v=tree1"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=swipe25"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=turn26"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
   <link rel="stylesheet" href="css/rich.css?v=swipe25">
-  <script defer src="js/editor-tools.js?v=studio14"></script>
+  <script defer src="js/editor-tools.js?v=turn26"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body>
@@ -88,7 +88,7 @@
       <ol class="messages" id="messages" aria-label="Messages"></ol>
     </section>
     <form class="composer" id="composer" hidden>
-      <p class="send-status" id="sendStatus" role="status"></p>
+      <div id="removeBar" hidden></div><p class="send-status" id="sendStatus" role="status"></p>
       <div class="composer-row">
         <button type="button" class="portrait" id="personaPick" aria-label="Change persona"></button>
         <button type="button" class="secondary" id="toolsButton" popovertarget="toolsMenu" aria-label="Writing tools">&#9776;</button>
@@ -97,7 +97,7 @@
       </div>
     </form>
   </main>
-<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="summary">Summarize chat</button></div>
+<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="delete">Delete messages</button><button data-action="summary">Summarize chat</button></div>
 <dialog id="bioDialog" aria-labelledby="bioName"><header><h2 id="bioName"></h2><button type="button" aria-label="Close biography" data-close-dialog>×</button></header><article class="rt-bio" id="bioText"></article></dialog>
 <dialog id="blockDialog" aria-labelledby="editorHeading"><form id="blockForm"><header><h2 id="editorHeading">Edit prompt</h2></header>
 <div class="block-fields"><label>Name<input id="editName" required></label><label>Role<select id="editRole"><option>system</option><option>user</option><option>assistant</option></select></label>

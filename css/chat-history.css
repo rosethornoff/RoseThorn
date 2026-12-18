@@ -21,3 +21,31 @@
 .rt-history-list button,.rt-history-list textarea{display:block;text-align:left;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:12px;border:1px solid #ffffff30;background:#ffffff0b;color:white;border-radius:12px}
 .rt-history-list button:hover{background:#b12455}
 .rt-history-list::backdrop{background:#000a}
+
+#messages .message{position:relative;align-items:flex-start}
+.turn-side{flex:none;display:grid;justify-items:center;gap:5px;width:68px}
+#messages .turn-side .portrait{width:100%;height:auto;aspect-ratio:68/88;border-radius:9px}
+.turn-side>span{border-radius:16px;background:#120d1b70;color:white;font:500 11px/1.5 system-ui;padding:2px 6px;max-width:100%;overflow-wrap:anywhere}
+#messages .turn-copy{min-width:0;flex:1}
+.turn-head,.turn-tools:not([hidden]),#removeBar:not([hidden]){display:flex;align-items:center;gap:4px}
+.turn-head{margin-bottom:4px}
+.turn-head .message-meta{margin:0 auto 0 0}
+.user .turn-head .message-meta{order:3;margin:0 0 0 auto}
+.user .turn-head>button{order:-1}
+.turn-head button,#removeBar button{display:inline-grid;place-items:center;min-height:30px;min-width:32px;padding:5px;background:#180f2359;color:white;border:0;border-radius:9px}
+.turn-head button:hover{background:#a62159}
+#messages .rt-turn-actions{justify-content:center}
+#messages .rt-turn-actions:empty{display:none}
+#messages .rt-swipes{margin:0;display:grid;grid-template-columns:36px auto 36px}
+.rt-swipes span{grid-column:2}
+.rt-swipes button:last-child{grid-column:3}
+.turn-note{background:#180f2359;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:9px 14px;margin-bottom:6px;max-height:42vh;overflow:auto}
+.turn-note summary{cursor:pointer;font-size:13px;font-weight:600}
+#messages:not(.picking) .pick,.picking .turn-head button,.picking .rt-turn-actions{display:none!important}
+#messages.picking .message{cursor:pointer;padding-bottom:32px;border-radius:14px}
+#messages.picking .chosen{background:#ff193c38;box-shadow:0 0 0 1px #ff586b}
+#messages.picking .chosen::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#f909241c;pointer-events:none}
+#messages .pick{position:absolute;bottom:4px;left:8px;width:20px;height:20px;accent-color:#e43657;cursor:pointer}
+#removeBar{justify-content:center;margin-bottom:8px}
+#removeBar button:first-of-type{background:#b22345}
+@media(max-width:620px){.turn-side{width:46px}.turn-side>span{font-size:10px;padding:2px 3px}.turn-head button{min-width:28px}.turn-head{flex-wrap:wrap}}
