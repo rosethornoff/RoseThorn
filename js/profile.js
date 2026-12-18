@@ -1448,7 +1448,45 @@ function isLightHex(hex) {
   const rgb = hexToRgb(hex);
   if (!rgb) return false;
   const [r,g,b]=rgb.map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
-  return .2126*r+.7152*g+.0722*b>.179;
+  return .2126*r+.7152*g+.0722*b>.42;
+}
+
+function buildChromeTokens(hex) {
+  const rgb = hexToRgb(hex) || [138, 18, 56];
+  const [h, s, l] = rgbToHsl(...rgb);
+  const sat = s < 10 ? s : Math.max(s, 58);
+  const lightBase = isLightHex(hex);
+  const toHex = (hh, ss, ll) => rgbToHex(...hslToRgb(hh, Math.max(0, Math.min(100, ss)), Math.max(3, Math.min(97, ll))));
+  if (lightBase) {
+    return {
+      deep: toHex(h, Math.min(sat, 22), 72),
+      dark: toHex(h, Math.min(sat, 24), 80),
+      mid: toHex(h, Math.min(sat, 28), 86),
+      vivid: toHex(h, Math.min(sat, 34), 92),
+      glow: toHex(h, Math.min(sat, 20), 96),
+      spec: '#FFFFFF',
+      accentRgb: rgb.join(', ')
+    };
+  }
+  return {
+    deep: toHex(h, Math.min(92, sat + 10), Math.max(6, Math.min(12, l * 0.45))),
+    dark: toHex(h, Math.min(90, sat + 8), Math.max(11, Math.min(19, l * 0.72))),
+    mid: toHex(h, Math.min(90, sat + 6), Math.max(20, Math.min(32, l * 1.1))),
+    vivid: toHex(h, Math.min(96, sat + 14), Math.max(36, Math.min(52, l * 1.55))),
+    glow: toHex(h, Math.min(100, sat + 12), 68),
+    spec: toHex(h, Math.min(45, sat * 0.55), 95),
+    accentRgb: hslToRgb(h, Math.min(96, sat + 14), 48).join(', ')
+  };
+}
+
+function buildGlassFluidSvg(strength = 0.72, variant = 0) {
+  const op1 = (0.12 + strength * 0.24).toFixed(2);
+  const op2 = (0.06 + strength * 0.16).toFixed(2);
+  const op3 = (0.08 + strength * 0.18).toFixed(2);
+  const svg = variant === 0
+    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op1}"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity="${op2}"/></linearGradient><linearGradient id="g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op3}"/><stop offset="55%" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="14"/></filter></defs><path d="M-40,30 C220,-10 380,140 640,70 C860,10 980,110 1240,40 L1240,-30 L-40,-30 Z" fill="url(#g1)" filter="url(#b)"/><path d="M560,440 C680,290 860,260 1020,160 C1100,110 1160,120 1240,90 L1240,440 Z" fill="url(#g2)" filter="url(#b)"/><path d="M720,10 C820,95 760,200 910,270 C1020,320 1120,250 1220,310" fill="none" stroke="#fff" stroke-opacity="${op2}" stroke-width="18" filter="url(#b)"/></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" preserveAspectRatio="none"><defs><linearGradient id="g3" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#fff" stop-opacity="${op2}"/><stop offset="50%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity="${op1}"/></linearGradient><filter id="b2"><feGaussianBlur stdDeviation="14"/></filter></defs><path d="M520,340 C640,210 780,170 960,90 C1060,45 1140,60 1240,20 L1240,340 Z" fill="url(#g3)" filter="url(#b2)"/><path d="M-30,240 C160,180 280,290 480,220" fill="none" stroke="#fff" stroke-opacity="${op2}" stroke-width="16" filter="url(#b2)"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 function drawProfileWheel() {
@@ -1803,16 +1841,17 @@ function applyProfileCustomization(custom = {}) {
     Number.isFinite(Number(custom.effectIntensity)) ? Number(custom.effectIntensity) : 72));
   const effectStrength = effectIntensity / 100;
   document.documentElement.style.setProperty('--profile-effect-strength', effectStrength.toFixed(2));
-  // Liquid Glass: crisp translucent gloss + optical refraction rim, adapting to user colors.
-  document.documentElement.style.setProperty('--profile-glass-blur', `${2 + effectStrength * 7}px`);
-  document.documentElement.style.setProperty('--profile-glass-lens-blur', `${1.2 + effectStrength * 3.2}px`);
-  document.documentElement.style.setProperty('--profile-glass-inner-blur', `${2 + effectStrength * 5}px`);
-  document.documentElement.style.setProperty('--profile-glass-saturation', `${140 + effectIntensity * .85}%`);
-  document.documentElement.style.setProperty('--profile-glass-reflection', (0.28 + effectStrength * 0.72).toFixed(2));
-  document.documentElement.style.setProperty('--profile-glass-rim', (0.38 + effectStrength * 0.62).toFixed(2));
-  // Chrome: controls sculpted metallic bezel & mirror sheen strength over chosen colors.
-  document.documentElement.style.setProperty('--profile-chrome-opacity', (0.28 + effectStrength * 0.72).toFixed(2));
-  document.documentElement.style.setProperty('--profile-chrome-rim', (0.45 + effectStrength * 0.55).toFixed(2));
+  // Liquid Glass: crystal-clear poured glass (NO frosted blur), fluid light waves & curved rim.
+  document.documentElement.style.setProperty('--profile-glass-blur', `${(0.5 + effectStrength * 1.3).toFixed(2)}px`);
+  document.documentElement.style.setProperty('--profile-glass-lens-blur', `${(0.4 + effectStrength * 0.9).toFixed(2)}px`);
+  document.documentElement.style.setProperty('--profile-glass-saturation', `${128 + effectIntensity * .45}%`);
+  document.documentElement.style.setProperty('--profile-glass-reflection', (0.30 + effectStrength * 0.70).toFixed(2));
+  document.documentElement.style.setProperty('--profile-glass-rim', (0.42 + effectStrength * 0.58).toFixed(2));
+  document.documentElement.style.setProperty('--glass-fluid-img', buildGlassFluidSvg(effectStrength, 0));
+  document.documentElement.style.setProperty('--glass-fluid-img-alt', buildGlassFluidSvg(effectStrength, 1));
+  // Chrome: anodized liquid chrome ramp & multi-stop metallic rim.
+  document.documentElement.style.setProperty('--profile-chrome-opacity', (0.36 + effectStrength * 0.64).toFixed(2));
+  document.documentElement.style.setProperty('--profile-chrome-rim', (0.52 + effectStrength * 0.48).toFixed(2));
 
   // 2. Profile Buttons Color / Gradient (Follow, Edit, Publish)
   const btnColors = Array.isArray(custom.buttonColors) && custom.buttonColors.length
@@ -1843,33 +1882,49 @@ function applyProfileCustomization(custom = {}) {
   const isLightCard = Boolean(cardColors.length) && lightCount > (cardColors.length / 2);
   const hasCustomFill = Boolean(cardFill) && pStyle !== 'no-containers';
   const surfaceTint = cardColors[0] || (panel?.classList.contains('theme-rosewood') ? '#7a1c46' : panel?.classList.contains('theme-moonlit') ? '#3b5272' : '#1f5a44');
+  const chromeTokens = buildChromeTokens(surfaceTint);
+  const chromeFill = isLightCard
+    ? `radial-gradient(ellipse 68% 44% at 50% 4%, #ffffff 0%, transparent 62%), linear-gradient(165deg, ${chromeTokens.vivid} 0%, ${chromeTokens.deep} 42%, ${chromeTokens.mid} 72%, ${chromeTokens.vivid} 100%)`
+    : `radial-gradient(ellipse 72% 48% at 52% 4%, rgba(${chromeTokens.accentRgb}, ${(0.42 + effectStrength * 0.28).toFixed(2)}) 0%, transparent 64%), linear-gradient(165deg, ${chromeTokens.mid} 0%, ${chromeTokens.dark} 30%, ${chromeTokens.deep} 68%, ${chromeTokens.dark} 100%)`;
 
   cardTargets.forEach(el => {
     setPalette(el, hasCustomFill ? cardColors : [], custom.gradientDir);
     if (pStyle === 'liquid-glass') {
-      const glassAlpha = .56 - effectStrength * .34;
-      el.style.setProperty('--glass-tint', surfaceTint);
-      el.style.removeProperty('--chrome-tint');
-      el.style.background = cardFill
+      const glassAlpha = Math.max(.14, .34 - effectStrength * .18);
+      const glassFill = cardFill
         ? buildGlassColorFill(cardColors, custom.gradientDir || '135deg', glassAlpha)
         : buildGlassThemeFill(panel, glassAlpha);
+      el.style.setProperty('--glass-base', surfaceTint);
+      el.style.setProperty('--glass-fill', glassFill);
+      for (const k of ['--chrome-deep','--chrome-dark','--chrome-mid','--chrome-vivid','--chrome-glow','--chrome-spec','--chrome-accent-rgb','--chrome-fill']) el.style.removeProperty(k);
+      el.style.background = '';
       el.classList.toggle('is-light-card', isLightCard);
       el.classList.toggle('has-custom-card-bg', Boolean(cardFill));
     } else if (pStyle === 'chrome') {
-      el.style.removeProperty('--glass-tint');
-      el.style.setProperty('--chrome-tint', surfaceTint);
-      el.style.background = cardFill || '';
+      el.style.removeProperty('--glass-base');
+      el.style.removeProperty('--glass-fill');
+      el.style.setProperty('--chrome-deep', chromeTokens.deep);
+      el.style.setProperty('--chrome-dark', chromeTokens.dark);
+      el.style.setProperty('--chrome-mid', chromeTokens.mid);
+      el.style.setProperty('--chrome-vivid', chromeTokens.vivid);
+      el.style.setProperty('--chrome-glow', chromeTokens.glow);
+      el.style.setProperty('--chrome-spec', chromeTokens.spec);
+      el.style.setProperty('--chrome-accent-rgb', chromeTokens.accentRgb);
+      el.style.setProperty('--chrome-fill', chromeFill);
+      el.style.background = '';
       el.classList.toggle('is-light-card', isLightCard);
       el.classList.toggle('has-custom-card-bg', Boolean(cardFill));
     } else if (hasCustomFill) {
-      el.style.removeProperty('--glass-tint');
-      el.style.removeProperty('--chrome-tint');
+      el.style.removeProperty('--glass-base');
+      el.style.removeProperty('--glass-fill');
+      for (const k of ['--chrome-deep','--chrome-dark','--chrome-mid','--chrome-vivid','--chrome-glow','--chrome-spec','--chrome-accent-rgb','--chrome-fill']) el.style.removeProperty(k);
       el.style.background = cardFill;
       el.classList.toggle('is-light-card', isLightCard);
       el.classList.add('has-custom-card-bg');
     } else {
-      el.style.removeProperty('--glass-tint');
-      el.style.removeProperty('--chrome-tint');
+      el.style.removeProperty('--glass-base');
+      el.style.removeProperty('--glass-fill');
+      for (const k of ['--chrome-deep','--chrome-dark','--chrome-mid','--chrome-vivid','--chrome-glow','--chrome-spec','--chrome-accent-rgb','--chrome-fill']) el.style.removeProperty(k);
       el.style.background = '';
       el.classList.remove('is-light-card');
       el.classList.remove('has-custom-card-bg');
