@@ -1031,6 +1031,27 @@ body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-l
   color: #fff !important;
 }
 
+/* The open listbox is mounted on body by site-layout.js. */
+.has-button-theme #profilePostFilterBar :is(select,.rt-csel-trigger),
+.has-button-theme:has(#profilePostFilterBar .rt-csel.open) > .rt-csel-menu.open {
+  background: var(--filter-fill);
+  color: var(--filter-ink);
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  box-shadow: 0 6px 18px var(--profile-btn-shadow);
+}
+.has-button-theme #profilePostFilterBar .rt-csel-arrow,
+.has-button-theme:has(#profilePostFilterBar .rt-csel.open) > .rt-csel-menu.open .rt-csel-opt,
+.has-button-theme:has(#profilePostFilterBar .rt-csel.open) > .rt-csel-menu.open .rt-csel-opt::after {
+  color: inherit;
+}
+.has-button-theme #profilePostFilterBar .rt-csel-trigger:is(:hover,:focus-visible,[aria-expanded=true]) {
+  border-color: currentColor;
+  box-shadow: 0 0 0 3px var(--profile-btn-shadow);
+}
+.has-button-theme:has(#profilePostFilterBar .rt-csel.open) > .rt-csel-menu.open .rt-csel-opt:is(.selected,:hover,:focus-visible) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 /* Profile Characters Filter Modal */
 .pf-modal-card {
   width: min(600px, 95vw);

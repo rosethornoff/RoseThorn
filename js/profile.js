@@ -1828,10 +1828,17 @@ function applyProfileCustomization(custom = {}) {
     ? custom.buttonColors.filter(c => /^#[0-9a-f]{6}$/i.test(c))
     : (/^#[0-9a-f]{6}$/i.test(custom.buttonColor || '') ? [custom.buttonColor] : []);
   const btnFill = buildColorFill(btnColors, custom.buttonDir || '135deg');
+  document.body.classList.toggle('has-button-theme', !!btnFill);
   if (btnFill) {
+    const { ink, mixed, veil } = profilePalette(btnColors);
+    document.documentElement.style.setProperty('--filter-ink', ink);
+    document.documentElement.style.setProperty('--filter-fill', mixed
+      ? `linear-gradient(${veil},${veil}), var(--profile-btn-bg)` : 'var(--profile-btn-bg)');
     document.documentElement.style.setProperty('--profile-btn-bg', btnFill);
     document.documentElement.style.setProperty('--profile-btn-shadow', `${btnColors[0]}44`);
   } else {
+    document.documentElement.style.removeProperty('--filter-ink');
+    document.documentElement.style.removeProperty('--filter-fill');
     document.documentElement.style.removeProperty('--profile-btn-bg');
     document.documentElement.style.removeProperty('--profile-btn-shadow');
   }
@@ -3130,6 +3137,14 @@ function setPalette(el,colors,dir){
   el.classList.toggle('rt-palette',!!colors.length);
   if(!colors.length)return;
   el.style.setProperty('--original-fill',buildColorFill(colors,dir||'135deg').startsWith('#')?'linear-gradient('+colors[0]+','+colors[0]+')':buildColorFill(colors,dir||'135deg'));
+  const {ink,tone,veil,mixed}=profilePalette(colors);
+  el.style.setProperty('--ink',ink);
+  el.style.setProperty('--tone',tone);
+  el.style.setProperty('--veil',veil);
+  el.classList.toggle('rt-mixed',mixed);
+}
+
+function profilePalette(colors){
   const rgb=colors.map(hexToRgb);
   const lum=c=>c.reduce((s,n,i)=>s+[.2126,.7152,.0722][i]*(n<=10?n/3294.6:((n/255+.055)/1.055)**2.4),0);
   const levels=rgb.map(lum);
@@ -3142,10 +3157,7 @@ function setPalette(el,colors,dir){
     }
     return dark?'black':'white';
   }
-  el.style.setProperty('--ink',tone(.15));
-  el.style.setProperty('--tone',tone(.38));
-  el.style.setProperty('--veil',dark?'#ffffffba':'#000000aa');
-  el.classList.toggle('rt-mixed',low<.18&&high>.18);
+  return {ink:tone(.15),tone:tone(.38),veil:dark?'#ffffffba':'#000000aa',mixed:low<.18&&high>.18};
 }
 
 // Map rounded-rect edge bevel + subtle fluid wave to live backdrop refraction.
