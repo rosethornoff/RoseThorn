@@ -9,6 +9,23 @@
       node('small',new Date(r.created_at).toLocaleString()+' · '+r.id),
       node('p',kind==='reports'?[r.target_type,r.target_id,r.details].join(' · '):String(r.content||r.display_name||r.description||r.user_id||'').slice(0,2000)));
     const actions=node('div','');actions.className='actions';
+    if(kind==='posts'){
+      const fold=node('details',''),body=article.querySelector('p');
+      body.textContent=r.content||'';
+      fold.append(node('summary','Show / hide post'),body);article.append(fold);
+    }
+    if(kind.endsWith('_comments')){
+      const media=r.gif_url||(/^https:\/\/\S+\.(gif|webp|png)(\?.*)?$/i.test(r.content)?r.content:'');
+      if(/^https:\/\/|^data:image\/(gif|webp|png);base64,/i.test(media)){
+        const pic=new Image();pic.loading='lazy';pic.referrerPolicy='no-referrer';
+        pic.alt='GIF / sticker';pic.style.cssText='max-width:min(100%,340px);max-height:300px;object-fit:contain';
+        pic.src=media;article.append(node('strong','GIF / sticker'),pic);
+      }
+    }
+    if(kind.endsWith('_comments')||['profiles','characters'].includes(kind)){
+      const b=node('button',kind.endsWith('_comments')?'Warn':'Request ban');
+      b.onclick=()=>RT.notice(kind.slice(0,-1),r.id);actions.append(b);
+    }
     if(kind==='profiles'||kind==='characters'){
       const path=kind==='profiles'?'profile.html?user='+encodeURIComponent(r.username):'character.html?id='+r.id;
       const link=node('a','Public view');link.href=path;
@@ -39,6 +56,12 @@
         }
       };
       actions.append(view,remove);
+    }else if(kind==='reports'&&r.target_type==='character_reply'){
+      actions.append(node('small','Character reply · '+r.target_id));
+    }else if(kind==='reports'&&r.target_type?.endsWith('_comment')){
+      const view=node('button','Review comment');
+      view.onclick=()=>{active=r.target_type+'s';offset=0;$('reviewSearch').value=r.target_id;load()};
+      actions.append(view);
     }else if(kind==='reports'){
       const link=node('a','Review reported page');
       link.href=(['profile','account_closure'].includes(r.target_type)?'profile.html?user=preview':'character.html?id='+r.target_id)+'&authorPreview='+r.target_id;
@@ -79,5 +102,5 @@
     let timer;
     $('reviewSearch').oninput=()=>{request++;offset=0;clearTimeout(timer);timer=setTimeout(load,250);};
     load();
-  }).catch(()=>$('status').textContent='Sign in with the verified support account.');
+  }).catch(()=>$('status').textContent='Sign in with the verified moderator account.');
 })();

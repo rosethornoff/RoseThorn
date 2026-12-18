@@ -79,6 +79,7 @@ document.querySelector('.rt-footer')?.addEventListener('click', event => {
     if (!inst) return;
     const opts = Array.from(select.options);
     const selectedOpt = opts[select.selectedIndex] || opts[0];
+    if(select.matches('.post-font,#bioFont'))inst.label.style.fontFamily=select.value;
     inst.label.textContent = selectedOpt ? selectedOpt.textContent : '';
     if (selectedOpt && selectedOpt.style && selectedOpt.style.fontFamily) {
       inst.label.style.fontFamily = selectedOpt.style.fontFamily;
@@ -94,6 +95,7 @@ document.querySelector('.rt-footer')?.addEventListener('click', event => {
       btn.setAttribute('role', 'option');
       btn.setAttribute('aria-selected', String(idx === select.selectedIndex));
       btn.textContent = opt.textContent;
+      if(select.matches('.post-font,#bioFont'))btn.style.fontFamily=opt.value;
       if (opt.style && opt.style.fontFamily) btn.style.fontFamily = opt.style.fontFamily;
       if (opt.disabled) btn.disabled = true;
       btn.addEventListener('click', e => {
@@ -123,6 +125,7 @@ document.querySelector('.rt-footer')?.addEventListener('click', event => {
 
     const wrap = document.createElement('div');
     wrap.className = 'rt-csel';
+    if(select.closest('.rt-moderator'))return;
     const cls = select.className || '';
     if (/\b(mod-select|sort-select|tb-select|lb-sort-select)\b/.test(cls) && !select.closest('.post-controls')) {
       wrap.classList.add('is-inline');

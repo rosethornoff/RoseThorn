@@ -788,7 +788,9 @@ function renderCommentItem(comment) {
     return `<div class="pc-reply-item" data-pc-reply-id="${escapeHTML(rid)}">
       <div class="comment-author">${postCommentAvatar(reply, rName)}${escapeHTML(rName)}${rBadge}</div>
       <div class="comment-text">${mention}${escapeHTML(reply.text || '')}</div>
+      ${safeUrl(reply.gifUrl||'')?'<img loading="lazy" class="comment-gif-display" alt="GIF / sticker" src="'+escapeHTML(safeUrl(reply.gifUrl))+'">':''}
       <div class="pc-actions">
+        <button type="button" class="pc-act-btn" data-rt-warn="post_comment" data-target="${escapeHTML(rid)}">Warn</button>
         ${canInteract ? buildPostReactionControls(reply, 'reply', cid, rid) : ''}
         ${canInteract ? `<button type="button" class="pc-act-btn" data-pc-reply-open="${escapeHTML(cid)}" data-pc-reply-to="${escapeHTML(rName)}">${PC_SVG_REPLY}<span>Reply</span></button>` : ''}
         ${canDelReply ? `<button type="button" class="pc-act-btn danger" data-pc-delete-reply="${escapeHTML(rid)}" data-pc-cid="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
@@ -803,6 +805,7 @@ function renderCommentItem(comment) {
       ${text ? `<div class="comment-text">${escapeHTML(text)}</div>` : ''}
       ${gifMarkup}
       <div class="pc-actions">
+        <button type="button" class="pc-act-btn" data-rt-warn="post_comment" data-target="${escapeHTML(cid)}">Warn</button>
         ${canInteract ? buildPostReactionControls(comment, 'comment', cid) : ''}
         ${canInteract ? `<button type="button" class="pc-act-btn" data-pc-reply-open="${escapeHTML(cid)}" data-pc-reply-to="${escapeHTML(name)}">${PC_SVG_REPLY}<span>Reply</span></button>` : ''}
         ${canDelete ? `<button type="button" class="pc-act-btn danger" data-pc-delete-comment="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
@@ -909,7 +912,7 @@ function execFormat(command, value = null) {
   restoreEditorSelection();
   document.execCommand('styleWithCSS', false, true);
   if(command==='removeFormat')RT.resetFormatting(editor);
-  else document.execCommand(command, false, value);
+  else postCommand(editor,command,value);
   saveEditorSelection();
   updatePublishState();
 }
@@ -1056,11 +1059,32 @@ function cancelInlineEdit(postCard) {
   inlineEditTagsMap.delete(String(postCard.dataset.postId || ''));
   postCard.classList.remove('is-editing');
 }
+// Chromium can drop the parent span when it turns blocks into list items.
+function postCommand(root,command,value){
+  if(!/^insert(Ordered|Unordered)List$/.test(command))return document.execCommand(command,false,value);
+  const runs=[];
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const n=walker.currentNode;
+    const font=normalizeFontName(getComputedStyle(n.parentElement).fontFamily);
+    if(font)runs.push([n,font]);
+  }
+  const current=normalizeFontName(document.queryCommandValue('fontName'));
+  document.execCommand(command,false,value);
+  for(const [n,font] of runs){
+    if(!root.contains(n)||normalizeFontName(getComputedStyle(n.parentElement).fontFamily)===font)continue;
+    const span=document.createElement('span');span.style.fontFamily=font;n.before(span);span.append(n);
+  }
+  const sel=getSelection(),el=sel.anchorNode;
+  const li=(el?.nodeType===1?el:el?.parentElement)?.closest('li');
+  if(current&&li&&root.contains(li))li.style.fontFamily=current;
+  if(current&&sel.isCollapsed)document.execCommand('fontName',false,current);
+}
 function applyInlineFormat(inlineEditor, command) {
   restoreInlineSelection(inlineEditor);
   document.execCommand('styleWithCSS', false, true);
   if(command==='removeFormat')RT.resetFormatting(inlineEditor);
-  else document.execCommand(command, false, null);
+  else postCommand(inlineEditor,command,null);
   saveInlineSelection(inlineEditor);
 }
 function applyInlineTextColor(inlineEditor, color) {
@@ -2169,7 +2193,7 @@ try{
   if(legacy.length){
     const copy=document.createElement('button');
     copy.type='button';copy.className='gif-tool-button';copy.textContent='Import browser GIFs';
-    document.getElementById('commentGifUpload').before(copy);
+    document.getElementById('commentGifFile').before(copy);
     copy.onclick=async()=>{
       if(!await RT.ask('Import browser GIFs?', 'Copy '+legacy.length+' GIFs saved in this browser to your account? On a shared device these may belong to another user.', 'Import'))return;
       copy.disabled=true;
@@ -2365,7 +2389,7 @@ document.querySelectorAll('[data-expression-tab]').forEach(button => button.addE
 }));
 document.getElementById('closeCommentEmoji').addEventListener('click', closeCommentEmoji);
 
-document.getElementById('commentGifUpload').addEventListener('click', () => document.getElementById('commentGifFile').click());
+
 document.getElementById('commentGifFile').addEventListener('change', event => {
   addLocalCommentGif(event.target.files?.[0]);
   event.target.value = '';
@@ -2651,7 +2675,7 @@ document.addEventListener('change',e=>{
   document.execCommand('styleWithCSS',false,true);
   document.execCommand('fontName',false,e.target.value);
   if(field)saveInlineSelection(field);else saveEditorSelection();
-  e.target.selectedIndex=0;window.RosethornCustomSelect?.sync(e.target);
+  window.RosethornCustomSelect?.sync(e.target);
 });
 postTextColor.addEventListener('pointerdown', saveEditorSelection);
 postTextColor.addEventListener('mousedown', saveEditorSelection);
@@ -3226,7 +3250,7 @@ const grantButton=document.getElementById('grantAward');
 const awardDialog=document.getElementById('awardDialog');
 const awardStatus=document.getElementById('awardStatus');
 const confirmAward=document.getElementById('confirmAward');
-RT.canAward().then(allowed=>{grantButton.hidden=!allowed}).catch(()=>{});
+RT.canAward().then(allowed=>{grantButton.hidden=!allowed;if(allowed){const b=document.createElement('button');b.type='button';b.className=grantButton.className;b.textContent='Request ban';b.onclick=()=>RT.notice('profile',currentProfile.id);grantButton.after(b)}}).catch(()=>{});
 document.getElementById('closeAward').onclick=()=>awardDialog.close();
 grantButton.onclick=async()=>{
   const target=currentProfile;

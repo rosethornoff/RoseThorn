@@ -1312,7 +1312,7 @@ bioVisualEditor.addEventListener('mouseup',rememberBio);
 toolbar.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>formatBio(btn.dataset.cmd));
 fontList.onchange=()=>{
   if(RT.fonts.includes(fontList.value))formatBio('fontName',fontList.value);
-  fontList.selectedIndex=0;window.RosethornCustomSelect?.sync(fontList);
+  window.RosethornCustomSelect?.sync(fontList);
 };
 toolbar.querySelectorAll('[data-color-command]').forEach(input=>{
   const paint=()=>input.parentElement.style.setProperty('--ink',input.value);

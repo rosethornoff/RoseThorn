@@ -188,6 +188,9 @@
   }
   const ready=callbackFlow().catch(()=>alert('The link could not be used. Open the latest link in the same browser or sign in again.'));
   async function logout(){
+    if(!await ask('Log out?', 'End your session on this device?', 'Log out'))return;
+    localStorage.removeItem('rosethorn_user');
+    localStorage.setItem('rosethorn_logged_out','1');
     const t=await token().catch(()=>session?.access_token);
     if(session)sessionStorage.removeItem('rosethorn_local_chats_v2:'+session.id);
     save(null);
@@ -274,7 +277,11 @@
     }
   }
 
-  const fonts=['Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Comic Sans MS','Impact','cursive','monospace'];
+  const fonts=[
+  'Play', 'Montserrat Alternates', 'Press Start 2P', 'Caveat',
+  'Yeseva One', 'Marck Script', 'Alumni Sans Collegiate One',
+  'Comic Sans MS', 'Comic Neue', 'Lobster', 'Roboto Slab', 'Great Vibes'
+,'Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
   const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
   const allowedStyleProps=new Set((
@@ -768,6 +775,11 @@
       if(method==='PUT')await db('follows','POST',{creator_id:target.id});
       else if(method==='DELETE')await db('follows?user_id=eq.'+uuid(uid)+'&creator_id=eq.'+uuid(target.id),'DELETE');
       else fail(405);
+      const toast=document.createElement('div');
+      toast.className='rt-follow-toast';toast.setAttribute('role','status');
+      toast.textContent=(method==='PUT'?'Following @':'Unfollowed @')+decodeURIComponent(path.split('/').pop()).replace(/^@/,'');
+      document.querySelector('.rt-follow-toast')?.remove();
+      document.body.append(toast);setTimeout(()=>toast.remove(),2600);
       return {ok:true};
     }
     const reaction=path.match(/^\/(characters|posts)\/([^/]+)\/(like|comments)(?:\/([^/]+))?$/);
@@ -779,7 +791,7 @@
         if(method==='POST')await db('character_comments','POST',{character_id:id,content:String(b.text||'').trim()});
         const rows=await allRows('character_comments'+filter+'&select=*,profiles!character_comments_user_id_fkey(username,account_status,avatar_display)&order=created_at.desc,id');
         const roots=rows.map(x=>({id:x.id,avatar:image(x.profiles?.avatar_display),author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
-          text:x.content,time:new Date(x.created_at).toLocaleString(),color:'#ff8fbe',reactions:{},replies:[],likes:0}));
+          gifUrl:image(x.gif_url),text:x.content,time:new Date(x.created_at).toLocaleString(),color:'#ff8fbe',reactions:{},replies:[],likes:0}));
         if(uid&&roots.length){
           const events=await rpc('rt_thread',{cid:id}).catch(()=>[]);
           const handles=[...new Set(events.filter(e=>e.kind==='reply').map(e=>e.author).filter(n=>/^[a-z0-9_]{3,24}$/i.test(n)))];
@@ -1054,9 +1066,30 @@
       if(preview||!session)fail(403);
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
+    templates:()=>db('bio_templates?select=id,title,html&order=created_at.desc'),
+    publishTemplate:(title,html)=>db('bio_templates','POST',{title,html}),
+    notice(kind,target){
+      const ban=['character','profile'].includes(kind);
+      const d=document.createElement('dialog');d.className='rt-question rt-moderator';
+      d.innerHTML='<form><h3></h3><p></p><label>Reason<select required><option value="">Select a reason</option><option>Community rules violation</option><option>Harassment</option><option>Spam</option><option>Inappropriate media</option><option>Other</option></select></label><textarea maxlength="500" placeholder="Details"></textarea><output></output><footer><button type="button">Cancel</button><button type="submit">Send report</button></footer></form>';
+      const form=d.firstChild,select=form.querySelector('select'),note=form.querySelector('textarea'),send=form.querySelector('[type=submit]');
+      form.querySelector('h3').textContent=ban?'Request '+kind+' ban':'Warn comment author';
+      form.querySelector('p').textContent=ban?'Creates a report and notifies the author on site and by email. A ban requires review.':'Creates a report and sends the author a warning on site.';
+      form.querySelector('button').onclick=()=>d.close();
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(select.value==='Other'&&!note.value.trim()){note.focus();return}
+        send.disabled=true;
+        try{
+          await rpc('rt_notice',{kind,target:uuid(target),reason_text:[select.value,note.value.trim()].filter(Boolean).join(' — ')});
+          form.textContent='Report submitted';setTimeout(()=>d.close(),1300);
+        }catch{form.querySelector('output').textContent='Report failed. Please try again.';send.disabled=false}
+      };
+      d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+    },
     canAward:async()=>{
       await ready;
-      return !preview&&session?.id==='65d67074-6c6d-49c9-83b4-79101dd69e41'&&await RT.isAdmin();
+      return !preview&&await RT.isAdmin();
     },
     medalCatalog:()=>db('award_catalog?select=code,title,image_url&order=title'),
     grantMedal:async(recipient,code)=>{
@@ -1095,6 +1128,11 @@
       banner.append(back);document.documentElement.append(banner);banner.show();
       banner.style.cssText='position:fixed;top:0;z-index:999999;background:#143927;color:white;padding:10px';
     }else if(!Routes.path.endsWith('/admin.html')&&await RT.isAdmin().catch(()=>false)){
+      document.documentElement.classList.add('rt-staff');
+      document.addEventListener('click',e=>{
+        const b=e.target.closest('[data-rt-warn]');
+        if(b)RT.notice(b.dataset.rtWarn,b.dataset.target);
+      });
       const a=document.createElement('a');a.textContent='Moderation';a.href='admin.html';
       a.style.cssText='position:fixed;right:14px;bottom:15px;z-index:500;background:#ff2f87;color:white;border-radius:20px;padding:10px 18px';
       const tools=document.getElementById('toolsMenu');

@@ -170,11 +170,11 @@
       seen.add(key);
 
       result.push({
-        name: canonicalName,
+        name: canonicalName, usageCount:Number(item.usageCount||item.count||0),
         emoji: (typeof item === 'object' && item && item.emoji) ? item.emoji : (lookup ? lookup.emoji : '')
       });
     }
-    return result;
+    return result.filter(t=>CORE_TAG_LOOKUP.has(t.name.toLowerCase())&&!/^(oc|canon|anyPOV|femPOV|malePOV)$/i.test(t.name)).sort((a,b)=>b.usageCount-a.usageCount);
   }
 
   function normalizeCreator(entry) {
@@ -323,10 +323,10 @@
         : '';
 
       const tagsHtml = creator.coreTags.length > 0
-        ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.map(tag => {
+        ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.slice(0,4).reverse().map(tag => {
             const emojiPart = tag.emoji ? `<span>${escapeHtml(tag.emoji)}</span>` : '';
-            return `<span class="creator-core-tag">${emojiPart}<span>${escapeHtml(tag.name)}</span></span>`;
-          }).join('')}</div>`
+            return `<span class="creator-core-tag">${emojiPart}<span>${escapeHtml(tag.name)} ${tag.usageCount||''}</span></span>`;
+          }).join('')}${creator.coreTags.length>4?`<details><summary aria-label="More tags">＋</summary>${creator.coreTags.slice(4).map(t=>`<span class="creator-core-tag">${escapeHtml(t.emoji)} ${escapeHtml(t.name)} ${t.usageCount||''}</span>`).join('')}</details>`:''}</div>`
         : '';
 
       const followersCount = creator.followers ?? 0;

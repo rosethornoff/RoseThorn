@@ -1196,14 +1196,8 @@ document.querySelectorAll('[data-profile-action]').forEach(item => {
 profileAuthActionBtn.addEventListener('click', () => {
   closeHeaderPopovers();
   if (currentUser) {
-    currentUser = null;
-    RT.logout();
-    refreshFollowedAuthors();
-    localStorage.removeItem('rosethorn_user');
-    localStorage.setItem('rosethorn_logged_out', '1');
-    renderAuthHeader();
-    showToast('Signed out');
-  } else {
+          RT.logout();
+        } else {
     setAuthMode('login');
     openModal(loginModal);
   }

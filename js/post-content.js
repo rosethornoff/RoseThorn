@@ -1,7 +1,7 @@
 const postFonts = [
   'Play', 'Montserrat Alternates', 'Press Start 2P', 'Caveat',
   'Yeseva One', 'Marck Script', 'Alumni Sans Collegiate One',
-  'Comic Sans MS', 'Lobster', 'Roboto Slab', 'Great Vibes'
+  'Comic Sans MS', 'Comic Neue', 'Lobster', 'Roboto Slab', 'Great Vibes'
 ];
 
 function normalizeFontName(raw) {

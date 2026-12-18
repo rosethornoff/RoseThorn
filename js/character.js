@@ -631,6 +631,7 @@ function renderComments() {
               ${rPopup}
             </div>
           </div>
+          <button type="button" class="c-act-btn" data-rt-warn="character_reply" data-target="${escapeHtml(r.id)}">Warn</button>
           <button type="button" class="c-act-btn" data-reply-to-reply="${escapeHtml(r.id)}" data-reply-author="${escapeHtml(r.author)}">${SVG_REPLY} <span>Reply</span></button>
         </div>
       </div>`;
@@ -663,8 +664,8 @@ function renderComments() {
             ${c.pinned ? `<span class="pin-tag">${SVG_PIN} Pinned</span>` : ''}
             <span class="comment-time">${escapeHtml(c.time)}</span>
           </div>
-          <p class="comment-text">${escapeHtml(c.text)}</p>
-          <div class="comment-actions">
+          <p class="comment-text">${escapeHtml(c.text)}</p>${c.gifUrl?`<img loading="lazy" alt="GIF / sticker" src="${escapeHtml(c.gifUrl)}" style="max-width:100%">`:""}
+          <div class="comment-actions"><button type="button" class="c-act-btn" data-rt-warn="character_comment" data-target="${c.id}">Warn</button>
             <div class="comment-react-wrap">
               ${activeReactionPills}
               <button type="button" class="c-act-btn" data-react-trigger="${c.id}" aria-label="Add reaction" title="Add reaction">
@@ -1296,6 +1297,10 @@ document.querySelectorAll('input[name="charReportReason"]').forEach(radio => {
   });
 });
 
+const banRequest=document.createElement('button');
+banRequest.type='button';banRequest.className='btn btn-ghost rt-ban-request';banRequest.textContent='Request ban';
+banRequest.onclick=()=>{if(BOT_DATA.id&&!BOT_DATA.isLocalDraft)RT.notice('character',BOT_DATA.id)};
+document.getElementById('openReportCharBtn')?.after(banRequest);
 document.getElementById('openReportCharBtn')?.addEventListener('click', () => {
   document.querySelectorAll('input[name="charReportReason"]').forEach(r => { r.checked = false; });
   if (charReportOtherInput) { charReportOtherInput.value = ''; charReportOtherInput.style.display = 'none'; }

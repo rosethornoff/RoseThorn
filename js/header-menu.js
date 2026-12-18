@@ -336,12 +336,7 @@
       authBtn.addEventListener('click', () => {
         closeAllPopovers();
         if (user) {
-          user = null;
           RT.logout();
-          localStorage.removeItem('rosethorn_user');
-          localStorage.setItem('rosethorn_logged_out', '1');
-          renderUser(null);
-          if (typeof window.showToast === 'function') window.showToast('Signed out');
         } else {
           window.location.href = 'index.html?auth=login';
         }

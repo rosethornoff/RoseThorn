@@ -26,11 +26,28 @@ document.addEventListener('dblclick',e=>{
 });
 const editors='#bioVisualEditor,#postEditor,.inline-rich-editor';
 let saved;
+function reflectSelection(owner){
+ const area=owner.closest('[data-inline-editor]')||one(owner.id==='bioVisualEditor'?'#bioToolbar':'#postComposer');
+ if(!area)return;
+ for(const b of area.querySelectorAll('[data-cmd],[data-format],[data-inline-format]')){
+   const cmd=b.dataset.cmd||b.dataset.format||b.dataset.inlineFormat;
+   b.setAttribute('aria-pressed',String(document.queryCommandState(cmd)));
+ }
+ const select=one('#bioFont,.post-font',area);
+ if(!select)return;
+ const family=document.queryCommandValue('fontName').split(',')[0].replace(/["']/g,'').trim();
+ const next=[...select.options].find(o=>o.value.toLowerCase()===family.toLowerCase())?.value||'';
+ if(select.value!==next){select.value=next;window.RosethornCustomSelect?.sync(select)}
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-cmd],[data-format],[data-inline-format]');
+ if(button&&field(button))reflectSelection(field(button));
+});
 function remember(){
  const s=getSelection();if(!s.rangeCount)return;
  const range=s.getRangeAt(0);
  const owner=(range.commonAncestorContainer.parentElement?.closest(editors)||range.commonAncestorContainer.closest?.(editors));
- if(owner)saved={owner,range:range.cloneRange()};
+ if(owner){saved={owner,range:range.cloneRange()};reflectSelection(owner)}
 }
 document.addEventListener('selectionchange',remember);
 function field(btn){return btn.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||one(btn.closest('#bioToolbar')?'#bioVisualEditor':'#postEditor')}
@@ -91,7 +108,7 @@ function openPicker(button,prop){
  const input=one('label input',p);
  const commit=value=>{
    apply(target,range,prop,value);
-   if(!size)button.style.setProperty('--ink',value||'transparent');
+   if(!size)button.style.setProperty('--swatch',value||'currentColor');
    if(size)button.textContent=value?parseInt(value)+' px':'Size';
    p.remove();
  };
@@ -114,7 +131,7 @@ function openPicker(button,prop){
      hue.value=d?((val===r?(g-b)/d:val===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360:0;
      paint();input.value=hex;
    }
-   fromHex(button.style.getPropertyValue('--ink')?.match(/#[a-f0-9]{6}/i)?.[0]||'#ff8fbe');
+   fromHex(button.style.getPropertyValue('--swatch')?.match(/#[a-f0-9]{6}/i)?.[0]||'#ff8fbe');
    input.oninput=()=>fromHex(input.value);hue.oninput=paint;
    sv.onpointerdown=e=>{sv.setPointerCapture(e.pointerId);sv.onpointermove(e)};
    sv.onpointermove=e=>{if(!sv.hasPointerCapture(e.pointerId))return;const r=sv.getBoundingClientRect();
@@ -142,7 +159,7 @@ function bind(root){
      btn.onclick=e=>{e.preventDefault();e.stopPropagation();openPicker(btn,prop)};
    };
    const button=make('button','rt-paint',one('svg',label)?.outerHTML||'A');
-   button.type='button';button.title=highlight?'Highlight':'Text color';button.style.setProperty('--ink',input.value);
+   button.type='button';button.title=highlight?'Highlight':'Text color';button.style.setProperty('--swatch',input.value);
    label.before(button);label.style.setProperty('display','none','important');bindButton(button,highlight?'backgroundColor':'color');
    if(!highlight){
      const size=make('button','rt-size','Size');size.type='button';size.title='Font size';button.after(size);bindButton(size,'fontSize');
@@ -154,6 +171,57 @@ function bind(root){
 }
 bind(document);
 new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1&&n.matches('label,[data-inline-editor],.inline-editor-toolbar,.post-card')||n.nodeType===1&&n.querySelector('[data-inline-color]'))bind(n)}).observe(document.body,{subtree:true,childList:true});
+
+document.addEventListener('click',async e=>{
+ if(!e.target.closest('#rtTemplates'))return;
+ const d=modal('rt-library',`
+   <header><strong>Bio templates</strong><button type="button" aria-label="Close">×</button></header>
+   <input type="search" placeholder="Search templates" aria-label="Search templates">
+   <div class="rt-library-grid"><nav aria-label="Templates"></nav><section>
+   <article class="rt-bio"></article><details><summary>HTML</summary><textarea readonly aria-label="HTML"></textarea></details>
+   <footer><button type="button" disabled>Copy HTML</button><button type="button" disabled>Insert template</button></footer>
+   </section></div><output>Loading…</output>
+   <details hidden><summary>＋ Publish a template</summary><form>
+   <input required maxlength="90" placeholder="Template name"><textarea required maxlength="60000" placeholder="HTML"></textarea>
+   <button>Publish for everyone</button></form></details>`);
+ const nav=one('nav',d),preview=one('article',d),code=one('textarea',d),search=one('input',d),status=one('output',d);
+ const [copy,insert]=d.querySelectorAll('footer button'),form=one('form',d);
+ one('header button',d).onclick=()=>d.close();d.onclose=()=>d.remove();
+ let entries=[];
+ function draw(){
+   nav.replaceChildren();preview.replaceChildren();code.value='';copy.disabled=insert.disabled=true;
+   for(const t of entries.filter(t=>t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
+     const b=make('button','');b.type='button';b.textContent=t.title;
+     b.onclick=()=>{
+       for(const entry of nav.children)entry.setAttribute('aria-pressed',String(entry===b));
+       code.value=t.html;preview.innerHTML=RT.cleanBio(t.html);copy.disabled=insert.disabled=false;
+     };
+     nav.append(b);
+   }
+   status.textContent=nav.children.length?'':'No matching templates';
+   nav.firstChild?.click();
+ }
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='Copied'}catch{code.parentElement.open=true;code.select()}};
+ insert.onclick=()=>{
+   const raw=one('#bioHtmlEditor'),clean=RT.cleanBio(code.value);
+   if(raw.classList.contains('active'))raw.setRangeText(clean,raw.selectionStart,raw.selectionEnd,'end');
+   else raw.value=one('#bioVisualEditor').innerHTML+clean;
+   raw.dispatchEvent(new Event('input',{bubbles:true}));d.close();
+ };
+ search.oninput=draw;
+ form.onsubmit=async ev=>{
+   ev.preventDefault();const send=one('button',form);send.disabled=true;
+   try{
+     const title=one('input',form).value.trim(),html=RT.cleanBio(one('textarea',form).value.trim());
+     if(!title||!html)throw Error();
+     await RT.publishTemplate(title,html);entries.unshift({title,html});
+     form.reset();form.parentElement.open=false;search.value='';draw();status.textContent='Published';
+   }catch{status.textContent='Could not publish. Check the name and HTML.'}
+   finally{send.disabled=false}
+ };
+ try{entries=await RT.templates();draw();form.parentElement.hidden=!await RT.isAdmin()}
+ catch{status.textContent='Could not load template library.'}
+});
 
 // Preserve original metadata for PNG card import while using the cropped image for display.
 async function crop(file){
