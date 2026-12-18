@@ -113,11 +113,11 @@ body :is(.rt-notif-item-icon,.notif-item-icon):has(.rt-notice-picture){backgroun
 .rt-notice-picture{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
 .rt-notice-picture.rt-system{border-radius:0;object-fit:contain}
 .gif-actions{display:flex;gap:12px;margin:6px 0}
-#profilePanel.has-custom-card-bg,.post-composer.has-custom-card-bg{--ink:white;color:var(--ink)}
-#profilePanel.has-custom-card-bg.is-light-card,.post-composer.has-custom-card-bg.is-light-card{--ink:#101414}
-#profilePanel.has-custom-card-bg :is(#profileName,.handle,.creator-meta,.creator-meta strong,.stat,.stat span,.stat strong,.rank-label,.rt-award,.bio-copy,.tag-title,.tag-auto-note,.tag-empty,.tag-title span){color:var(--ink)!important;opacity:1}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) :is(#profilePanel.has-custom-card-bg,.post-composer.has-custom-card-bg){--ink:white;color:var(--ink)}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) :is(#profilePanel.has-custom-card-bg.is-light-card,.post-composer.has-custom-card-bg.is-light-card){--ink:#101414}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) #profilePanel.has-custom-card-bg :is(#profileName,.handle,.creator-meta,.creator-meta strong,.stat,.stat span,.stat strong,.rank-label,.rt-award,.bio-copy,.tag-title,.tag-auto-note,.tag-empty,.tag-title span){color:var(--ink)!important;opacity:1}
 body:not(.profile-style-liquid-glass):not(.profile-style-chrome) #profilePanel.has-custom-card-bg :is(.stat,.rank-box,.stat-grid){background:color-mix(in srgb,var(--ink) 5%,transparent)!important}
-body .post-composer.has-custom-card-bg .rt-csel .rt-csel-trigger{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--ink)!important;border-color:color-mix(in srgb,var(--ink) 35%,transparent)!important}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.has-custom-card-bg .rt-csel .rt-csel-trigger{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--ink)!important;border-color:color-mix(in srgb,var(--ink) 35%,transparent)!important}
 body .bot-card.colored-bot,body .colored-bot .bot-info{background:var(--bot-fill)!important;color:var(--bot-ink)!important}
 body .colored-bot :is(.bot-title,.bot-description,.bot-tags span){color:var(--bot-ink)!important}
 @media(max-width:700px){.tags-tool>span:not(.tags-tool-count){display:none!important}.tags-tool{gap:0!important}}
@@ -191,15 +191,15 @@ body .rt-notice-picture.rt-portrait{width:48px;height:64px;object-fit:cover}
 #myFollowers summary,#creatorTags button{cursor:pointer}
 #myFollowers a{color:#ffa3c5}
 #creatorTags button{font:inherit;padding:5px 11px;color:inherit}
-#profilePanel.rt-palette :is(.handle,.creator-meta,.stat span,.rank-label,.tag-title,.tag-empty,.tag-auto-note,.tag-chip,.tag-chip small,.bio-copy,#accountStatusLabel,.rt-award),
-.rt-palette :is(.post-author,.post-time,.post-content,.pc-act-btn,.composer-title,.section-subtitle){color:var(--tone)!important;opacity:1}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) #profilePanel.rt-palette :is(.handle,.creator-meta,.stat span,.rank-label,.tag-title,.tag-empty,.tag-auto-note,.tag-chip,.tag-chip small,.bio-copy,#accountStatusLabel,.rt-award),
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .rt-palette :is(.post-author,.post-time,.post-content,.pc-act-btn,.composer-title,.section-subtitle){color:var(--tone)!important;opacity:1}
 body:not(.profile-style-liquid-glass):not(.profile-style-chrome) #profilePanel.rt-palette :is(.tag-chip,.stat,.rank-box,.stat-grid){background:transparent!important;border-color:color-mix(in srgb,var(--ink) 24%,transparent)}
-body:not(.profile-style-liquid-glass) .rt-palette.rt-mixed{background-image:linear-gradient(var(--veil),var(--veil)),var(--original-fill)!important}
-.rt-palette :is(h1,h2,h3,.post-body,.rich-editor){color:var(--ink)}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .rt-palette.rt-mixed{background-image:linear-gradient(var(--veil),var(--veil)),var(--original-fill)!important}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .rt-palette :is(h1,h2,h3,.post-body,.rich-editor){color:var(--ink)}
 @supports(backdrop-filter:url("#rt-lens")){
  body.profile-style-liquid-glass :is(#profilePanel,.post-composer){
-  -webkit-backdrop-filter:url("#rt-lens") blur(var(--profile-glass-lens-blur,3px)) saturate(var(--profile-glass-saturation,195%)) brightness(1.05) contrast(1.04)!important;
-  backdrop-filter:url("#rt-lens") blur(var(--profile-glass-lens-blur,3px)) saturate(var(--profile-glass-saturation,195%)) brightness(1.05) contrast(1.04)!important;
+  -webkit-backdrop-filter:url("#rt-lens") blur(var(--profile-glass-lens-blur,.9px)) saturate(var(--profile-glass-saturation,155%)) contrast(1.06) brightness(1.02)!important;
+  backdrop-filter:url("#rt-lens") blur(var(--profile-glass-lens-blur,.9px)) saturate(var(--profile-glass-saturation,155%)) contrast(1.06) brightness(1.02)!important;
  }
 }
 
@@ -232,7 +232,7 @@ img[data-gif-state]:focus-visible{outline:2px solid #ff8fbe}
 .site-bar #viewCharacter{color:inherit;margin-left:auto;font-size:12px}
 .site-bar #viewCharacter:not([hidden]) ~ :is(#musicButton,#appearanceButton){margin-left:0}
 .site-bar:has(#viewCharacter){flex-wrap:wrap;gap:6px}
-body .post-composer.has-custom-card-bg :is(.rt-size,.rt-paint,.rt-paint svg,.rt-csel-trigger svg){color:var(--tone,var(--ink))!important;border-color:color-mix(in srgb,currentColor 30%,transparent)!important}
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.has-custom-card-bg :is(.rt-size,.rt-paint,.rt-paint svg,.rt-csel-trigger svg){color:var(--tone,var(--ink))!important;border-color:color-mix(in srgb,currentColor 30%,transparent)!important}
 body .post-composer.has-custom-card-bg .rt-paint:after{background:currentColor}
 body input[type=radio]:not([hidden]){appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box;width:17px!important;height:17px!important;flex:0 0 17px;border-radius:50%!important;padding:0!important;border:1.5px solid #ac8b9b!important;background:#0d1919!important;cursor:pointer;vertical-align:middle}
 body input[type=radio]:checked{border-color:#ff5299!important;background:radial-gradient(circle,#ff5299 43%,#22171c 48%)!important;box-shadow:0 0 8px #ff40854a}
