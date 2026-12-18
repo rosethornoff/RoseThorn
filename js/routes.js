@@ -24,9 +24,11 @@
    const target=k==='lorebook'?'script':k||p.get('page');
    if(target!=='index'&&pages.has(target)){
      if(k){p.set(k==='profile'?'user':'id',p.get(k).split('_'+k+'-')[0]);p.delete(k)}
+     if(target==='profile')p.set('_rtv','clear3');
      p.delete('page');u.pathname=root.pathname+target+'.html';location.replace(u.href);return
    }
  }else if(pages.has(page)){
+   if(page==='profile')p.delete('_rtv');
    u.pathname=root.pathname;p.set('page',page);history.replaceState(history.state,'',u)
  }
  function clean(a){

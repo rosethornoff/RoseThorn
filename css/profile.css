@@ -655,7 +655,7 @@ body.profile-style-liquid-glass .post-composer {
   border-radius: 26px !important;
   overflow: visible;
   background-image:
-    var(--glass-fluid-img-alt, var(--glass-fluid-img, none)),
+    radial-gradient(ellipse 66% 120% at 108% 2%, rgb(255 255 255 / calc(.19 * var(--profile-glass-reflection, .78))), transparent 85%),
     var(--glass-fill, linear-gradient(135deg, rgba(60, 14, 30, .28), rgba(20, 8, 14, .22))) !important;
 }
 

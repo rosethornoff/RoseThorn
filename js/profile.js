@@ -1450,13 +1450,11 @@ function isLightHex(hex) {
   return .2126*r+.7152*g+.0722*b>.42;
 }
 
-function buildGlassFluidSvg(strength = 0.72, variant = 0) {
+function buildGlassFluidSvg(strength = 0.72) {
   const op1 = (0.12 + strength * 0.24).toFixed(2);
   const op2 = (0.06 + strength * 0.16).toFixed(2);
   const op3 = (0.08 + strength * 0.18).toFixed(2);
-  const svg = variant === 0
-    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op1}"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity="${op2}"/></linearGradient><linearGradient id="g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op3}"/><stop offset="55%" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="14"/></filter></defs><path d="M-40,30 C220,-10 380,140 640,70 C860,10 980,110 1240,40 L1240,-30 L-40,-30 Z" fill="url(#g1)" filter="url(#b)"/><path d="M560,440 C680,290 860,260 1020,160 C1100,110 1160,120 1240,90 L1240,440 Z" fill="url(#g2)" filter="url(#b)"/><path d="M720,10 C820,95 760,200 910,270 C1020,320 1120,250 1220,310" fill="none" stroke="#fff" stroke-opacity="${op2}" stroke-width="18" filter="url(#b)"/></svg>`
-    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" preserveAspectRatio="none"><defs><linearGradient id="g3" x1="0" y1="1" x2="1" y2="0"><stop offset="0%" stop-color="#fff" stop-opacity="${op2}"/><stop offset="50%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity="${op1}"/></linearGradient><filter id="b2" filterUnits="userSpaceOnUse" x="-80" y="-80" width="1360" height="480"><feGaussianBlur stdDeviation="14"/></filter></defs><path d="M520,340 C640,210 780,170 960,90 C1060,45 1140,60 1240,20 L1240,340 Z" fill="url(#g3)" filter="url(#b2)"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op1}"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity="${op2}"/></linearGradient><linearGradient id="g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity="${op3}"/><stop offset="55%" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="b" filterUnits="userSpaceOnUse" x="-80" y="-80" width="1360" height="580"><feGaussianBlur stdDeviation="14"/></filter></defs><path d="M-40,30 C220,-10 380,140 640,70 C860,10 980,110 1240,40 L1240,-30 L-40,-30 Z" fill="url(#g1)" filter="url(#b)"/><path d="M560,440 C680,290 860,260 1020,160 C1100,110 1160,120 1240,90 L1240,440 Z" fill="url(#g2)" filter="url(#b)"/><path d="M720,10 C820,95 760,200 910,270 C1020,320 1120,250 1220,310" fill="none" stroke="#fff" stroke-opacity="${op2}" stroke-width="18" filter="url(#b)"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
@@ -1586,7 +1584,7 @@ function buildGlassColorFill(colors, dir, alpha = .72) {
     const b = parseInt(value.slice(4, 6), 16);
     return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
   });
-  if (rgba.length === 1) return rgba[0];
+  if (rgba.length === 1) return `linear-gradient(${rgba[0]}, ${rgba[0]})`;
   const d = /^(radial|-?\d{1,3}deg)$/.test(dir) ? dir : '135deg';
   return d === 'radial'
     ? `radial-gradient(circle at 50% 45%, ${rgba.join(', ')})`
@@ -1818,8 +1816,7 @@ function applyProfileCustomization(custom = {}) {
   document.documentElement.style.setProperty('--profile-glass-saturation', `${128 + effectIntensity * .45}%`);
   document.documentElement.style.setProperty('--profile-glass-reflection', (0.30 + effectStrength * 0.70).toFixed(2));
   document.documentElement.style.setProperty('--profile-glass-rim', (0.42 + effectStrength * 0.58).toFixed(2));
-  document.documentElement.style.setProperty('--glass-fluid-img', buildGlassFluidSvg(effectStrength, 0));
-  document.documentElement.style.setProperty('--glass-fluid-img-alt', buildGlassFluidSvg(effectStrength, 1));
+  document.documentElement.style.setProperty('--glass-fluid-img', buildGlassFluidSvg(effectStrength));
   document.documentElement.style.setProperty('--profile-chrome-opacity', (0.36 + effectStrength * 0.64).toFixed(2));
 
   // 2. Profile Buttons Color / Gradient (Follow, Edit, Publish)
