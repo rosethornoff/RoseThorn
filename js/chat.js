@@ -96,10 +96,25 @@
         await store.history(chatId,'edit',{target:m.id,text:input.value,key:store.newId(),head:activeChat.head});await refresh();
       }
     }));
-    const target=m.role==='user'?m.id:m.parent_id;
-    if(target&&m.id===activeChat.head)bar.append(button(m.role==='user'?'Generate reply':'Reroll',async()=>{
-      await store.generate(activeChat,{id:store.newId()},target);await refresh();
+    if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
+      await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
     }));
+    if(m.role==='assistant'){
+      const ids=m.swipes?.includes(m.id)?m.swipes:[m.id],index=ids.indexOf(m.id);
+      const group=document.createElement('span');group.className='rt-swipes';
+      const count=document.createElement('span');count.textContent=(index+1)+'/'+ids.length;
+      const arrow=(direction,label)=>{
+        const b=button(direction<0?'‹':'›',async()=>{
+          const next=ids[index+direction];
+          if(next)return select(next);
+          await store.generate(activeChat,{id:store.newId()},m.parent_id||m.id);await refresh();
+        });
+        b.title=label;b.setAttribute('aria-label',label);return b;
+      };
+      if(index>0)group.append(arrow(-1,'Previous reply'));
+      group.append(count,arrow(1,index+1<ids.length?'Next reply':'Generate another reply'));
+      bar.append(group);
+    }
     return bar;
   }
   async function renderMessages(history) {
@@ -107,7 +122,7 @@
     const displayed=await ChatTools.transform(history,'display');
     const fragment = document.createDocumentFragment();
     for (const [i,message] of history.entries()) {
-      const content = displayed[i] || message.content;
+      const content = displayed[i] ?? message.content;
       if (typeof content !== 'string' || !content.trim()) continue;
       const user = message.role === 'user';
       const row = document.createElement('li');
@@ -115,11 +130,15 @@
       const author = document.createElement('strong');
       author.className = 'message-meta';
       author.textContent = user ? (message.persona_name || personaName) : characterName;
-      const body = document.createElement('p');
+      const body = document.createElement('div');
       body.className = 'message-body';
       const escaped = content
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      body.innerHTML = escaped
+      if(content!==message.content && /<[a-z][^>]*>/i.test(content)){
+        body.classList.add('rt-regex-body');
+        body.innerHTML=RT.cleanBio(content);
+        for(const img of body.querySelectorAll('img'))img.referrerPolicy='no-referrer';
+      }else body.innerHTML = escaped
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')

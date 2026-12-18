@@ -107,7 +107,7 @@ window.RosethornChats = (() => {
     if(op==='read'){
       const messages=[];let memory;
       for(let m=target||nodes.get(c.head);m;m=nodes.get(m.parent_id)){
-        if(messages.length<60)messages.unshift(m);
+        if(messages.length<60)messages.unshift(m.role==='assistant'?{...m,swipes:c.messages.filter(x=>x.role==='assistant'&&x.parent_id===m.parent_id).map(x=>x.id)}:m);
         memory??=m.memory;
         if(messages.length===60&&memory!=null)break;
       }
@@ -128,7 +128,7 @@ window.RosethornChats = (() => {
     if(op==='select')c.head=target.id;
     if(op==='edit')c.head=append(target.role,args.text,target.parent_id,target);
     if(op==='turn'||op==='reroll'){
-      const base=op==='turn'?append('user',args.text,c.head):target.id;
+      const base=op==='turn'?append('user',args.text,c.head):target.role==='assistant'?null:target.id;
       for(const answer of args.answers)ids.push(append('assistant',answer,base));
       c.head=ids[0]||base;
     }
@@ -158,7 +158,10 @@ window.RosethornChats = (() => {
     if(!pending.answers){
       if(enabled){
         const ctx=await context(chat,target);
-        const content=target?ctx.messages.pop().content:pending.content;
+        const previous=target?ctx.messages.pop():null;
+        const opening=previous?.role==='assistant';
+        if(opening)ctx.summary_text='';
+        const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.content??pending.content;
         pending.answers=await proxy.reply(ctx,content);
       }else pending.answers=[];
     }

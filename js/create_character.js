@@ -653,26 +653,6 @@ async function loadSiteTagsFromDB() {
   }
 }
 
-async function registerNewSiteTagInDB(tagName) {
-  if (getCoreTagIndex(tagName) !== -1) return;
-  const existsLocally = siteCustomTags.some(t => t.name.toLowerCase() === tagName.toLowerCase());
-  if (!existsLocally) {
-    siteCustomTags.unshift({ name: tagName, count: 1 });
-    saveSiteTagsLocal();
-  }
-  if (!CREATOR_DB_CONFIG.tagsUrl) return;
-  try {
-    await fetch(CREATOR_DB_CONFIG.tagsUrl, {
-      method: 'POST',
-      headers: CREATOR_DB_CONFIG.headers,
-      credentials: 'include',
-      body: JSON.stringify({ name: tagName })
-    });
-  } catch (err) {
-    console.info('New tag saved locally (DB endpoint not connected yet):', err);
-  }
-}
-
 function findCoreTag(rawName) {
   const lower = String(rawName || '').trim().replace(/^#+/, '').toLowerCase();
   return CORE_TAGS.find(t =>
@@ -723,7 +703,7 @@ function renderTagsDropdown() {
 
   const matchedCore = CORE_TAGS.filter(matchCore);
   const matchedSite = siteCustomTags.filter(item =>
-    !query || item.name.toLowerCase().includes(query)
+    query && item.name.toLowerCase().includes(query)
   );
 
   tagsDropdownContent.innerHTML = '';
@@ -756,12 +736,12 @@ function renderTagsDropdown() {
   }
 
   // Additional tags loaded from the site's database
+  if (matchedSite.length) {
   const extraLabel = document.createElement('div');
   extraLabel.className = 'tags-dropdown-group';
   extraLabel.textContent = 'Additional Site Tags';
   tagsDropdownContent.appendChild(extraLabel);
 
-  if (matchedSite.length) {
     const grid = document.createElement('div');
     grid.className = 'tags-dropdown-grid';
     matchedSite.forEach(item => {
@@ -781,11 +761,6 @@ function renderTagsDropdown() {
       grid.appendChild(btn);
     });
     tagsDropdownContent.appendChild(grid);
-  } else if (!query) {
-    const emptyHint = document.createElement('div');
-    emptyHint.style.cssText = 'padding:4px 8px 10px; font-size:11.5px; color:var(--sage);';
-    emptyHint.textContent = 'Additional tags will load from the database. Start typing a name to add a new tag.';
-    tagsDropdownContent.appendChild(emptyHint);
   }
 
   // If the typed tag does not exist in Core Tags or in the site's DB tags, offer to create it
@@ -892,9 +867,6 @@ function addTag(raw, isNewCustom = false) {
     return;
   }
   state.tags.push(clean);
-  if (!core && (!site || isNewCustom)) {
-    registerNewSiteTagInDB(clean);
-  }
   renderTags();
   saveDraft();
 }
@@ -1091,7 +1063,7 @@ function importCard(card){
   hydrateUI();
 }
 
-let avatarVersion=0;
+let avatarVersion=0,loadedAvatar;
 const jsonInput=document.getElementById('jsonCard');
 document.getElementById('jsonImport').onclick=()=>jsonInput.click();
 jsonInput.onchange=()=>{const file=jsonInput.files[0];jsonInput.value='';if(file)handleAvatarFile(file)};
@@ -1981,7 +1953,7 @@ async function loadExistingCharacterForEdit() {
   existingRecordIsPublic = Boolean(record.isPublic ?? record.settings?.isPublic ?? (existingRecordStatus === 'published'));
   state.name = record.name || '';
   state.chatName = record.chatName || '';
-  state.avatarDataUrl = record.avatarUrl || record.avatar_url || '';
+  loadedAvatar=state.avatarDataUrl = record.avatarUrl || record.avatar_url || '';
   state.bioHtml = record.bioHtml || record.customBio || '';
   state.tags = Array.isArray(record.tags) ? [...record.tags] : [];
   state.rating = record.ratingType || record.rating || 'Limitless';
@@ -2033,6 +2005,14 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     return;
   }
 
+  if(tagInput.value.trim()){
+    const raw=tagInput.value.trim(),tag=findCoreTag(raw)?.name||findExistingSiteTag(raw)?.name||sanitizeTagName(raw);
+    if(!state.tags.some(t=>t.toLowerCase()===tag.toLowerCase())){
+      const before=state.tags.length;addTag(raw);
+      if(before===state.tags.length)return;
+    }
+    tagInput.value='';
+  }
   // Persist current Personality & editor box heights before saving/updating
   const editorLayout = getEditorLayoutPayload();
   saveEditorLayout();
@@ -2070,6 +2050,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
   };
 
   const btn = document.getElementById('createCharBtn');
+  if(isEdit&&loadedAvatar!==undefined&&state.avatarDataUrl===loadedAvatar)delete payload.avatarUrl;
   const endpoint = isEdit ? API.endpoints.characterById(editingCharId) : CREATOR_DB_CONFIG.charactersUrl;
   const method = isEdit ? 'PATCH' : 'POST';
 

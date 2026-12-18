@@ -98,9 +98,18 @@
 .rt-size,.rt-paint{display:inline-flex;align-items:center;justify-content:center;position:relative;min-width:31px;height:31px;padding:4px 7px}
 .rt-paint:after{content:'';position:absolute;bottom:2px;width:15px;height:3px;background:var(--swatch,#ff91bc);border-radius:8px}
 #bioToolbar.raw-mode :is(.rt-size,.rt-paint){display:none}
-.rt-full{width:100vw;height:100dvh;max-width:none;max-height:none;inset:0;margin:0;border:none;border-radius:0;padding:0;overflow:auto}
-.rt-full header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#0a1f19;padding:12px 5vw}
-.rt-full article{max-width:1040px;margin:auto;padding:clamp(12px,4vw,48px)}
+.rt-full{width:min(920px,94vw);height:fit-content;max-width:94vw;max-height:88dvh;inset:0;margin:auto;box-sizing:border-box;border:1px solid #ffffff24;border-radius:20px;padding:0;overflow:hidden;background:#0a1f19;color:#fff;box-shadow:0 20px 70px #0008}
+.rt-full[open]{display:flex;flex-direction:column}
+.rt-full::backdrop{background:rgba(2,7,5,.77);backdrop-filter:blur(4px)}
+.rt-full header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:#0a1f19;padding:12px 18px;flex:none}
+.rt-full article{width:100%;min-height:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(14px,3vw,32px)}
+.rt-swipes{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:600 13px system-ui;font-variant-numeric:tabular-nums}
+.rt-turn-actions .rt-swipes button{display:grid;place-items:center;min-width:36px;height:34px;padding:0 8px 3px;font:24px/1 system-ui}
+.message-body.rt-regex-body{contain:paint;overflow-wrap:anywhere;white-space:pre-wrap}
+.rt-regex-body details{white-space:normal}
+.rt-regex-body summary{cursor:pointer}
+.rt-regex-body img{max-width:100%;height:auto}
+.rt-regex-body :is([style*="background-clip: text"],[style*="background-clip:text"]){-webkit-text-fill-color:transparent}
 .rt-full-btn{padding:7px 10px}
 #bioCard>.rt-full-btn{display:block;margin:0 0 12px auto}
 html:has(.rt-full[open],.rt-crop[open]){overflow:hidden}
