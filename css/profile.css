@@ -618,7 +618,8 @@ body.no-scroll { overflow:hidden; }
 }
 
 /* ================= PROFILE STYLE PRESETS (WHOLE PROFILE) ================= */
-/* 1. LIQUID GLASS — glossy curved glass with specular bevel rim, optical refraction & color adaptation */
+
+/* 1. LIQUID GLASS — crystal-clear poured glass, fluid light waves, optical rim & rounded capsules */
 body.profile-style-liquid-glass .profile-panel,
 body.profile-style-liquid-glass .post-composer,
 body.profile-style-liquid-glass .post-card,
@@ -628,34 +629,45 @@ body.profile-style-liquid-glass .panel-intro,
 body.profile-style-liquid-glass .tabs {
   position: relative;
   isolation: isolate;
-  -webkit-backdrop-filter: blur(var(--profile-glass-blur, 7px)) saturate(var(--profile-glass-saturation, 195%)) brightness(1.05) contrast(1.04) !important;
-  backdrop-filter: blur(var(--profile-glass-blur, 7px)) saturate(var(--profile-glass-saturation, 195%)) brightness(1.05) contrast(1.04) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .85))) !important;
+  border: 1px solid rgba(255, 255, 255, calc(.24 * var(--profile-glass-rim, .86))) !important;
+  background-color: transparent !important;
+  background-image:
+    var(--glass-fluid-img, none),
+    var(--glass-fill, linear-gradient(135deg, rgba(60, 14, 30, .28), rgba(20, 8, 14, .22))) !important;
+  background-size: 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  -webkit-backdrop-filter: blur(var(--profile-glass-blur, 1.2px)) saturate(var(--profile-glass-saturation, 155%)) contrast(1.06) brightness(1.02) !important;
+  backdrop-filter: blur(var(--profile-glass-blur, 1.2px)) saturate(var(--profile-glass-saturation, 155%)) contrast(1.06) brightness(1.02) !important;
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, .38),
-    0 4px 16px rgba(0, 0, 0, .20),
-    inset 0 1.5px 1px rgba(255, 255, 255, calc(.76 * var(--profile-glass-rim, .85))),
-    inset 1.5px 0 1.5px rgba(255, 255, 255, calc(.44 * var(--profile-glass-rim, .85))),
-    inset 0 -1.5px 1.5px rgba(255, 255, 255, calc(.36 * var(--profile-glass-rim, .85))),
-    inset -1.5px 0 1.5px rgba(255, 255, 255, calc(.26 * var(--profile-glass-rim, .85))),
-    inset 0 10px 26px -8px rgba(255, 255, 255, calc(.26 * var(--profile-glass-reflection, .75))),
-    inset 0 -12px 26px -10px rgba(0, 0, 0, .34),
-    inset 0 0 0 1px rgba(255, 255, 255, calc(.14 * var(--profile-glass-rim, .85))) !important;
+    0 24px 58px rgba(0, 0, 0, .44),
+    0 2px 10px rgba(0, 0, 0, .22),
+    inset 0 1.5px 1px rgba(255, 255, 255, calc(.62 * var(--profile-glass-rim, .86))),
+    inset 1.5px 0 1px rgba(255, 255, 255, calc(.36 * var(--profile-glass-rim, .86))),
+    inset 0 -1.5px 1.2px rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .86))),
+    inset -1.5px 0 1px rgba(255, 255, 255, calc(.22 * var(--profile-glass-rim, .86))),
+    inset 0 10px 24px -10px rgba(255, 255, 255, calc(.22 * var(--profile-glass-reflection, .78))),
+    inset 0 -14px 26px -12px rgba(0, 0, 0, .42) !important;
   transform: translateZ(0);
 }
 
-body.profile-style-liquid-glass .profile-panel,
-body.profile-style-liquid-glass .post-composer {
-  border-radius: 26px;
+body.profile-style-liquid-glass .profile-panel {
+  border-radius: 26px !important;
+  overflow: hidden;
 }
 
-/* Не обрезаем выпадающие меню шрифтов и попапы реакций у постов */
-body.profile-style-liquid-glass .post-composer,
+body.profile-style-liquid-glass .post-composer {
+  border-radius: 26px !important;
+  overflow: visible;
+  background-image:
+    var(--glass-fluid-img-alt, var(--glass-fluid-img, none)),
+    var(--glass-fill, linear-gradient(135deg, rgba(60, 14, 30, .28), rgba(20, 8, 14, .22))) !important;
+}
+
 body.profile-style-liquid-glass .post-card {
   overflow: visible;
 }
 
-/* Глянцевый жидкий перелив поверх выбранного цвета карточки */
+/* Crisp curved optical rim (mask ring — never fogs the center) */
 body.profile-style-liquid-glass .profile-panel::after,
 body.profile-style-liquid-glass .post-composer::after,
 body.profile-style-liquid-glass .post-card::after,
@@ -666,21 +678,21 @@ body.profile-style-liquid-glass .tabs::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
+  padding: 1.5px;
   border-radius: inherit;
   pointer-events: none;
-  opacity: var(--profile-glass-reflection, .78);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .04) 14%, transparent 38%, rgba(255, 255, 255, .03) 86%, rgba(255, 255, 255, .14) 100%),
-    radial-gradient(ellipse 80% 42% at 14% -4%, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .12) 34%, transparent 70%),
-    radial-gradient(ellipse 52% 38% at 88% 106%, rgba(255, 255, 255, .24) 0%, transparent 68%),
-    radial-gradient(ellipse 38% 58% at 54% 44%, color-mix(in srgb, var(--glass-tint, #ffffff) 22%, rgba(255, 255, 255, .14)) 0%, transparent 72%);
-  mix-blend-mode: screen;
-}
-
-body.profile-style-liquid-glass .is-light-card::after {
-  mix-blend-mode: normal;
-  opacity: calc(var(--profile-glass-reflection, .78) * .85);
+  opacity: var(--profile-glass-rim, .86);
+  background: linear-gradient(145deg,
+    rgba(255, 255, 255, .86) 0%,
+    rgba(255, 255, 255, .20) 22%,
+    rgba(255, 255, 255, .06) 52%,
+    rgba(255, 255, 255, .30) 80%,
+    rgba(255, 255, 255, .68) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
 body.profile-style-liquid-glass .profile-panel > *,
@@ -694,54 +706,145 @@ body.profile-style-liquid-glass .tabs > * {
   z-index: 1;
 }
 
-body.profile-style-liquid-glass .is-light-card .rank-box,
-body.profile-style-liquid-glass .is-light-card .stat {
-  background-color: color-mix(in srgb, var(--glass-tint, #ffffff) 26%, rgba(255, 255, 255, .34)) !important;
-  border-color: rgba(255, 255, 255, .65) !important;
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card, .panel-intro, .lorebook-card):not(.is-light-card) {
+  color: #FFF7FA;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .42);
+}
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card):not(.is-light-card) :is(h1, h2, h3, strong, .stat strong, .composer-heading strong, .post-author, .post-body, .rich-editor, .tool-button, .color-tool) {
+  color: #FFF7FA !important;
+}
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card):not(.is-light-card) :is(.handle, .creator-meta, .tag-title, .tag-empty, .bio-copy, .rank-label, .rt-award, .stat span, .composer-footer span, .post-owner-note, .post-time, .comment-text) {
+  color: rgba(255, 240, 246, .84) !important;
+}
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card).is-light-card {
+  color: #101414;
+  text-shadow: none;
+}
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card).is-light-card :is(h1, h2, h3, strong, .stat strong, .composer-heading strong, .post-author, .post-body, .rich-editor, .tool-button, .color-tool) {
+  color: #101414 !important;
+}
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card).is-light-card :is(.handle, .creator-meta, .tag-title, .tag-empty, .bio-copy, .rank-label, .rt-award, .stat span, .composer-footer span, .post-owner-note, .post-time, .comment-text) {
+  color: rgba(16, 20, 20, .74) !important;
 }
 
-/* Внутренняя стеклянная панель редактора постов (тулбар + текстовое поле) */
-body.profile-style-liquid-glass .post-composer .rich-toolbar {
-  border-radius: 16px 16px 0 0 !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, color-mix(in srgb, var(--glass-tint, #ffffff) 12%, rgba(255, 255, 255, .06)) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.34 * var(--profile-glass-rim, .85))) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, .16) !important;
+body.profile-style-liquid-glass #avatarWrap {
+  border: 1px solid rgba(255, 255, 255, .30) !important;
+  border-radius: 19px !important;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, .68),
-    inset 1px 0 1px rgba(255, 255, 255, .28) !important;
-  -webkit-backdrop-filter: blur(var(--profile-glass-inner-blur, 5px)) saturate(175%);
-  backdrop-filter: blur(var(--profile-glass-inner-blur, 5px)) saturate(175%);
+    0 14px 32px rgba(0, 0, 0, .42),
+    inset 0 1px 0 rgba(255, 255, 255, .52) !important;
 }
 
+/* Rounded 14px glass capsules for Moderation/Awards & 4 stats (no nested backdrop-filter) */
+body.profile-style-liquid-glass #profilePanel .stat-grid {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+body.profile-style-liquid-glass #profilePanel .rank-row > .rank-box,
+body.profile-style-liquid-glass #profilePanel .stat-grid > .stat {
+  position: relative;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  background-color: color-mix(in srgb, var(--glass-base, #4b1024) 24%, rgba(16, 6, 12, .20)) !important;
+  background-image:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, .04) 0%,
+      rgba(255, 255, 255, .18) 18%,
+      rgba(255, 255, 255, .04) 40%,
+      rgba(0, 0, 0, .26) 62%,
+      rgba(0, 0, 0, .14) 84%,
+      rgba(255, 255, 255, .14) 100%),
+    linear-gradient(180deg,
+      rgba(255, 255, 255, .22) 0%,
+      rgba(255, 255, 255, .03) 26%,
+      transparent 66%,
+      rgba(255, 255, 255, .12) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, calc(.34 * var(--profile-glass-rim, .86))) !important;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, .22),
+    inset 0 1.2px 0.8px rgba(255, 255, 255, calc(.68 * var(--profile-glass-rim, .86))),
+    inset 1px 0 1px rgba(255, 255, 255, calc(.34 * var(--profile-glass-rim, .86))),
+    inset 0 -1px 1px rgba(255, 255, 255, calc(.28 * var(--profile-glass-rim, .86))),
+    inset -1px 0 1px rgba(255, 255, 255, calc(.22 * var(--profile-glass-rim, .86))) !important;
+}
+body.profile-style-liquid-glass #profilePanel .rank-row > .rank-box {
+  background-image:
+    radial-gradient(ellipse 68% 120% at 62% -10%, rgba(255, 255, 255, .24) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, .02) 32%, rgba(0, 0, 0, .22) 78%, rgba(255, 255, 255, .10) 100%) !important;
+}
+body.profile-style-liquid-glass #profilePanel.is-light-card .rank-row > .rank-box,
+body.profile-style-liquid-glass #profilePanel.is-light-card .stat-grid > .stat {
+  background-color: rgba(255, 255, 255, .28) !important;
+  border-color: rgba(255, 255, 255, .64) !important;
+}
+
+body.profile-style-liquid-glass .post-composer .rich-toolbar {
+  border-radius: 15px 15px 0 0 !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(210, 200, 208, .12) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .86))) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, .14) !important;
+  box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, .52) !important;
+}
 body.profile-style-liquid-glass .post-composer .rich-editor {
-  border-radius: 0 0 16px 16px !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--glass-tint, #000000) 10%, rgba(255, 255, 255, .07)) 0%, color-mix(in srgb, var(--glass-tint, #000000) 14%, rgba(0, 0, 0, .14)) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, calc(.30 * var(--profile-glass-rim, .85))) !important;
+  border-radius: 0 0 15px 15px !important;
+  background: linear-gradient(180deg, rgba(218, 210, 214, .20) 0%, rgba(168, 158, 166, .16) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, calc(.28 * var(--profile-glass-rim, .86))) !important;
   border-top: 0 !important;
   box-shadow:
-    0 12px 26px rgba(0, 0, 0, .18),
-    inset 1px 0 1px rgba(255, 255, 255, .22),
-    inset -1px 0 1px rgba(255, 255, 255, .16),
-    inset 0 -1.5px 1.2px rgba(255, 255, 255, .32),
-    inset 0 -10px 18px -10px rgba(0, 0, 0, .28) !important;
+    0 12px 26px rgba(0, 0, 0, .20),
+    inset 0 -1.2px 1px rgba(255, 255, 255, .30),
+    inset 0 8px 18px -10px rgba(0, 0, 0, .22) !important;
 }
-
+body.profile-style-liquid-glass .post-composer:not(.is-light-card) .rich-editor:empty::before {
+  color: rgba(255, 245, 249, .62) !important;
+}
 body.profile-style-liquid-glass .post-composer.is-light-card .rich-toolbar,
 body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor {
   background: rgba(255, 255, 255, .36) !important;
-  border-color: rgba(255, 255, 255, .68) !important;
+  border-color: rgba(255, 255, 255, .66) !important;
+}
+body.profile-style-liquid-glass .post-composer.is-light-card .rich-editor:empty::before {
+  color: rgba(16, 20, 20, .54) !important;
 }
 
-
+/* Native 11px / 50% button shapes with glass specular edge */
+body.profile-style-liquid-glass .profile-actions-mini .btn,
+body.profile-style-liquid-glass .post-composer .btn,
+body.profile-style-liquid-glass .profile-panel .btn {
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, calc(.32 * var(--profile-glass-rim, .86))) !important;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, .28),
+    inset 0 1.2px 0.8px rgba(255, 255, 255, .56),
+    inset 0 -1px 0.8px rgba(255, 255, 255, .22) !important;
+}
+body.profile-style-liquid-glass .profile-actions-mini .circle-action {
+  border-radius: 50% !important;
+  border: 1px solid rgba(255, 255, 255, calc(.32 * var(--profile-glass-rim, .86))) !important;
+  background: color-mix(in srgb, var(--glass-base, #ffffff) 22%, rgba(255, 255, 255, .10)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .48) !important;
+}
+body.profile-style-liquid-glass .profile-actions-mini .btn-outline {
+  background: color-mix(in srgb, var(--glass-base, #3a1222) 28%, rgba(255, 255, 255, .12)) !important;
+  color: #FFF7FA !important;
+}
+body.profile-style-liquid-glass .profile-panel.is-light-card .profile-actions-mini .btn-outline,
+body.profile-style-liquid-glass .profile-panel.is-light-card .profile-actions-mini .circle-action {
+  color: #101414 !important;
+  background: rgba(255, 255, 255, .36) !important;
+}
 body.profile-style-liquid-glass .post-card .comment-bubble,
 body.profile-style-liquid-glass .post-card .comment-input,
 body.profile-style-liquid-glass .tag-chip {
-  background: color-mix(in srgb, var(--glass-tint, #ffffff) 12%, rgba(255, 255, 255, .09)) !important;
-  border: 1px solid rgba(255, 255, 255, .28) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(255, 255, 255, .16);
+  background: color-mix(in srgb, var(--glass-base, #3a1222) 20%, rgba(255, 255, 255, .09)) !important;
+  border: 1px solid rgba(255, 255, 255, .24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -1px 0 rgba(255, 255, 255, .12);
 }
 
-/* 2. CHROME — sculpted tubular metallic bezel, mirror contrast sheen & recessed chrome frames */
+/* 2. CHROME — deep anodized liquid chrome, multi-stop metallic masked bezel & recessed double-groove frames */
 body.profile-style-chrome .profile-panel,
 body.profile-style-chrome .post-composer,
 body.profile-style-chrome .post-card,
@@ -751,49 +854,37 @@ body.profile-style-chrome .panel-intro,
 body.profile-style-chrome .tabs {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, calc(.72 * var(--profile-chrome-rim, .88))) !important;
+  border: 1px solid rgba(0, 0, 0, .78) !important;
+  background-color: var(--chrome-deep, #240410) !important;
+  background-image: var(--chrome-fill,
+    radial-gradient(ellipse 68% 48% at 50% 6%, rgba(190, 26, 84, .52) 0%, transparent 62%),
+    linear-gradient(165deg, #5e0d2a 0%, #340617 34%, #1f030e 68%, #38071a 100%)) !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
   box-shadow:
-    0 24px 58px rgba(0, 0, 0, .48),
-    0 0 0 1px rgba(0, 0, 0, .55),
-    0 0 24px color-mix(in srgb, var(--chrome-tint, #ff2f87) 22%, transparent),
-    inset 0 2px 1.5px rgba(255, 255, 255, calc(.94 * var(--profile-chrome-rim, .88))),
-    inset 2px 0 1.5px rgba(255, 255, 255, calc(.74 * var(--profile-chrome-rim, .88))),
-    inset 0 -2px 2px rgba(255, 255, 255, calc(.78 * var(--profile-chrome-rim, .88))),
-    inset -2px 0 1.5px rgba(255, 255, 255, calc(.60 * var(--profile-chrome-rim, .88))),
-    inset 0 0 0 3.5px color-mix(in srgb, var(--chrome-tint, #1a0812) 40%, rgba(8, 3, 7, .76)),
-    inset 0 0 0 5px rgba(255, 255, 255, calc(.44 * var(--profile-chrome-rim, .88))),
-    inset 0 0 10px 4px rgba(0, 0, 0, .46),
-    inset 0 20px 36px -14px rgba(255, 255, 255, calc(.36 * var(--profile-chrome-opacity, .82))),
-    inset 0 -22px 38px -14px rgba(0, 0, 0, .58) !important;
+    0 26px 64px rgba(0, 0, 0, .62),
+    0 0 0 1px rgba(0, 0, 0, .78),
+    0 0 26px rgba(var(--chrome-accent-rgb, 214, 38, 102), calc(.30 * var(--profile-chrome-opacity, .84))),
+    inset 0 0 0 4px var(--chrome-deep, #20030d),
+    inset 0 0 0 5.5px color-mix(in srgb, var(--chrome-spec, #ffe6ee) 72%, var(--chrome-vivid, #c71a54)),
+    inset 0 0 0 7px rgba(0, 0, 0, .74),
+    inset 0 20px 36px -18px color-mix(in srgb, var(--chrome-glow, #f46f9c) calc(46% * var(--profile-chrome-opacity, .84)), transparent),
+    inset 0 -20px 38px -16px rgba(0, 0, 0, .72) !important;
   transform: translateZ(0);
 }
 
-body.profile-style-chrome .profile-panel,
-body.profile-style-chrome .post-composer {
-  border-radius: 26px;
-  box-shadow:
-    0 28px 68px rgba(0, 0, 0, .56),
-    0 0 0 1px rgba(0, 0, 0, .62),
-    0 0 32px color-mix(in srgb, var(--chrome-tint, #ff2f87) 26%, transparent),
-    inset 0 2px 1.5px rgba(255, 255, 255, calc(.98 * var(--profile-chrome-rim, .88))),
-    inset 2px 0 1.5px rgba(255, 255, 255, calc(.82 * var(--profile-chrome-rim, .88))),
-    inset 0 -2px 2px rgba(255, 255, 255, calc(.86 * var(--profile-chrome-rim, .88))),
-    inset -2px 0 1.5px rgba(255, 255, 255, calc(.68 * var(--profile-chrome-rim, .88))),
-    inset 0 0 0 4.5px color-mix(in srgb, var(--chrome-tint, #1a0812) 42%, rgba(6, 2, 6, .78)),
-    inset 0 0 0 6px rgba(255, 255, 255, calc(.50 * var(--profile-chrome-rim, .88))),
-    inset 0 0 12px 5px rgba(0, 0, 0, .48),
-    inset 0 24px 44px -14px rgba(255, 255, 255, calc(.44 * var(--profile-chrome-opacity, .82))),
-    inset 0 -26px 46px -14px rgba(0, 0, 0, .64) !important;
+body.profile-style-chrome .profile-panel {
+  border-radius: 26px !important;
+  overflow: hidden;
 }
 
-/* Не обрезаем выпадашки шрифтов и реакций в постах */
 body.profile-style-chrome .post-composer,
 body.profile-style-chrome .post-card {
+  border-radius: 24px !important;
   overflow: visible;
 }
 
-/* Зеркальный металлический перелив поверх выбранного цвета */
+/* Multi-stop metallic chrome rim (mask ring — never washes out the center) */
 body.profile-style-chrome .profile-panel::after,
 body.profile-style-chrome .post-composer::after,
 body.profile-style-chrome .post-card::after,
@@ -804,33 +895,39 @@ body.profile-style-chrome .tabs::after {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
+  padding: 2.5px;
   border-radius: inherit;
   pointer-events: none;
-  opacity: var(--profile-chrome-opacity, .82);
+  opacity: var(--profile-chrome-rim, .92);
   background:
-    radial-gradient(ellipse 76% 40% at 54% -6%, rgba(255, 255, 255, .64) 0%, rgba(255, 255, 255, .22) 36%, transparent 72%),
-    radial-gradient(ellipse 42% 34% at 10% 4%, rgba(255, 255, 255, .44) 0%, transparent 66%),
-    linear-gradient(168deg,
-      rgba(255, 255, 255, .14) 0%,
-      rgba(255, 255, 255, .02) 26%,
-      rgba(0, 0, 0, .46) 49%,
-      rgba(0, 0, 0, .28) 74%,
-      rgba(255, 255, 255, .20) 100%),
-    radial-gradient(ellipse 68% 36% at 72% 106%, color-mix(in srgb, var(--chrome-tint, #ffffff) 42%, rgba(255, 255, 255, .36)) 0%, transparent 72%);
+    linear-gradient(90deg,
+      var(--chrome-glow, #f46f9c) 0%,
+      var(--chrome-spec, #fff0f5) 8%,
+      var(--chrome-deep, #240410) 20%,
+      var(--chrome-vivid, #c71a54) 36%,
+      var(--chrome-spec, #ffffff) 56%,
+      var(--chrome-vivid, #c71a54) 76%,
+      var(--chrome-deep, #240410) 88%,
+      var(--chrome-spec, #fff0f5) 100%),
+    linear-gradient(180deg,
+      var(--chrome-spec, #ffffff) 0%,
+      var(--chrome-glow, #f46f9c) 5%,
+      var(--chrome-deep, #240410) 26%,
+      var(--chrome-mid, #7a0d32) 52%,
+      var(--chrome-deep, #240410) 76%,
+      var(--chrome-vivid, #c71a54) 93%,
+      var(--chrome-spec, #ffffff) 100%);
+  background-blend-mode: screen;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
-/* На светлых карточках усиливаем тёмную металлическую полосу, чтобы хром выглядел как жидкое серебро */
-body.profile-style-chrome .is-light-card::after {
-  background:
-    radial-gradient(ellipse 76% 40% at 54% -6%, rgba(255, 255, 255, .86) 0%, rgba(255, 255, 255, .30) 36%, transparent 72%),
-    linear-gradient(168deg,
-      rgba(255, 255, 255, .36) 0%,
-      rgba(255, 255, 255, .05) 28%,
-      rgba(15, 18, 24, .28) 50%,
-      rgba(15, 18, 24, .14) 74%,
-      rgba(255, 255, 255, .42) 100%),
-    radial-gradient(ellipse 66% 36% at 74% 106%, rgba(255, 255, 255, .64) 0%, transparent 70%);
+body.profile-style-chrome .profile-panel::after,
+body.profile-style-chrome .post-composer::after {
+  padding: 3.5px;
 }
 
 body.profile-style-chrome .profile-panel > *,
@@ -844,105 +941,145 @@ body.profile-style-chrome .tabs > * {
   z-index: 1;
 }
 
-/* Хромированная окантовка аватара */
-body.profile-style-chrome #avatarWrap {
-  border: 1.5px solid rgba(255, 255, 255, calc(.68 * var(--profile-chrome-rim, .88))) !important;
-  box-shadow:
-    0 14px 32px rgba(0, 0, 0, .52),
-    0 0 0 3px color-mix(in srgb, var(--chrome-tint, #200a14) 45%, rgba(8, 3, 7, .74)),
-    0 0 0 4px rgba(255, 255, 255, calc(.42 * var(--profile-chrome-rim, .88))) !important;
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card, .panel-intro, .lorebook-card):not(.is-light-card) {
+  color: #FFF7FA;
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card):not(.is-light-card) h1 {
+  color: #FFFFFF !important;
+  text-shadow: 0 0 14px rgba(var(--chrome-accent-rgb, 214, 38, 102), .55), 0 2px 6px rgba(0, 0, 0, .55);
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card):not(.is-light-card) :is(h2, h3, strong, .stat strong, .composer-heading strong, .post-author, .post-body, .rich-editor, .tool-button, .color-tool) {
+  color: #FFFFFF !important;
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card):not(.is-light-card) :is(.handle, .creator-meta, .tag-title, .tag-empty, .bio-copy, .rank-label, .rt-award, .stat span, .composer-footer span, .post-owner-note, .post-time, .comment-text) {
+  color: rgba(255, 236, 244, .82) !important;
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card).is-light-card {
+  color: #111318;
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card).is-light-card :is(h1, h2, h3, strong, .stat strong, .composer-heading strong, .post-author, .post-body, .rich-editor, .tool-button, .color-tool) {
+  color: #111318 !important;
+}
+body.profile-style-chrome :is(.profile-panel, .post-composer, .post-card).is-light-card :is(.handle, .creator-meta, .tag-title, .tag-empty, .bio-copy, .rank-label, .rt-award, .stat span, .composer-footer span, .post-owner-note, .post-time, .comment-text) {
+  color: rgba(17, 19, 24, .74) !important;
 }
 
-/* Внутренние утопленные хромированные блоки: статус/награды и 4 карточки статистики */
-body.profile-style-chrome .stat-grid {
+body.profile-style-chrome #avatarWrap {
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 80%, var(--chrome-vivid, #c71a54)) !important;
+  border-radius: 19px !important;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, .60),
+    0 0 0 3px var(--chrome-deep, #20030d),
+    0 0 0 4.5px color-mix(in srgb, var(--chrome-glow, #f46f9c) 72%, var(--chrome-vivid, #c71a54)) !important;
+}
+
+/* Rounded 14px recessed chrome frames for Moderation/Awards & 4 stats */
+body.profile-style-chrome #profilePanel .stat-grid {
   background: transparent !important;
   border: none !important;
+  border-radius: 0 !important;
   gap: 10px !important;
   overflow: visible !important;
 }
-
-body.profile-style-chrome .rank-box,
-body.profile-style-chrome .stat {
+body.profile-style-chrome #profilePanel .rank-row > .rank-box,
+body.profile-style-chrome #profilePanel .stat-grid > .stat {
   position: relative;
   border-radius: 14px !important;
   overflow: hidden !important;
-  background-color: color-mix(in srgb, var(--chrome-tint, #1b0a14) 34%, rgba(10, 4, 9, .62)) !important;
+  background-color: var(--chrome-deep, #240410) !important;
   background-image:
     linear-gradient(180deg,
-      rgba(255, 255, 255, .18) 0%,
-      rgba(255, 255, 255, .02) 24%,
-      rgba(0, 0, 0, .26) 62%,
-      rgba(255, 255, 255, .10) 100%),
-    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 255, 255, .18), transparent 65%) !important;
-  border: 1.5px solid rgba(255, 255, 255, calc(.56 * var(--profile-chrome-rim, .88))) !important;
+      color-mix(in srgb, var(--chrome-mid, #7a0d32) 68%, transparent) 0%,
+      color-mix(in srgb, var(--chrome-deep, #240410) 92%, #000) 56%,
+      color-mix(in srgb, var(--chrome-dark, #3a071a) 90%, #000) 100%) !important;
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 68%, var(--chrome-vivid, #c71a54)) !important;
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, .34),
-    0 0 0 1px rgba(0, 0, 0, .48),
-    inset 0 1.5px 1px rgba(255, 255, 255, calc(.62 * var(--profile-chrome-rim, .88))),
-    inset 0 -1.5px 1px rgba(255, 255, 255, calc(.36 * var(--profile-chrome-rim, .88))),
-    inset 0 6px 14px rgba(0, 0, 0, .42) !important;
+    0 10px 22px rgba(0, 0, 0, .44),
+    0 0 0 1px rgba(0, 0, 0, .68),
+    inset 0 1.5px 1px color-mix(in srgb, var(--chrome-spec, #ffffff) 62%, transparent),
+    inset 0 -1.5px 1px color-mix(in srgb, var(--chrome-glow, #f46f9c) 40%, transparent),
+    inset 0 0 14px rgba(0, 0, 0, .54) !important;
+}
+body.profile-style-chrome #profilePanel.is-light-card .rank-row > .rank-box,
+body.profile-style-chrome #profilePanel.is-light-card .stat-grid > .stat {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .82) 0%, rgba(210, 215, 224, .72) 55%, rgba(235, 240, 246, .82) 100%) !important;
+  border-color: rgba(255, 255, 255, .92) !important;
 }
 
-body.profile-style-chrome .is-light-card .rank-box,
-body.profile-style-chrome .is-light-card .stat {
-  background-color: color-mix(in srgb, var(--chrome-tint, #ffffff) 32%, rgba(255, 255, 255, .44)) !important;
-  border-color: rgba(255, 255, 255, .82) !important;
-}
-
-/* Глянцевое металлическое поле редактора постов (тулбар + поле ввода) */
 body.profile-style-chrome .post-composer .rich-toolbar {
   border-radius: 15px 15px 0 0 !important;
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--chrome-tint, #666) 26%, rgba(255, 255, 255, .24)) 0%,
-    color-mix(in srgb, var(--chrome-tint, #444) 28%, rgba(22, 16, 22, .38)) 100%) !important;
-  border: 1.5px solid rgba(255, 255, 255, calc(.62 * var(--profile-chrome-rim, .88))) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, .26) !important;
+    color-mix(in srgb, var(--chrome-vivid, #c71a54) 30%, rgba(255, 255, 255, .14)) 0%,
+    color-mix(in srgb, var(--chrome-dark, #38071a) 72%, rgba(16, 10, 14, .64)) 100%) !important;
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 68%, var(--chrome-vivid, #c71a54)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--chrome-glow, #f46f9c) 38%, transparent) !important;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, .74),
-    inset 0 0 0 2px rgba(0, 0, 0, .24) !important;
+    inset 0 1.2px 0.8px color-mix(in srgb, var(--chrome-spec, #ffffff) 68%, transparent),
+    0 0 0 1px rgba(0, 0, 0, .58) !important;
 }
-
 body.profile-style-chrome .post-composer .rich-editor {
   border-radius: 0 0 15px 15px !important;
-  background: linear-gradient(155deg,
-    color-mix(in srgb, var(--chrome-tint, #666) 24%, rgba(255, 255, 255, .22)) 0%,
-    color-mix(in srgb, var(--chrome-tint, #333) 26%, rgba(16, 14, 18, .44)) 54%,
-    color-mix(in srgb, var(--chrome-tint, #666) 28%, rgba(255, 255, 255, .16)) 100%) !important;
-  border: 1.5px solid rgba(255, 255, 255, calc(.58 * var(--profile-chrome-rim, .88))) !important;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--chrome-mid, #7a0d32) 14%, rgba(178, 170, 176, .34)) 0%,
+    color-mix(in srgb, var(--chrome-dark, #38071a) 22%, rgba(132, 124, 130, .38)) 100%) !important;
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 64%, var(--chrome-vivid, #c71a54)) !important;
   border-top: 0 !important;
   box-shadow:
-    0 12px 26px rgba(0, 0, 0, .34),
-    inset 0 0 0 2px rgba(0, 0, 0, .22),
-    inset 0 -1.5px 1px rgba(255, 255, 255, .58),
-    inset 0 10px 22px -8px rgba(0, 0, 0, .38) !important;
+    0 12px 26px rgba(0, 0, 0, .42),
+    0 0 0 1px rgba(0, 0, 0, .54),
+    inset 0 -1.5px 1px color-mix(in srgb, var(--chrome-spec, #ffffff) 48%, transparent),
+    inset 0 10px 22px -12px rgba(0, 0, 0, .44) !important;
 }
-
+body.profile-style-chrome .post-composer:not(.is-light-card) .rich-editor:empty::before {
+  color: rgba(255, 240, 246, .58) !important;
+}
+body.profile-style-chrome .post-composer .rich-toolbar :is(.tags-tool, #savedPostGifs, .attach-tool) {
+  border: 1px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 48%, transparent) !important;
+  border-radius: 9px !important;
+  background: color-mix(in srgb, var(--chrome-deep, #240410) 45%, rgba(0, 0, 0, .25)) !important;
+}
 body.profile-style-chrome .post-composer.is-light-card .rich-toolbar,
 body.profile-style-chrome .post-composer.is-light-card .rich-editor {
-  background: linear-gradient(155deg, rgba(255, 255, 255, .64) 0%, rgba(215, 220, 228, .48) 55%, rgba(255, 255, 255, .58) 100%) !important;
-  border-color: rgba(255, 255, 255, .86) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .74) 0%, rgba(220, 224, 232, .64) 100%) !important;
+  border-color: rgba(255, 255, 255, .90) !important;
 }
 
-/* Хромированный блеск на кнопках (без изменения их формы!) */
+/* Native 11px / 50% buttons with metallic chrome bevel */
 body.profile-style-chrome .profile-actions-mini .btn,
-body.profile-style-chrome .profile-actions-mini .circle-action,
 body.profile-style-chrome .post-composer .btn,
 body.profile-style-chrome .profile-panel .btn {
-  border: 1.5px solid rgba(255, 255, 255, calc(.58 * var(--profile-chrome-rim, .88))) !important;
+  border-radius: 11px !important;
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 70%, var(--chrome-vivid, #c71a54)) !important;
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, .38),
-    0 0 0 1px rgba(0, 0, 0, .42),
-    inset 0 1.5px 1px rgba(255, 255, 255, .80),
-    inset 0 -1.5px 1px rgba(255, 255, 255, .36),
-    inset 0 -8px 14px -6px rgba(0, 0, 0, .44) !important;
+    0 8px 20px rgba(0, 0, 0, .46),
+    0 0 0 1px rgba(0, 0, 0, .58),
+    inset 0 1.4px 1px rgba(255, 255, 255, .74),
+    inset 0 -1.2px 1px color-mix(in srgb, var(--chrome-glow, #f46f9c) 38%, transparent),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, .54) !important;
 }
-
+body.profile-style-chrome .profile-actions-mini .btn-outline {
+  background: color-mix(in srgb, var(--chrome-dark, #38071a) 78%, rgba(8, 3, 7, .55)) !important;
+  color: #FFFFFF !important;
+}
+body.profile-style-chrome .profile-actions-mini .circle-action {
+  border-radius: 50% !important;
+  border: 1.5px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 70%, var(--chrome-vivid, #c71a54)) !important;
+  background: color-mix(in srgb, var(--chrome-dark, #38071a) 78%, rgba(8, 3, 7, .55)) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .64) !important;
+}
+body.profile-style-chrome .profile-panel.is-light-card .profile-actions-mini .btn-outline,
+body.profile-style-chrome .profile-panel.is-light-card .profile-actions-mini .circle-action {
+  background: rgba(255, 255, 255, .62) !important;
+  color: #111318 !important;
+}
 body.profile-style-chrome .post-card .comment-bubble,
 body.profile-style-chrome .post-card .comment-input,
 body.profile-style-chrome .tag-chip {
-  background: color-mix(in srgb, var(--chrome-tint, #200a14) 30%, rgba(10, 4, 9, .54)) !important;
-  border: 1px solid rgba(255, 255, 255, .40) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .48), inset 0 -1px 0 rgba(0, 0, 0, .38);
+  background: color-mix(in srgb, var(--chrome-deep, #240410) 76%, rgba(8, 3, 7, .52)) !important;
+  border: 1px solid color-mix(in srgb, var(--chrome-spec, #ffe6ee) 44%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(0, 0, 0, .48);
 }
 
 /* 3. No Containers (Buttons & Text Only) */
@@ -976,97 +1113,50 @@ body.profile-style-no-containers .rich-editor {
   border-color: rgba(247, 214, 230, .18) !important;
 }
 
-.profile-panel.is-light-card {
+/* Default-mode light card & adaptive inner surfaces (excluded from liquid-glass & chrome) */
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .profile-panel.is-light-card {
   color: #0E1814;
   border-color: rgba(14, 24, 20, .18);
 }
-.profile-panel.is-light-card h1,
-.profile-panel.is-light-card .bio-copy,
-.profile-panel.is-light-card .bio-copy strong,
-.profile-panel.is-light-card .creator-meta strong,
-.profile-panel.is-light-card .rank-value,
-.profile-panel.is-light-card .stat strong { color: #0E1814; }
-.profile-panel.is-light-card .handle,
-.profile-panel.is-light-card .creator-meta,
-.profile-panel.is-light-card .tag-title,
-.profile-panel.is-light-card .rank-label,
-.profile-panel.is-light-card .stat span { color: rgba(14, 24, 20, .72); }
-.profile-panel.is-light-card .rank-box,
-.profile-panel.is-light-card .stat { background: rgba(255, 255, 255, .42); border-color: rgba(14, 24, 20, .12); }
-/* Adaptive inner surfaces for Create Post, Posts, Tabs & Your Lorebook when custom card color is active */
-.post-composer.has-custom-card-bg .rich-toolbar {
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .profile-panel.is-light-card :is(h1, .bio-copy, .bio-copy strong, .creator-meta strong, .rank-value, .stat strong) { color: #0E1814; }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .profile-panel.is-light-card :is(.handle, .creator-meta, .tag-title, .rank-label, .stat span) { color: rgba(14, 24, 20, .72); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .profile-panel.is-light-card :is(.rank-box, .stat) { background: rgba(255, 255, 255, .42); border-color: rgba(14, 24, 20, .12); }
+
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.has-custom-card-bg .rich-toolbar {
   background: rgba(0, 0, 0, .18);
   border-color: rgba(255, 255, 255, .14);
 }
-.post-composer.has-custom-card-bg .rich-editor {
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.has-custom-card-bg .rich-editor {
   background: rgba(0, 0, 0, .14);
   border-color: rgba(255, 255, 255, .16);
 }
-.post-card.has-custom-card-bg .comment-bubble,
-.post-card.has-custom-card-bg .comment-input,
-.post-card.has-custom-card-bg .inline-post-editor,
-.post-card.has-custom-card-bg .inline-editor-toolbar,
-.post-card.has-custom-card-bg .inline-rich-editor {
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.has-custom-card-bg :is(.comment-bubble, .comment-input, .inline-post-editor, .inline-editor-toolbar, .inline-rich-editor) {
   background: rgba(0, 0, 0, .18);
   border-color: rgba(255, 255, 255, .15);
 }
 
-/* Light card contrast for Create Post, Posts, Tabs & Your Lorebook */
-.post-composer.is-light-card,
-.post-composer.is-light-card .composer-heading strong,
-.post-composer.is-light-card .rich-editor,
-.post-composer.is-light-card .tool-button,
-.post-composer.is-light-card .color-tool { color: #0E1814; }
-.post-composer.is-light-card .composer-heading span,
-.post-composer.is-light-card .composer-footer span,
-.post-composer.is-light-card .post-owner-note { color: rgba(14, 24, 20, .72); }
-.post-composer.is-light-card .rich-toolbar {
-  background: rgba(255, 255, 255, .42);
-  border-color: rgba(14, 24, 20, .14);
-}
-.post-composer.is-light-card .rich-editor {
-  background: rgba(255, 255, 255, .52);
-  border-color: rgba(14, 24, 20, .16);
-}
-.post-composer.is-light-card .rich-editor:empty::before { color: rgba(14, 24, 20, .52); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) :is(.post-composer.is-light-card, .post-composer.is-light-card .composer-heading strong, .post-composer.is-light-card .rich-editor, .post-composer.is-light-card .tool-button, .post-composer.is-light-card .color-tool) { color: #0E1814; }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.is-light-card :is(.composer-heading span, .composer-footer span, .post-owner-note) { color: rgba(14, 24, 20, .72); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.is-light-card .rich-toolbar { background: rgba(255, 255, 255, .42); border-color: rgba(14, 24, 20, .14); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.is-light-card .rich-editor { background: rgba(255, 255, 255, .52); border-color: rgba(14, 24, 20, .16); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-composer.is-light-card .rich-editor:empty::before { color: rgba(14, 24, 20, .52); }
 
 .tabs.is-light-card .tab { color: rgba(14, 24, 20, .76); }
 .tabs.is-light-card .tab:hover { color: #0E1814; }
 .tabs.is-light-card .tab.active { color: #fff; background: rgba(14, 24, 20, .78); border-color: transparent; }
 
-.post-card.is-light-card,
-.post-card.is-light-card .post-author,
-.post-card.is-light-card .post-body,
-.post-card.is-light-card .comment-author,
-.post-card.is-light-card .comment-input,
-.post-card.is-light-card .inline-rich-editor { color: #0E1814; }
-.post-card.is-light-card .post-time,
-.post-card.is-light-card .post-action,
-.post-card.is-light-card .comment-text,
-.post-card.is-light-card .comment-login-note,
-.post-card.is-light-card .post-owner-action { color: rgba(14, 24, 20, .74); }
-.post-card.is-light-card .comment-bubble,
-.post-card.is-light-card .comment-input,
-.post-card.is-light-card .inline-post-editor,
-.post-card.is-light-card .inline-rich-editor {
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-light-card,
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-light-card :is(.post-author, .post-body, .comment-author, .comment-input, .inline-rich-editor) { color: #0E1814; }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-light-card :is(.post-time, .post-action, .comment-text, .comment-login-note, .post-owner-action) { color: rgba(14, 24, 20, .74); }
+body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-light-card :is(.comment-bubble, .comment-input, .inline-post-editor, .inline-rich-editor) {
   background: rgba(255, 255, 255, .46);
   border-color: rgba(14, 24, 20, .14);
 }
-
 .panel-intro.is-light-card strong,
 .lorebook-card.is-light-card h3 { color: #0E1814; }
 .panel-intro.is-light-card p,
 .lorebook-card.is-light-card p,
 .lorebook-card.is-light-card .lorebook-meta { color: rgba(14, 24, 20, .74); }
-
-/* Fix .stat-grid & .stat corners so backdrop-filter never pokes out square corners */
-body.profile-style-liquid-glass .stat-grid,
-body.profile-style-chrome .stat-grid {
-  background: transparent !important;
-  border: none !important;
-  gap: 8px !important;
-  overflow: visible !important;
-}
 
 
 /* Profile background layer: always cover screen, never repeat */
