@@ -147,11 +147,10 @@ function renderEventMedals(medals = []) {
     const visual = imgUrl
       ? `<img src="${escapeHTML(imgUrl)}" alt="${title}" loading="lazy" />`
       : `<span class="medal-icon" aria-hidden="true">${escapeHTML(medal.icon || '🏅')}</span>`;
-    return `<span class="medal-badge" title="${tooltip}">${visual}<span>${title}</span></span>`;
+    return `<span class="medal-badge" title="${tooltip}" aria-label="${title}">${visual}</span>`;
   }).join('');
 
-  const moreText = valid.length > 4 ? `+${valid.length - 4} more` : `All (${valid.length})`;
-  medalsList.innerHTML = `${previewHtml}<span class="medals-open-hint">${moreText} ▾</span>`;
+  medalsList.innerHTML = previewHtml;
 }
 
 const badgesBackdrop = document.getElementById('badgesShowcaseBackdrop');
@@ -229,6 +228,7 @@ function renderProfile(profile) {
     Routes.show('profile',profile.id,profile.username);
   }
   currentProfile = profile;
+  document.dispatchEvent(new Event('rt-profile-render'));
   const name = profile.displayName || profile.username || 'Your creator name';
   document.getElementById('profileName').textContent = name;
   const bc = document.getElementById('breadcrumbName'); if (bc) bc.textContent = name;
@@ -239,7 +239,14 @@ function renderProfile(profile) {
   pronouns.hidden=!profile.pronouns;
   const statusVal = (profile.accountStatus || profile.role || '').toLowerCase();
   const statusLabel = document.getElementById('accountStatusLabel');
-  if (statusVal === 'moderation') {
+  const icePanel=document.getElementById('profilePanel');
+  icePanel.classList.toggle('rt-frost',!!profile.frozen);
+  if(!icePanel.querySelector('.rt-ice')){
+    const ice=document.createElement('span');ice.className='rt-ice';ice.setAttribute('aria-hidden','true');icePanel.append(ice);
+  }
+  if(profile.frozen){
+    if(statusLabel)statusLabel.textContent='❄ Frozen';
+  } else if (statusVal === 'moderation') {
     if (statusLabel) statusLabel.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path  d="M4 19H20M11.2929 5.70711L8.70711 8.2929C8.31658 8.68342 7.68342 8.68342 7.29289 8.2929L5.70711 6.70711C5.07714 6.07714 4 6.52331 4 7.41422V15C4 15.5523 4.44772 16 5 16H19C19.5523 16 20 15.5523 20 15V7.41421C20 6.52331 18.9229 6.07714 18.2929 6.70711L16.7071 8.2929C16.3166 8.68342 15.6834 8.68342 15.2929 8.2929L12.7071 5.70711C12.3166 5.31658 11.6834 5.31658 11.2929 5.70711Z"/></svg> Moderation';
   } else if (statusVal === 'creator') {
     if (statusLabel) statusLabel.innerHTML = `${ROSE_BUD_SVG} CREATOR`;
@@ -267,10 +274,10 @@ function renderProfile(profile) {
 
   const isOwner = Boolean(profile.isOwner);
   const canInteract = Boolean(profile.viewer?.canInteract || profile.isDemo);
-  document.getElementById('editProfileButton').hidden = !isOwner;
+  document.getElementById('editProfileButton').hidden = !isOwner || !!profile.frozen;
   const moreMenuEl = document.getElementById('moreMenuWrap');
   if (moreMenuEl) moreMenuEl.hidden = isOwner;
-  document.getElementById('customizeStyleButton').hidden = !isOwner;
+  document.getElementById('customizeStyleButton').hidden = !isOwner || !!profile.frozen;
   const profilePanel = document.getElementById('profilePanel');
   profilePanel.classList.remove('theme-emerald', 'theme-rosewood', 'theme-moonlit');
   profilePanel.classList.add(['emerald', 'rosewood', 'moonlit'].includes(profile.theme) ? `theme-${profile.theme}` : 'theme-emerald');
@@ -282,7 +289,7 @@ function renderProfile(profile) {
   follow.setAttribute('aria-pressed', String(Boolean(profile.viewer?.isFollowing)));
 
   // Only the owner sees the composer. API authorization must enforce this too.
-  document.getElementById('postComposer').hidden = !isOwner;
+  document.getElementById('postComposer').hidden = !isOwner || !!profile.frozen;
   document.getElementById('postViewerHint').hidden = isOwner;
   document.getElementById('postViewerHint').textContent = !profile.viewer?.isAuthenticated
     ? 'Sign in and follow this creator to like posts and join the discussion.'
@@ -759,11 +766,15 @@ function buildPostReactionControls(obj, kind, commentId, replyId = '') {
   return `<div class="pc-react-wrap">${pills}<button type="button" class="pc-act-btn" data-pc-react-trigger aria-label="Add reaction">${PC_SVG_REACT}<span>React</span></button><div class="pc-react-popup" role="menu">${popupEmojis}</div></div>`;
 }
 
+function commentLink(item,html,cls){
+  const href=item.authorHandle&&Routes.url('profile',item.authorId,item.authorHandle);
+  return href?'<a class="'+cls+'" href="'+escapeHTML(href)+'">'+html+'</a>':'<span class="'+cls+'">'+html+'</span>';
+}
 function postCommentAvatar(item, name) {
   const src = safeUrl(item.authorAvatar);
   const initial = escapeHTML(Array.from(name)[0].toUpperCase());
   const picture = src ? `<img src="${escapeHTML(src)}" alt="" loading="lazy" decoding="async" data-avatar-fallback="${initial}">` : initial;
-  return `<span class="comment-avatar">${picture}</span>`;
+  return commentLink(item,picture,'comment-avatar rt-round');
 }
 
 function renderCommentItem(comment) {
@@ -786,7 +797,7 @@ function renderCommentItem(comment) {
     const mention = reply.replyTo ? `<span class="pc-reply-mention">@${escapeHTML(reply.replyTo)}</span> ` : '';
     const canDelReply = Boolean(currentProfile?.isOwner || currentProfile?.isDemo || reply.isOwn);
     return `<div class="pc-reply-item" data-pc-reply-id="${escapeHTML(rid)}">
-      <div class="comment-author">${postCommentAvatar(reply, rName)}${escapeHTML(rName)}${rBadge}</div>
+      <div class="comment-author">${postCommentAvatar(reply, rName)}${commentLink(reply,escapeHTML(rName),'rt-author')}${rBadge}</div>
       <div class="comment-text">${mention}${escapeHTML(reply.text || '')}</div>
       ${safeUrl(reply.gifUrl||'')?'<img loading="lazy" class="comment-gif-display" alt="GIF / sticker" src="'+escapeHTML(safeUrl(reply.gifUrl))+'">':''}
       <div class="pc-actions">
@@ -801,7 +812,7 @@ function renderCommentItem(comment) {
   return `<div class="comment-item" data-pc-id="${escapeHTML(cid)}">
     ${postCommentAvatar(comment, name)}
     <div class="comment-bubble">
-      <div class="comment-author">${escapeHTML(name)}${roleBadge}</div>
+      <div class="comment-author">${commentLink(comment,escapeHTML(name),'rt-author')}${roleBadge}</div>
       ${text ? `<div class="comment-text">${escapeHTML(text)}</div>` : ''}
       ${gifMarkup}
       <div class="pc-actions">
@@ -3250,7 +3261,22 @@ const grantButton=document.getElementById('grantAward');
 const awardDialog=document.getElementById('awardDialog');
 const awardStatus=document.getElementById('awardStatus');
 const confirmAward=document.getElementById('confirmAward');
-RT.canAward().then(allowed=>{grantButton.hidden=!allowed;if(allowed){const b=document.createElement('button');b.type='button';b.className=grantButton.className;b.textContent='Request ban';b.onclick=()=>RT.notice('profile',currentProfile.id);grantButton.after(b)}}).catch(()=>{});
+RT.canAward().then(allowed=>{grantButton.hidden=!allowed;if(allowed){const b=document.createElement('button');b.type='button';b.className=grantButton.className;b.textContent='Request ban';b.onclick=()=>RT.notice('profile',currentProfile.id);grantButton.after(b);
+  const frost=document.createElement('button');frost.type='button';frost.className=b.className;
+  function refreshFreeze(){
+    frost.hidden=!currentProfile?.id||currentProfile.accountStatus==='moderation';
+    frost.textContent=currentProfile?.frozen?'Unfreeze':'❄ Freeze';
+  }
+  refreshFreeze();b.after(frost);
+  document.addEventListener('rt-profile-render',refreshFreeze);
+  frost.onclick=async()=>{
+    const p=currentProfile,enabled=!p.frozen;
+    if(!await RT.ask((enabled?'Freeze @':'Unfreeze @')+p.username+'?',enabled?'Only favorites, chats and private character creation will remain available.':'Restore normal access.',enabled?'Freeze':'Unfreeze'))return;
+    frost.disabled=true;
+    try{p.frozen=await RT.freeze(p.id,enabled);renderProfile(p);refreshFreeze()}
+    catch{showToast('Unable to change account status.')}
+    finally{frost.disabled=false}
+  }}}).catch(()=>{});
 document.getElementById('closeAward').onclick=()=>awardDialog.close();
 grantButton.onclick=async()=>{
   const target=currentProfile;

@@ -300,3 +300,37 @@ body :is(.rich-toolbar,.inline-editor-toolbar,#bioToolbar) .rt-csel:has(:is(.pos
 body :is(.rich-toolbar,.inline-editor-toolbar,#bioToolbar) .rt-csel:has(:is(.post-font,#bioFont)) .rt-csel-label{max-width:170px!important;white-space:normal;line-height:1.15}
 #bioToolbar #expandBioEditor,#bioToolbar #rtTemplates{display:inline-flex;align-items:center;white-space:nowrap}
 #commentGifFile{min-width:0;width:100%}
+
+.rt-categories,.rt-swatches{display:flex;flex-wrap:wrap;gap:6px}
+.rt-library .rt-categories button{padding:7px 10px;font-size:12px;border-radius:20px}
+.rt-library .rt-colors:not([hidden]){display:flex;align-items:center;gap:16px;margin:12px 0}
+.rt-colors>div:last-child{flex:1;min-width:0}
+.rt-library .rt-wheel{flex:none;width:108px;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:crosshair;background:radial-gradient(circle,white,transparent 71%),conic-gradient(from 90deg,red,yellow,lime,cyan,blue,magenta,red)}
+.rt-library .rt-swatches button{width:24px;height:24px;min-width:0;min-height:0;border-radius:50%;padding:0;border:1px solid #fff6}
+.rt-library .rt-swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+.rt-library .rt-colors input{padding:0;height:24px;margin:5px 0;accent-color:#ff72aa}
+.rt-library textarea{font:13px/1.5 monospace}
+body #eventMedalsList,body #eventMedalsList .medal-badge{background:none!important;box-shadow:none!important;border:none!important;padding:0!important}
+body #eventMedalsList .medal-badge img{width:38px!important;height:38px!important;object-fit:contain}
+body a.rt-round,body span.rt-round,body .rt-round img{display:inline-grid!important;place-items:center;flex:0 0 36px!important;align-self:start;width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;aspect-ratio:1;border-radius:50%!important;overflow:hidden;padding:0!important;object-fit:cover!important;line-height:1;text-decoration:none}
+body .rt-round img{display:block!important;margin:0!important}
+.rt-author,a.comment-author{color:inherit;text-decoration:none}
+.rt-author:hover,a.comment-author:hover{text-decoration:underline}
+#profilePanel .rt-ice{display:none}
+#profilePanel.rt-frost>.rt-ice{display:block;position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 6px #e6ffff,inset 0 0 28px #81d1f6b0;background:radial-gradient(ellipse at 0 0,#e6fcff9c,transparent 28%),radial-gradient(ellipse at 100% 100%,#bee8ff99,transparent 30%),#80ccff19}
+.rt-ice:before,.rt-ice:after{content:'';position:absolute;inset:0;border-radius:inherit;background:repeating-conic-gradient(from 10deg at 14% 0,#e0fbff99 0 11deg,#9dd8fa55 12deg 24deg,transparent 25deg 44deg);clip-path:polygon(0 0,100% 0,100% 2%,91% 1%,87% 5%,81% 2%,34% 1%,24% 4%,22% 2%,15% 11%,12% 5%,4% 19%,5% 10%,0 33%)}
+.rt-ice:after{transform:rotate(180deg)}
+#profilePanel.rt-frost #accountStatusLabel{background:#102e48;color:#e3faff!important;border-radius:20px;padding:5px 12px}
+#bioToolbar{align-items:center;gap:4px;container-type:inline-size}
+#bioToolbar .tb-group{gap:3px;padding:0 4px;margin:0}
+#bioToolbar .tb-group:last-child{margin-left:auto;display:flex;align-items:center;gap:5px}
+#bioToolbar :is(#expandBioEditor,#rtTemplates,#bioModeToggle){height:31px;width:auto;line-height:1;justify-content:center;padding:0 7px}
+@container (min-width:720px) and (max-width:1050px){
+ #bioToolbar .tb-group{padding:0 2px;gap:2px}
+ #bioToolbar .tb-group :is(.tb-btn,.rt-paint,.rt-size):not(#bioModeToggle){min-width:25px;width:25px;padding:2px}
+ #bioToolbar :is(#expandBioEditor,#rtTemplates,#bioModeToggle){padding:0 5px;font-size:11px}
+}
+@media(max-width:720px){#bioToolbar .tb-group:last-child{margin:0;justify-content:center;flex:1 0 100%;padding:3px 0}}
+
+.rt-frozen-viewer :is(#postComposer,#editProfileButton,#customizeStyleButton,#followButton,#commentForm){display:none!important}
+.rt-frozen-viewer .rt-follow-toast{white-space:normal;width:min(420px,92vw)}

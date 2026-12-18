@@ -176,25 +176,85 @@ document.addEventListener('click',async e=>{
  if(!e.target.closest('#rtTemplates'))return;
  const d=modal('rt-library',`
    <header><strong>Bio templates</strong><button type="button" aria-label="Close">×</button></header>
-   <input type="search" placeholder="Search templates" aria-label="Search templates">
+   <div class="rt-categories"></div><input type="search" placeholder="Search templates" aria-label="Search templates">
    <div class="rt-library-grid"><nav aria-label="Templates"></nav><section>
-   <article class="rt-bio"></article><details><summary>HTML</summary><textarea readonly aria-label="HTML"></textarea></details>
+   <article class="rt-bio"></article><details open><summary>Edit HTML</summary><textarea spellcheck="false" aria-label="HTML"></textarea></details>
+   <div class="rt-colors"><div class="rt-wheel" title="Hue and saturation"></div><div><div class="rt-swatches"></div><input type="range" min="0" max="100" value="100" aria-label="Brightness"><input type="color" aria-label="Selected color"></div></div>
    <footer><button type="button" disabled>Copy HTML</button><button type="button" disabled>Insert template</button></footer>
    </section></div><output>Loading…</output>
    <details hidden><summary>＋ Publish a template</summary><form>
-   <input required maxlength="90" placeholder="Template name"><textarea required maxlength="60000" placeholder="HTML"></textarea>
+   <select data-native-select="true" aria-label="Category"></select><input required maxlength="90" placeholder="Template name"><textarea required maxlength="60000" placeholder="HTML"></textarea>
    <button>Publish for everyone</button></form></details>`);
  const nav=one('nav',d),preview=one('article',d),code=one('textarea',d),search=one('input',d),status=one('output',d);
  const [copy,insert]=d.querySelectorAll('footer button'),form=one('form',d);
  one('header button',d).onclick=()=>d.close();d.onclose=()=>d.remove();
- let entries=[];
+ let entries=[],category='All',activeColor=0,hue=0,sat=0;
+ const tabs=one('.rt-categories',d),choice=one('select',form),wheel=one('.rt-wheel',d),swatches=one('.rt-swatches',d),brightness=one('[type=range]',d),picker=one('[type=color]',d);
+ const drafts=new Map();
+ let selected;
+ for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons','Footers']){
+   if(name!=='All')choice.add(new Option(name,name));
+   const b=make('button','',name);b.type='button';tabs.append(b);
+   b.onclick=()=>{category=name;if(name!=='All')choice.value=name;draw()};
+ }
+ // Only replace the selected color token in a style attribute, never text or fragment links.
+ function tokens(){
+   const out=[];
+   for(const attr of code.value.matchAll(/\bstyle\s*=\s*(["'])(.*?)\1/gis)){
+     for(const m of attr[0].matchAll(/#[a-f\d]{6}\b|#[a-f\d]{3}\b|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/gi))
+       out.push({start:attr.index+m.index,raw:m[0]});
+   }
+   return out;
+ }
+ function choose(i){
+   activeColor=i;
+   const buttons=[...swatches.children];
+   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+   const [r,g,b]=buttons[i].style.backgroundColor.match(/\d+/g).map(Number);
+   const max=Math.max(r,g,b),delta=max-Math.min(r,g,b);
+   sat=max?delta/max:0;
+   hue=delta?((max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta)*60+360)%360:0;
+   brightness.value=Math.round(max/2.55);
+   picker.value='#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+ }
+ function repaint(){
+   preview.innerHTML=RT.cleanBio(code.value);
+   copy.disabled=insert.disabled=!preview.innerHTML.trim();
+   if(selected)drafts.set(selected,code.value);
+ }
+ code.oninput=()=>{
+   repaint();swatches.replaceChildren();
+   tokens().forEach(({raw},i)=>{
+     const btn=make('button','');btn.type='button';btn.style.backgroundColor=raw;btn.title=raw;btn.setAttribute('aria-label','Color '+(i+1)+' '+raw);
+     btn.onclick=()=>choose(i);swatches.append(btn);
+   });
+   wheel.parentElement.hidden=!swatches.children.length;
+   if(swatches.children.length)choose(0);
+ };
+ function paint(hex){
+   const t=tokens()[activeColor];if(!t)return;
+   code.setRangeText(hex,t.start,t.start+t.raw.length,'preserve');
+   const btn=swatches.children[activeColor];btn.style.backgroundColor=hex;btn.title=hex;picker.value=hex;repaint();
+ }
+ picker.oninput=()=>{paint(picker.value);choose(activeColor)};
+ brightness.oninput=()=>paint(color(hue,sat,+brightness.value/100));
+ wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);wheel.onpointermove(e)};
+ wheel.onpointermove=e=>{
+   if(!wheel.hasPointerCapture(e.pointerId))return;
+   const rect=wheel.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
+   hue=(Math.atan2(y,x)*180/Math.PI+360)%360;sat=Math.min(1,2*Math.hypot(x,y)/rect.width);
+   if(+brightness.value===0)brightness.value=100;
+   brightness.oninput();
+ };
  function draw(){
+   for(const b of tabs.children)b.setAttribute('aria-pressed',String(category===b.textContent));
+   wheel.parentElement.hidden=true;selected=null;
    nav.replaceChildren();preview.replaceChildren();code.value='';copy.disabled=insert.disabled=true;
-   for(const t of entries.filter(t=>t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
+   for(const t of entries.filter(t=>(category==='All'||t.category===category)&&t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
      const b=make('button','');b.type='button';b.textContent=t.title;
      b.onclick=()=>{
        for(const entry of nav.children)entry.setAttribute('aria-pressed',String(entry===b));
-       code.value=t.html;preview.innerHTML=RT.cleanBio(t.html);copy.disabled=insert.disabled=false;
+       selected=t;code.value=drafts.get(t)??t.html;code.oninput();
      };
      nav.append(b);
    }
@@ -204,8 +264,9 @@ document.addEventListener('click',async e=>{
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='Copied'}catch{code.parentElement.open=true;code.select()}};
  insert.onclick=()=>{
    const raw=one('#bioHtmlEditor'),clean=RT.cleanBio(code.value);
-   if(raw.classList.contains('active'))raw.setRangeText(clean,raw.selectionStart,raw.selectionEnd,'end');
-   else raw.value=one('#bioVisualEditor').innerHTML+clean;
+   const block='<div style="padding:8px 0">'+clean+'</div>';
+   if(raw.classList.contains('active'))raw.setRangeText('\n\n'+block+'\n\n',raw.selectionStart,raw.selectionEnd,'end');
+   else raw.value=one('#bioVisualEditor').innerHTML+'\n\n'+block;
    raw.dispatchEvent(new Event('input',{bubbles:true}));d.close();
  };
  search.oninput=draw;
@@ -214,7 +275,7 @@ document.addEventListener('click',async e=>{
    try{
      const title=one('input',form).value.trim(),html=RT.cleanBio(one('textarea',form).value.trim());
      if(!title||!html)throw Error();
-     await RT.publishTemplate(title,html);entries.unshift({title,html});
+     await RT.publishTemplate(title,html,choice.value);category=choice.value;entries.unshift({title,html,category});
      form.reset();form.parentElement.open=false;search.value='';draw();status.textContent='Published';
    }catch{status.textContent='Could not publish. Check the name and HTML.'}
    finally{send.disabled=false}
