@@ -1,40 +1,56 @@
-const postFonts=['Play','Montserrat Alternates','Press Start 2P','Caveat','Yeseva One','Marck Script','Alumni Sans Collegiate One','Comic Sans MS','Lobster','Roboto Slab','Great Vibes'];
-    function sanitizeRichHtml(dirty) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(dirty || '', 'text/html');
-      const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A']);
-      const walker = (node) => {
-        [...node.childNodes].forEach(child => {
-          if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
-          if (child.nodeType !== Node.ELEMENT_NODE) return;
-          if (!allowed.has(child.tagName)) {
-            if (['SCRIPT', 'STYLE'].includes(child.tagName)) { child.remove(); return; }
-            walker(child);
-            child.replaceWith(...child.childNodes);
-            return;
-          }
-          const align=child.style.textAlign||child.getAttribute('align');
-          const color=child.style.color||child.getAttribute('color')||'';
-          const font=(child.style.fontFamily||child.getAttribute('face')||'').replace(/["']/g,'');
-          const href=child.getAttribute('href');
-          const size=child.style.fontSize,bg=child.style.backgroundColor;
-          const bold=child.style.fontWeight,italic=child.style.fontStyle,decoration=child.style.textDecorationLine;
-          for(const attr of [...child.attributes])child.removeAttribute(attr.name);
-          if(child.tagName==='A'&&/^https?:\/\//i.test(href))child.href=href;
-          if(/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color))child.style.color=color;
-          if(['left','center','right','justify'].includes(align))child.style.textAlign=align;
-          if(/^\d+px$/.test(size)&&parseInt(size)>=8&&parseInt(size)<=96)child.style.fontSize=size;
-          if(/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(bg))child.style.backgroundColor=bg;
-          if(postFonts.includes(font))child.style.fontFamily=font;
-          if(['bold','700'].includes(bold))child.style.fontWeight='bold';
-          if(italic==='italic')child.style.fontStyle='italic';
-          if(['underline','line-through'].includes(decoration))child.style.textDecorationLine=decoration;
-          walker(child);
-        });
-      };
-      walker(doc.body);
-      return doc.body.innerHTML;
-    }
+const postFonts = [
+  'Play', 'Montserrat Alternates', 'Press Start 2P', 'Caveat',
+  'Yeseva One', 'Marck Script', 'Alumni Sans Collegiate One',
+  'Comic Sans MS', 'Lobster', 'Roboto Slab', 'Great Vibes'
+];
+
+function normalizeFontName(raw) {
+  const primary = String(raw || '').split(',')[0].replace(/["']/g, '').trim();
+  return postFonts.find(f => f.toLowerCase() === primary.toLowerCase()) || '';
+}
+
+function sanitizeRichHtml(dirty) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(dirty || '', 'text/html');
+  const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A']);
+  const walker = (node) => {
+    [...node.childNodes].forEach(child => {
+      if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      if (!allowed.has(child.tagName)) {
+        if (['SCRIPT', 'STYLE'].includes(child.tagName)) { child.remove(); return; }
+        walker(child);
+        child.replaceWith(...child.childNodes);
+        return;
+      }
+      const align = child.style.textAlign || child.getAttribute('align');
+      const color = child.style.color || child.getAttribute('color') || '';
+      const font = normalizeFontName(child.style.fontFamily || child.getAttribute('face') || '');
+      const href = child.getAttribute('href');
+      const size = child.style.fontSize;
+      const bg = child.style.backgroundColor;
+      const bold = child.style.fontWeight;
+      const italic = child.style.fontStyle;
+      const decoration = child.style.textDecorationLine || child.style.textDecoration;
+
+      for (const attr of [...child.attributes]) child.removeAttribute(attr.name);
+      if (child.tagName === 'A' && /^https?:\/\//i.test(href || '')) child.href = href;
+      if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color)) child.style.color = color;
+      if (['left','center','right','justify'].includes(align)) child.style.textAlign = align;
+      if (/^\d+px$/.test(size) && parseInt(size, 10) >= 8 && parseInt(size, 10) <= 96) child.style.fontSize = size;
+      if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(bg)) child.style.backgroundColor = bg;
+      if (font) child.style.fontFamily = `"${font}"`;
+      if (['bold', '700'].includes(bold)) child.style.fontWeight = 'bold';
+      if (italic === 'italic') child.style.fontStyle = 'italic';
+      if (decoration && /(underline|line-through)/i.test(decoration)) {
+        child.style.textDecorationLine = /line-through/i.test(decoration) ? 'line-through' : 'underline';
+      }
+      walker(child);
+    });
+  };
+  walker(doc.body);
+  return doc.body.innerHTML;
+}
 
 window.RosethornPostTags = (() => {
   const CORE = [
