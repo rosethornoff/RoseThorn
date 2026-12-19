@@ -7,7 +7,7 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const SCRIPTS_KEY = 'rosethorn_scripts_v1';
+const SCRIPTS_KEY = 'rosethorn_scripts_v1:'+RT.owner();
 
 let scripts = [];
 let searchQuery = '';
@@ -331,30 +331,18 @@ document.getElementById('scriptForm').addEventListener('submit', async e => {
     updatedAt: new Date().toISOString()
   };
 
-  if (editingScriptId) {
-    const idx = scripts.findIndex(s => s.id === editingScriptId);
-    if (idx !== -1) scripts[idx] = { ...scripts[idx], ...payload };
-    try {
-      await fetch(API.endpoints.scriptById(editingScriptId), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-    } catch {}
-    window.showToast('Script updated');
-  } else {
-    let created = normalizeScript(payload);
-    try {
-      const res = await fetch(API.endpoints.scripts(), {
-        method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        created = normalizeScript(data.script || data);
-      }
-    } catch {}
-    scripts.unshift(created);
-    window.showToast('Script created');
-  }
-
+  const editing=editingScriptId;
+  const sourceForm=e.currentTarget;
+  if(sourceForm.dataset.syncing)return;
+  sourceForm.dataset.syncing='1';
+  const id=await RT.saveItem('script',editing,payload);
+  delete sourceForm.dataset.syncing;
+  if(!id)return;
+  if(editing){
+    const row=scripts.find(x=>x.id===editing);
+    if(row)Object.assign(row,payload);
+  }else scripts.unshift(normalizeScript({...payload,id}));
+  window.showToast(editing?'Script updated':'Script created');
   persistLocal();
   closeModal('scriptModal');
   renderScripts();
@@ -410,7 +398,9 @@ document.getElementById('renameForm').addEventListener('submit', async e => {
   e.preventDefault();
   const title = document.getElementById('renameInput').value.trim();
   if (!title || !renamingId) return;
-  const target = scripts.find(s => s.id === renamingId);
+  const id=renamingId;
+  if(!await RT.saveItem('script',id,{title}))return;
+  const target = scripts.find(s => s.id === id);
   if (target) {
     target.title = title;
     target.updatedAt = new Date().toISOString();
@@ -419,11 +409,7 @@ document.getElementById('renameForm').addEventListener('submit', async e => {
   closeModal('renameModal');
   renderScripts();
   window.showToast('Script renamed');
-  try {
-    await fetch(API.endpoints.scriptById(renamingId), {
-      method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify({ title })
-    });
-  } catch {}
+
 });
 
 document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
@@ -431,18 +417,12 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
   const id = deletingId;
   deletingId = null;
   closeModal('confirmModal');
-  const removing = scripts.find(s=>s.id===id);
-    if (removing?.publicId) {
-      try { await RT.removeBook(removing); }
-      catch { window.showToast('Could not remove the published copy. Please retry.'); return; }
-    }
-    scripts = scripts.filter(s => s.id !== id);
+  if(!await RT.saveItem('script',id,{},'delete'))return;
+  scripts=scripts.filter(s=>s.id!==id);
   persistLocal();
   renderScripts();
   window.showToast('Script deleted');
-  try {
-    await fetch(API.endpoints.scriptById(id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-  } catch {}
+
 });
 
 // Filters

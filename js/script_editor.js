@@ -10,7 +10,7 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const SCRIPTS_KEY = 'rosethorn_scripts_v1';
+const SCRIPTS_KEY = 'rosethorn_scripts_v1:'+RT.owner();
 const NAMED_THEMES = {
   purple: '#C084FC', orange: '#FB923C', sunset: '#F472B6', midnight: '#818CF8',
   red: '#FB7185', candy: '#FF2F87', forest: '#39FF9E', sky: '#38BDF8'
@@ -148,26 +148,16 @@ function normalizeScript(raw, idx = 0) {
   };
 }
 
-let publicationPending = false;
-async function syncBookPublication(book, changes) {
-  if (publicationPending) return false;
-  publicationPending = true;
-  try {
-    const id = await RT.publishBook({...book,...changes});
-    if (id) book.publicId = id;
-    return true;
-  } catch {
-    window.showToast('Could not update the published lorebook. Check your connection and retry.');
-    return false;
-  } finally { publicationPending = false; }
-}
-
 function persistLocal() {
   try { localStorage.setItem(SCRIPTS_KEY, JSON.stringify(scripts)); } catch {}
 }
 
+let saveDelay, editRevision=0, saving=null, creatingId=null;
 function setUnsaved(flag) {
   hasUnsaved = flag;
+  if(flag)editRevision++;
+  clearTimeout(saveDelay);
+  if(flag && currentScript)saveDelay=setTimeout(()=>publishCurrentScript(null,true),1800);
   unsavedDot.classList.toggle('visible', flag);
 }
 
@@ -1076,16 +1066,17 @@ function switchRightTab(tab) {
 tabCharacterBtn.addEventListener('click', () => switchRightTab('character'));
 tabTestBtn.addEventListener('click', () => { if (!tabTestBtn.disabled) switchRightTab('test'); });
 
-rightCharacterView.addEventListener('click', e => {
+rightCharacterView.addEventListener('click', async e => {
   if (e.target.closest('#openAssignBtn')) { openAssignModal(); return; }
   if (e.target.closest('#jumpToTestBtn')) { switchRightTab('test'); return; }
   const rmBtn = e.target.closest('[data-unassign-char]');
   if (rmBtn && currentScript) {
     e.stopPropagation();
     const cid = rmBtn.dataset.unassignChar;
-    currentScript.characters = currentScript.characters.filter(c => String(c.id) !== String(cid));
+    const next=currentScript.characters.filter(c=>String(c.id)!==String(cid));
+    if(!await saveAssignedCharactersToDb(next))return;
+    currentScript.characters=next;
     persistLocal();
-    saveAssignedCharactersToDb();
     renderSidebar();
     renderRightPanel();
     window.showToast('Character unassigned');
@@ -1194,28 +1185,23 @@ async function openAssignModal() {
   openModal('assignModal');
 }
 
-async function saveAssignedCharactersToDb() {
-  if (!currentScript) return;
-  try {
-    const endpoint = API.endpoints.scriptCharacters ? API.endpoints.scriptCharacters(currentScript.id) : API.endpoints.scriptById(currentScript.id);
-    await fetch(endpoint, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: API.headers,
-      body: JSON.stringify({ characterIds: currentScript.characters.map(c => c.id) })
-    });
-  } catch {}
+async function saveAssignedCharactersToDb(chars) {
+  const book=currentScript;
+  if(!book || (!book.id.includes('-')&&!await publishCurrentScript()))return false;
+  return await RT.saveItem('script',book.id,{characterIds:chars.map(c=>c.id)},'assign') && book===currentScript;
 }
 
 document.getElementById('saveAssignedBtn').addEventListener('click', async () => {
   if (!currentScript) return;
   const checkedIds = [...document.querySelectorAll('#assignModalList input[type="checkbox"]:checked')].map(el => el.value);
-  currentScript.characters = userCharacters.filter(c => checkedIds.includes(String(c.id)));
+  const next=userCharacters.filter(c=>checkedIds.includes(String(c.id)));
+  if(!await saveAssignedCharactersToDb(next))return;
+  currentScript.characters=next;
   if (currentScript.characters.length && !activeTestCharId) {
     activeTestCharId = String(currentScript.characters[0].id);
   }
   persistLocal();
-  await saveAssignedCharactersToDb();
+
   closeModal('assignModal');
   renderSidebar();
   renderRightPanel();
@@ -1259,29 +1245,23 @@ document.getElementById('historyList').addEventListener('click', e => {
   window.showToast('Restored version snapshot');
 });
 
-document.getElementById('scriptPageBtn').addEventListener('click', () => {
-  if (!currentScript) return;
+document.getElementById('scriptPageBtn').addEventListener('click', async () => {
+  if (!currentScript || ((hasUnsaved||!currentScript.id.includes('-')) && !await publishCurrentScript())) return;
   persistLocal();
   window.location.href = `script.html?id=${encodeURIComponent(currentScript.id)}`;
 });
 
-configureBtn.addEventListener('click', e => {
+configureBtn.addEventListener('click', async e => {
   if (!currentScript || !window.RosethornScriptConfigModal) return;
   e.preventDefault();
+  if((hasUnsaved||!currentScript.id.includes('-'))&&!await publishCurrentScript())return;
   const book = currentScript;
   window.RosethornScriptConfigModal.open(book, async patch => {
     if (book.readOnly || currentScript !== book) return;
-    if (book.type === 'lorebook' && (book.isPublic !== patch.isPublic || book.allowCopyDownload !== patch.allowCopyDownload)) {
-      if (!await syncBookPublication(book,patch) || currentScript !== book) return;
-    }
+    if(!await RT.saveItem('script',book.id,patch)||currentScript!==book)return;
     Object.assign(currentScript, patch);
     persistLocal();
     selectScript(currentScript.id);
-    try {
-      await fetch(API.endpoints.scriptById(currentScript.id), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(patch)
-      });
-    } catch {}
     window.showToast('Settings saved');
   });
 });
@@ -1295,44 +1275,51 @@ function syncEditorPublishButtons() {
   if (unpubBtn) unpubBtn.style.display = isPub ? 'inline-flex' : 'none';
 }
 
-async function publishCurrentScript(makePublic = true) {
-  const book = currentScript;
-  if (!book || book.readOnly) return;
-  if (book.type === 'lorebook' && makePublic !== null) {
-    if (!await syncBookPublication(book, {isPublic:!!makePublic}) || currentScript !== book) return;
+async function publishCurrentScript(makePublic = null, automatic=false) {
+  const book=currentScript;
+  if(!book||book.readOnly)return false;
+  clearTimeout(saveDelay);
+  if(saving && !automatic){
+    if(!await saving||currentScript!==book)return false;
+    if(makePublic===null&&!hasUnsaved)return true;
   }
-  if (makePublic !== null) currentScript.isPublic = Boolean(makePublic);
-  currentScript.updatedAt = new Date().toISOString();
-  currentScript.versions.unshift({
-    savedAt: currentScript.updatedAt,
-    code: currentScript.code,
-    entries: (currentScript.entries || []).map(e => ({ ...e }))
-  });
-  if (currentScript.versions.length > 20) currentScript.versions = currentScript.versions.slice(0, 20);
-
+  const version=editRevision;
+  const fresh=!/^[a-f0-9-]{36}$/i.test(book.id);
+  const changes={entries:book.entries,code:book.code};
+  if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth});
+  if(makePublic!==null){
+    changes.isPublic=!!makePublic;
+    changes.versions=[{savedAt:new Date().toISOString(),code:book.code,entries:book.entries.map(e=>({...e}))},...book.versions].slice(0,20);
+  }
+  const btn=document.getElementById('cloudSave');
+  btn.textContent='Saving…';btn.disabled=true;
+  const creating=fresh&&!creatingId;
+  if(creating)creatingId=crypto.randomUUID();
+  const task=RT.saveItem('script',fresh?creatingId:book.id,changes,creating?'create':'update');
+  saving=task;
+  let id;
+  try{id=await task}finally{
+    if(creating)creatingId=null;
+    if(task===saving){saving=null;btn.disabled=false;btn.textContent='Save'}
+  }
+  if(!id)return false;
+  book.id=id;
+  if(makePublic!==null){book.isPublic=!!makePublic;book.versions=changes.versions}
+  book.updatedAt=new Date().toISOString();
   persistLocal();
-  setUnsaved(false);
-  syncEditorPublishButtons();
-  renderSidebar();
-
-  try {
-    await fetch(API.endpoints.scriptById(currentScript.id), {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: API.headers,
-      body: JSON.stringify({
-        code: currentScript.code,
-        entries: currentScript.entries,
-        isPublic: Boolean(currentScript.isPublic),
-        updatedAt: currentScript.updatedAt
-      })
-    });
-  } catch {}
-
-  window.showToast(
-    makePublic === true ? 'Saved & published!' : (makePublic === false ? 'Hidden (Private)' : 'Saved!')
-  );
+  if(book===currentScript){
+    if(fresh){const url=new URL(location.href);url.searchParams.set('id',id);window.history.replaceState({},'',url)}
+    if(version===editRevision)setUnsaved(false);
+    else if(!saving){clearTimeout(saveDelay);saveDelay=setTimeout(()=>publishCurrentScript(null,true),600)}
+    syncEditorPublishButtons();renderSidebar();
+  }
+  if(!automatic)window.showToast(makePublic===true?'Published!':makePublic===false?'Hidden (Private)':'Saved to your account');
+  return true;
 }
+document.getElementById('cloudSave').onclick=()=>publishCurrentScript();
+window.addEventListener('beforeunload',event=>{
+  if(hasUnsaved){event.preventDefault();event.returnValue=''}
+});
 
 let pendingEditorPubAction = null;
 function openEditorPublishConfirm(action) {
@@ -1382,18 +1369,14 @@ sidebarList.addEventListener('click', async e => {
   if (delBtn) {
     e.stopPropagation();
     const id = delBtn.dataset.delSb;
-    const removing = scripts.find(s=>s.id===id);
-    if (removing?.publicId) {
-      try { await RT.removeBook(removing); }
-      catch { window.showToast('Could not remove the published copy. Please retry.'); return; }
-    }
-    scripts = scripts.filter(s => s.id !== id);
+    if(saving && !await saving)return;
+    if(!scripts.some(x=>x.id===id))return;
+    if(/^[a-f0-9-]{36}$/i.test(id)&&!await RT.saveItem('script',id,{},'delete'))return;
+    scripts = scripts.filter(s=>s.id!==id);
     persistLocal();
-    try {
-      await fetch(API.endpoints.scriptById(id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-    } catch {}
+    if(currentScript?.id===id){setUnsaved(false);if(!scripts.length)currentScript=null}
     window.showToast('Deleted');
-    if (currentScript && currentScript.id === id) {
+    if (!currentScript || currentScript.id === id) {
       selectScript(scripts[0]?.id || null);
     } else {
       renderSidebar();
@@ -1401,7 +1384,7 @@ sidebarList.addEventListener('click', async e => {
     return;
   }
   const card = e.target.closest('[data-select-script]');
-  if (card) selectScript(card.dataset.selectScript);
+  if (card && (!hasUnsaved || await publishCurrentScript())) selectScript(card.dataset.selectScript);
 });
 
 // ================= RESIZABLE RIGHT PANE =================
@@ -1440,7 +1423,7 @@ async function initEditor() {
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : (data.scripts || data.data || []);
-      if (list.length) {
+      if (Array.isArray(list)) {
         scripts = list.map((s, i) => normalizeScript(s, i));
         persistLocal();
       }
@@ -1449,6 +1432,7 @@ async function initEditor() {
 
   const targetId = new URLSearchParams(window.location.search).get('id');
   if (scripts.length) {
+    if(targetId&&!scripts.some(s=>s.id===targetId))window.showToast('Script unavailable. Showing your first script.');
     selectScript(targetId || scripts[0].id);
   } else {
     const starter = normalizeScript({

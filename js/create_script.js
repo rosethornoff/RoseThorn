@@ -8,7 +8,7 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const SCRIPTS_KEY = 'rosethorn_scripts_v1';
+const SCRIPTS_KEY = 'rosethorn_scripts_v1:'+RT.owner();
 // Dedicated localStorage key — completely separate from character creator favorite colors
 const SCRIPT_COLORS_KEY = 'rosethorn_script_theme_colors_v1:'+window.RT.owner();
 const MAX_COLOR_SLOTS = 6;
@@ -463,58 +463,16 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
 
   submitBtn.disabled = true;
 
-  let localList = [];
-  try { localList = JSON.parse(localStorage.getItem(SCRIPTS_KEY) || '[]'); } catch {}
-  if (!Array.isArray(localList)) localList = [];
-
-  if (state.editingId) {
-    const idx = localList.findIndex(x => String(x.id) === String(state.editingId));
-    if (idx !== -1) localList[idx] = { ...localList[idx], ...payload };
-    try {
-      await fetch(API.endpoints.scriptById(state.editingId), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-    } catch {}
-    window.showToast('Script updated!');
-  } else {
-    const initialEntries = payload.type === 'lorebook'
-      ? [{
-          id: 'ent_' + Date.now(),
-          title: '',
-          keywords: '',
-          secondaryKeys: '',
-          content: '',
-          tag: '',
-          active: true,
-          constant: false,
-          caseSensitive: false,
-          wholeWords: false,
-          order: 100
-        }]
-      : [];
-    let created = {
-      id: 'scr_' + Date.now(),
-      ...payload,
-      entries: initialEntries,
-      messageCount: 0,
-      characters: [],
-      createdAt: new Date().toISOString()
-    };
-    try {
-      const res = await fetch(API.endpoints.scripts(), {
-        method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        created = { ...created, ...(data.script || data) };
-      }
-    } catch {}
-    localList.unshift(created);
-    window.showToast('Script created!');
+  if(!state.editingId && payload.type==='lorebook'){
+    payload.entries=[{id:'ent_'+crypto.randomUUID(),title:'',keywords:'',content:'',active:true,order:100}];
   }
-
-  try { localStorage.setItem(SCRIPTS_KEY, JSON.stringify(localList)); } catch {}
-  const targetId = state.editingId || (localList[0] && localList[0].id) || '';
+  const sourceForm=e.currentTarget;
+  if(sourceForm.dataset.syncing)return;
+  sourceForm.dataset.syncing='1';
+  const targetId=await RT.saveItem('script',state.editingId,payload);
+  delete sourceForm.dataset.syncing;
+  if(!targetId){submitBtn.disabled=false;return}
+  window.showToast(state.editingId?'Script updated!':'Script created!');
   setTimeout(() => {
     window.location.href = targetId ? `script_editor.html?id=${encodeURIComponent(targetId)}` : 'scripts.html';
   }, 350);
@@ -528,21 +486,12 @@ async function initPage() {
 
   if (state.editingId) {
     let existing = null;
-    try {
-      const localList = JSON.parse(localStorage.getItem(SCRIPTS_KEY) || '[]');
-      existing = localList.find(x => String(x.id) === String(state.editingId)) || null;
-    } catch {}
-
-    if (!existing) {
-      try {
-        const res = await fetch(API.endpoints.scriptById(state.editingId), { credentials: 'include', headers: API.headers });
-        if (res.ok) {
-          const data = await res.json();
-          existing = data.script || data;
-        }
-      } catch {}
-    }
-
+    try{
+      const res=await fetch(API.endpoints.scriptById(state.editingId),{credentials:'include',headers:API.headers});
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      existing=data.script||data;
+    }catch{window.showToast('Cannot load this script. Reload before editing.');return}
     if (existing) {
       document.getElementById('pageHeading').innerHTML = 'Edit <em>Script</em>';
       document.getElementById('formHeading').textContent = 'Edit Script';

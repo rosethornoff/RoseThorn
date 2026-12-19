@@ -10,7 +10,7 @@ const API = window.ROSETHORN_API || {
   }
 };
 
-const SCRIPTS_KEY = 'rosethorn_scripts_v1';
+const SCRIPTS_KEY = 'rosethorn_scripts_v1:'+RT.owner();
 const NAMED_THEMES = {
   purple: '#C084FC', orange: '#FB923C', sunset: '#F472B6', midnight: '#818CF8',
   red: '#FB7185', candy: '#FF2F87', forest: '#39FF9E', sky: '#38BDF8'
@@ -515,20 +515,6 @@ document.getElementById('applyAboutBtn').addEventListener('click', () => {
 });
 
 // ================= SAVE & PUBLISH =================
-let publicationPending = false;
-async function syncBookPublication(book, changes) {
-  if (publicationPending) return false;
-  publicationPending = true;
-  try {
-    const id = await RT.publishBook({...book,...changes});
-    if (id) book.publicId = id;
-    return true;
-  } catch {
-    window.showToast('Could not update the published lorebook. Check your connection and retry.');
-    return false;
-  } finally { publicationPending = false; }
-}
-
 function persistLocal() {
   try { localStorage.setItem(SCRIPTS_KEY, JSON.stringify(scripts)); } catch {}
 }
@@ -536,9 +522,9 @@ function persistLocal() {
 async function saveScript(makePublic = null) {
   const book = currentScript;
   if (!book || book.readOnly) return;
-  if (book.type === 'lorebook' && makePublic !== null) {
-    if (!await syncBookPublication(book, {isPublic:!!makePublic}) || currentScript !== book) return;
-  }
+  const changes={description:book.description,aboutHtml:book.aboutHtml};
+  if(makePublic!==null){changes.isPublic=!!makePublic;changes.publishNow=!!makePublic;}
+  if(!await RT.saveItem('script',book.id,changes)||currentScript!==book)return;
   if (makePublic !== null) currentScript.isPublic = makePublic;
   currentScript.updatedAt = new Date().toISOString();
 
@@ -548,25 +534,6 @@ async function saveScript(makePublic = null) {
   persistLocal();
   setUnsaved(false);
   renderPage();
-
-  if (currentScript.type !== 'lorebook') try {
-    await fetch(API.endpoints.scriptById(currentScript.id), {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: API.headers,
-      body: JSON.stringify({
-        description: currentScript.description,
-        aboutHtml: currentScript.aboutHtml,
-        isPublic: Boolean(currentScript.isPublic),
-        updatedAt: currentScript.updatedAt
-      })
-    });
-    if (makePublic === true && API.endpoints.scriptPublish) {
-      await fetch(API.endpoints.scriptPublish(currentScript.id), {
-        method: 'POST', credentials: 'include', headers: API.headers
-      });
-    }
-  } catch {}
 
   window.showToast(
     makePublic === true ? 'Published!' : (makePublic === false ? 'Hidden (Private)' : 'Saved changes')
@@ -628,19 +595,12 @@ document.getElementById('configureLink')?.addEventListener('click', e => {
   const book = currentScript;
   window.RosethornScriptConfigModal.open(book, async patch => {
     if (book.readOnly || currentScript !== book) return;
-    if (book.type === 'lorebook' && (book.isPublic !== patch.isPublic || book.allowCopyDownload !== patch.allowCopyDownload)) {
-      if (!await syncBookPublication(book,patch) || currentScript !== book) return;
-    }
+    if(!await RT.saveItem('script',book.id,patch)||currentScript!==book)return;
     Object.assign(currentScript, patch);
     const idx = scripts.findIndex(x => String(x.id) === String(currentScript.id));
     if (idx !== -1) scripts[idx] = currentScript;
     persistLocal();
     renderPage();
-    try {
-      await fetch(API.endpoints.scriptById(currentScript.id), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(patch)
-      });
-    } catch {}
     window.showToast('Settings saved');
   });
 });

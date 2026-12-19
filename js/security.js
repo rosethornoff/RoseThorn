@@ -33,7 +33,7 @@
     const headers={apikey,'Content-Type':'application/json'};
     if(token)headers.Authorization='Bearer '+token;
     if(path.startsWith('/rest/')&&method!=='GET')headers.Prefer='return=representation';
-    const response=await send(base+path,{method,headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store'});
+    const response=await send(base+path,{method,headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',signal:path.endsWith('/rt_save_library')&&window.AbortSignal?.timeout?AbortSignal.timeout(30000):undefined});
     if(!response.ok){
       if(path.startsWith('/auth/v1/')){
         const detail=await response.json().catch(()=>null);
@@ -743,6 +743,7 @@
   let paletteWrite=Promise.resolve();
   async function route(path,method,b,query){
     await ready;
+    if(/^\/me\/(scripts|personas|persona-groups)(\/|$)/.test(path))await libraryReady;
     const uid=session?.id;
     if(uid && !preview && method==='GET'){
       if(Routes.path.endsWith('/my_personas.html') && (path==='/me/personas'||path==='/me/persona-groups'))await protectDrafts(uid,true);
@@ -1159,7 +1160,7 @@
         avatar:image(r.avatar_url),avatar_url:image(r.avatar_url),pronouns:r.pronouns||'',
         groupId:r.group_id||null,isDefault:!!r.is_default,order:Number(r.sort_order||0),createdAt:r.created_at});
       if(path==='/me/personas'&&method==='GET'){
-        return (await db('personas?user_id=eq.'+uuid(uid)+'&order=sort_order.asc,created_at.asc')).map(mapP);
+        return (await allRows('personas?user_id=eq.'+uuid(uid)+'&order=sort_order.asc,created_at.asc,id')).map(mapP);
       }
       if(path==='/me/personas'&&method==='POST'){
         checkImageSize(b.avatar);
@@ -1214,15 +1215,15 @@
         type:s.script_type==='advanced'?'advanced':'lorebook',template:s.template||'basic',
         theme:s.theme_color||'#C084FC',themeColor:s.theme_color||'#C084FC',
         description:s.description||'',aboutHtml:s.about_html||'',thumbnailUrl:image(s.thumbnail_url),
-        depth:Number(s.message_depth??3),code:s.code||'',
-        entries:Array.isArray(s.entries)?s.entries:[],versions:Array.isArray(s.versions)?s.versions:[],
+        depth:Number(s.message_depth??3),code:s.rt_library_drafts?.code??s.code??'',
+        entries:s.rt_library_drafts?.entries??s.entries??[],versions:s.rt_library_drafts?.versions??s.versions??[],
         characters:chars,isPublic:!!s.is_public,allowCopyDownload:!!s.allow_copy_download,
         allowComments:s.allow_comments!==false,messageCount:Number(s.message_count||0),
         updatedAt:s.updated_at,createdAt:s.created_at
       });
       if(path==='/me/scripts'&&method==='GET'){
         const [rows,links]=await Promise.all([
-          db('scripts?user_id=eq.'+uuid(uid)+'&order=updated_at.desc'),
+          allRows('scripts?select=*,rt_library_drafts(entries,versions,code)&user_id=eq.'+uuid(uid)+'&order=updated_at.desc,id'),
           db('character_scripts?select=script_id,characters(id,name,avatar_url:avatar_display)&user_id=eq.'+uuid(uid)).catch(()=>[])
         ]);
         const byScript=new Map();
@@ -1257,7 +1258,7 @@
         }
         if(method==='GET'){
           const [row,links]=await Promise.all([
-            db(filt).then(first),
+            db(filt+'&select=*,rt_library_drafts(entries,versions,code)').then(first),
             db('character_scripts?select=characters(id,name,avatar_url:avatar_display)&script_id=eq.'+sid).catch(()=>[])
           ]);
           const chars=links.filter(l=>l.characters).map(l=>({id:l.characters.id,name:l.characters.name,avatar:image(l.characters.avatar_url)}));
@@ -1356,7 +1357,122 @@
       earnedAt:a.earned_at,eventName:a.poll_id?'Poll winner':'Community award',
       description:a.poll_id?'Won a Rosethorn community vote.':'Granted by the Rosethorn team.'}));
   }
-  window.RT={
+  // Durable outbox. The RPC commits data and the request receipt together.
+  let libraryDb, running, retryTimer, backoff=2500;
+  const waiting=new Map();
+  function notice(message,retry=false){
+    let el=document.getElementById('rt-sync-status');
+    if(!el){
+      el=document.createElement('div');el.id='rt-sync-status';el.setAttribute('role','status');
+      el.style.cssText='position:fixed;z-index:2147483646;top:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#14291f;color:white;border:1px solid #ff85ba;border-radius:14px;padding:12px 16px;box-shadow:0 6px 24px #0006';
+      document.body.append(el);
+    }
+    clearTimeout(el.timer);el.textContent=message;
+    if(retry){
+      const b=document.createElement('button');b.type='button';b.textContent='Retry';
+      b.style.cssText='color:white;background:#b8175a;padding:6px 12px;border:0;border-radius:10px;margin-left:10px;cursor:pointer';
+      b.onclick=flushLibrary;el.append(b);
+    }else el.timer=setTimeout(()=>el.remove(),6500);
+  }
+  async function outbox(method,arg){
+    libraryDb??=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('rosethorn-library-outbox',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('jobs',{keyPath:'seq',autoIncrement:true}).createIndex('owner','owner_id');
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
+    });
+    const database=await libraryDb;
+    return new Promise((resolve,reject)=>{
+      const tx=database.transaction('jobs',method==='next'?'readonly':'readwrite');
+      const jobs=tx.objectStore('jobs');
+      const req=method==='next'?jobs.index('owner').get(arg):jobs[method](arg);
+      tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);
+    });
+  }
+  async function commitJob(job){
+    const {seq,...params}=job;
+    if(!session || session.id!==job.owner_id || persisted()?.id!==job.owner_id || preview)fail(401);
+    const access=await token();
+    if(session?.id!==job.owner_id || !access)fail(401);
+    const id=await call('/rest/v1/rpc/rt_save_library','POST',params,access);
+    if(id!==job.item)fail(503);
+    reads.clear();
+    return id;
+  }
+  let again=false;
+  async function drain(){
+    const uid=session?.id;
+    if(!uid||preview)return;
+    for(;;){
+      const job=await outbox('next',uid);
+      if(!job)return;
+      const done=waiting.get(job.request_id_in);
+      try{
+        await commitJob(job);
+      }catch(err){
+        if(!err.status||[401,408,425,429].includes(err.status)||err.status>=500){
+          notice('Saved on this device. Waiting to sync with your account.',true);
+          clearTimeout(retryTimer);retryTimer=setTimeout(flushLibrary,backoff);
+          backoff=Math.min(120000,backoff*2);
+          return;
+        }
+        // Keep rejected data for manual recovery after a reload.
+        const {seq,...copy}=job;
+        await outbox('add',{...copy,owner_id:'rejected:'+uid});
+        await outbox('delete',seq);
+        waiting.delete(job.request_id_in);done?.(null);
+        notice('Not synced ('+err.status+'). Check your data and permissions before saving again.');
+        continue;
+      }
+      await outbox('delete',job.seq);
+      waiting.delete(job.request_id_in);backoff=2500;
+      if(done)done(job.item);
+      else notice('Pending changes synced. Refresh to see the latest version.');
+      if(!waiting.size)document.querySelector('#rt-sync-status button')?.parentElement.remove();
+    }
+  }
+  function flushLibrary(){
+    if(running){again=true;return running}
+    clearTimeout(retryTimer);
+    const run=async()=>{do{again=false;await drain()}while(again)};
+    running=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('rt-library-sync',run):run())
+      .catch(()=>{for(const resolve of waiting.values())resolve(null);waiting.clear();notice('Sync unavailable. Check browser storage and retry.',true)})
+      .finally(()=>{running=null;if(again)flushLibrary()});
+    return running;
+  }
+  async function saveItem(kind,id,payload={},op=id?'update':'create'){
+    await ready;
+    const owner_id=session?.id;
+    if(!owner_id||preview||owner_id!==persisted()?.id){notice('Sign in to save changes.');return null}
+    if(id&&!/^[a-f0-9-]{36}$/i.test(id)){notice('Restore this local item before editing.');return null}
+    const item=id||crypto.randomUUID(),request_id_in=crypto.randomUUID();
+    const job={owner_id,request_id_in,kind,item,op,payload:JSON.parse(JSON.stringify(payload))};
+    try{
+      checkImageSize(payload.avatar);checkImageSize(payload.thumbnailUrl);
+      if(payload.avatar&&!image(payload.avatar))throw Error();
+    }catch{notice('Check image format and file size. Changes not saved.');return null}
+    const result=new Promise(resolve=>waiting.set(request_id_in,resolve));
+    try{await outbox('add',job)}
+    catch{
+      waiting.delete(request_id_in);
+      try{return await commitJob(job)}catch{notice('Save failed. Check your connection and browser storage.');return null}
+    }
+    flushLibrary();
+    return result;
+  }
+  // A second tap while offline must not enqueue a second create.
+  const pendingCreates=new Map();
+  function writeLibrary(kind,id,payload,op){
+    if(id)return saveItem(kind,id,payload,op);
+    const key=kind+JSON.stringify(payload);
+    if(pendingCreates.has(key))return Promise.resolve(null);
+    pendingCreates.set(key,saveItem(kind,id,payload,op).finally(()=>pendingCreates.delete(key)));
+    return pendingCreates.get(key);
+  }
+  const libraryReady=ready.then(()=>session&&!preview?flushLibrary():undefined);
+  window.addEventListener('online',flushLibrary);
+  window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
+
+  window.RT={saveItem:writeLibrary,libraryReady,
     characterTag(name,emoji){
       const label=String(name).replace(/^#+/,'');
       return emoji && !/^🏷️?$/.test(emoji) ? emoji+' '+label : '#'+label;

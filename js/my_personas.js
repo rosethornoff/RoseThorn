@@ -343,38 +343,24 @@ document.getElementById('personaForm').addEventListener('submit', async e => {
     isDefault: document.getElementById('personaDefaultCheck').checked
   };
 
-  if (payload.isDefault) {
-    personas.forEach(p => { p.isDefault = false; });
+  const editing=editingPersonaId;
+  payload.order=personas.length;
+  payload.isDefault=payload.isDefault||!personas.some(x=>x.isDefault&&x.id!==editing);
+  const sourceForm=e.currentTarget;
+  if(sourceForm.dataset.syncing)return;
+  sourceForm.dataset.syncing='1';
+  const saved=await RT.saveItem('persona',editing,payload);
+  delete sourceForm.dataset.syncing;
+  if(!saved)return;
+  if(payload.isDefault)personas.forEach(p=>p.isDefault=false);
+  if(editing){
+    const row=personas.find(p=>p.id===editing);
+    if(row)Object.assign(row,{...payload,order:row.order});
+  }else{
+    personas.push(normalizePersona({...payload,id:saved}));
+    expandedIds.add(saved);
   }
-
-  if (editingPersonaId) {
-    const idx = personas.findIndex(p => p.id === editingPersonaId);
-    if (idx !== -1) personas[idx] = { ...personas[idx], ...payload };
-    try {
-      await fetch(API.endpoints.personaById(editingPersonaId), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-    } catch {}
-    window.showToast('Persona updated');
-  } else {
-    let created = normalizePersona({ ...payload, order: personas.length });
-    try {
-      const res = await fetch(API.endpoints.personas(), {
-        method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        created = normalizePersona(data.persona || data);
-      }
-    } catch {}
-    personas.push(created);
-    expandedIds.add(created.id);
-    window.showToast('Persona created');
-  }
-
-  if (personas.length && !personas.some(p => p.isDefault)) {
-    personas[0].isDefault = true;
-  }
+  window.showToast(editing?'Persona updated':'Persona created');
 
   persistLocal();
   closeModal('personaModal');
@@ -429,32 +415,18 @@ document.getElementById('groupForm').addEventListener('submit', async e => {
   const name = document.getElementById('groupNameInput').value.trim();
   if (!name) return;
 
-  if (editingGroupId) {
-    const g = groups.find(x => String(x.id) === String(editingGroupId));
-    if (g) g.name = name;
-    try {
-      await fetch(API.endpoints.personaGroupById(editingGroupId), {
-        method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify({ name })
-      });
-    } catch {}
-    window.showToast('Group renamed');
-  } else {
-    let created = { id: 'grp_' + Date.now(), name };
-    try {
-      const res = await fetch(API.endpoints.personaGroups(), {
-        method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify({ name })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const gObj = data.group || data;
-        if (gObj && gObj.id) created = { id: String(gObj.id), name: gObj.name || name };
-      }
-    } catch {}
-    groups.push(created);
-    activeGroupId = created.id;
-    window.showToast('Group created');
-  }
-
+  const editing=editingGroupId;
+  const sourceForm=e.currentTarget;
+  if(sourceForm.dataset.syncing)return;
+  sourceForm.dataset.syncing='1';
+  const saved=await RT.saveItem('group',editing,{name});
+  delete sourceForm.dataset.syncing;
+  if(!saved)return;
+  if(editing){
+    const group=groups.find(g=>g.id===saved);
+    if(group)group.name=name;
+  }else{groups.push({id:saved,name});activeGroupId=saved}
+  window.showToast(editing?'Group renamed':'Group created');
   persistLocal();
   closeModal('groupModal');
   renderPersonas();
@@ -481,13 +453,12 @@ personasListMount.addEventListener('click', async e => {
   const defBtn = e.target.closest('[data-set-default]');
   if (defBtn) {
     const id = defBtn.dataset.setDefault;
+    if(!await RT.saveItem('persona',id,{},'default'))return;
     personas.forEach(p => { p.isDefault = p.id === id; });
     persistLocal();
     renderPersonas();
     window.showToast('Default persona updated');
-    try {
-      await fetch(API.endpoints.personaDefault(id), { method: 'PUT', credentials: 'include', headers: API.headers });
-    } catch {}
+
     return;
   }
 
@@ -503,16 +474,9 @@ personasListMount.addEventListener('click', async e => {
       groupId: src.groupId,
       isDefault: false
     };
-    let created = normalizePersona({ ...copyPayload, order: personas.length });
-    try {
-      const res = await fetch(API.endpoints.personas(), {
-        method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify(copyPayload)
-      });
-      if (res.ok) {
-        const data = await res.json();
-        created = normalizePersona(data.persona || data);
-      }
-    } catch {}
+    const saved=await RT.saveItem('persona',null,{...copyPayload,order:personas.length});
+    if(!saved)return;
+    const created=normalizePersona({...copyPayload,id:saved,order:personas.length});
     personas.push(created);
     expandedIds.add(created.id);
     persistLocal();
@@ -538,15 +502,14 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
   pendingDelete = null;
   closeModal('confirmModal');
 
+  if(!await RT.saveItem(task.type,task.id,{},'delete'))return;
   if (task.type === 'persona') {
     personas = personas.filter(p => p.id !== task.id);
     if (personas.length && !personas.some(p => p.isDefault)) personas[0].isDefault = true;
     persistLocal();
     renderPersonas();
     window.showToast('Persona deleted');
-    try {
-      await fetch(API.endpoints.personaById(task.id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-    } catch {}
+
   } else if (task.type === 'group') {
     groups = groups.filter(g => String(g.id) !== String(task.id));
     personas.forEach(p => { if (String(p.groupId) === String(task.id)) p.groupId = null; });
@@ -554,9 +517,7 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
     persistLocal();
     renderPersonas();
     window.showToast('Group deleted');
-    try {
-      await fetch(API.endpoints.personaGroupById(task.id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-    } catch {}
+
   }
 });
 
