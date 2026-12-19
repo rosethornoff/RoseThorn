@@ -362,8 +362,8 @@ function renderPersonality(source) {
       view.append(document.createElement('hr'));
       return;
     }
-    const heading = /^(?:#{1,3}\s+|>(?![>\s]))(.+)$/.exec(value);
-    const quote = /^(>{1,3})\s+(.+)$/.exec(value);
+    const heading = /^(?:#{1,3}\s+|>(?!>)\s*)(.+)$/.exec(value);
+    const quote = /^(>{2,3})\s+(.+)$/.exec(value);
     if (heading) {
       const title = document.createElement('div');
       title.className = 'persona-heading';

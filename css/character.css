@@ -2267,7 +2267,7 @@ html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; ga
 /* Read-only Personality panel */
 #defPersonalityBody {overflow-wrap:anywhere}
 #defPersonalityBody .persona-heading {
-  width:fit-content;max-width:100%;box-sizing:border-box;
+  width:100%;max-width:100%;box-sizing:border-box;
   background:linear-gradient(90deg,transparent,rgba(255,47,135,.18) min(28px,32%));
   border:0;border-radius:0 24px 24px 0;color:#ff94c2;
   margin:.85em 0 .45em;padding:.35em 1.4em .35em 1.2em;
