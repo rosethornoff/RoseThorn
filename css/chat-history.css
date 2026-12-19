@@ -81,3 +81,24 @@
   .site-bar:has(#chatGear[aria-expanded=true]) :is(#musicButton,#viewCharacter) {display:none}
   .site-bar:has(#chatGear) :is(#settingsButton,#appearanceButton) {flex:1;min-width:0;padding:8px 4px;font-size:clamp(12px,3.6vw,14px);white-space:nowrap}
 }
+
+/* Зеркальная шапка сообщения юзера: [...] слева, [Имя + #номер] и [Аватарка] справа */
+#messages .user .turn-head {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+#messages .user .turn-identity {
+  flex: 0 1 auto;
+  text-align: right;
+}
+#messages .user .turn-side {
+  order: 4;
+  flex-shrink: 0;
+}
+#messages .user .turn-tools {
+  order: -2;
+}
+#messages .user .turn-head > button {
+  order: -1;
+  margin-right: auto;
+}
