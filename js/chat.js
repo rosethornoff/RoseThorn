@@ -160,9 +160,15 @@ tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
       }),
-      icon('trash','Delete message',async()=>{
-        if(!await RT.ask('Delete message?','This message will be permanently removed from this conversation.','Delete'))return;
-        await store.history(chatId,'remove',{ids:[m.id],head:activeChat.head});await refresh();
+icon('trash','Delete message',async()=>{
+        const idx=activeChat.messages.findIndex(x=>x.id===m.id);
+        const ids=idx>=0?activeChat.messages.slice(idx).map(x=>x.id):[m.id];
+        const below=ids.length-1;
+        const msg=below>0
+          ? 'This message and all '+below+' message'+(below===1?'':'s')+' below it will be permanently deleted.'
+          : 'This message will be permanently removed from this conversation.';
+        if(!await RT.ask('Delete message?',msg,'Delete'))return;
+        await store.history(chatId,'remove',{ids,head:activeChat.head});await refresh();
       }));
     if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
       await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
