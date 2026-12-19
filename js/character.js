@@ -1374,9 +1374,30 @@ document.getElementById('commentSortSelect').addEventListener('change', renderCo
 document.getElementById('openPersonaModalBtn').addEventListener('click', () => openModal('personaModal'));
 document.getElementById('openLorebookBtn').addEventListener('click', () => openModal('lorebookModal'));
 document.getElementById('openDeleteModalBtn').addEventListener('click', () => openModal('deleteModal'));
-document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
-  closeModals();
-  showToast('Demo: Connect backend API to delete character');
+document.getElementById('confirmDeleteBtn').addEventListener('click', async e => {
+  if (!isCurrentUserAuthor() || !BOT_DATA.id) return;
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    if (BOT_DATA.isLocalDraft) {
+      const key = 'rosethorn_character_drafts_v1:' + window.RT.owner();
+      const drafts = JSON.parse(localStorage.getItem(key) || '[]');
+      localStorage.setItem(key, JSON.stringify(drafts.filter(d => String(d.id) !== String(BOT_DATA.id))));
+    } else {
+      const res = await fetch(API.endpoints.characterById(BOT_DATA.id), {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: DB_CONFIG.headers
+      });
+      if (!res.ok) throw new Error('Delete failed');
+    }
+    closeModals();
+    showToast('Character deleted');
+    setTimeout(() => location.replace('my_characters.html'), 400);
+  } catch {
+    showToast('Could not delete character. Please try again.');
+    btn.disabled = false;
+  }
 });
 document.getElementById('heroAvatarBtn').addEventListener('click', () => openModal('avatarLightboxModal'));
 const continueChat=document.getElementById('continueChat');
