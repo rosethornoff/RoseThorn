@@ -415,6 +415,100 @@
     { key:'user', colorsKey:'userColors', dirKey:'userDir', fallback:'#382734', defaults:['#592544','#28192a'] }
   ];
 
+let activeColorPop = null;
+  function closeChatColorPicker() {
+    if (activeColorPop) { activeColorPop.remove(); activeColorPop = null; }
+  }
+  function hexToHsv(hex) {
+    const c = String(hex || '#ff2f87').replace('#', '');
+    const r = parseInt(c.slice(0, 2), 16) / 255 || 0;
+    const g = parseInt(c.slice(2, 4), 16) / 255 || 0;
+    const b = parseInt(c.slice(4, 6), 16) / 255 || 0;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    return [Math.round(h), max ? d / max : 0, max];
+  }
+  function hsvToHex(h, s, v) {
+    const f = n => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return '#' + [f(5), f(3), f(1)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  function openChatColorPicker(anchor, initialHex, resetHex, onChange) {
+    closeChatColorPicker();
+    let [h, s, v] = hexToHsv(initialHex);
+    const pop = document.createElement('div');
+    pop.className = 'rt-cpick-pop';
+    pop.innerHTML = `
+      <div class="rt-cpick-sv"><div class="rt-cpick-knob"></div></div>
+      <input type="range" class="rt-cpick-hue" min="0" max="360" value="${h}">
+      <div class="rt-cpick-hex-row"><span>HEX</span><input type="text" maxlength="7" value="${initialHex.toLowerCase()}" spellcheck="false"></div>
+      <div class="rt-cpick-actions">
+        <button type="button" class="rt-cpick-reset">↺ Reset</button>
+        <button type="button" class="rt-cpick-apply">Apply</button>
+      </div>`;
+    dialog.append(pop);
+    activeColorPop = pop;
+
+    const r = anchor.getBoundingClientRect();
+    const pw = 264, ph = 290;
+    const left = Math.max(10, Math.min(r.left, window.innerWidth - pw - 10));
+    const top = r.bottom + ph + 10 > window.innerHeight ? Math.max(10, r.top - ph - 8) : r.bottom + 8;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+
+    const svBox = pop.querySelector('.rt-cpick-sv');
+    const knob = pop.querySelector('.rt-cpick-knob');
+    const hueEl = pop.querySelector('.rt-cpick-hue');
+    const hexEl = pop.querySelector('.rt-cpick-hex-row input');
+
+    function sync(emit = true) {
+      const hex = hsvToHex(h, s, v);
+      svBox.style.backgroundColor = `hsl(${h}, 100%, 50%)`;
+      knob.style.left = (s * 100) + '%';
+      knob.style.top = ((1 - v) * 100) + '%';
+      knob.style.background = hex;
+      hueEl.value = h;
+      if (document.activeElement !== hexEl) hexEl.value = hex;
+      if (emit) onChange(hex);
+    }
+    sync(false);
+
+    function pickSV(e) {
+      const b = svBox.getBoundingClientRect();
+      s = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width));
+      v = 1 - Math.max(0, Math.min(1, (e.clientY - b.top) / b.height));
+      sync(true);
+    }
+    let drag = false;
+    svBox.addEventListener('pointerdown', e => { drag = true; svBox.setPointerCapture(e.pointerId); pickSV(e); });
+    svBox.addEventListener('pointermove', e => { if (drag) pickSV(e); });
+    svBox.addEventListener('pointerup', () => { drag = false; });
+
+    hueEl.oninput = () => { h = Number(hueEl.value); sync(true); };
+    hexEl.oninput = () => {
+      let val = hexEl.value.trim();
+      if (val && !val.startsWith('#')) val = '#' + val;
+      if (/^#[0-9a-f]{6}$/i.test(val)) { [h, s, v] = hexToHsv(val); sync(true); }
+    };
+    pop.querySelector('.rt-cpick-reset').onclick = () => { [h, s, v] = hexToHsv(resetHex); sync(true); };
+    pop.querySelector('.rt-cpick-apply').onclick = closeChatColorPicker;
+
+    const onOutside = e => {
+      if (!pop.contains(e.target) && !anchor.contains(e.target)) {
+        closeChatColorPicker();
+        document.removeEventListener('pointerdown', onOutside, true);
+      }
+    };
+    setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
+  }
+
   function renderGradientControl(g) {
     if (!editing) return;
     ensureGradientArrays(editing);
@@ -434,22 +528,26 @@
     colors.forEach((hex, idx) => {
       const chip = document.createElement('span');
       chip.className = 'chat-stop-chip';
-      const sw = document.createElement('label');
+      const sw = document.createElement('span');
       sw.className = 'chat-stop-swatch';
       sw.style.background = hex;
-      const inp = document.createElement('input');
-      inp.type = 'color';
-      inp.value = hex;
-      inp.oninput = () => {
-        editing[g.colorsKey][idx] = inp.value;
-        sw.style.background = inp.value;
-        el(g.key + 'PreviewBar').style.background = buildBgCss(editing[g.colorsKey], editing[g.dirKey], g.fallback);
-        apply(editing);
-      };
-      sw.append(inp);
       const lbl = document.createElement('span');
       lbl.textContent = `Color ${idx + 1}`;
       chip.append(sw, lbl);
+
+      chip.onclick = e => {
+        if (e.target.closest('.chat-stop-del')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const resetColor = idx === 0 ? g.fallback : (g.defaults[idx - 1] || '#ff2f87');
+        openChatColorPicker(chip, editing[g.colorsKey][idx], resetColor, newHex => {
+          editing[g.colorsKey][idx] = newHex;
+          sw.style.background = newHex;
+          el(g.key + 'PreviewBar').style.background = buildBgCss(editing[g.colorsKey], editing[g.dirKey], g.fallback);
+          apply(editing);
+        });
+      };
+
       if (colors.length > 1) {
         const rm = document.createElement('button');
         rm.type = 'button';
@@ -459,6 +557,7 @@
         rm.onclick = e => {
           e.preventDefault();
           e.stopPropagation();
+          closeChatColorPicker();
           editing[g.colorsKey].splice(idx, 1);
           renderGradientControl(g);
           apply(editing);
