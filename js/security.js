@@ -663,10 +663,91 @@
       postTags:items.find(a=>a.kind==='tags')?.values||[],
       attachments:items.filter(a=>image(a.url))};
   }
+  // Back up legacy browser-only records before a successful list request can replace them.
+  // Never infer ownership of unscoped scripts or upload them in the background.
+  const recoveryJobs = new Map();
+  function protectDrafts(uid, people) {
+    const key = people ? 'rosethorn_personas_v1:'+uid : 'rosethorn_scripts_v1';
+    if (recoveryJobs.has(key)) return recoveryJobs.get(key);
+    const job = (async()=>{
+      const read = k => JSON.parse(localStorage.getItem(k)||'[]');
+      const local = read(key).filter(x=>x?.id && !/^[a-f0-9-]{36}$/i.test(x.id) &&
+        (people || x.type==='lorebook'));
+      const archive = 'rt-recover-v1:'+key;
+      const saved = read(archive);
+      const groups = people ? read('rosethorn_persona_groups_v1:'+uid) : [];
+      let changed=false;
+      for(const row of local){
+        const copy = {...row};
+        if(people) copy.oldGroup=groups.find(g=>g.id===row.groupId)?.name;
+        const i=saved.findIndex(x=>x.id===row.id);
+        if(i<0) saved.push(copy); else saved[i]=copy;
+        changed=true;
+      }
+      if(!saved.length)return;
+      const panel=document.createElement('details');
+      panel.style.cssText='position:fixed;bottom:16px;left:16px;max-width:min(400px,90vw);max-height:60vh;overflow:auto;z-index:9000;padding:14px;border:1px solid #ff83b6;border-radius:16px;background:#10251f;color:#fff';
+      const title=document.createElement('summary');
+      title.textContent=people?'Restore local personas':'Restore local lorebooks';
+      title.style.cursor='pointer';panel.append(title);
+      const note=document.createElement('p');
+      note.textContent='Restore only your own items. Copies will be private.';
+      panel.append(note);
+      const marker=x=>archive+':done:'+x.id;
+      for(const x of saved){
+        if(localStorage.getItem(marker(x)))continue;
+        const btn=document.createElement('button');
+        btn.type='button';btn.className='btn btn-outline';
+        btn.style.cssText='display:block;margin:8px 0;white-space:normal;overflow-wrap:anywhere';
+        const label=people?x.name:(x.title+' · '+(x.entries?.length||0)+' entries');
+        btn.textContent=label;
+        btn.onclick=async()=>{
+          if(btn.disabled||session?.id!==uid)return;
+          btn.disabled=true;
+          try{
+            const profile=first(await db('profiles?select=username&id=eq.'+uuid(uid)));
+            if(!confirm('Restore “'+label+'” as a private copy for @'+profile.username+'?'))return;
+            if(session?.id!==uid||persisted()?.id!==uid)fail(401);
+            if(people){
+              const rows=await db('personas?user_id=eq.'+uuid(uid));
+              const desc=x.appearance||x.description||x.desc||'',avatar=x.avatar||x.avatar_url||'';
+              if(!rows.some(p=>p.name===x.name&&(p.description||'')===desc&&(p.avatar_url||'')===avatar&&(p.pronouns||'')===(x.pronouns||''))){
+                let group=null;
+                if(x.oldGroup){
+                  const list=await db('persona_groups?user_id=eq.'+uuid(uid));
+                  group=list.find(g=>g.name===x.oldGroup)||first(await db('persona_groups','POST',{user_id:uid,name:x.oldGroup}));
+                }
+                checkImageSize(avatar);
+                await db('personas','POST',{user_id:uid,name:x.name,description:desc,avatar_url:image(avatar)||null,
+                  group_id:group?.id||null,pronouns:x.pronouns||'',sort_order:Number(x.order||0),is_default:false});
+              }
+            }else{
+              await db('scripts','POST',{user_id:uid,name:x.title||'Recovered lorebook',script_type:'lorebook',
+                description:x.description||'',about_html:x.aboutHtml||'',theme_color:x.themeColor||'#C084FC',
+                message_depth:Math.min(10,Math.max(1,Number(x.depth)||3)),entries:x.entries||[],versions:x.versions||[],
+                thumbnail_url:image(x.thumbnailUrl)||'',is_public:false,allow_copy_download:false});
+            }
+            try{localStorage.setItem(marker(x),'1')}catch{btn.remove();note.textContent='Restored. Storage full. Do not import this item again.';return}
+            btn.remove();note.textContent='Restored. Reload the page to see your items.';
+          }catch{note.textContent='Restore failed. Your local copy is still available.'}
+          finally{btn.disabled=false}
+        };
+        panel.append(btn);
+      }
+      if(panel.querySelector('button'))document.body.append(panel);
+      if(changed)localStorage.setItem(archive,JSON.stringify(saved));
+    })();
+    recoveryJobs.set(key,job);
+    return job;
+  }
   let paletteWrite=Promise.resolve();
   async function route(path,method,b,query){
     await ready;
     const uid=session?.id;
+    if(uid && !preview && method==='GET'){
+      if(Routes.path.endsWith('/my_personas.html') && (path==='/me/personas'||path==='/me/persona-groups'))await protectDrafts(uid,true);
+      if(path==='/me/scripts' && /\/(scripts|script_editor)\.html$/.test(Routes.path))await protectDrafts(uid,false);
+    }
     if(preview&&method!=='GET')fail(403);
     if(uid&&method!=='GET'&&document.documentElement.classList.contains('rt-frozen-viewer')){
       const allowed=path==='/characters'&&b?.definition||/^\/characters\/[^/]+\/like$/.test(path)||
