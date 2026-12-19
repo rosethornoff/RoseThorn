@@ -196,7 +196,7 @@
         await store.history(chatId,'remove',{ids,head:activeChat.head});await refresh();
       })
     );
-if(m.role==='user'&&m.id===activeChat.head){
+    if(m.role==='user'&&m.id===activeChat.head){
       const gen=button('',async()=>{
         await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
       });
@@ -327,7 +327,8 @@ if(m.role==='user'&&m.id===activeChat.head){
   }
 
   draft.addEventListener('input', () => { send.disabled = submitting || !draft.value.trim(); });
-const isTouchDevice = () =>
+
+  const isTouchDevice = () =>
     window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   draft.addEventListener('keydown', event => {
@@ -336,6 +337,7 @@ const isTouchDevice = () =>
     event.preventDefault();
     if (!send.disabled) composer.requestSubmit();
   });
+
   composer.addEventListener('submit', async event => {
     event.preventDefault();
     const content = draft.value.trim();
@@ -374,7 +376,6 @@ const isTouchDevice = () =>
     const key=chat.settings?.localPersonaId;
     if (key) return people.find(p=>p.local && p.id===key);
     if (isAccount(chat)) return user;
-    // Chats created before local IDs were saved only have a persona snapshot.
     const matches=people.filter(p=>p.name===chat.persona_name);
     return matches.find(p=>(p.avatar||'')===(chat.persona_avatar||'') &&
       (p.desc||'')===(chat.persona_description||'')) || (matches.length===1 ? matches[0] : null);
