@@ -963,3 +963,27 @@ dialog.rt-question button[value=cancel] {background:transparent!important}
   font-size: 13px;
   font-weight: 700;
 }
+
+/* Режим "без контейнеров сообщений" — только текст */
+body.no-message-containers .message-body:not(.turn-input),
+body.no-message-containers .message.user .message-body:not(.turn-input) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 0 !important;
+}
+.chat-toggle-card {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 143, 190, .22);
+  background: rgba(9, 20, 16, .66);
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #f7e6ee;
+  cursor: pointer;
+}
