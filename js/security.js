@@ -1072,6 +1072,137 @@
       try{localStorage.setItem('rt-publication',JSON.stringify({author:uid,at:Date.now()}))}catch{}
       return result;
     }
+    if(path==='/me/personas'||path.startsWith('/me/personas/')){
+      if(!uid)fail(401);
+      const mapP=r=>({id:r.id,name:r.name,appearance:r.description||'',description:r.description||'',
+        avatar:image(r.avatar_url),avatar_url:image(r.avatar_url),pronouns:r.pronouns||'',
+        groupId:r.group_id||null,isDefault:!!r.is_default,order:Number(r.sort_order||0),createdAt:r.created_at});
+      if(path==='/me/personas'&&method==='GET'){
+        return (await db('personas?user_id=eq.'+uuid(uid)+'&order=sort_order.asc,created_at.asc')).map(mapP);
+      }
+      if(path==='/me/personas'&&method==='POST'){
+        checkImageSize(b.avatar);
+        if(b.isDefault)await db('personas?user_id=eq.'+uuid(uid)+'&is_default=eq.true','PATCH',{is_default:false});
+        const row=first(await db('personas','POST',{
+          name:b.name||'Unnamed Persona',description:b.appearance||b.description||'',
+          avatar_url:image(b.avatar)||null,pronouns:b.pronouns||'',
+          group_id:/^[a-f0-9-]{36}$/i.test(b.groupId||'')?b.groupId:null,
+          is_default:!!b.isDefault,sort_order:Number(b.order||0)
+        }));
+        return {persona:mapP(row)};
+      }
+      const pm=path.match(/^\/me\/personas\/([^/]+)(\/default)?$/);
+      if(pm){
+        const pid=uuid(pm[1]),filt='personas?id=eq.'+pid+'&user_id=eq.'+uuid(uid);
+        if(pm[2]&&method==='PUT'){
+          await db('personas?user_id=eq.'+uuid(uid)+'&is_default=eq.true','PATCH',{is_default:false});
+          await db(filt,'PATCH',{is_default:true});
+          return {ok:true};
+        }
+        if(method==='DELETE'){await db(filt,'DELETE');return {ok:true};}
+        if(method==='PATCH'){
+          checkImageSize(b.avatar);
+          if(b.isDefault)await db('personas?user_id=eq.'+uuid(uid)+'&is_default=eq.true','PATCH',{is_default:false});
+          const patch={};
+          if('name' in b)patch.name=b.name;
+          if('appearance' in b||'description' in b)patch.description=b.appearance??b.description??'';
+          if('avatar' in b)patch.avatar_url=image(b.avatar)||null;
+          if('pronouns' in b)patch.pronouns=b.pronouns||'';
+          if('groupId' in b)patch.group_id=/^[a-f0-9-]{36}$/i.test(b.groupId||'')?b.groupId:null;
+          if('isDefault' in b)patch.is_default=!!b.isDefault;
+          return {persona:mapP(first(await db(filt,'PATCH',patch)))};
+        }
+      }
+    }
+    if(path==='/me/persona-groups'||path.startsWith('/me/persona-groups/')){
+      if(!uid)fail(401);
+      if(path==='/me/persona-groups'&&method==='GET'){
+        return {groups:await db('persona_groups?user_id=eq.'+uuid(uid)+'&order=created_at.asc')};
+      }
+      if(path==='/me/persona-groups'&&method==='POST'){
+        return {group:first(await db('persona_groups','POST',{name:b.name||'Group'}))};
+      }
+      const gid=uuid(path.split('/').pop()),filt='persona_groups?id=eq.'+gid+'&user_id=eq.'+uuid(uid);
+      if(method==='PATCH')return {group:first(await db(filt,'PATCH',{name:b.name||'Group'}))};
+      if(method==='DELETE'){await db(filt,'DELETE');return {ok:true};}
+    }
+    if(path==='/me/scripts'||path.startsWith('/me/scripts/')){
+      if(!uid)fail(401);
+      const mapS=(s,chars=[])=>({
+        id:s.id,publicId:s.is_public?s.id:undefined,title:s.name||'Untitled Script',
+        type:s.script_type==='advanced'?'advanced':'lorebook',template:s.template||'basic',
+        theme:s.theme_color||'#C084FC',themeColor:s.theme_color||'#C084FC',
+        description:s.description||'',aboutHtml:s.about_html||'',thumbnailUrl:image(s.thumbnail_url),
+        depth:Number(s.message_depth??3),code:s.code||'',
+        entries:Array.isArray(s.entries)?s.entries:[],versions:Array.isArray(s.versions)?s.versions:[],
+        characters:chars,isPublic:!!s.is_public,allowCopyDownload:!!s.allow_copy_download,
+        allowComments:s.allow_comments!==false,messageCount:Number(s.message_count||0),
+        updatedAt:s.updated_at,createdAt:s.created_at
+      });
+      if(path==='/me/scripts'&&method==='GET'){
+        const [rows,links]=await Promise.all([
+          db('scripts?user_id=eq.'+uuid(uid)+'&order=updated_at.desc'),
+          db('character_scripts?select=script_id,characters(id,name,avatar_url:avatar_display)&user_id=eq.'+uuid(uid)).catch(()=>[])
+        ]);
+        const byScript=new Map();
+        for(const l of links){
+          if(!l.characters)continue;
+          const arr=byScript.get(l.script_id)||[];
+          arr.push({id:l.characters.id,name:l.characters.name,avatar:image(l.characters.avatar_url)});
+          byScript.set(l.script_id,arr);
+        }
+        return rows.map(s=>mapS(s,byScript.get(s.id)||[]));
+      }
+      if(path==='/me/scripts'&&method==='POST'){
+        checkImageSize(b.thumbnailUrl);
+        const row=first(await db('scripts','POST',{
+          name:b.title||'Untitled Script',script_type:b.type==='advanced'?'advanced':'lorebook',
+          template:b.template||'basic',theme_color:b.themeColor||b.theme||'#C084FC',
+          description:b.description||'',about_html:b.aboutHtml||'',thumbnail_url:image(b.thumbnailUrl)||'',
+          message_depth:Number(b.settings?.depth??b.depth??3),code:b.code||'',
+          entries:Array.isArray(b.entries)?b.entries:[],is_public:!!b.isPublic,
+          allow_copy_download:!!b.allowCopyDownload
+        }));
+        return {script:mapS(row,[])};
+      }
+      const sm=path.match(/^\/me\/scripts\/([^/]+)(\/characters)?$/);
+      if(sm){
+        const sid=uuid(sm[1]),filt='scripts?id=eq.'+sid+'&user_id=eq.'+uuid(uid);
+        if(sm[2]&&method==='PUT'){
+          await db('character_scripts?script_id=eq.'+sid+'&user_id=eq.'+uuid(uid),'DELETE');
+          const links=(b.characterIds||[]).filter(c=>/^[a-f0-9-]{36}$/i.test(c)).map(cid=>({script_id:sid,character_id:cid}));
+          if(links.length)await db('character_scripts','POST',links);
+          return {ok:true};
+        }
+        if(method==='GET'){
+          const [row,links]=await Promise.all([
+            db(filt).then(first),
+            db('character_scripts?select=characters(id,name,avatar_url:avatar_display)&script_id=eq.'+sid).catch(()=>[])
+          ]);
+          const chars=links.filter(l=>l.characters).map(l=>({id:l.characters.id,name:l.characters.name,avatar:image(l.characters.avatar_url)}));
+          return {script:mapS(row,chars)};
+        }
+        if(method==='DELETE'){await db(filt,'DELETE');return {ok:true};}
+        if(method==='PATCH'){
+          checkImageSize(b.thumbnailUrl);
+          const patch={updated_at:new Date().toISOString()};
+          if('title' in b)patch.name=b.title;
+          if('type' in b)patch.script_type=b.type==='advanced'?'advanced':'lorebook';
+          if('themeColor' in b||'theme' in b)patch.theme_color=b.themeColor||b.theme;
+          if('description' in b)patch.description=b.description||'';
+          if('aboutHtml' in b)patch.about_html=b.aboutHtml||'';
+          if('thumbnailUrl' in b)patch.thumbnail_url=image(b.thumbnailUrl)||'';
+          if('depth' in b||b.settings?.depth!=null)patch.message_depth=Number(b.settings?.depth??b.depth??3);
+          if('code' in b)patch.code=b.code||'';
+          if('entries' in b)patch.entries=Array.isArray(b.entries)?b.entries:[];
+          if('versions' in b)patch.versions=Array.isArray(b.versions)?b.versions:[];
+          if('isPublic' in b)patch.is_public=!!b.isPublic;
+          if('allowCopyDownload' in b)patch.allow_copy_download=!!b.allowCopyDownload;
+          if('allowComments' in b)patch.allow_comments=!!b.allowComments;
+          return {script:mapS(first(await db(filt,'PATCH',patch)))};
+        }
+      }
+    }
     fail(404);
   }
   // Restrict compatibility routing to local legacy API paths. No token is forwarded to arbitrary URLs.
@@ -1084,7 +1215,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
