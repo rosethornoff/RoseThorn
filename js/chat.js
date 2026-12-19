@@ -196,9 +196,14 @@
         await store.history(chatId,'remove',{ids,head:activeChat.head});await refresh();
       })
     );
-    if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
-      await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
-    }));
+if(m.role==='user'&&m.id===activeChat.head){
+      const gen=button('',async()=>{
+        await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
+      });
+      gen.title='Generate reply';gen.setAttribute('aria-label','Generate reply');
+      gen.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,3A9,9,0,0,0,6,5.32V3A1,1,0,0,0,4,3V8a1,1,0,0,0,.92,1H10a1,1,0,0,0,0-2H7.11A7,7,0,0,1,19,12a1,1,0,0,0,2,0A9,9,0,0,0,12,3Z"/><path d="M19.08,15H14a1,1,0,0,0,0,2h2.89A7,7,0,0,1,5,12a1,1,0,0,0-2,0,9,9,0,0,0,15,6.68V21a1,1,0,0,0,2,0V16A1,1,0,0,0,19.08,15Z"/></svg>';
+      bar.append(gen);
+    }
     if(m.role==='assistant'&&m.id===activeChat.head){
       const ids=m.swipes?.includes(m.id)?m.swipes:[m.id],index=ids.indexOf(m.id);
       const group=document.createElement('span');group.className='rt-swipes';
