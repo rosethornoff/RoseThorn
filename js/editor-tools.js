@@ -230,7 +230,7 @@ document.addEventListener('click',async e=>{
    }catch{status.textContent='Could not delete the template. Please try again.'}
    finally{removing=false;remove.disabled=!selected?.id}
  };
- for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons','Footers']){
+ for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons']){
    if(name!=='All')choice.add(new Option(name,name));
    const b=make('button','',name);b.type='button';tabs.append(b);
    b.onclick=()=>{category=name;if(name!=='All')choice.value=name;draw()};
