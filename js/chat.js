@@ -103,33 +103,7 @@
     b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
     return b;
   }
-  let selecting=false;
-  const selected=new Set(),removeBar=get('removeBar');
-  const trash=icon('trash','Delete selected messages',async()=>{
-    if(!selected.size||!await RT.ask('Delete '+selected.size+' messages?','These messages will be removed permanently from all branches that share them. Other messages will stay.','Delete'))return;
-    await store.history(chatId,'remove',{ids:[...selected],head:activeChat.head});
-    mode(false);await refresh();
-  });
-  const total=document.createElement('span');
-  removeBar.append(total,trash,button('Cancel',async()=>mode(false)));
-  function mode(on){
-    selecting=on;selected.clear();messages.classList.toggle('picking',on);
-    removeBar.hidden=!on;draft.readOnly=on;send.disabled=on||!draft.value.trim();
-    for(const row of messages.children){row.classList.remove('chosen');row.querySelector('input.pick').checked=false}
-    countPicked();
-  }
-  function countPicked(){total.textContent=selected.size+' selected';trash.disabled=!selected.size}
-  function selectable(row,m){
-    const check=document.createElement('input');check.type='checkbox';check.className='pick';check.setAttribute('aria-label','Select message '+m.num);
-    check.checked=selected.has(m.id);row.classList.toggle('chosen',check.checked);row.append(check);
-    row.addEventListener('click',e=>{
-      if(!selecting)return;
-      e.stopPropagation();if(e.target!==check)e.preventDefault();
-      if(submitting)return;
-      if(selected.has(m.id))selected.delete(m.id);else selected.add(m.id);
-      check.checked=selected.has(m.id);row.classList.toggle('chosen',check.checked);countPicked();
-    },true);
-  }
+const selecting=false;function selectable(){}
   let editingMessage=false;
   async function revise(m,header,more,tools){
     const row=header.closest('.message'),body=row.querySelector('.message-body');
@@ -181,10 +155,14 @@
     const more=icon('more','Message actions',null);more.setAttribute('aria-expanded','false');
     more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
     tools.hidden=true;header.append(tools,more);
-    tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
+tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
       icon('copy','Copy message',()=>navigator.clipboard.writeText(m.content)),
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
+      }),
+      icon('trash','Delete message',async()=>{
+        if(!await RT.ask('Delete message?','This message will be permanently removed from this conversation.','Delete'))return;
+        await store.history(chatId,'remove',{ids:[m.id],head:activeChat.head});await refresh();
       }));
     if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
       await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
@@ -566,7 +544,6 @@
     get('toolsMenu').hidePopover();
     if(action==='new-chat')return newSession();
     if(action==='all-chats')return showSessions();
-    if(action==='delete'){mode(!selecting);return}
     if(selecting)return;
     if(!await window.RosethornProxy.enabled()){sendStatus.textContent='Connect a provider in Chat settings and save your selection first.';return;}
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
