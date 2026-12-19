@@ -2305,3 +2305,14 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 #continueChat[hidden]{display:none}
 #continueChat{display:flex;align-items:center;justify-content:center;gap:9px;color:#ff95c0;border:1px solid #ff69a780;background:#ff41870c;text-decoration:none}
 #continueChat:is(:hover,:focus-visible){background:#ff418724;border-color:#ff69a7}
+/* Перекрываем аватарку персонажа, пока он на таймере публикации */
+#charBannerHero.is-scheduled-blur #heroAvatarImg {
+  opacity: 0;
+}
+
+#charBannerHero.is-scheduled-blur #heroAvatarBtn {
+  pointer-events: none; /* чтобы нельзя было открыть оригинал аватарки по клику */
+  background-image: url('https://i.postimg.cc/hvdYz4vx/462d149d-fe46-4d85-806f-c72409cba8bf.webp');
+  background-size: cover;
+  background-position: center;
+}
