@@ -39,9 +39,18 @@
     get('summaryBox').hidden=!activeChat.summary_text;
     get('summaryText').textContent=activeChat.summary_text||'';
   }
+  async function syncBranches(){
+    const btn=get('branches');
+    if(!btn||!activeChat)return;
+    try{
+      const rows=await store.history(chatId,'branches',{offset:0});
+      btn.hidden=rows.length<=1;
+    }catch{btn.hidden=true;}
+  }
   async function refresh(){
     activeChat=await store.open(chatId);syncMemory();
     await renderMessages(activeChat.messages);
+    syncBranches();
   }
   ChatTools.attach(()=>activeChat,async text=>{
     const current=activeChat;
@@ -67,28 +76,31 @@
     activeChat.messages.unshift(...page.messages);await renderMessages(activeChat.messages);
     conversation.scrollTop=top+conversation.scrollHeight-height;
   });
-  get('branches').onclick=()=>operate(async()=>{
-    const d=document.createElement('dialog');d.className='rt-history-list';
-    const title=document.createElement('h2');title.textContent='Branches & alternatives';
-    const close=document.createElement('button');close.textContent='Close ×';close.onclick=()=>d.close();
-    d.append(title,close,button('Export all branches · JSON',async()=>{
-      const rows=store.isLocal(chatId)?store.localChats().find(c=>c.id===chatId).messages:await RT.exportChat(chatId);
-      const data={character:characterName,head:activeChat.head,summary:activeChat.summary_text,messages:rows};
-      const a=document.createElement('a');a.download='rosethorn-conversation.json';
-      a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    }));let offset=0;
-    async function more(){
-      const rows=await store.history(chatId,'branches',{offset});
-      for(const row of rows){
-        const label=(row.id===activeChat.head?'✓ ':'')+new Date(row.created_at).toLocaleString()+' · '+row.role+' — '+row.preview;
-        d.append(button(label,async()=>{d.close();await select(row.id)}));
+  get('branches').onclick=()=>{
+    get('toolsMenu').hidePopover();
+    operate(async()=>{
+      const d=document.createElement('dialog');d.className='rt-history-list';
+      const title=document.createElement('h2');title.textContent='Branches & alternatives';
+      const close=document.createElement('button');close.textContent='Close ×';close.onclick=()=>d.close();
+      d.append(title,close,button('Export all branches · JSON',async()=>{
+        const rows=store.isLocal(chatId)?store.localChats().find(c=>c.id===chatId).messages:await RT.exportChat(chatId);
+        const data={character:characterName,head:activeChat.head,summary:activeChat.summary_text,messages:rows};
+        const a=document.createElement('a');a.download='rosethorn-conversation.json';
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      }));let offset=0;
+      async function more(){
+        const rows=await store.history(chatId,'branches',{offset});
+        for(const row of rows){
+          const label=(row.id===activeChat.head?'✓ ':'')+new Date(row.created_at).toLocaleString()+' · '+row.role+' — '+row.preview;
+          d.append(button(label,async()=>{d.close();await select(row.id)}));
+        }
+        offset+=rows.length;
+        if(rows.length===40){const next=button('More',async()=>{next.remove();await more()});d.append(next)}
+        if(!offset)d.append('No saved messages yet.');
       }
-      offset+=rows.length;
-      if(rows.length===40){const next=button('More',async()=>{next.remove();await more()});d.append(next)}
-      if(!offset)d.append('No saved messages yet.');
-    }
-    await more();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
-  });
+      await more();d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+    });
+  };
   const paths={
     save:'M4 12l5 5L20 6',
     cancel:'M5 5l14 14M19 5L5 19',
@@ -294,6 +306,7 @@
       get('summaryText').textContent=chat.summary_text||'';
       composer.hidden = false;
       await renderMessages(chat.messages);
+      syncBranches();
     } catch (error) {
       composer.hidden = true;
       if (error.status === 401) {
@@ -609,7 +622,7 @@
       }
       activeChat=latest;personaName=latest.persona_name||'You';
       portrait(get('personaPick'),personaName,latest.persona_avatar||(isAccount(latest)?accountAvatar:''));
-      syncMemory();await renderMessages(latest.messages);
+      syncMemory();await renderMessages(latest.messages);syncBranches();
     }catch{sendStatus.textContent='Could not refresh chat. Reload to retry.'}
   });
   retryLoad.addEventListener('click', load);
