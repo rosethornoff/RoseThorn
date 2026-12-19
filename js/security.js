@@ -565,6 +565,12 @@
     dismiss();source=box;
     const rect=box.getBoundingClientRect();
     popup=document.createElement('div');popup.className='rt-bio rt-hover-bio';popup.tabIndex=0;
+    const color=box.dataset.bioColor;
+    if(/^#[0-9a-f]{6}$/i.test(color)){
+      popup.style.backgroundColor=color;
+      const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+      if(.299*r+.587*g+.114*b>255*.58)popup.style.color='#19141b';
+    }
     popup.innerHTML=box.innerHTML;
     document.body.append(popup);
     const space=Math.max(rect.top,innerHeight-rect.bottom);
@@ -618,7 +624,8 @@
     editor.dispatchEvent(new Event('input',{bubbles:true}));
   }
   function cardBio(c,cls){
-    return '<div class="rt-bio rt-excerpt '+cls+'" tabindex="0" aria-label="Preview bio">'+(c.bioHtml?cleanBio(c.bioHtml):String(c.description||'').replaceAll('&','&amp;').replaceAll('<','&lt;'))+'</div>';
+    const color=/^#[0-9a-f]{6}$/i.test(c.cardColor)?c.cardColor:'';
+    return '<div class="rt-bio rt-excerpt '+cls+'" data-bio-color="'+color+'" tabindex="0" aria-label="Preview bio">'+(c.bioHtml?cleanBio(c.bioHtml):String(c.description||'').replaceAll('&','&amp;').replaceAll('<','&lt;'))+'</div>';
   }
 
   function rich(raw,bio=false){
@@ -1539,6 +1546,13 @@
       if(session?.id!==account_id||persisted()?.id!==account_id)throw Error('Account changed.');
       if(result.conflict)throw Error('Settings changed on another device. Reload before saving.');
       return result;
+    },
+    async latestCharacterChat(characterId){
+      await ready;
+      if(!session||preview)return null;
+      const uid=session.id;
+      const [row]=await db('chats?select=id&user_id=eq.'+uuid(uid)+'&character_id=eq.'+uuid(characterId)+'&order=updated_at.desc,created_at.desc,id.desc&limit=1');
+      return session?.id===uid?row?.id:null;
     },
     characterChats:id=>rpc('rt_character_chats',{source_id:uuid(id)}),
     importChat:(id,title,items)=>rpc('rt_import_chat',{source_id:uuid(id),chat_title:title,items}),

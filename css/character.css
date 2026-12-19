@@ -2302,3 +2302,6 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
  #bannerCountdownOverlay {top:186px;left:70%;font-size:18px}
  #bannerCountdownTimer {font-size:clamp(16px,5vw,22px)}
 }
+#continueChat[hidden]{display:none}
+#continueChat{display:flex;align-items:center;justify-content:center;gap:9px;color:#ff95c0;border:1px solid #ff69a780;background:#ff41870c;text-decoration:none}
+#continueChat:is(:hover,:focus-visible){background:#ff418724;border-color:#ff69a7}

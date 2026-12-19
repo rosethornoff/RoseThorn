@@ -1379,6 +1379,25 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
   showToast('Demo: Connect backend API to delete character');
 });
 document.getElementById('heroAvatarBtn').addEventListener('click', () => openModal('avatarLightboxModal'));
+const continueChat=document.getElementById('continueChat');
+let continueRequest=0;
+async function refreshContinueChat(){
+  const version=++continueRequest,id=BOT_DATA.id;
+  continueChat.hidden=true;
+  continueChat.removeAttribute('href');
+  if(!id||window.rtAuthorPreview)return;
+  try{
+    const chatId=BOT_DATA.isLocalDraft
+      ? window.RosethornChats.localChats().filter(c=>String(c.character_id)===String(id))
+          .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))[0]?.id
+      : await RT.latestCharacterChat(id);
+    if(!chatId||version!==continueRequest||BOT_DATA.id!==id)return;
+    continueChat.href=window.RosethornChats.href(chatId);
+    continueChat.hidden=false;
+  }catch{ /* Starting a new chat remains available if history is offline. */ }
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshContinueChat()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshContinueChat()});
 document.getElementById('startChatBtn').addEventListener('click', async event => {
   if (!BOT_DATA.id) {
     showToast('Load a character before starting a chat.');
@@ -2099,6 +2118,7 @@ async function loadCharacterFromDB() {
   setInterval(refreshCounts,30000);
   renderBioAndDefinition();
   renderSoundtrack();
+  if(loaded)refreshContinueChat();
   renderLorebook();
   renderPersonas();
   renderComments();
