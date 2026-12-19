@@ -1044,7 +1044,7 @@ function importCard(card){
   const greetings=Array.isArray(card.first_messages)&&card.first_messages.length?card.first_messages:
     [card.first_mes,...(Array.isArray(card.alternate_greetings)?card.alternate_greetings:[])];
   const intro=text(card.description),traits=text(card.personality);
-  state.name=(text(extra.title)||card.name).slice(0,150);
+  state.name=Array.from(text(extra.title)||card.name).slice(0,150).join('');
   state.chatName=card.name.trim().slice(0,60);
   state.personality=[...new Set([intro,traits].filter(Boolean))].join('\n\n');
   state.scenario=text(card.scenario);
@@ -1132,7 +1132,9 @@ function syncNamePreview() {
 }
 
 charNameInput.addEventListener('input', () => {
-  state.name = charNameInput.value;
+  // Match PostgreSQL length even for supplementary Unicode letters.
+  state.name = Array.from(charNameInput.value).slice(0,150).join('');
+  if (state.name !== charNameInput.value) charNameInput.value = state.name;
   syncNamePreview();
   saveDraft();
 });

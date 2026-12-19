@@ -97,15 +97,12 @@ function defaultStarterCode(title) {
 }
 
 function normalizeLorebookEntry(raw, idx = 0) {
-  const kw = Array.isArray(raw.keywords) ? raw.keywords.join(', ')
-    : Array.isArray(raw.key) ? raw.key.join(', ')
-    : String(raw.keywords || raw.keysRaw || raw.key || '');
-  const sec = Array.isArray(raw.secondaryKeys) ? raw.secondaryKeys.join(', ')
-    : Array.isArray(raw.keysecondary) ? raw.keysecondary.join(', ')
-    : String(raw.secondaryKeys || raw.keysecondary || '');
+  const words = (...values) => values.map(value => [value].flat().map(v=>String(v ?? '').trim()).filter(Boolean).join(', ')).find(Boolean) || '';
+  const kw = words(raw.keywords, raw.keysRaw, raw.key, raw.keys);
+  const sec = words(raw.secondaryKeys, raw.keysecondary, raw.secondary_keys);
   return {
     id: String(raw.id || ('ent_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
-    title: String(raw.title || raw.comment || ''),
+    title: String(raw.title || raw.comment || raw.name || ''),
     keywords: kw,
     secondaryKeys: sec,
     content: String(raw.content || ''),

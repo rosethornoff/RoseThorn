@@ -162,20 +162,34 @@ function renderSourceCode(script) {
   const body = document.getElementById('bookEntries');
   body.replaceChildren();
   if (!reader.hidden) {
-    const entries = script.entries || [];
-    if (!entries.length) body.textContent = 'No entries yet.';
-    entries.forEach((entry,index)=>{
-      const card = document.createElement('article');
-      const title = document.createElement('h3');
-      title.textContent = entry.title || entry.comment || 'Entry #'+(index+1);
-      const keys = document.createElement('p');
-      const words = [entry.keywords || entry.keysRaw || entry.key,entry.secondaryKeys].flat().filter(Boolean);
-      keys.textContent = 'Keywords · '+(words.join(', ') || (entry.constant?'Always active':'None'));
+    const firstText = (...values) => values.flat().map(v=>String(v ?? '').trim()).find(Boolean) || '';
+    const words = (...values) => values.map(value => [value].flat().map(v=>String(v ?? '').trim()).filter(Boolean).join(', ')).find(Boolean) || '';
+    let number = 0;
+    for (const entry of script.entries || []) {
+      if (!entry) continue;
+      const label = firstText(entry.title,entry.comment,entry.name);
+      const primary = words(entry.keywords,entry.keysRaw,entry.key,entry.keys);
+      const secondary = words(entry.secondaryKeys,entry.keysecondary,entry.secondary_keys);
+      const text = String(entry.content ?? '');
+      if (!label && !primary && !secondary && !text.trim()) continue;
+      number++;
+      const card = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = label || 'Entry #'+number;
+      card.append(title);
+      function addKeys(name,value) {
+        const keys = document.createElement('p');
+        keys.textContent = name+' · '+value;
+        card.append(keys);
+      }
+      addKeys('Keywords',primary || (entry.constant?'Always active':'None'));
+      if (secondary) addKeys('Secondary keywords',secondary);
       const content = document.createElement('div');
-      content.textContent = entry.content || 'No content yet.';
-      card.append(title,keys,content);
+      content.textContent = text || 'No content yet.';
+      card.append(content);
       body.append(card);
-    });
+    }
+    if (!number) body.textContent = 'No entries yet.';
   }
   if (locked) {
     rawSourceText='';
