@@ -1,0 +1,3 @@
+alter table public.characters add column banner_url text check (length(banner_url)<=7000000 and (banner_url ~ '^https://' or banner_url ~ '^data:image/(gif|png|jpeg|webp);base64,')), add column banner_position_y smallint not null default 35 check(banner_position_y between 0 and 100);
+alter table public.character_comments drop constraint character_comments_gif_url_check, add constraint character_comments_gif_url_check check ((length(gif_url)<=2048 and gif_url like 'https://%') or (length(gif_url)<=7000000 and gif_url ~ '^data:image/gif;base64,[A-Za-z0-9+/]+=*$'));
+notify pgrst,'reload schema';

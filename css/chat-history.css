@@ -42,10 +42,12 @@
 .turn-note{background:#180f2359;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;padding:9px 14px;margin-bottom:6px;max-height:42vh;overflow:auto}
 .turn-note summary{cursor:pointer;font-size:13px;font-weight:600}
 #messages:not(.picking) .pick,.picking .turn-head button,.picking .rt-turn-actions{display:none!important}
-#messages.picking .message{cursor:pointer;padding-bottom:32px;border-radius:14px}
-#messages.picking .chosen{background:#ff193c38;box-shadow:0 0 0 1px #ff586b}
-#messages.picking .chosen::after{content:'';position:absolute;inset:0;border-radius:inherit;background:#f909241c;pointer-events:none}
-#messages .pick{position:absolute;bottom:4px;left:8px;width:20px;height:20px;accent-color:#e43657;cursor:pointer}
+#messages.picking .message{isolation:isolate;cursor:pointer;padding-bottom:32px;border-radius:14px}
+#messages.picking .chosen::after{content:'';position:absolute;inset:-7px -7px 0;border-radius:inherit;box-shadow:0 0 0 1px #ff586b;background:#ff193c45;z-index:-1;pointer-events:none}
+#messages .pick{position:absolute;bottom:4px;left:8px;width:20px;height:20px;appearance:none;margin:0;padding:0;display:grid;place-items:center;background:#190e20aa;border:1px solid #ffc8db;border-radius:6px;cursor:pointer}
+#messages .pick:checked{background:#cb2255;border-color:#ffe3eb}
+#messages .pick:checked::before{content:'';width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#messages .pick:focus-visible{outline:2px solid white;outline-offset:2px}
 #removeBar{justify-content:center;margin-bottom:8px}
 #removeBar button:first-of-type{background:#b22345}
 @media(max-width:620px){.turn-side{width:46px}.turn-side>span{font-size:10px;padding:2px 3px}.turn-head button{min-width:28px}.turn-head{flex-wrap:wrap}}

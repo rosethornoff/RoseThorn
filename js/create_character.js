@@ -1306,13 +1306,20 @@ document.getElementById('openImgBarBtn').addEventListener('click', () => openInl
 document.getElementById('openLinkBarBtn').addEventListener('click', () => openInlineBar('link'));
 document.getElementById('bioInlineCancel').addEventListener('click', () => bioInlineBar.classList.remove('open'));
 
-document.getElementById('bioInlineApply').addEventListener('click', () => {
+document.getElementById('bioInlineApply').addEventListener('click', async () => {
   let url = bioInlineInput.value.trim();
+  if(inlineBarAction==='image'){
+    const embedded=url.match(/\[img\](https:\/\/[^\s\[]+)\[\/img\]/i)||url.match(/<img\b[^>]*?\bsrc=["'](https:\/\/[^"'<>\s]+)["']/i);
+    if(embedded)url=embedded[1].replaceAll('&amp;','&');
+  }
   if(!(inlineBarAction==='image'&&/^data:image\/webp;base64,[a-zA-Z0-9+/=]+$/.test(url))&&!/^https:\/\/[^\s"<>]+$/i.test(url)){showToast('Use an HTTPS URL.',true);return;}
-  if (!url) { showToast('Please enter a URL', true); return; }
+  if(inlineBarAction==='image'){
+    try{url=await RT.resolveImage(url)}
+    catch{return showToast('Cannot load image. Paste a public direct image link or paste the picture.',true)}
+  }
   if (bioMode === 'html') {
     const snippet = inlineBarAction === 'image'
-      ? `<img src="${url}" alt="Bio image" />`
+      ? `<img referrerpolicy="no-referrer" src="${url}" alt="Bio image" />`
       : `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
     bioHtmlEditor.value += snippet;
     state.bioHtml = bioHtmlEditor.value;
@@ -1320,7 +1327,8 @@ document.getElementById('bioInlineApply').addEventListener('click', () => {
   } else {
     restoreBio();
     if (inlineBarAction === 'image') {
-      document.execCommand('insertImage', false, url);
+      const img=new Image();img.referrerPolicy='no-referrer';img.src=url;
+      document.execCommand('insertHTML', false, img.outerHTML);
     } else {
       if(getSelection().isCollapsed){
         const link=document.createElement('a');link.href=url;link.textContent=url;

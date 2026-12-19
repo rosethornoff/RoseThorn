@@ -519,6 +519,11 @@
       dialog.innerHTML='<form method="dialog"><h3></h3><p></p><footer><button value="cancel" autofocus></button><button value="yes"></button></footer></form>';
       dialog.querySelector('h3').textContent=title;dialog.querySelector('p').textContent=body;
       const buttons=dialog.querySelectorAll('button');buttons[0].textContent=cancel;buttons[1].textContent=accept;
+      dialog.onclick=e=>{
+        if(e.target!==dialog)return;
+        const r=dialog.getBoundingClientRect();
+        if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close('cancel');
+      };
       dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='yes')};
       document.body.append(dialog);dialog.showModal();
     });
@@ -853,7 +858,12 @@
       const filter='?'+fk+'=eq.'+id;
       if(kind==='character'&&reaction[3]==='comments'){
         if(method==='DELETE')return first(await db('character_comments'+filter+'&id=eq.'+uuid(reaction[4]),'DELETE'));
-        if(method==='POST')await db('character_comments','POST',{character_id:id,content:String(b.text||'').trim()});
+        if(method==='POST'){
+          const content=String(b.text||'').trim(),gif=image(b.gifUrl)||null;
+          if((!content&&!gif)||content.length>600)fail(400);
+          checkImageSize(gif);
+          await db('character_comments','POST',{character_id:id,content:content||'\u200b',gif_url:gif});
+        }
         const rows=await allRows('character_comments'+filter+'&select=*,profiles!character_comments_user_id_fkey(username,account_status,avatar_display)&order=created_at.desc,id');
         const roots=rows.map(x=>({id:x.id,authorId:x.user_id,avatar:image(x.profiles?.avatar_display),author:x.profiles?.username||'Member',authorStatus:x.profiles?.account_status,
           gifUrl:image(x.gif_url),text:x.content,time:new Date(x.created_at).toLocaleString(),color:'#ff8fbe',reactions:{},replies:[],likes:0}));
@@ -1023,13 +1033,19 @@
           return card({...snap.character,profiles:snap.author,character_definitions:snap.definition});
         }
         const avatarField=Routes.path.endsWith('/create_character.html')?'avatar_url':'avatar_url:avatar_display';
-        const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
+        const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',banner_url,banner_position_y,soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
         const [record,metrics]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}])]);
-        return {...card(first(record)),...metrics[0]};
+        return {...card(first(record)),...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y};
       }
       if(!uid)fail(401);
       const filter='characters?id=eq.'+id+'&user_id=eq.'+uuid(uid);
       if(method==='DELETE')return first(await db(filter,'DELETE'));
+      if(method==='PATCH'&&id&&'bannerUrl' in b){
+        const src=image(b.bannerUrl);
+        if(b.bannerUrl&&!src)fail(400);
+        checkImageSize(src);
+        return first(await db(filter+'&select=id','PATCH',{banner_url:src||null,banner_position_y:Math.round(b.bannerPositionY??35)}));
+      }
       if(method==='PATCH'&&id&&('allowDownload' in b||'showDefinition' in b)){
         first(await db(filter+'&select=id'));
         const flags={};
@@ -1125,6 +1141,21 @@
       description:a.poll_id?'Won a Rosethorn community vote.':'Granted by the Rosethorn team.'}));
   }
   window.RT={
+    async resolveImage(value){
+      let src=value.trim();
+      if(!image(src))throw Error();
+      const u=new URL(src);
+      if(['ibb.co','postimg.cc'].includes(u.hostname)){
+        const result=await call('/functions/v1/gallery-image','POST',{url:u.origin+u.pathname},await token());
+        src=image(result.src);
+        if(!src)throw Error();
+      }
+      const img=new Image();
+      img.referrerPolicy='no-referrer';
+      img.src=src;
+      await img.decode();
+      return src;
+    },
     pollBoard:async()=>{await ready;return rpc('rt_poll_board')},
     vote:async(round,choice)=>{
       await ready;

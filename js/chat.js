@@ -180,7 +180,7 @@
     if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
       await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
     }));
-    if(m.role==='assistant'){
+    if(m.role==='assistant'&&m.id===activeChat.head){
       const ids=m.swipes?.includes(m.id)?m.swipes:[m.id],index=ids.indexOf(m.id);
       const group=document.createElement('span');group.className='rt-swipes';
       const count=document.createElement('span');count.textContent=(index+1)+'/'+ids.length;

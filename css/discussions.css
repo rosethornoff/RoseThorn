@@ -1,0 +1,23 @@
+.rt-gif-picker{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:6px}
+.rt-gif-picker[hidden],.rt-gif-picker [hidden]{display:none!important}
+.rt-gif-picker button,.feed-actions button,.feed-dialog button{background:rgba(255,255,255,.055);border:1px solid #ffffff26;color:inherit;border-radius:12px;padding:8px 12px;cursor:pointer;font:inherit}
+.rt-gif-picker button:hover,.feed-actions button:hover,.feed-dialog button:hover{border-color:#ff82bc}
+.rt-gif-picker>div{flex:1 0 100%;min-width:0}
+.rt-gif-picker img{width:90px;max-width:100%;height:auto;vertical-align:middle}
+.rt-gif-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:5px;max-height:210px;overflow:auto;margin-top:6px}
+.feed-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:12px;border-top:1px solid #ffffff20;font-size:14px}
+.feed-actions button[aria-pressed=true],.feed-actions button:hover{color:#ff72ad}
+html:has(.feed-dialog[open]){overflow:hidden}
+dialog.feed-dialog{margin:auto;box-sizing:border-box;width:min(580px,94vw);max-height:85vh;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;background:#0e221c;color:#ffe9f3;border:1px solid #ffffff30;border-radius:20px;padding:0 18px 18px;box-shadow:0 16px 70px #0009}
+.feed-dialog::backdrop{background:#030908bf;backdrop-filter:blur(4px)}
+.feed-dialog>header,.feed-dialog form .feed-submit{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0e221c;padding:10px 0}
+.feed-dialog>header{position:sticky;top:0;z-index:2}
+.feed-dialog textarea{display:block;width:100%;box-sizing:border-box;min-height:84px;border-radius:12px;border:1px solid #ffffff30;background:#071510;color:inherit;padding:12px;font-size:16px;resize:vertical}
+.feed-dialog button[type=submit]{background:#bc165e;white-space:nowrap}
+.feed-dialog article{border-top:1px solid #ffffff20;padding:14px 0;overflow-wrap:anywhere}
+.feed-dialog article a{display:flex;align-items:center;gap:8px;color:#ff93c4}
+.feed-dialog article a img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.feed-dialog article p{white-space:pre-wrap;margin:6px 0}
+.feed-dialog article>img{max-width:100%;max-height:280px;border-radius:12px}
+.feed-dialog [role=status]{color:#ffb5ce}
+.feed-dialog button[hidden]{display:none}

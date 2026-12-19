@@ -194,6 +194,7 @@ const resetBannerBtn = document.getElementById('resetBannerBtn');
 function renderBanner() {
   const hasCustom = Boolean(BOT_DATA.bannerUrl && BOT_DATA.bannerUrl.trim());
   if (hasCustom) {
+    bannerCustomImg.referrerPolicy='no-referrer';
     bannerCustomImg.src = BOT_DATA.bannerUrl;
     bannerCustomImg.style.objectPosition = `center ${BOT_DATA.bannerPositionY ?? 35}%`;
     bannerCustomImg.classList.add('visible');
@@ -534,6 +535,7 @@ function syncCommentComposerLimit() {
       : 'Write a comment or review about this character...';
   }
   if (submitBtn) submitBtn.disabled = already;
+  form.querySelector('.rt-gif-picker')?.toggleAttribute('hidden',already);
 }
 
 function ensureCommentReactions(c) {
@@ -972,10 +974,11 @@ bannerDropzone.addEventListener('drop', e => {
   if (e.dataTransfer.files[0]) handleBannerFile(e.dataTransfer.files[0]);
 });
 
-document.getElementById('applyBannerUrlBtn').addEventListener('click', () => {
+document.getElementById('applyBannerUrlBtn').addEventListener('click', async () => {
   const url = document.getElementById('bannerUrlInput').value.trim();
   if (!url) { showToast('Please paste a valid image URL'); return; }
-  BOT_DATA.bannerUrl = url;
+  try{BOT_DATA.bannerUrl = await RT.resolveImage(url)}
+  catch{return showToast('Cannot load banner. Use a public image URL.')}
   bannerFocusOpen = true;
   renderBanner();
   markBannerDirty(true);
@@ -1020,18 +1023,15 @@ async function saveBannerChanges() {
     bannerUrl: BOT_DATA.bannerUrl || '',
     bannerPositionY: Number(BOT_DATA.bannerPositionY ?? 35)
   };
-  persistBannerLocally(BOT_DATA.id, payload.bannerUrl, payload.bannerPositionY);
-  if (BOT_DATA.id && !BOT_DATA.isLocalDraft) {
-    try {
-      await fetch(API.endpoints.characterById(BOT_DATA.id), {
-        method: 'PATCH',
-        headers: DB_CONFIG.headers,
-        credentials: 'include',
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.info('Banner save API not connected yet (saved locally):', err);
-    }
+  if(BOT_DATA.isLocalDraft)persistBannerLocally(BOT_DATA.id,payload.bannerUrl,payload.bannerPositionY);
+  else {
+    saveBannerBtn.disabled=true;
+    try{
+      const res=await fetch(API.endpoints.characterById(BOT_DATA.id),{method:'PATCH',headers:DB_CONFIG.headers,body:JSON.stringify(payload)});
+      if(!res.ok)throw Error();
+    }catch{return showToast('Banner was not saved. Please try again.')}
+    finally{saveBannerBtn.disabled=false}
+    if(payload.bannerUrl!==BOT_DATA.bannerUrl||payload.bannerPositionY!==BOT_DATA.bannerPositionY)return;
   }
   bannerFocusOpen = false;
   markBannerDirty(false);
@@ -1228,6 +1228,7 @@ document.getElementById('confirmDeleteCommentBtn').addEventListener('click', asy
 });
 
 // Comments submit (1 top-level comment per user; extra thoughts can be added as replies)
+const reviewGif=commentGif(document.getElementById('commentForm'),document.querySelector('#commentForm .composer-footer'),showToast);
 document.getElementById('commentForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (hasUserAlreadyCommented()) {
@@ -1236,16 +1237,16 @@ document.getElementById('commentForm').addEventListener('submit', async e => {
   }
   const inp = document.getElementById('commentInput');
   const txt = inp.value.trim();
-  if (!txt) return;
+  if(reviewGif.busy||(!txt&&!reviewGif.value))return;
   const form=e.currentTarget;
   if(form.dataset.sending)return;
   form.dataset.sending='1';
   form.querySelector('[type=submit]').disabled=true;
   try{
-  const res=await fetch(API.endpoints.characterComments(BOT_DATA.id),{method:'POST',body:JSON.stringify({text:txt})});
+  const res=await fetch(API.endpoints.characterComments(BOT_DATA.id),{method:'POST',body:JSON.stringify({text:txt,gifUrl:reviewGif.value})});
   if(!res.ok)return showToast('Could not save comment.');
   comments=await res.json();
-  inp.value = '';
+  reviewGif.clear();inp.value = '';
   renderComments();
   showToast('Comment published!');
   }catch{showToast('Could not save comment.')}
@@ -1814,7 +1815,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   try {
     const bMap = JSON.parse(localStorage.getItem('rosethorn_character_banner_v1') || '{}');
     const savedB = BOT_DATA.id ? bMap[BOT_DATA.id] : null;
-    if (savedB) {
+    if (savedB && (isLocalDraft || !('bannerUrl' in record))) {
       if (typeof savedB.bannerUrl === 'string') BOT_DATA.bannerUrl = savedB.bannerUrl;
       if (typeof savedB.bannerPositionY === 'number') BOT_DATA.bannerPositionY = savedB.bannerPositionY;
     }

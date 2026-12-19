@@ -315,7 +315,7 @@ function getVisibleLorebookEntries() {
     list = list.filter(item => String(item.ent.tag || '').trim() === lbTagFilterVal);
   }
   if (lbSortVal === 'keys') {
-    list.sort((a, b) => (a.ent.keywords || a.ent.title || '\uffff').localeCompare(b.ent.keywords || b.ent.title || '\uffff'));
+    list.sort((a, b) => (a.ent.title || '\uffff').localeCompare(b.ent.title || '\uffff'));
   }
   return list;
 }
@@ -361,7 +361,7 @@ function renderLorebookEditor() {
       <div class="lb-cards-grid">
         ${visible.map(({ ent, originalIndex }) => {
           const warns = evaluateEntryWarnings(ent, currentScript.entries);
-          const kwText = ent.keywords.trim() || ent.title.trim() || '(no keywords)';
+          const kwText = ent.title.trim() || 'Untitled entry';
           return `
             <div class="lb-grid-card" data-card-open-entry="${escapeHtml(ent.id)}">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -387,12 +387,10 @@ function renderLorebookEditor() {
       ${visible.map(({ ent, originalIndex }) => {
         const isExpanded = expandedEntryIds.has(ent.id);
         const warns = evaluateEntryWarnings(ent, currentScript.entries);
-        const kwDisplay = ent.keywords.trim()
-          ? `<span class="lb-kw-preview">${escapeHtml(ent.keywords)}</span>`
-          : `<span class="lb-kw-preview"><span class="lb-no-kw">(no keywords)</span></span>`;
+        const kwDisplay = `<span class="lb-kw-preview">${escapeHtml(ent.title.trim() || `Entry #${originalIndex+1}`)}</span>`;
 
         return `
-          <div class="lb-entry-item ${isExpanded ? 'is-expanded' : ''} ${!ent.active ? 'is-inactive' : ''}" data-entry-id="${escapeHtml(ent.id)}" data-entry-idx="${originalIndex}" draggable="true">
+          <div class="lb-entry-item ${isExpanded ? 'is-expanded' : ''} ${!ent.active ? 'is-inactive' : ''}" data-entry-id="${escapeHtml(ent.id)}" data-entry-idx="${originalIndex}">
             <div class="lb-entry-header" role="button" tabindex="0" aria-expanded="${isExpanded}">
               <div class="lb-reorder-group">
                 <div class="lb-arrows">
@@ -409,7 +407,7 @@ function renderLorebookEditor() {
                 </div>
               </div>
 
-              <span class="lb-drag-grip" title="Drag to reorder" aria-hidden="true">
+              <span class="lb-drag-grip" draggable="true" title="Drag to reorder" aria-hidden="true">
                 <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="17" height="17"><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg>
               </span>
 
@@ -435,6 +433,17 @@ function renderLorebookEditor() {
               <div class="lb-entry-body">
                 <div class="lb-grid-2">
                   <div class="lb-field">
+                    <label>Entry Title</label>
+                    <input type="text" class="lb-input" data-ent-field="title" value="${escapeHtml(ent.title)}" placeholder="Optional label for organization" />
+                  </div>
+                  <div class="lb-field">
+                    <label>Category Tag</label>
+                    <input type="text" class="lb-input" data-ent-field="tag" value="${escapeHtml(ent.tag)}" placeholder="e.g. Locations, NPCs, Magic" />
+                  </div>
+                </div>
+
+                <div class="lb-grid-2">
+                  <div class="lb-field">
                     <label>Keywords (comma-separated)</label>
                     <input type="text" class="lb-input" data-ent-field="keywords" value="${escapeHtml(ent.keywords)}" placeholder="e.g. resort, mountain, winter, lodge" />
                   </div>
@@ -450,17 +459,6 @@ function renderLorebookEditor() {
                     <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">~${estimateTokens(ent.content)} tokens</span>
                   </div>
                   <textarea class="lb-textarea" data-ent-field="content" placeholder="Lore injected into character context when keywords match...">${escapeHtml(ent.content)}</textarea>
-                </div>
-
-                <div class="lb-grid-2">
-                  <div class="lb-field">
-                    <label>Entry Note / Title</label>
-                    <input type="text" class="lb-input" data-ent-field="title" value="${escapeHtml(ent.title)}" placeholder="Optional label for organization" />
-                  </div>
-                  <div class="lb-field">
-                    <label>Category Tag</label>
-                    <input type="text" class="lb-input" data-ent-field="tag" value="${escapeHtml(ent.tag)}" placeholder="e.g. Locations, NPCs, Magic" />
-                  </div>
                 </div>
 
                 <div class="lb-flags-row">
@@ -713,7 +711,7 @@ lbEntriesMount.addEventListener('input', e => {
     if (header) {
       const warns = evaluateEntryWarnings(ent, currentScript.entries);
       header.innerHTML = `
-        ${ent.keywords.trim() ? `<span class="lb-kw-preview">${escapeHtml(ent.keywords)}</span>` : `<span class="lb-kw-preview"><span class="lb-no-kw">(no keywords)</span></span>`}
+        <span class="lb-kw-preview">${escapeHtml(ent.title.trim() || `Entry #${idx+1}`)}</span>
         ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
         ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
         ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
@@ -725,7 +723,10 @@ lbEntriesMount.addEventListener('input', e => {
 });
 
 // Drag-and-drop entry reordering
+lbEntriesMount.addEventListener('dragend',()=>{dragSourceIndex=null});
 lbEntriesMount.addEventListener('dragstart', e => {
+  if(!e.target.closest?.('.lb-drag-grip'))return;
+  e.dataTransfer.setData('text/plain','');
   const item = e.target.closest('.lb-entry-item');
   if (!item) return;
   dragSourceIndex = Number(item.dataset.entryIdx);
