@@ -75,9 +75,10 @@ function defaultStarterCode(title) {
 
 function formatLorebookSourceJson(script) {
   const entries = (script.entries || []).map((e, i) => {
-    const keysRaw = String(e.keywords || '');
+    const keysRaw = String(e.keywords || e.keysRaw || e.key || '');
     const keyArr = keysRaw.split(',').map(k => k.trim()).filter(Boolean);
     const obj = {
+      title: String(e.title || e.comment || ''),
       category: e.tag || 'general',
       content: String(e.content || ''),
       enabled: e.active !== undefined ? Boolean(e.active) : true,
@@ -151,6 +152,38 @@ function renderSourceCode(script) {
     ? ` · ${rawSourceText.split('\n').length} lines`
     : ` · ${(script.entries || []).length} ${(script.entries || []).length === 1 ? 'entry' : 'entries'}`;
 
+  const source = document.getElementById('bookCode');
+  const reader = document.getElementById('bookReader');
+  const locked = !isAdvanced && script.readOnly && !canCopyDl;
+  source.hidden = locked;
+  source.open = isAdvanced || !canCopyDl;
+  source.querySelector('summary').hidden = isAdvanced;
+  reader.hidden = isAdvanced || !canCopyDl;
+  const body = document.getElementById('bookEntries');
+  body.replaceChildren();
+  if (!reader.hidden) {
+    const entries = script.entries || [];
+    if (!entries.length) body.textContent = 'No entries yet.';
+    entries.forEach((entry,index)=>{
+      const card = document.createElement('article');
+      const title = document.createElement('h3');
+      title.textContent = entry.title || entry.comment || 'Entry #'+(index+1);
+      const keys = document.createElement('p');
+      const words = [entry.keywords || entry.keysRaw || entry.key,entry.secondaryKeys].flat().filter(Boolean);
+      keys.textContent = 'Keywords · '+(words.join(', ') || (entry.constant?'Always active':'None'));
+      const content = document.createElement('div');
+      content.textContent = entry.content || 'No content yet.';
+      card.append(title,keys,content);
+      body.append(card);
+    });
+  }
+  if (locked) {
+    rawSourceText='';
+    document.getElementById('extraSourceMeta').textContent='';
+    document.getElementById('sourceGutter').replaceChildren();
+    document.getElementById('sourceCodeLines').replaceChildren();
+    return;
+  }
   const lines = rawSourceText.split('\n');
   const gutterEl = document.getElementById('sourceGutter');
   const linesEl = document.getElementById('sourceCodeLines');
@@ -174,7 +207,7 @@ function setUnsaved(flag) {
 function renderPage() {
   if (!currentScript) return;
   const s = currentScript;
-  Routes.show(s.type==='lorebook'?'lorebook':'script',s.id,s.title);
+  Routes.show(s.type==='lorebook'?'lorebook':'script',(s.isPublic && s.publicId)||s.id,s.title);
   const isAdvanced = s.type === 'advanced';
   const hex = resolveThemeHex(s);
   const [r, g, b] = hexToRgb(hex);
@@ -482,12 +515,30 @@ document.getElementById('applyAboutBtn').addEventListener('click', () => {
 });
 
 // ================= SAVE & PUBLISH =================
+let publicationPending = false;
+async function syncBookPublication(book, changes) {
+  if (publicationPending) return false;
+  publicationPending = true;
+  try {
+    const id = await RT.publishBook({...book,...changes});
+    if (id) book.publicId = id;
+    return true;
+  } catch {
+    window.showToast('Could not update the published lorebook. Check your connection and retry.');
+    return false;
+  } finally { publicationPending = false; }
+}
+
 function persistLocal() {
   try { localStorage.setItem(SCRIPTS_KEY, JSON.stringify(scripts)); } catch {}
 }
 
 async function saveScript(makePublic = null) {
-  if (!currentScript) return;
+  const book = currentScript;
+  if (!book || book.readOnly) return;
+  if (book.type === 'lorebook' && makePublic !== null) {
+    if (!await syncBookPublication(book, {isPublic:!!makePublic}) || currentScript !== book) return;
+  }
   if (makePublic !== null) currentScript.isPublic = makePublic;
   currentScript.updatedAt = new Date().toISOString();
 
@@ -498,7 +549,7 @@ async function saveScript(makePublic = null) {
   setUnsaved(false);
   renderPage();
 
-  try {
+  if (currentScript.type !== 'lorebook') try {
     await fetch(API.endpoints.scriptById(currentScript.id), {
       method: 'PATCH',
       credentials: 'include',
@@ -574,7 +625,12 @@ document.getElementById('unpublishBtn')?.addEventListener('click', () => {
 document.getElementById('configureLink')?.addEventListener('click', e => {
   if (!currentScript || !window.RosethornScriptConfigModal) return;
   e.preventDefault();
-  window.RosethornScriptConfigModal.open(currentScript, async patch => {
+  const book = currentScript;
+  window.RosethornScriptConfigModal.open(book, async patch => {
+    if (book.readOnly || currentScript !== book) return;
+    if (book.type === 'lorebook' && (book.isPublic !== patch.isPublic || book.allowCopyDownload !== patch.allowCopyDownload)) {
+      if (!await syncBookPublication(book,patch) || currentScript !== book) return;
+    }
     Object.assign(currentScript, patch);
     const idx = scripts.findIndex(x => String(x.id) === String(currentScript.id));
     if (idx !== -1) scripts[idx] = currentScript;
@@ -652,18 +708,23 @@ async function initScriptPage() {
   } catch {}
 
   if (!currentScript && scripts.length) {
-    currentScript = scripts.find(s => String(s.id) === String(targetId)) || (!targetId && scripts[0]);
+    currentScript = scripts.find(s => String(s.id) === String(targetId) || (s.publicId && s.publicId === targetId)) || (!targetId && scripts[0]);
   }
 
   // Local drafts have no remote author. Refresh ownership for database IDs even on cache hits.
   if(targetId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(targetId)){
     try{
       const latest=await RT.scriptInfo(targetId);
-      if(!currentScript || latest.readOnly) currentScript=latest;
+      if(!currentScript || latest.readOnly) currentScript={...latest,readOnly:true};
       else Object.assign(currentScript,{creatorName:latest.creatorName,readOnly:false});
-    }catch{ /* Local drafts remain available offline. */ }
+    }catch{ if(currentScript?.id!==targetId) currentScript=null; }
   }
-  if(!currentScript&&targetId){document.getElementById('heroTitle').textContent='Script unavailable';return}
+  if(!currentScript&&targetId){
+    document.getElementById('heroTitle').textContent='Script unavailable';
+    document.getElementById('sourceHeading').closest('section').hidden=true;
+    document.querySelectorAll('#editAboutBtn,.bar-btn').forEach(el=>el.style.display='none');
+    return;
+  }
   if (!currentScript) {
     currentScript = {
       id: targetId || 'scr_preview',
@@ -682,7 +743,7 @@ async function initScriptPage() {
   }
 
   renderPage();
-  if(currentScript.readOnly)document.querySelectorAll('#editAboutBtn,.bar-btn,#downloadSourceBtn,#copySourceBtn').forEach(el=>el.style.display='none');
+  if(currentScript.readOnly)document.querySelectorAll('#editAboutBtn,.bar-btn:not(#downloadSourceBtn):not(#copySourceBtn)').forEach(el=>el.style.display='none');
 }
 
 initScriptPage();

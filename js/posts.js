@@ -189,6 +189,10 @@ async function openDiscussion(url,update,isOwner){
       b.onclick=()=>{if(!busy)fn()};group.append(b);return b;
     }
     const picker=document.createElement('div');picker.hidden=true;picker.className='feed-emojis';
+    const liked=!!item.likedByViewer;
+    const like=button((liked?'♥ ':'♡ ')+(item.likesCount||0)+' Likes',()=>change(()=>RT.likePostComment(item.id,!liked)));
+    like.setAttribute('aria-pressed',String(liked));
+    like.setAttribute('aria-label',(liked?'Unlike':'Like')+' comment · '+(item.likesCount||0));
     for(const emoji of ['👍','❤️','🔥','😂','🌹','✨']){
       const r=item.reactions?.[emoji];
       const react=()=>{closePicker();return change(()=>RT.react(item.id,r?.active?null:emoji))};

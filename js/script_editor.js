@@ -99,7 +99,7 @@ function defaultStarterCode(title) {
 function normalizeLorebookEntry(raw, idx = 0) {
   const kw = Array.isArray(raw.keywords) ? raw.keywords.join(', ')
     : Array.isArray(raw.key) ? raw.key.join(', ')
-    : String(raw.keywords || raw.key || '');
+    : String(raw.keywords || raw.keysRaw || raw.key || '');
   const sec = Array.isArray(raw.secondaryKeys) ? raw.secondaryKeys.join(', ')
     : Array.isArray(raw.keysecondary) ? raw.keysecondary.join(', ')
     : String(raw.secondaryKeys || raw.keysecondary || '');
@@ -110,7 +110,7 @@ function normalizeLorebookEntry(raw, idx = 0) {
     secondaryKeys: sec,
     content: String(raw.content || ''),
     tag: String(raw.tag || raw.category || ''),
-    active: raw.active !== undefined ? Boolean(raw.active) : (raw.disable !== undefined ? !raw.disable : true),
+    active: Boolean(raw.active ?? raw.enabled ?? !raw.disable),
     constant: Boolean(raw.constant),
     caseSensitive: Boolean(raw.caseSensitive || raw.case_sensitive),
     wholeWords: Boolean(raw.wholeWords || raw.match_whole_words),
@@ -124,6 +124,7 @@ function normalizeScript(raw, idx = 0) {
   const hex = resolveThemeHex(raw);
   const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
   return {
+    publicId: raw.publicId,
     id: String(raw.id || ('scr_' + Date.now() + '_' + idx)),
     title,
     type,
@@ -145,6 +146,20 @@ function normalizeScript(raw, idx = 0) {
     updatedAt: raw.updated_at || raw.updatedAt || new Date().toISOString(),
     createdAt: raw.created_at || raw.createdAt || new Date().toISOString()
   };
+}
+
+let publicationPending = false;
+async function syncBookPublication(book, changes) {
+  if (publicationPending) return false;
+  publicationPending = true;
+  try {
+    const id = await RT.publishBook({...book,...changes});
+    if (id) book.publicId = id;
+    return true;
+  } catch {
+    window.showToast('Could not update the published lorebook. Check your connection and retry.');
+    return false;
+  } finally { publicationPending = false; }
 }
 
 function persistLocal() {
@@ -293,10 +308,23 @@ function updateLorebookChecksAndStats() {
   editorStats.textContent = `Entries: ${entries.length} · ~${totalTokens.toLocaleString()} tokens · Depth: ${currentScript.depth || 3}`;
 }
 
+const loreTags = ['👤 Персонаж','📍 Локация','🎒 Предмет','📜 Лор','⚡ Событие','🏛️ Фракция','💞 Отношения','📖 Предыстория','🔒 Секрет','🌍 Мир','✨ Магия','⚙️ Технология','🎭 Культура','🏺 История','⭐ Важное'];
+function entryTags(ent) {
+  return String(ent.tag || '').split(' | ').map(x=>x.trim()).filter(Boolean);
+}
+function tagPicker(ent) {
+  const selected = entryTags(ent);
+  const options = [...new Set([...loreTags,...selected])];
+  return `<details class="lb-tags">
+    <summary><span>${escapeHtml(selected.join(' · ') || 'Choose tags…')}</span></summary>
+    <div class="lb-tag-options">${options.map(tag=>`<label><input type="checkbox" data-org-tag value="${escapeHtml(tag)}" ${selected.includes(tag)?'checked':''}>${escapeHtml(tag)}</label>`).join('')}</div>
+  </details>`;
+}
+
 function syncTagFilterOptions() {
   if (!currentScript) return;
   const select = document.getElementById('lbTagFilter');
-  const tags = [...new Set((currentScript.entries || []).map(e => String(e.tag || '').trim()).filter(Boolean))];
+  const tags = [...new Set((currentScript.entries || []).flatMap(entryTags))];
   const prev = lbTagFilterVal;
   select.innerHTML = `<option value="all">Filter by tag: All</option>` +
     tags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
@@ -312,7 +340,7 @@ function getVisibleLorebookEntries() {
   if (!currentScript) return [];
   let list = currentScript.entries.map((ent, originalIndex) => ({ ent, originalIndex }));
   if (lbTagFilterVal !== 'all') {
-    list = list.filter(item => String(item.ent.tag || '').trim() === lbTagFilterVal);
+    list = list.filter(item => entryTags(item.ent).includes(lbTagFilterVal));
   }
   if (lbSortVal === 'keys') {
     list.sort((a, b) => (a.ent.title || '\uffff').localeCompare(b.ent.title || '\uffff'));
@@ -366,7 +394,7 @@ function renderLorebookEditor() {
             <div class="lb-grid-card" data-card-open-entry="${escapeHtml(ent.id)}">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">#${originalIndex + 1}</span>
-                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
                 ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
               </div>
               <div style="font-weight:720; color:#fff; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(kwText)}</div>
@@ -413,7 +441,7 @@ function renderLorebookEditor() {
 
               <div class="lb-entry-summary">
                 ${kwDisplay}
-                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
                 ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
                 ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
               </div>
@@ -437,8 +465,8 @@ function renderLorebookEditor() {
                     <input type="text" class="lb-input" data-ent-field="title" value="${escapeHtml(ent.title)}" placeholder="Optional label for organization" />
                   </div>
                   <div class="lb-field">
-                    <label>Category Tag</label>
-                    <input type="text" class="lb-input" data-ent-field="tag" value="${escapeHtml(ent.tag)}" placeholder="e.g. Locations, NPCs, Magic" />
+                    <label>Tags · for organization only</label>
+                    ${tagPicker(ent)}
                   </div>
                 </div>
 
@@ -654,6 +682,23 @@ lbEntriesMount.addEventListener('change', e => {
   const ent = currentScript.entries[idx];
   if (!ent) return;
 
+  if (e.target.hasAttribute('data-org-tag')) {
+    const picker = e.target.closest('.lb-tags');
+    const selected = [...picker.querySelectorAll('input:checked')].map(input=>input.value);
+    ent.tag = selected.join(' | ');
+    picker.querySelector('summary span').textContent = selected.join(' · ') || 'Choose tags…';
+    const header = item.querySelector('.lb-entry-summary');
+    header.querySelector('.lb-cat-pill')?.remove();
+    if (selected.length) {
+      const pill = document.createElement('span');
+      pill.className = 'lb-cat-pill';
+      pill.textContent = selected.join(' · ');
+      header.querySelector('.lb-kw-preview').after(pill);
+    }
+    syncTagFilterOptions();
+    setUnsaved(true);
+    return;
+  }
   if (e.target.dataset.toggleActive) {
     ent.active = e.target.checked;
     setUnsaved(true);
@@ -712,7 +757,7 @@ lbEntriesMount.addEventListener('input', e => {
       const warns = evaluateEntryWarnings(ent, currentScript.entries);
       header.innerHTML = `
         <span class="lb-kw-preview">${escapeHtml(ent.title.trim() || `Entry #${idx+1}`)}</span>
-        ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(ent.tag)}</span>` : ''}
+        ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
         ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
         ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
       `;
@@ -1223,7 +1268,12 @@ document.getElementById('scriptPageBtn').addEventListener('click', () => {
 configureBtn.addEventListener('click', e => {
   if (!currentScript || !window.RosethornScriptConfigModal) return;
   e.preventDefault();
-  window.RosethornScriptConfigModal.open(currentScript, async patch => {
+  const book = currentScript;
+  window.RosethornScriptConfigModal.open(book, async patch => {
+    if (book.readOnly || currentScript !== book) return;
+    if (book.type === 'lorebook' && (book.isPublic !== patch.isPublic || book.allowCopyDownload !== patch.allowCopyDownload)) {
+      if (!await syncBookPublication(book,patch) || currentScript !== book) return;
+    }
     Object.assign(currentScript, patch);
     persistLocal();
     selectScript(currentScript.id);
@@ -1246,7 +1296,11 @@ function syncEditorPublishButtons() {
 }
 
 async function publishCurrentScript(makePublic = true) {
-  if (!currentScript) return;
+  const book = currentScript;
+  if (!book || book.readOnly) return;
+  if (book.type === 'lorebook' && makePublic !== null) {
+    if (!await syncBookPublication(book, {isPublic:!!makePublic}) || currentScript !== book) return;
+  }
   if (makePublic !== null) currentScript.isPublic = Boolean(makePublic);
   currentScript.updatedAt = new Date().toISOString();
   currentScript.versions.unshift({
@@ -1261,7 +1315,7 @@ async function publishCurrentScript(makePublic = true) {
   syncEditorPublishButtons();
   renderSidebar();
 
-  try {
+  if (currentScript.type !== 'lorebook') try {
     await fetch(API.endpoints.scriptById(currentScript.id), {
       method: 'PATCH',
       credentials: 'include',
@@ -1328,6 +1382,11 @@ sidebarList.addEventListener('click', async e => {
   if (delBtn) {
     e.stopPropagation();
     const id = delBtn.dataset.delSb;
+    const removing = scripts.find(s=>s.id===id);
+    if (removing?.publicId) {
+      try { await RT.removeBook(removing); }
+      catch { window.showToast('Could not remove the published copy. Please retry.'); return; }
+    }
     scripts = scripts.filter(s => s.id !== id);
     persistLocal();
     try {

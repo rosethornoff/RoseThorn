@@ -76,7 +76,11 @@ function buildCardThemeStyle(themeVal) {
 function normalizeScript(raw, idx = 0) {
   const rawTheme = raw.themeColor || raw.theme || '#C084FC';
   return {
+    publicId: raw.publicId,
     id: String(raw.id || ('scr_' + Date.now() + '_' + idx)),
+    isPublic: Boolean(raw.isPublic ?? raw.is_public),
+    allowCopyDownload: Boolean(raw.allowCopyDownload ?? raw.isCodePublic ?? raw.is_code_public),
+    versions: raw.versions || [],
     title: raw.title || 'Untitled Script',
     type: raw.type === 'advanced' ? 'advanced' : 'lorebook',
     theme: rawTheme,
@@ -427,7 +431,12 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
   const id = deletingId;
   deletingId = null;
   closeModal('confirmModal');
-  scripts = scripts.filter(s => s.id !== id);
+  const removing = scripts.find(s=>s.id===id);
+    if (removing?.publicId) {
+      try { await RT.removeBook(removing); }
+      catch { window.showToast('Could not remove the published copy. Please retry.'); return; }
+    }
+    scripts = scripts.filter(s => s.id !== id);
   persistLocal();
   renderScripts();
   window.showToast('Script deleted');

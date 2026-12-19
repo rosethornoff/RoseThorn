@@ -854,3 +854,15 @@ html body [data-ui="modal-width"] { width:min(440px,100%); }
   #lbEntriesMount input[type=checkbox] {appearance:auto}
   #lbEntriesMount input[type=checkbox]:checked::after {display:none}
 }
+
+.lb-grid-2:has(.lb-tags){align-items:start}
+.lb-tags{border:1px solid var(--line);border-radius:11px;background:#0a1010b8;color:#fff;font-size:13px}
+.lb-tags summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;padding:11px 13px;overflow-wrap:anywhere}
+.lb-tags summary::-webkit-details-marker{display:none}
+.lb-tags summary::after{content:"⌄";color:var(--accent)}
+.lb-tags[open] summary::after{transform:rotate(180deg)}
+.lb-tags[open]{border-color:var(--accent-border)}
+.lb-tag-options{max-height:270px;overflow:auto;overscroll-behavior:contain}
+.lb-tags .lb-tag-options label{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;color:inherit;text-transform:none;letter-spacing:normal}
+.lb-tag-options label:hover,.lb-tag-options label:has(:checked){background:var(--accent-soft)}
+.lb-entry-summary .lb-cat-pill{white-space:normal;overflow-wrap:anywhere}

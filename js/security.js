@@ -909,8 +909,9 @@
         if((!content&&!gif)||content.length>1000)fail(400);
         saved=first(await db('post_comments','POST',{post_id:id,content:content||'\u200b',gif_url:gif,parent_id:b.parentCommentId?uuid(b.parentCommentId):null}));
       }
-      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status,avatar_display),post_comment_pins(comment_id),rt_reactions(user_id,emoji)&order=created_at,id');
+      const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status,avatar_display),post_comment_pins(comment_id),post_comment_likes(user_id),rt_reactions(user_id,emoji)&order=created_at,id');
       const map=new Map(rows.map(x=>[x.id,{id:x.id,authorName:x.profiles?.display_name||x.profiles?.username,authorStatus:x.profiles?.account_status,
+        likesCount:x.post_comment_likes?.length||0,likedByViewer:x.post_comment_likes?.some(l=>l.user_id===uid)||false,
         pinned:!!x.post_comment_pins?.comment_id,authorId:x.user_id,authorHandle:x.profiles?.username,authorAvatar:image(x.profiles?.avatar_display),
         reactions:(x.rt_reactions||[]).reduce((out,r)=>{
           const item=out[r.emoji]??={count:0,active:false};
@@ -1199,10 +1200,31 @@
     },
     handleField,
     search:async term=>{await ready;return rpc('rt_site_search',{term})},
+    async publishBook(book) {
+      await ready;
+      if (!session || preview || book.readOnly || book.type!=='lorebook') fail(403);
+      const id=book.publicId || (/^[a-f0-9-]{36}$/i.test(book.id)?book.id:null);
+      if (!book.isPublic && !id) return;
+      const path=id?'scripts?id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id)+'&script_type=eq.lorebook':'scripts';
+      const entries=book.isPublic && book.allowCopyDownload ? (book.entries||[]).map(e=>({
+        id:e.id,title:e.title||e.comment,keywords:e.keywords||e.keysRaw||e.key,secondaryKeys:e.secondaryKeys,
+        content:e.content,active:e.active,constant:e.constant,priority:e.priority,probability:e.probability,
+        minMessages:e.minMessages,caseSensitive:e.caseSensitive,wholeWords:e.wholeWords
+      })) : null;
+      const payload=book.isPublic ? {name:book.title,description:book.description||'',script_type:'lorebook',
+        theme_color:book.themeColor||'#C084FC',message_depth:book.depth||3,is_public:true,shared_entries:entries}
+        : {is_public:false,shared_entries:null};
+      return first(await db(path+(id?'&':'?')+'select=id',id?'PATCH':'POST',payload)).id;
+    },
+    async removeBook(book) {
+      await ready;
+      if (!session || preview || !book.publicId) fail(403);
+      return db('scripts?id=eq.'+uuid(book.publicId)+'&user_id=eq.'+uuid(session.id)+'&script_type=eq.lorebook','DELETE');
+    },
     scriptInfo:async id=>{
       await ready;
-      const s=first(await db('scripts?select=id,name,description,script_type,user_id,is_public,theme_color,created_at,updated_at,profiles(username)&id=eq.'+uuid(id)));
-      return {id:s.id,title:s.name,type:s.script_type,description:s.description,themeColor:s.theme_color,isPublic:s.is_public,createdAt:s.created_at,updatedAt:s.updated_at,creatorName:s.profiles?.username,readOnly:s.user_id!==session?.id}
+      const s=first(await db('scripts?select=id,name,description,script_type,user_id,is_public,theme_color,message_depth,shared_entries,created_at,updated_at,profiles(username)&id=eq.'+uuid(id)));
+      return {id:s.id,publicId:s.id,depth:s.message_depth,allowCopyDownload:Array.isArray(s.shared_entries),entries:s.shared_entries||[],title:s.name,type:s.script_type,description:s.description,themeColor:s.theme_color,isPublic:s.is_public,createdAt:s.created_at,updatedAt:s.updated_at,creatorName:s.profiles?.username,readOnly:s.user_id!==session?.id}
     },
     followers:()=>rpc('rt_my_followers'),
     thread:(cid,action,item,value_text)=>rpc('rt_thread',{cid,action,item,value_text}),
@@ -1218,6 +1240,9 @@
     pinPostComment:async(id,pinned)=>first(await (pinned
       ? db('post_comment_pins','POST',{comment_id:uuid(id)})
       : db('post_comment_pins?comment_id=eq.'+uuid(id),'DELETE'))),
+    likePostComment:(id,like)=>like
+      ? db('post_comment_likes','POST',{comment_id:uuid(id)})
+      : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
