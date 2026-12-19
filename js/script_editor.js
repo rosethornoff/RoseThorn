@@ -1315,7 +1315,7 @@ async function publishCurrentScript(makePublic = true) {
   syncEditorPublishButtons();
   renderSidebar();
 
-  if (currentScript.type !== 'lorebook') try {
+  try {
     await fetch(API.endpoints.scriptById(currentScript.id), {
       method: 'PATCH',
       credentials: 'include',
