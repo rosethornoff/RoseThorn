@@ -28,7 +28,7 @@ let lbViewMode = 'visual'; // 'visual' | 'cards' | 'json'
 let lbTagFilterVal = 'all';
 let lbSortVal = 'insertion_order';
 let expandedEntryIds = new Set();
-let dragSourceIndex = null;
+
 
 const ideLayout = document.getElementById('ideLayout');
 const sidebarList = document.getElementById('sidebarList');
@@ -407,7 +407,7 @@ function renderLorebookEditor() {
                 </div>
               </div>
 
-              <span class="lb-drag-grip" draggable="true" title="Drag to reorder" aria-hidden="true">
+              <span class="lb-drag-grip" title="Drag to reorder" aria-hidden="true">
                 <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="17" height="17"><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg>
               </span>
 
@@ -611,7 +611,7 @@ lbEntriesMount.addEventListener('click', e => {
   const idx = Number(item.dataset.entryIdx);
   const entId = item.dataset.entryId;
 
-  if (e.target.closest('[data-pos-input]') || e.target.closest('[data-toggle-active]')) {
+  if (e.target.closest('[data-pos-input]') || e.target.closest('.lb-active-label, .lb-drag-grip')) {
     e.stopPropagation();
     return;
   }
@@ -722,33 +722,101 @@ lbEntriesMount.addEventListener('input', e => {
   }
 });
 
-// Drag-and-drop entry reordering
-lbEntriesMount.addEventListener('dragend',()=>{dragSourceIndex=null});
-lbEntriesMount.addEventListener('dragstart', e => {
-  if(!e.target.closest?.('.lb-drag-grip'))return;
-  e.dataTransfer.setData('text/plain','');
-  const item = e.target.closest('.lb-entry-item');
-  if (!item) return;
-  dragSourceIndex = Number(item.dataset.entryIdx);
-  e.dataTransfer.effectAllowed = 'move';
-});
-lbEntriesMount.addEventListener('dragover', e => {
-  if (dragSourceIndex !== null && e.target.closest('.lb-entry-item')) {
-    e.preventDefault();
-  }
-});
-lbEntriesMount.addEventListener('drop', e => {
-  const targetItem = e.target.closest('.lb-entry-item');
-  if (dragSourceIndex === null || !targetItem || !currentScript) return;
+// Keep layout stable while the grip moves. Only commit on pointerup.
+let entryDragActive = false;
+lbEntriesMount.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('.lb-drag-grip');
+  if (!grip || entryDragActive || !e.isPrimary || e.button !== 0 || !currentScript) return;
+  const row = grip.closest('.lb-entry-item');
+  const list = row.parentElement;
+  const rows = [...list.children];
+  if (rows.length < 2) return;
   e.preventDefault();
-  const targetIdx = Number(targetItem.dataset.entryIdx);
-  if (dragSourceIndex !== targetIdx) {
-    const [moved] = currentScript.entries.splice(dragSourceIndex, 1);
-    currentScript.entries.splice(targetIdx, 0, moved);
-    setUnsaved(true);
-    renderLorebookEditor();
+  grip.setPointerCapture(e.pointerId);
+  entryDragActive = true;
+  const script = currentScript;
+  const from = rows.indexOf(row);
+  const boxes = rows.map(node => node.getBoundingClientRect());
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  const stride = boxes[from].height + gap;
+  const startScroll = lorebookStage.scrollTop;
+  const startTop = lorebookStage.getBoundingClientRect().top;
+  let y = e.clientY, target = from, frame, moving = false;
+  const events = new AbortController();
+  const opts = {signal:events.signal};
+
+  function update() {
+    const delta = y - e.clientY + lorebookStage.scrollTop - startScroll
+      + startTop - lorebookStage.getBoundingClientRect().top;
+    if (!moving && Math.abs(delta) < 3) return;
+    if (!moving) {
+      moving = true;
+      list.classList.add('lb-sorting');
+      row.classList.add('lb-lifted');
+    }
+    const box = boxes[from];
+    row.style.transform = 'translateY(' + delta + 'px)';
+    let next = from;
+    while (next+1 < rows.length && box.bottom+delta > boxes[next+1].top + boxes[next+1].height/2) next++;
+    while (next > 0 && next <= from && box.top+delta < boxes[next-1].top + boxes[next-1].height/2) next--;
+    if (next === target) return;
+    target = next;
+    rows.forEach((node,i)=>{
+      if (i === from) return;
+      const offset = from < i && i <= target ? -stride : target <= i && i < from ? stride : 0;
+      node.style.transform = offset ? 'translateY('+offset+'px)' : '';
+    });
   }
-  dragSourceIndex = null;
+
+  function tick() {
+    if (!row.isConnected || currentScript !== script) return finish(false);
+    const bounds = lorebookStage.getBoundingClientRect();
+    const edge = Math.min(48,bounds.height/4);
+    const distance = y < bounds.top+edge ? y-bounds.top-edge : Math.max(0,y-bounds.bottom+edge);
+    if (moving && distance) lorebookStage.scrollTop += Math.max(-16,Math.min(16,distance/3));
+    update();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function finish(commit) {
+    events.abort();
+    cancelAnimationFrame(frame);
+    entryDragActive = false;
+    if (grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
+    if (!moving) return;
+    const before = new Map(rows.map(n=>[n.dataset.entryId,n.getBoundingClientRect().top]));
+    list.classList.remove('lb-sorting');
+    row.classList.remove('lb-lifted');
+    rows.forEach(n=>n.style.transform='');
+    if (!row.isConnected || currentScript !== script) return;
+    if (commit && target !== from) {
+      const index = Number(row.dataset.entryIdx);
+      const destination = Number(rows[target].dataset.entryIdx);
+      const [entry] = script.entries.splice(index,1);
+      script.entries.splice(destination,0,entry);
+      setUnsaved(true);
+      renderLorebookEditor();
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const node of lbEntriesMount.querySelectorAll('.lb-entry-item')) {
+      const dy = before.get(node.dataset.entryId) - node.getBoundingClientRect().top;
+      if (Math.abs(dy) > .5) node.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],
+        {duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+  grip.addEventListener('pointermove',ev=>{
+    if (ev.pointerId === e.pointerId) y = ev.clientY;
+  },opts);
+  grip.addEventListener('pointerup',ev=>{
+    if (ev.pointerId !== e.pointerId) return;
+    y = ev.clientY; update(); finish(true);
+  },opts);
+  for (const type of ['pointercancel','lostpointercapture']) grip.addEventListener(type,ev=>{
+    if (ev.pointerId === e.pointerId) finish(false);
+  },opts);
+  window.addEventListener('blur',()=>finish(false),opts);
+  window.addEventListener('keydown',ev=>{if(ev.key==='Escape')finish(false)},opts);
+  frame = requestAnimationFrame(tick);
 });
 
 // ================= LOAD SCRIPT INTO WORKSPACE =================
