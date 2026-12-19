@@ -270,6 +270,7 @@ function renderProfile(profile) {
   const fallback = document.getElementById('avatarPlaceholder');
   const avatarUrl = safeUrl(profile.avatarUrl);
   const wrap=avatar.parentElement;
+  wrap.classList.toggle('avatar-empty', !avatarUrl);
   wrap.classList.toggle('cutout',/^(data:image\/png;)|\.png(?:[?#]|$)/i.test(avatarUrl||''));
   avatar.onload=()=>{
     if(wrap.classList.contains('cutout'))return;
@@ -630,12 +631,13 @@ function renderPostFlairsHtml(post) {
   ).join('')}</div>`;
 }
 
+const likesOf = p => Number(p.likesCount ?? p.likes ?? 0);
+const commentsOf = p => Number(p.commentsCount ?? (Array.isArray(p.comments) ? p.comments.length : (Array.isArray(p.commentsList) ? p.commentsList.length : Number(p.comments || 0))));
+
 function sortedProfilePosts(allPosts) {
   const PT = window.RosethornPostTags;
   let visible = allPosts.filter(p => !PT || PT.matchesCoreFilter(p, activeProfilePostTag));
 
-  const likesOf = p => Number(p.likesCount ?? p.likes ?? 0);
-  const commentsOf = p => Number(p.commentsCount ?? (Array.isArray(p.comments) ? p.comments.length : (Array.isArray(p.commentsList) ? p.commentsList.length : Number(p.comments || 0))));
   const dateOf = p => Date.parse(p.createdAt) || 0;
 
   visible = [...visible].sort((a, b) => {

@@ -1568,3 +1568,21 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 #eventMedalsList .medal-badge img{width:28px;height:28px;border-radius:0;object-fit:contain}
 #badgesShowcaseBody .badge-emblem img{object-fit:contain}
 @media(max-width:700px){#eventMedalsList .medal-badge span{display:none}#eventMedalsList .medal-badge{padding:3px}}
+
+/* Transparent portraits show the profile panel, including in Chrome and Glass themes. */
+#profilePanel #avatarWrap.avatar-wrap.cutout,
+#profilePanel #avatarWrap.cutout #profileAvatar {
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  outline:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  filter:none!important;
+  padding:0!important;
+}
+#profilePanel #avatarWrap.cutout::before,
+#profilePanel #avatarWrap.cutout::after { content:none!important;display:none!important }
+#profilePanel #avatarWrap.cutout #profileAvatar { object-fit:contain }
+#avatarWrap #avatarPlaceholder[hidden] { display:none!important }
