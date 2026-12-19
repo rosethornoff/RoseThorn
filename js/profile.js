@@ -646,6 +646,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
   const dateOf = p => Date.parse(p.createdAt) || 0;
 
   visible = [...visible].sort((a, b) => {
+    if (!!a.isPinned !== !!b.isPinned) return a.isPinned ? -1 : 1;
     if (activeProfilePostSort === 'old') return dateOf(a) - dateOf(b);
     if (activeProfilePostSort === 'popular') {
       const diff = (likesOf(b) + commentsOf(b)) - (likesOf(a) + commentsOf(a));
@@ -682,12 +683,12 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     const likeDisabled = canInteract ? '' : 'disabled';
     const commentsDisabled = canInteract ? '' : 'disabled';
     const ownerActions = isOwner
-      ? `<div class="post-owner-actions"><button class="post-owner-action" type="button" data-post-action="edit">✎ Edit</button><button class="post-owner-action danger" type="button" data-post-action="delete">Delete</button></div>`
+      ? `<div class="post-owner-actions" style="flex-wrap:wrap"><button class="post-owner-action" type="button" data-post-action="pin">${post.isPinned ? 'Unpin' : 'Pin'}</button><button class="post-owner-action" type="button" data-post-action="edit">✎ Edit</button><button class="post-owner-action danger" type="button" data-post-action="delete">Delete</button></div>`
       : '';
     const commentForm = canInteract
       ? `<form class="comment-form" data-comment-form><input class="comment-input" name="comment" maxlength="1000" placeholder="Write a comment…" aria-label="Write a comment" /><input type="hidden" name="gifUrl" /><button class="comment-gif-button" type="button" data-open-comment-emoji aria-label="Open GIF and emoji picker" title="Open GIF and emoji picker" aria-expanded="false">GIFs</button><button class="btn btn-primary" type="submit">Send</button></form><div class="comment-gif-preview" data-comment-gif-preview hidden></div>`
       : '<div class="comment-login-note">Follow this creator to join the discussion.</div>';
-    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}</div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
+    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}${post.isPinned?' · 📌 Pinned':''}</div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
   }).join('');
   if(avatarUrl)feed.querySelectorAll('.post-avatar img').forEach(img=>img.src=avatarUrl);
   feed.querySelectorAll('[data-open-comment-emoji]').forEach(button => {
@@ -824,13 +825,14 @@ function renderCommentItem(comment) {
   return `<div class="comment-item" data-pc-id="${escapeHTML(cid)}">
     ${postCommentAvatar(comment, name)}
     <div class="comment-bubble">
-      <div class="comment-author">${commentLink(comment,escapeHTML(name),'rt-author')}${roleBadge}</div>
+      <div class="comment-author">${commentLink(comment,escapeHTML(name),'rt-author')}${roleBadge}${comment.pinned?' · 📌 Pinned':''}</div>
       ${text ? `<div class="comment-text">${escapeHTML(text)}</div>` : ''}
       ${gifMarkup}
       <div class="pc-actions">
         <button type="button" class="pc-act-btn" data-rt-warn="post_comment" data-target="${escapeHTML(cid)}">Warn</button>
         ${canInteract ? buildPostReactionControls(comment, 'comment', cid) : ''}
         ${canInteract ? `<button type="button" class="pc-act-btn" data-pc-reply-open="${escapeHTML(cid)}" data-pc-reply-to="${escapeHTML(name)}">${PC_SVG_REPLY}<span>Reply</span></button>` : ''}
+        ${currentProfile?.isOwner ? `<button type="button" class="pc-act-btn" data-pc-pin="${escapeHTML(cid)}">${comment.pinned?'Unpin':'Pin'}</button>` : ''}
         ${canDelete ? `<button type="button" class="pc-act-btn danger" data-pc-delete-comment="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
       </div>
       ${repliesHtml ? `<div class="pc-replies">${repliesHtml}</div>` : ''}
@@ -846,7 +848,7 @@ function rerenderPostCommentsList(postCard, post) {
   list.innerHTML = comments.length
     ? comments.map(renderCommentItem).join('')
     : '<span class="tag-empty">No comments yet. Start the conversation.</span>';
-  const total = comments.length;
+  const total = comments.reduce((sum,c)=>sum+1+(c.replies?.length||0),0);
   post.commentsCount = total;
   const commentsButton = postCard.querySelector('[data-post-action="comments"]');
   if (commentsButton) {
@@ -2761,6 +2763,27 @@ document.addEventListener('click', e => {
 });
 
 postsFeed.addEventListener('click', async event => {
+  const pin = event.target.closest('[data-pc-pin],[data-post-action="pin"]');
+  if (pin && currentProfile?.isOwner) {
+    const card = pin.closest('[data-post-id]');
+    const post = currentProfile.posts.find(p => String(p.id) === card.dataset.postId);
+    pin.disabled = true;
+    try {
+      if (pin.dataset.pcPin) {
+        const comment = post.comments.find(c => String(c.id) === pin.dataset.pcPin);
+        await RT.pinPostComment(comment.id, !comment.pinned);
+        comment.pinned = !comment.pinned;
+        post.comments.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
+        rerenderPostCommentsList(card, post);
+      } else {
+        const saved = await RT.pinPost(post.id, !post.isPinned);
+        post.isPinned = saved.is_pinned;
+        renderPosts(currentProfile.posts, true);
+      }
+    } catch { showToast('Could not update pin. Please retry.'); }
+    finally { pin.disabled = false; }
+    return;
+  }
   // 1. Reaction popup trigger
   const reactTrigger = event.target.closest('[data-pc-react-trigger]');
   if (reactTrigger) {

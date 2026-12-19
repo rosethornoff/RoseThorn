@@ -62,7 +62,7 @@ function renderFeedPost(author, post) {
   }
   const actions=document.createElement('div');
   actions.className='feed-actions';
-  actions.innerHTML='<button type="button"></button><button type="button"></button><button type="button">↗ Share</button><span role="status"></span>';
+  actions.innerHTML='<button type="button"></button><button type="button"></button><button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button><span role="status"></span>';
   card.append(actions);
   const [like,comments,share]=actions.querySelectorAll('button'),status=actions.lastChild;
   const endpoint='/api/posts/'+encodeURIComponent(post.id);
@@ -86,7 +86,7 @@ function renderFeedPost(author, post) {
       else{await navigator.clipboard.writeText(url);status.textContent='Link copied'}
     }catch(e){if(e.name!=='AbortError')window.prompt('Copy link',url)}
   };
-  comments.onclick=()=>openDiscussion(endpoint+'/comments',count=>{post.commentsCount=count;update()});
+  comments.onclick=()=>openDiscussion(endpoint+'/comments',count=>{post.commentsCount=count;update()},post.isOwner);
   return card;
 }
 
@@ -96,7 +96,7 @@ async function postRequest(url,body){
   return res.json();
 }
 
-async function openDiscussion(url,update){
+async function openDiscussion(url,update,isOwner){
   const d=document.createElement('dialog');
   d.className='feed-dialog';d.setAttribute('aria-label','Comments');
   d.innerHTML='<header><strong>Comments</strong><button type="button" aria-label="Close">×</button></header>'+
@@ -104,11 +104,68 @@ async function openDiscussion(url,update){
     '<div role="status">Loading…</div><section></section><button hidden type="button"></button>';
   const form=d.querySelector('form'),input=form.querySelector('textarea'),submit=form.querySelector('[type=submit]');
   const list=d.querySelector('section'),toggle=d.lastChild,status=list.previousElementSibling;
-  const gif=commentGif(form,form.querySelector('.feed-submit'),msg=>status.textContent=msg);
-  let rows=[],expanded=false;
+  const gif=commentGif(form,submit,msg=>status.textContent=msg);
+  let rows=[],expanded=false,replyTo=null,busy=false;
+  const cancel=document.createElement('button');
+  cancel.type='button';cancel.hidden=true;form.prepend(cancel);
+  function reply(item,root){
+    replyTo=item?{root,handle:item.authorHandle||item.authorName||'Member',nested:item!==root}:null;
+    cancel.hidden=!item;
+    cancel.textContent=item?'Replying to @'+replyTo.handle+' ×':'';
+    submit.textContent=item?'Send reply':'Post comment';
+    input.placeholder=item?'Write a reply…':'Leave a comment…';
+    input.maxLength=1000-(replyTo?.nested?replyTo.handle.length+2:0);
+  }
+  cancel.onclick=()=>reply(null);
+  async function refresh(){
+    const roots=await postRequest(url);
+    rows=[];
+    for(const root of roots.reverse().sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned))){
+      rows.push({item:root,root});
+      for(const item of root.replies||[])rows.push({item,root,reply:true});
+    }
+    paint();
+  }
+  async function change(action,message){
+    if(busy)return;
+    busy=true;submit.disabled=true;
+    try{await action();await refresh();if(message)status.textContent=message;}
+    catch{status.textContent='Could not update comments. Please retry.'}
+    finally{busy=false;submit.disabled=false}
+  }
+  function controls(el,item,root){
+    const bar=document.createElement('div');bar.className='feed-tools';
+    function button(label,fn,group=bar){
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.onclick=()=>{if(!busy)fn()};group.append(b);return b;
+    }
+    const picker=document.createElement('div');picker.hidden=true;picker.className='feed-emojis';
+    for(const emoji of ['👍','❤️','🔥','😂','🌹','✨']){
+      const r=item.reactions?.[emoji];
+      const react=()=>change(()=>RT.react(item.id,r?.active?null:emoji));
+      button(emoji,react,picker).setAttribute('aria-pressed',String(!!r?.active));
+      if(r?.count)button(emoji+' '+r.count,react).setAttribute('aria-pressed',String(!!r.active));
+    }
+    const trigger=button('React',()=>{picker.hidden=!picker.hidden;trigger.setAttribute('aria-expanded',String(!picker.hidden))});
+    trigger.setAttribute('aria-expanded','false');
+    button('Reply',()=>{reply(item,root);input.focus();d.scrollTop=0});
+    if(isOwner&&item===root)button(item.pinned?'Unpin':'Pin',()=>change(()=>RT.pinPostComment(item.id,!item.pinned)));
+    if(item.gifUrl){
+      button('♡ Save GIF',()=>change(()=>RT.saveGif(item.gifUrl),'GIF saved.'));
+      if(!item.isOwn)button('Report GIF',()=>{if(confirm('Report this GIF?'))change(()=>RT.reportGif(item.id),'GIF reported.')});
+    }
+    if(isOwner||item.isOwn)button('Delete',()=>{
+      if(confirm('Delete this comment and its replies?'))change(async()=>{
+        const res=await fetch(url+'/'+encodeURIComponent(item.id),{method:'DELETE'});
+        if(!res.ok)throw Error();
+        if(replyTo?.root.id===item.id)reply(null);
+      });
+    });
+    el.append(bar,picker);
+  }
   function paint(){
     list.replaceChildren();
-    for(const {item,reply} of expanded?rows:rows.slice(0,7)){
+    for(const {item,reply,root} of expanded?rows:rows.slice(0,7)){
       const el=document.createElement('article');
       const link=document.createElement('a');
       link.href='profile.html?user='+encodeURIComponent(item.authorHandle||item.authorId);
@@ -121,6 +178,9 @@ async function openDiscussion(url,update){
       if(item.gifUrl){
         const pic=new Image();pic.loading='lazy';pic.alt='GIF';pic.src=item.gifUrl;el.append(pic);
       }
+      if(item.pinned)link.append(' · 📌 Pinned');
+      if(reply)el.className='feed-reply';
+      controls(el,item,root);
       list.append(el);
     }
     toggle.hidden=rows.length<=7;
@@ -140,21 +200,17 @@ async function openDiscussion(url,update){
     e.preventDefault();
     const text=input.value.trim();
     if(submit.disabled||gif.busy||(!text&&!gif.value))return;
-    submit.disabled=true;
-    try{
-      const data=await postRequest(url,{text,gifUrl:gif.value});
-      rows.unshift({item:data.comment});input.value='';gif.clear();paint();update(data.commentsCount);d.scrollTop=0;
-    }catch{status.textContent='Could not post. Try again.'}finally{submit.disabled=false}
+    const target=replyTo;
+    const body=target?.nested?'@'+target.handle+' '+text:text;
+    if(body.length>1000){status.textContent='Reply is too long.';return}
+    await change(async()=>{
+      await postRequest(url,{text:body,gifUrl:gif.value,parentCommentId:target?.root.id});
+      expanded=expanded||!!target;
+      input.value='';gif.clear();reply(null);
+    });
   };
-  try{
-    const roots=await postRequest(url);
-    function add(item,reply=false){
-      rows.push({item,reply});
-      for(const child of item.replies||[])add(child,true);
-    }
-    for(const root of roots.reverse())add(root);
-    paint();submit.disabled=false;
-  }catch{status.textContent='Could not load comments. Close and try again.'}
+  try{await refresh();submit.disabled=false;}
+  catch{status.textContent='Could not load comments. Close and try again.'}
 }
 
 async function loadFollowingPosts() {

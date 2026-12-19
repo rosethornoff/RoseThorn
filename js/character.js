@@ -111,7 +111,8 @@ let scWidget = null;
 function isCurrentUserAuthor() {
 
   if (BOT_DATA.isLocalDraft || window.rtAuthorPreview) return true;
-  return Boolean(CURRENT_USER && CURRENT_USER.id === BOT_DATA.authorId);
+  const viewer = CURRENT_USER?.id || window.RT?.owner();
+  return Boolean(viewer && viewer !== 'guest' && viewer === BOT_DATA.authorId);
 }
 
 // =========================================================================
@@ -563,6 +564,7 @@ async function saveAction(action,id,value){
     if(!res.ok)throw Error();
     comments=await res.json();
     renderComments();
+    if (action === 'pin' && value) document.querySelector('[data-pin-id="'+CSS.escape(id)+'"]')?.closest('.comment-card')?.scrollIntoView({block:'nearest'});
     return true;
   }catch{showToast('Unable to update comments. Check your connection and sign-in.');return false}
   finally{threadBusy=false}
@@ -585,7 +587,7 @@ function renderComments() {
   const authorAccess = isCurrentUserAuthor();
   const sortMode = document.getElementById('commentSortSelect').value;
   const sorted = [...comments].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
     if (sortMode === 'likes') return totalCommentReactions(b) - totalCommentReactions(a);
     return 0;
   });
@@ -666,7 +668,9 @@ function renderComments() {
             <span class="comment-time">${escapeHtml(c.time)}</span>
           </div>
           <p class="comment-text">${escapeHtml(c.text)}</p>${c.gifUrl?`<img loading="lazy" alt="GIF / sticker" src="${escapeHtml(c.gifUrl)}" style="max-width:100%">`:""}
-          <div class="comment-actions"><button type="button" class="c-act-btn" data-rt-warn="character_comment" data-target="${c.id}">Warn</button>
+          <div class="comment-actions">
+            ${authorAccess ? `<button type="button" class="c-act-btn" data-pin-id="${c.id}">${SVG_PIN} <span>${c.pinned ? 'Unpin' : 'Pin'}</span></button>` : ''}
+            <button type="button" class="c-act-btn" data-rt-warn="character_comment" data-target="${c.id}">Warn</button>
             <div class="comment-react-wrap">
               ${activeReactionPills}
               <button type="button" class="c-act-btn" data-react-trigger="${c.id}" aria-label="Add reaction" title="Add reaction">
@@ -677,7 +681,6 @@ function renderComments() {
               </div>
             </div>
             <button type="button" class="c-act-btn" data-reply-toggle="${c.id}">${SVG_REPLY} <span>Reply</span></button>
-            ${authorAccess ? `<button type="button" class="c-act-btn" data-pin-id="${c.id}">${SVG_PIN} <span>${c.pinned ? 'Unpin' : 'Pin'}</span></button>` : ''}
             ${authorAccess || c.authorId===RT.owner() ? `<button type="button" class="c-act-btn" data-del-id="${c.id}" style="color:var(--rose);">${SVG_TRASH} <span>Delete</span></button>` : ''}
           </div>
         </div>
