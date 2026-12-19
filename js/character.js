@@ -322,10 +322,89 @@ function renderBioAndDefinition() {
 
   // Definition contents
   document.getElementById('defScenarioBody').innerHTML = RT.cleanBio(BOT_DATA.definition.scenario || '<p><em>Empty</em></p>');
-  document.getElementById('defPersonalityBody').innerHTML = RT.cleanBio(BOT_DATA.definition.personality || '<p><em>Empty</em></p>');
+  renderPersonality(BOT_DATA.definition.personality);
   document.getElementById('defExamplesBody').innerHTML = RT.cleanBio(BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>');
   renderGreetings();
   updateDefinitionTokenUI();
+}
+
+// Format only the display copy. The editor, prompts and exports keep the source.
+function renderPersonality(source) {
+  const box = document.getElementById('defPersonalityBody');
+  const template = document.createElement('template');
+  template.innerHTML = RT.cleanBio(source || '<em>Empty</em>');
+  if (!template.content.querySelector('br,p,div') && !/[\n\r`]|^\s*(?:#|>|[-*_])/.test(template.content.textContent)) {
+    box.replaceChildren(template.content);
+    return;
+  }
+  const view = document.createDocumentFragment();
+  let list;
+  function inline(parent, text) {
+    for (const part of text.split(/(`[^`\n]+`)/g)) {
+      if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
+        const code = document.createElement('code');
+        code.textContent = part.slice(1,-1);
+        parent.append(code);
+      } else if (part) parent.append(part);
+    }
+  }
+  function line(text) {
+    const value = text.trim();
+    const bullet = /^[-*]\s+(.+)$/.exec(value);
+    if (bullet) {
+      if (!list) { list = document.createElement('ul'); view.append(list); }
+      const li = document.createElement('li');
+      inline(li,bullet[1]); list.append(li);
+      return;
+    }
+    list = null;
+    if (/^(?:\*{3,}|_{3,}|-{3,})$/.test(value)) {
+      view.append(document.createElement('hr'));
+      return;
+    }
+    const heading = /^(?:#{1,3}\s+|>(?![>\s]))(.+)$/.exec(value);
+    const quote = /^(>{1,3})\s+(.+)$/.exec(value);
+    if (heading) {
+      const title = document.createElement('div');
+      title.className = 'persona-heading';
+      title.setAttribute('role','heading');
+      title.setAttribute('aria-level','3');
+      inline(title,heading[1]); view.append(title);
+    } else if (quote) {
+      let parent = view;
+      for (let i=0;i<quote[1].length;i++) {
+        const block = document.createElement('blockquote');
+        parent.append(block); parent = block;
+      }
+      inline(parent,quote[2]);
+    } else {
+      const row = document.createElement('div');
+      if (value) inline(row,text);
+      else row.append(document.createElement('br'));
+      view.append(row);
+    }
+  }
+  // Imported definitions can use HTML line breaks or paragraphs.
+  let buffer = '';
+  function flush() { if (buffer) line(buffer); buffer = ''; }
+  function read(node) {
+    if (node.nodeType === 3) {
+      const parts = node.data.split(/\r?\n/);
+      parts.forEach((part,i)=>{
+        if (i) { line(buffer); buffer = ''; }
+        buffer += part;
+      });
+    } else if (node.nodeName === 'BR') {
+      line(buffer); buffer = '';
+    } else if (node.nodeName === 'P' || node.nodeName === 'DIV') {
+      flush(); node.childNodes.forEach(read); flush();
+    } else {
+      flush(); list = null; view.append(node.cloneNode(true));
+    }
+  }
+  template.content.childNodes.forEach(read);
+  flush();
+  box.replaceChildren(view);
 }
 
 function updateDefinitionTokenUI() {

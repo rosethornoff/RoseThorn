@@ -191,10 +191,9 @@ async function openDiscussion(url,update,isOwner){
     const picker=document.createElement('div');picker.hidden=true;picker.className='feed-emojis';
     for(const emoji of ['👍','❤️','🔥','😂','🌹','✨']){
       const r=item.reactions?.[emoji];
-      const symbol=emoji==='❤️'?'♥':emoji;
       const react=()=>{closePicker();return change(()=>RT.react(item.id,r?.active?null:emoji))};
-      button(symbol,react,picker).setAttribute('aria-pressed',String(!!r?.active));
-      if(r?.count)button(symbol+' '+r.count,react).setAttribute('aria-pressed',String(!!r.active));
+      button(emoji,react,picker).setAttribute('aria-pressed',String(!!r?.active));
+      if(r?.count)button(emoji+' '+r.count,react).setAttribute('aria-pressed',String(!!r.active));
     }
     const trigger=button('React',()=>showPicker(trigger,picker));
     trigger.setAttribute('aria-expanded','false');
