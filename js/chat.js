@@ -53,7 +53,7 @@
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{await fn();sendStatus.textContent='';pending=null}
     catch(e){sendStatus.textContent=e.message||'Could not update chat. Reload and retry.'}
-    finally{submitting=false;draft.readOnly=selecting;send.disabled=selecting||!draft.value.trim()}
+    finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim()}
   }
   function button(label,fn){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>operate(fn);return b;
@@ -103,7 +103,7 @@
     b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
     return b;
   }
-const selecting=false;function selectable(){}
+  const selecting=false;function selectable(){}
   let editingMessage=false;
   async function revise(m,header,more,tools){
     const row=header.closest('.message'),body=row.querySelector('.message-body');
@@ -149,18 +149,31 @@ const selecting=false;function selectable(){}
       };
     });
   }
+
   function actions(m,header){
     const bar=document.createElement('div');bar.className='rt-turn-actions';
     const tools=document.createElement('span');tools.className='turn-tools';
     const more=icon('more','Message actions',null);more.setAttribute('aria-expanded','false');
     more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
     tools.hidden=true;header.append(tools,more);
-tools.append(icon('edit','Edit message',()=>revise(m,header,more,tools)),
-      icon('copy','Copy message',()=>navigator.clipboard.writeText(m.content)),
+    const copyBtn=icon('copy','Copy message',null);
+    copyBtn.onclick=async()=>{
+      try{await navigator.clipboard.writeText(m.content);}
+      catch{
+        const ta=document.createElement('textarea');
+        ta.value=m.content;ta.style.position='fixed';ta.style.opacity='0';
+        document.body.append(ta);ta.select();document.execCommand('copy');ta.remove();
+      }
+      sendStatus.textContent='Copied';
+      setTimeout(()=>{if(sendStatus.textContent==='Copied')sendStatus.textContent=''},1500);
+    };
+    tools.append(
+      icon('edit','Edit message',()=>revise(m,header,more,tools)),
+      copyBtn,
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
       }),
-icon('trash','Delete message',async()=>{
+      icon('trash','Delete message',async()=>{
         const idx=activeChat.messages.findIndex(x=>x.id===m.id);
         const ids=idx>=0?activeChat.messages.slice(idx).map(x=>x.id):[m.id];
         const below=ids.length-1;
@@ -169,7 +182,8 @@ icon('trash','Delete message',async()=>{
           : 'This message will be permanently removed from this conversation.';
         if(!await RT.ask('Delete message?',msg,'Delete'))return;
         await store.history(chatId,'remove',{ids,head:activeChat.head});await refresh();
-      }));
+      })
+    );
     if(m.role==='user'&&m.id===activeChat.head)bar.append(button('Generate reply',async()=>{
       await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
     }));
