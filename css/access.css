@@ -1,7 +1,6 @@
 html[data-members-only]:not([data-access="member"]) body {display:none!important}
 html:not([data-access="member"]) :is(#rtNotifMount,#rtProfileMenuMount,#notifPopoverWrap,#avatarPopoverWrap,#postComposer,#postsPanel,#creatorPanel,#editProfileButton,#customizeStyleButton),
 html[data-access="member"] .guest-login {display:none!important}
-html:not([data-access]) .guest-login {visibility:hidden}
 .guest-login {
  display:inline-flex;align-items:center;justify-content:center;flex:none;
  padding:0 20px;min-height:39px;border-radius:999px;background:#ff408c;
