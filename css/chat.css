@@ -993,3 +993,23 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 #removeProfile {
   margin: 4px 6px 4px 0;
 }
+
+/* Квадратная кнопка отправки в цвет остальных кнопок */
+.composer-row .send {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0 !important;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #D91B6E, #FF2F87);
+  border: 1px solid rgba(255, 143, 190, .5);
+  color: #fff;
+  box-shadow: none;
+}
+.composer-row .send:not(:disabled):hover {
+  background: linear-gradient(115deg, #D91B6E, #FF2F87);
+  filter: brightness(1.1);
+  border-color: #FF8FBE;
+}
