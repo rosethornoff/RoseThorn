@@ -311,12 +311,7 @@
   }
 
   draft.addEventListener('input', () => { send.disabled = submitting || !draft.value.trim(); });
-  draft.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
-      event.preventDefault();
-      if (!send.disabled) composer.requestSubmit();
-    }
-  });
+
   composer.addEventListener('submit', async event => {
     event.preventDefault();
     const content = draft.value.trim();
