@@ -478,7 +478,7 @@ function createCardElement(char, options = {}) {
   const tagsHtml = (char.tags || []).slice(0, 6).map(tag => {
     const clean = tag.replace(/^#/, '');
     const isEvent = Boolean(EVENT_TAG_THEMES[clean.toLowerCase()]);
-    return `<span class="tag ${isEvent ? 'event-tag' : ''}">${escapeHtml(char.emojis?.[tag]||"🏷️")} ${escapeHtml(clean)}</span>`;
+    return `<span class="tag ${isEvent ? 'event-tag' : ''}">${escapeHtml(RT.characterTag(clean,char.emojis?.[tag]))}</span>`;
   }).join('');
 
   article.innerHTML = `

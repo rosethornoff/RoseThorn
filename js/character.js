@@ -282,7 +282,7 @@ function renderHeroTags() {
     const isEvent = Boolean(EVENT_TAG_THEMES[key]);
     const isAccent = ['smut', 'dead dove', 'angst'].includes(key);
     span.className = `hero-tag ${isEvent ? 'tag-event' : isAccent ? 'tag-accent' : ''}`;
-    span.textContent = (BOT_DATA.emojis?.[rawTag]||'🏷️')+' '+clean;
+    span.textContent = RT.characterTag(clean,BOT_DATA.emojis?.[rawTag]);
     row.appendChild(span);
   });
 
@@ -1015,6 +1015,26 @@ document.getElementById('musicLoopBtn').addEventListener('click', e => {
 // =========================================================================
 // MODALS & INTERACTIONS
 // =========================================================================
+const staffDialog = document.getElementById('staffPersonality');
+const staffText = document.getElementById('staffPersonalityText');
+let staffRequest = 0;
+staffDialog.addEventListener('close', () => { staffRequest++; staffText.textContent = ''; });
+window.addEventListener('pagehide', () => { staffRequest++; staffText.textContent = ''; staffDialog.close(); });
+document.getElementById('staffPersonalityBtn').addEventListener('click', async () => {
+  if (!document.documentElement.classList.contains('rt-staff') || BOT_DATA.isLocalDraft) return;
+  const request = ++staffRequest;
+  const id = BOT_DATA.id;
+  staffText.textContent = 'Loading…';
+  staffDialog.showModal();
+  try {
+    const snapshot = await RT.mod('preview','characters',id);
+    if (staffDialog.open && request === staffRequest && BOT_DATA.id === id)
+      staffText.textContent = snapshot.definition?.personality || 'No personality provided.';
+  } catch {
+    if (request === staffRequest) staffText.textContent = 'Could not load Personality. Check your moderation access.';
+  }
+});
+
 function openModal(id) {
   const m = document.getElementById(id);
   if (!m) return;
@@ -1899,6 +1919,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   if (!record) return;
   BOT_DATA.id = record.id || BOT_DATA.id;
   BOT_DATA.isLocalDraft = Boolean(isLocalDraft);
+  document.getElementById('staffPersonalityBtn').hidden = isLocalDraft || !/^[a-f0-9-]{36}$/i.test(record.id);
   BOT_DATA.authorId = record.authorId || record.author_id || `user-${record.author || 'creator'}`;
   BOT_DATA.chatName=record.chatName?.trim()||record.chat_name?.trim();
   BOT_DATA.name = record.name || BOT_DATA.name;

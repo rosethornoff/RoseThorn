@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Character profile, bio, definition, soundtrack, and community reviews." />
   <title>Rosethorn — Character</title>
-  <link rel="stylesheet" href="css/character.css?v=rose35">
+  <link rel="stylesheet" href="css/character.css?v=slay39">
   <link rel="stylesheet" href="css/site-layout.css">
   <script defer src="js/site-layout.js?v=frost20"></script>
   <link rel="stylesheet" href="css/header-menu.css?v=cards-6">
@@ -291,6 +291,10 @@
             <button type="button" class="btn btn-ghost" id="shareBotBtn">🔗 Share</button>
           </div>
 
+          <button type="button" class="btn" id="staffPersonalityBtn" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+            View raw Personality
+          </button>
           <button type="button" class="btn download-card-btn" id="downloadCharCardBtn" hidden>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             <span>Download Character Card</span>
@@ -406,6 +410,13 @@
   
 
   <!-- ================= MODAL: CHANGE BANNER IMAGE ================= -->
+  <dialog id="staffPersonality" aria-labelledby="staffPersonalityTitle">
+    <form method="dialog" class="modal-head">
+      <h3 id="staffPersonalityTitle">Moderation · Raw Personality</h3>
+      <button type="submit" class="modal-close" aria-label="Close" autofocus>×</button>
+    </form>
+    <pre id="staffPersonalityText"></pre>
+  </dialog>
   <div class="modal-backdrop" id="bannerModal" role="dialog" aria-modal="true" aria-labelledby="bannerModalTitle">
     <div class="modal">
       <div class="modal-head">
@@ -628,13 +639,13 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=persona32"></script>
+  <script src="js/security.js?v=slay39"></script>
   <script src="js/chat-store.js?v=persona32"></script>
   <script src="js/header-menu.js?v=shine1"></script>
   <!-- SoundCloud Widget API for live Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async></script>
 
-  <script src="js/character.js?v=rose35"></script>
+  <script src="js/character.js?v=slay39"></script>
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>

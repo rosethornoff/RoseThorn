@@ -628,7 +628,7 @@
     const bioHtml=cleanBio(c.bio_html);
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
-    const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||'🏷️']));
+    const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.is_core ? x.tags.emoji : null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now()+1500);
     return {description,emojis,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
       avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
@@ -983,7 +983,7 @@
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
       const unavailable=[];
       const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
-      const [stats,chars,feed,fullProfile,eventMedals,frozen]=await Promise.all([
+      const [stats,chars,feed,fullProfile,eventMedals,frozen,slayTags]=await Promise.all([
         section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
         section('characters',Promise.resolve(snap?.characters||allRows(compactCards+'&'+filter)).then(async rows=>{
           const items=rows.map(c=>card(c));
@@ -995,15 +995,18 @@
           await section('post statistics',activity(items,'post'));
           return items;
         }),[]):[],
-        profileRow,section('awards',profileMedals(p.id),[]),rpc('rt_frozen',{target:p.id})
+        profileRow,section('awards',profileMedals(p.id),[]),rpc('rt_frozen',{target:p.id}),
+        db('award_catalog?select=tag&code=like.slay-*&tag=not.is.null').catch(()=>[])
       ]);
       if(direct)Object.assign(p,fullProfile);
+      const slay=new Set((slayTags.length?slayTags.map(a=>a.tag):
+        ['Fantasy','Non-human','Royalty','Smut','Fluff','Angst','Dead Dove']).map(t=>t.toLowerCase()));
       const counts=new Map();
       const characters=chars.map(({row:c,item})=>{
         item.author=p.username;
         if(!snap||item.isPublic)for(const {tags} of c.character_tags||[]){
           if(!tags?.is_core)continue;
-          const record=counts.get(tags.name)||{name:tags.name,emoji:tags.emoji,usageCount:0};
+          const record=counts.get(tags.name)||{name:tags.name,emoji:tags.emoji,slay:slay.has(tags.name.toLowerCase()),usageCount:0};
           record.usageCount++;
           counts.set(tags.name,record);
         }
@@ -1142,6 +1145,10 @@
       description:a.poll_id?'Won a Rosethorn community vote.':'Granted by the Rosethorn team.'}));
   }
   window.RT={
+    characterTag(name,emoji){
+      const label=String(name).replace(/^#+/,'');
+      return emoji && !/^🏷️?$/.test(emoji) ? emoji+' '+label : '#'+label;
+    },
     async resolveImage(value){
       let src=value.trim();
       if(!image(src))throw Error();

@@ -2286,3 +2286,11 @@ html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; ga
 }
 #defPersonalityBody blockquote blockquote {margin:0}
 #defPersonalityBody hr {border:0;height:1px;background:rgba(255,148,194,.35);margin:1em 0}
+
+#staffPersonalityBtn {display:none}
+html.rt-staff #staffPersonalityBtn:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;color:#ffacd0;background:#ff559811;border:1px solid #ff85b74d}
+html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
+#staffPersonality {width:min(720px,92vw);max-height:85dvh;margin:auto;box-sizing:border-box;padding:22px;border-radius:20px;border:1px solid #ff85b74d;background:#10231d;color:#fff0f7}
+#staffPersonality::backdrop {background:#030908bf;backdrop-filter:blur(5px)}
+#staffPersonality h3 {margin:0;font-size:18px}
+#staffPersonalityText {white-space:pre-wrap;overflow-wrap:anywhere;max-height:62dvh;overflow:auto;line-height:1.65;font-size:14px;color:#f4e3eb;user-select:text}
