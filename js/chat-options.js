@@ -6,6 +6,7 @@
     canvasColor:'#1a0a12', canvasColors:['#1a0a12'], canvasDir:'135deg',
     characterColor:'#14251e', characterColors:['#14251e'], characterDir:'135deg',
     userColor:'#382734', userColors:['#382734'], userDir:'135deg',
+    noContainers:false,
     image:null, bgBlur:0, bgDim:35, bgBrightness:100,
     fontSize:16, fontFamily:'inherit',
     textColor:'#f7e6ee', italicColor:'#b8a8b2', editedColor:'#c2b3ff',
@@ -156,6 +157,7 @@
     css.setProperty('--chat-bold-color', src.boldColor || '#ffffff');
     css.setProperty('--chat-code-color', src.codeColor || '#39ff9e');
     css.setProperty('--chat-dialogue-color', src.dialogueColor || '#ffd6e8');
+    document.body.classList.toggle('no-message-containers', Boolean(src.noContainers));
 
   }
   let revision=-1,pulling,legacy=false,localOnly=false;
@@ -686,6 +688,18 @@ let activeColorPop = null;
     apply(editing);
   };
 
+  if (el('appearance') && !el('noContainersToggle')) {
+    const row = document.createElement('label');
+    row.className = 'chat-toggle-card';
+    row.innerHTML = '<span>No message containers (text only)</span><input type="checkbox" id="noContainersToggle">';
+    const legend = el('appearance').querySelector('legend');
+    if (legend) legend.after(row); else el('appearance').prepend(row);
+    el('noContainersToggle').onchange = e => {
+      if (!editing) return;
+      editing.noContainers = e.target.checked;
+      apply(editing);
+    };
+  }
   function open(which) {
     ready.then(syncOptions).then(() => {
       if(dialog.open)return;
@@ -695,6 +709,7 @@ let activeColorPop = null;
       GRAD_GROUPS.forEach(renderGradientControl);
       syncWallpaperSliders();
       syncTextPreview();
+      if (el('noContainersToggle')) el('noContainersToggle').checked = Boolean(editing.noContainers);
       restoreConnection(editing);
       el('connection').hidden=el('instructions').hidden=which==='appearance';
       el('connection').disabled=which==='appearance';
