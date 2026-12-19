@@ -237,8 +237,8 @@ body:not(.has-wallpaper)::before {content:none}
 .site-bar,.chat {position:relative}
 :root {--edge:#62505a;--muted:#c0cdc6}
 dialog,#toolsMenu,#summaryBox {background:linear-gradient(180deg,#10281F 0%,#0B1B15 100%);border-color:rgba(247,214,230,.18)}
-button.secondary,.secondary,dialog button:not(.send),#toolsMenu button {background:linear-gradient(115deg,#D91B6E,#FF2F87);border-color:rgba(255,143,190,.5);color:#fff}
-button.secondary:hover,.secondary:hover,dialog button:not(.send):hover,#toolsMenu button:hover {filter:brightness(1.1);border-color:#FF8FBE}
+button.secondary,.secondary,dialog button:not(.send),#toolsMenu button {background:#331a24;border-color:rgba(255,143,190,.32);color:#fff}
+button.secondary:hover,.secondary:hover,dialog button:not(.send):hover,#toolsMenu button:hover {background:#462230;border-color:rgba(255,143,190,.6)}
 .send {background:linear-gradient(110deg,#ffbad7,#fa86bc);box-shadow:0 2px 12px #280c1b65}
 #optionsDialog[open] {animation:drawer-open .23s cubic-bezier(.2,.8,.25,1);--entry:-100%}
 #optionsDialog[data-side=right] {--entry:100%}
@@ -333,13 +333,17 @@ dialog input[type="file"]::-webkit-file-upload-button {
   margin-right: 10px;
   padding: 7px 13px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 143, 190, .42);
-  background: linear-gradient(120deg, #E91E78, #FF2F87);
+  border: 1px solid rgba(255, 143, 190, .32);
+  background: #331a24;
   color: #fff;
   font: 650 12.5px/1.2 inherit;
   cursor: pointer;
 }
-dialog input[type="file"]::file-selector-button:hover { filter: brightness(1.08); }
+dialog input[type="file"]::file-selector-button:hover,
+dialog input[type="file"]::-webkit-file-upload-button:hover {
+  background: #462230;
+  border-color: rgba(255, 143, 190, .6);
+}
 
 /* ================= CUSTOM SELECTS INSIDE CHAT DIALOGS ================= */
 .rt-csel { position: relative; display: inline-flex; width: 100%; min-width: 0; }
@@ -411,7 +415,7 @@ dialog input[type="file"]::file-selector-button:hover { filter: brightness(1.08)
   width: 100%;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, .2);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, .35), 0 4px 12px rgba(0, 0, 0, .25);
+  box-shadow: none !important;
 }
 .chat-stops-row {
   display: flex;
@@ -429,7 +433,10 @@ dialog input[type="file"]::file-selector-button:hover { filter: brightness(1.08)
   background: rgba(18, 38, 30, .75);
   font-size: 11.5px;
   color: #f7d6e6;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
 }
+.chat-stop-chip:hover { border-color: rgba(255, 143, 190, .55); background: rgba(24, 52, 40, .88); }
 .chat-stop-swatch {
   position: relative;
   width: 22px;
@@ -853,11 +860,6 @@ dialog.rt-question h3 {margin:0 0 12px}
 dialog.rt-question footer {display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 dialog.rt-question button[value=cancel] {background:transparent!important}
 
-/* Убираем внутреннюю тень у полоски превью, чтобы цвет 1-в-1 совпадал с чатом */
-.chat-color-bar { box-shadow: none !important; }
-.chat-stop-chip { cursor: pointer; transition: border-color .15s ease, background .15s ease; }
-.chat-stop-chip:hover { border-color: rgba(255, 143, 190, .55); background: rgba(24, 52, 40, .88); }
-
 /* Кастомная палитра цвета в стиле Rosethorn */
 .rt-cpick-pop {
   position: fixed;
@@ -1003,13 +1005,12 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
   display: inline-grid;
   place-items: center;
   border-radius: 12px;
-  background: linear-gradient(115deg, #D91B6E, #FF2F87);
-  border: 1px solid rgba(255, 143, 190, .5);
+  background: #331a24;
+  border: 1px solid rgba(255, 143, 190, .32);
   color: #fff;
   box-shadow: none;
 }
 .composer-row .send:not(:disabled):hover {
-  background: linear-gradient(115deg, #D91B6E, #FF2F87);
-  filter: brightness(1.1);
-  border-color: #FF8FBE;
+  background: #462230;
+  border-color: rgba(255, 143, 190, .6);
 }
