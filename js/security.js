@@ -295,7 +295,28 @@
   // Group only the covers requested by rendered cards. Invalidate on edits.
   const covers=new Map(),pendingCovers=new Map();
   let coverTimer;
+  async function upcoming(rows,author=null){
+    const future=await rpc('rt_upcoming_cards',{author}).catch(()=>[]);
+    const today=new Date().toDateString(),seen=new Set(rows.map(r=>r.id));
+    return [...future.filter(r=>!seen.has(r.id)&&(author||new Date(r.publish_at).toDateString()===today)),...rows];
+  }
   function cover(item,placeholder){
+    if(placeholder&&item?.status==='scheduled'){
+      const img=new Image(),clock=document.createElement('time');
+      img.alt='Scheduled';img.style.cssText='width:100%;height:100%;object-fit:cover';
+      img.src='https://i.postimg.cc/hvdYz4vx/462d149d-fe46-4d85-806f-c72409cba8bf.webp';
+      clock.style.cssText='position:absolute;bottom:10%;left:0;width:100%;text-align:center;z-index:2;color:white;font:bold 17px monospace;text-shadow:0 1px 5px #000;pointer-events:none';
+      clock.dateTime=item.scheduledPublishAt;
+      placeholder.replaceWith(img,clock);
+      const target=Date.parse(item.scheduledPublishAt);
+      function tick(){
+        const n=Math.max(0,Math.ceil((target-Date.now())/1000));
+        clock.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':');
+        if(!n){if(target>Date.now()-5000)dispatchEvent(new Event('rt-release'));return}
+        setTimeout(()=>{if(img.isConnected)tick()},1000);
+      }
+      tick();return;
+    }
     if(!placeholder||!item?.id||item.avatarUrl||item.imageUrl)return;
     const key=[session?.id,item.id,item.updatedAt].join(':');
     if(!covers.has(key)){
@@ -629,8 +650,8 @@
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.is_core ? x.tags.emoji : null]));
-    const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now()+1500);
-    return {description,emojis,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
+    const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
+    return {description,emojis,messagesCount:c.scheduled_messages||0,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
       avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
       cardColor:/^#[0-9a-f]{6}$/i.test(c.card_color)?c.card_color:'#122D23',createdAt:c.created_at,updatedAt:c.updated_at,
       isPublic:active,settings:{isPublic:active,allowDownload:!!c.character_definitions?.allow_download,
@@ -851,12 +872,22 @@
       await paletteWrite;return colors;
     }
     if(path==='/tags')return db('tags?select=id,name,emoji,aliases');
+    if(path==='/me/chat-folders'||path.startsWith('/me/chat-folders/')){
+      if(!uid)fail(401);
+      const table='chat_folders',id=path.split('/')[3];
+      const filter=table+'?user_id=eq.'+uuid(uid);
+      if(method==='GET')return db(filter+'&order=created_at');
+      if(method==='POST')return first(await db(table,'POST',{name:b.name}));
+      if(method==='PATCH'||method==='DELETE')return first(await db(filter+'&id=eq.'+uuid(id),method,method==='PATCH'?{name:b.name}:undefined));
+      fail(405);
+    }
     if(path==='/me/chats'||path==='/chats'||path.startsWith('/chats/')){
       if(!uid)fail(401);
       if(path==='/me/chats'){
-        const [rows,personas,[me]]=await Promise.all([db('chats?order=updated_at.desc'),db('personas?select=id,name,avatar_url').catch(()=>[]),db('profiles?select=username,display_name,avatar_display&id=eq.'+uuid(uid)).catch(()=>[])]);
+        const [stats,rows,personas,[me]]=await Promise.all([rpc('rt_chat_stats').catch(()=>({})),allRows('chats?order=updated_at.desc,id'),db('personas?select=id,name,avatar_url').catch(()=>[]),db('profiles?select=username,display_name,avatar_display&id=eq.'+uuid(uid)).catch(()=>[])]);
         const byId=new Map(personas.map(p=>[p.id,p]));
         for(const row of rows){
+          Object.assign(row,stats[row.id]);
           const p=byId.get(row.persona_id);
           const account=!row.persona_id&&!row.settings?.localPersonaId&&(!row.persona_name||row.persona_name==='User');
           row.persona_name=account?(me?.display_name||me?.username||'User'):(p?.name||row.persona_name);
@@ -1067,7 +1098,7 @@
       const section=(key,request,fallback)=>request.catch(()=>{unavailable.push(key);return fallback;});
       const [stats,chars,feed,fullProfile,eventMedals,frozen,slayTags]=await Promise.all([
         section('statistics',rpc('rt_profile_summary',{author_id:p.id}),{}),
-        section('characters',Promise.resolve(snap?.characters||allRows(compactCards+'&'+filter)).then(async rows=>{
+        section('characters',Promise.resolve(snap?.characters||allRows(compactCards+'&'+filter).then(rows=>upcoming(rows,p.id))).then(async rows=>{
           const items=rows.map(c=>card(c));
           await section('character statistics',activity(items,'character'));
           return rows.map((row,i)=>({row,item:items[i]}));
@@ -1107,7 +1138,9 @@
       if(mine&&!uid)fail(401);
       const feed=Routes.page==='polls'?compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id','avatar_url:avatar_display,id,user_id'):compactCards.replace('(username)','(username,display_name)');
       const rows=await allRows((mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):feed)+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
-      return (await activity(rows.map(card),"character")).filter(c=>mine||c.isPublic&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      const includeScheduled=!mine&&query.has('tab');
+      const cards=includeScheduled?await upcoming(rows):rows;
+      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
     if(match||path==='/characters'){
@@ -1297,7 +1330,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|chat-folders(?:\/[^/]+)?|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }
@@ -1330,15 +1363,16 @@
     nav.append(summary);
   }
   function watchPublications(author,refresh){
-    let last='',dirty=false,busy=false;
+    let last='',dirty=false,busy=false,day=new Date().toDateString(),release;
     const update=()=>{if(document.hidden)dirty=true;else{dirty=false;refresh()}};
+    addEventListener('rt-release',()=>{clearTimeout(release);release=setTimeout(update,350)});
     addEventListener('storage',e=>{
       if(e.key==='rt-publication')update();
     });
     async function check(){
       const id=author();
       if(busy||document.hidden||id===undefined)return;
-      if(dirty){update();return}
+      if(dirty||day!==new Date().toDateString()){day=new Date().toDateString();update();return}
       busy=true;
       try{
         const rows=await db('characters?select=id,publish_at&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)'+(id?'&user_id=eq.'+uuid(id):'')+'&order=publish_at.desc.nullslast,created_at.desc&limit=1');
@@ -1499,6 +1533,13 @@
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
     templates:()=>db('bio_templates?select=id,title,html,category&order=created_at.desc'),
+    chatConfig:async(account_id,slot_name,known=-1,changes=null)=>{
+      if(session?.id!==account_id||persisted()?.id!==account_id)throw Error('Sign in again.');
+      const result=await rpc('rt_chat_config',{account_id,slot_name,known,changes});
+      if(session?.id!==account_id||persisted()?.id!==account_id)throw Error('Account changed.');
+      if(result.conflict)throw Error('Settings changed on another device. Reload before saving.');
+      return result;
+    },
     characterChats:id=>rpc('rt_character_chats',{source_id:uuid(id)}),
     importChat:(id,title,items)=>rpc('rt_import_chat',{source_id:uuid(id),chat_title:title,items}),
     exportChat:async id=>allRows('messages?select=id,parent_id,role,content,created_at,persona_name,memory_note&chat_id=eq.'+uuid(id)+'&order=created_at,id'),

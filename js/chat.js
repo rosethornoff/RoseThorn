@@ -263,6 +263,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
+      await ChatTools.sync();
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
       const cid=chat.character_id??chat.characterId??chat.character?.id;
       if(cid){
@@ -444,8 +445,8 @@
     }finally{historyBusy=false;historyPopup.removeAttribute('aria-busy')}
   }
 
-  function newSession(){
-    if(!activeChat||historyBusy||!confirm('Start a new chat with '+characterName+'? Your current chat will be kept.'))return;
+  async function newSession(){
+    if(!activeChat||historyBusy||!await RT.ask('New chat','Start a new chat with '+characterName+'? Your current chat will be kept.','Start chat'))return;
     historyTask(async()=>{
       const c=activeChat,local=c.settings?.localPersonaId;
       const id=localSession?store.forkLocal(chatId,null):await store.start({id:c.character_id},{
@@ -463,7 +464,7 @@
       sessions=localSession?store.localChats().filter(c=>c.id===chatId||(
         activeChat.character_id&&c.character_id===activeChat.character_id)).map(c=>({
           id:c.id,title:c.title,updated_at:c.updated_at,n:c.messages.length,active_message:c.head,
-          preview:(c.messages.find(m=>m.id===c.head)||c.messages.at(-1))?.content.slice(-420),
+          preview:(c.messages.find(m=>m.id===c.head)||c.messages.at(-1))?.content,
           bytes:new Blob(c.messages.map(m=>m.content)).size
         })).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)):await RT.characterChats(chatId);
       renderSessions();
@@ -524,7 +525,7 @@
       action('export','Export JSONL',()=>downloadSession(row,'jsonl'));
       action('text','Download TXT',()=>downloadSession(row,'txt'));
       action('trash','Delete chat',async()=>{
-        if(!confirm('Permanently delete “'+title+'” and all its messages?'))return;
+        if(!await RT.ask('Delete chat','Permanently delete “'+title+'” and all its messages?','Delete'))return;
         await store.removeChat(row.id);
         sessions=sessions.filter(c=>c.id!==row.id);
         if(row.id===chatId)location.replace(sessions.length?store.href(sessions[0].id):'my_chats.html');
@@ -593,6 +594,20 @@
     }catch{}
     output.innerHTML=RT.cleanBio(bio)||'No author biography available.';
   };
+  document.addEventListener('visibilitychange',async()=>{
+    if(document.hidden||!activeChat||localSession||submitting||selecting||document.querySelector('dialog[open],#messages textarea'))return;
+    const before=activeChat;
+    try{
+      const [latest]=await Promise.all([store.open(chatId),ChatTools.sync()]);
+      if(before!==activeChat||submitting||selecting||document.querySelector('dialog[open],#messages textarea'))return;
+      if(latest.updated_at===before.updated_at&&latest.head===before.head){
+        await renderMessages(before.messages);return;
+      }
+      activeChat=latest;personaName=latest.persona_name||'You';
+      portrait(get('personaPick'),personaName,latest.persona_avatar||(isAccount(latest)?accountAvatar:''));
+      syncMemory();await renderMessages(latest.messages);
+    }catch{sendStatus.textContent='Could not refresh chat. Reload to retry.'}
+  });
   retryLoad.addEventListener('click', load);
   load();
 })();

@@ -77,16 +77,12 @@ window.RosethornChats = (() => {
 
   async function start(character, persona, greetingIndex) {
     if (!character.isLocalDraft) {
-      try {
-        const data = await request(endpoints.createChat(), 'POST', {
-          character_id: character.id, greeting_index: greetingIndex, ...personaFields(persona)
-        });
-        const id = idOf(data?.chat || data?.data || data || {});
-        if (id == null || id === '') throw new Error('Chat ID missing.');
-        return id;
-      } catch (error) {
-        if (!error.unavailable) throw error;
-      }
+      const data = await request(endpoints.createChat(), 'POST', {
+        character_id: character.id, greeting_index: greetingIndex, ...personaFields(persona)
+      });
+      const id = idOf(data?.chat || data?.data || data || {});
+      if (id == null || id === '') throw new Error('Chat ID missing.');
+      return id;
     }
 
     const greeting = document.createElement('template');

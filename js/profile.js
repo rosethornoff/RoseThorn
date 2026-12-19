@@ -218,7 +218,7 @@ badgesBackdrop.addEventListener('click', e => { if (e.target === badgesBackdrop)
 
 function renderStats(stats = {}) {
   document.getElementById('followerCount').textContent = compactNumber(stats.followers);
-  document.getElementById('characterCount').textContent = compactNumber(stats.characters);
+  document.getElementById('characterCount').textContent = compactNumber(currentProfile?.characters?.length ?? stats.characters);
   document.getElementById('chatCount').textContent = compactNumber(stats.chats);
   document.getElementById('messageCount').textContent = compactNumber(stats.messages);
 }
@@ -537,6 +537,10 @@ function renderCharacters(characters, isFiltered = false,page=1) {
   Array.from(grid.children).forEach((el,i)=>{
     const c=characters[i];
     RT.cover(c,el.querySelector('.bot-label'));
+    if(c.status==='scheduled'&&c.authorId!==RT.owner()){
+      el.removeAttribute('data-character-id');el.removeAttribute('role');el.removeAttribute('tabindex');
+      el.style.cursor='default';el.setAttribute('aria-label',c.name+' · Scheduled');
+    }
     if(/^#[a-f0-9]{6}$/i.test(c.cardColor)){
       el.style.setProperty('--bot-fill',c.cardColor);
       el.style.setProperty('--bot-ink',isLightHex(c.cardColor)?'#111':'#fff');

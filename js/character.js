@@ -1525,7 +1525,7 @@ function formatCountdown(ms) {
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   const pad = n => String(n).padStart(2, '0');
-  return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s` : `${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+  return [pad(d*24+h),pad(m),pad(s)].join(':');
 }
 
 function persistPublishStateLocally(id, patch) {
@@ -1590,12 +1590,7 @@ async function triggerAutoPublishFromSchedule() {
   if (pubMeta) pubMeta.textContent = BOT_DATA.publishedAt;
   const pubToggle = document.getElementById('togglePublic');
   if (pubToggle) pubToggle.checked = true;
-  if(!await persistPublishStateToDB({
-    status: 'published',
-    isPublic: true,
-    scheduledPublishAt: null,
-    publishedAt: nowIso
-  }))return;
+  // The server publishes by timestamp. Keep that date for Rising and never re-publish a cancelled schedule.
   syncSettingsUI();
   showToast(`"${BOT_DATA.name}" is now published!`);
 }
@@ -1680,8 +1675,8 @@ function syncCustomCalendar() {
   if (monthLabel) {
     monthLabel.textContent = monthDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   }
-  if (hourVal) hourVal.textContent = pad(sel.getHours());
-  if (minVal) minVal.textContent = pad(sel.getMinutes());
+  if (hourVal) hourVal.value = pad(sel.getHours());
+  if (minVal) minVal.value = pad(sel.getMinutes());
 
   hiddenInput.value = `${sel.getFullYear()}-${pad(sel.getMonth() + 1)}-${pad(sel.getDate())}T${pad(sel.getHours())}:${pad(sel.getMinutes())}`;
   if (summary) {
@@ -1746,6 +1741,26 @@ document.getElementById('rtCalNext')?.addEventListener('click', () => {
   if (calState.viewMonth > 11) { calState.viewMonth = 0; calState.viewYear += 1; }
   syncCustomCalendar();
 });
+for(const [unit,max] of [['Hour',23],['Min',59]]){
+  const field=document.getElementById('rtCal'+unit+'Val');
+  field.addEventListener('focus',()=>field.select());
+  field.addEventListener('input',()=>{
+    field.value=field.value.replace(/\D/g,'').slice(0,2);
+    if(calState.selectedDate&&field.value&&Number(field.value)<=max){
+      if(unit==='Hour')calState.selectedDate.setHours(Number(field.value));
+      else calState.selectedDate.setMinutes(Number(field.value));
+    }
+  });
+  field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();field.blur()}});
+  field.addEventListener('blur',()=>{
+    if(!calState.selectedDate)return;
+    if(field.value&&Number(field.value)<=max){
+      if(unit==='Hour')calState.selectedDate.setHours(Number(field.value));
+      else calState.selectedDate.setMinutes(Number(field.value));
+    }else showToast(unit==='Hour'?'Enter an hour from 00 to 23.':'Enter minutes from 00 to 59.');
+    syncCustomCalendar();
+  });
+}
 document.getElementById('rtCalHourInc')?.addEventListener('click', () => {
   calState.selectedDate.setHours((calState.selectedDate.getHours() + 1) % 24);
   syncCustomCalendar();
@@ -1802,6 +1817,7 @@ document.getElementById('continuePublishBtn').addEventListener('click', () => {
   const mode = selected ? selected.value : 'now';
 
   if (mode === 'schedule') {
+    syncCustomCalendar();
     const rawVal = document.getElementById('publishScheduleInput').value;
     if (!rawVal) {
       showToast('Please select a publication date and time');

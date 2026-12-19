@@ -313,6 +313,7 @@ async function fetchAuthorPreviewFromDB(authorHandle) {
 }
 
 function navigateToBotPage(char) {
+  if(char.status==='scheduled'&&char.authorId!==RT.owner())return;
   if (!char || !char.id) return;
   try {
     sessionStorage.setItem(('rosethorn_active_bot:' + window.RT.owner()), JSON.stringify(char));
@@ -514,6 +515,7 @@ function createCardElement(char, options = {}) {
   });
 
   const favBtn = article.querySelector('.favorite');
+  if(char.status==='scheduled')favBtn.style.display='none';
   favBtn.addEventListener('click', e => {
     e.stopPropagation();
     toggleFavorite(char.id);
@@ -698,6 +700,7 @@ function setHeroSide(sideIndex) {
 })();
 
 function pickCharacterOfTheWeek(list) {
+  list=list?.filter(c=>c.status!=='scheduled');
   if (!Array.isArray(list) || !list.length) return null;
   const explicit = list.find(c => c && c.isSpotlight);
   if (explicit) return explicit;
@@ -771,6 +774,7 @@ function renderFeed() {
   sectionSub.textContent = cfg.sub;
 
   let list = characters.filter(char => {
+    if(char.status==='scheduled'&&!['trending','new'].includes(activeTab))return false;
     if (query) {
       const haystack = [char.name, char.author, ...(char.tags || [])].join(' ').toLocaleLowerCase('en');
       if (!Routes.matches([haystack,char.authorDisplayName],query)) return false;

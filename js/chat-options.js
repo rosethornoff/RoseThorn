@@ -75,6 +75,7 @@
     } catch {}
     if(!owner||owner!==RT.owner())throw Error('Account unavailable');
     owner='user:'+owner;
+    try{
     db = await new Promise((resolve,reject) => {
       const q = indexedDB.open('rosethorn-chat-preferences',2);
       q.onupgradeneeded = () => {
@@ -96,6 +97,9 @@
     });
     await restoreSecrets(data);
     Object.assign(saved,data);
+    legacy=!!data&&data.syncRevision==null;
+    }catch{db=null}
+    await syncOptions();
     if (!saved.roseTheme && saved.canvasColor==='#101e18') saved.canvasColor='#1a0a12';
     saved.roseTheme=true; delete saved.panelColor;
     apply();
@@ -154,6 +158,74 @@
     css.setProperty('--chat-dialogue-color', src.dialogueColor || '#ffd6e8');
 
   }
+  let revision=-1,pulling,legacy=false,localOnly=false;
+  async function pack(value){
+    const data=structuredClone(value);
+    delete data.syncRevision;
+    if(data.image){
+      if(data.image.size>11*1024*1024)throw Error('Choose a background under 11 MB to sync.');
+      data.image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error);reader.readAsDataURL(value.image);
+      });
+    }
+    return data;
+  }
+  async function cache(value){
+    if(!db)return;
+    const protectedData=await protect({...value,syncRevision:revision});
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('profiles','readwrite');
+      tx.objectStore('profiles').put(wrappingKey,'key:'+owner);
+      tx.objectStore('profiles').put(protectedData,owner);
+      tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+    });
+  }
+  async function upload(value){
+    if(revision<0)throw Error('Account settings unavailable. Reload before saving.');
+    const result=await RT.chatConfig(owner.slice(5),'options',revision,await pack(value));
+    revision=result.version;legacy=false;localOnly=false;
+    await cache(value).catch(()=>{});
+  }
+  async function pull(){
+    if(!owner||dialog.open)return;
+    const account=owner.slice(5);
+    const remote=await RT.chatConfig(account,'options',revision);
+    if(dialog.open||remote.version<revision)return;
+    if(remote.value){
+      const data=remote.value;
+      if(data.image){
+        if(!/^data:image\/(png|jpeg|webp);base64,/i.test(data.image))throw Error('Invalid background');
+        const [type,raw]=data.image.split(',');
+        data.image=new Blob([Uint8Array.from(atob(raw),c=>c.charCodeAt(0))],{type:type.slice(5,-7)});
+      }
+      if((legacy||localOnly)&&saved.proxyEnabled&&!data.proxyEnabled&&await RT.ask('Sync this connection?',
+        'Replace the account connection with this device’s saved connection and encrypted keys?','Sync connection')){
+        revision=remote.version;
+        for(const k of [...connectionFields,'proxyEnabled','profiles','profileId','modelIds'])data[k]=saved[k];
+        await upload(data);
+      }
+      saved={...structuredClone(defaults),...data};
+      revision=Math.max(revision,remote.version);
+      if(!legacy&&!localOnly)await cache(saved).catch(()=>{});
+      apply();document.dispatchEvent(new Event('chat-display-change'));
+    }else{
+      revision=remote.version;
+      if(!revision&&legacy){
+        const secret=[saved,...(saved.profiles||[])].some(p=>p.apiKey);
+        if(!secret||await RT.ask('Sync chat settings?',
+          'Save your connections, API keys, presets and appearance encrypted on your account for use on other devices?','Sync settings')){
+          await upload(saved);
+        }else {legacy=false;localOnly=true;}
+      }
+    }
+  }
+  function syncOptions(){
+    return pulling??=pull().catch(()=>{
+      el('sendStatus').textContent='Chat settings could not sync. Reconnect and reload.';
+    }).finally(()=>{pulling=null});
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)ready.then(syncOptions)});
   const ready = initialize().catch(() => { db=null; });
   const fields = ['endpoint','apiKey','modelName','systemPrompt','temperature','maxTokens','bgBlur','bgDim','bgBrightness','fontFamily','textColor','italicColor','editedColor','boldColor','codeColor','dialogueColor'];
   const tuning = {
@@ -516,7 +588,8 @@
   };
 
   function open(which) {
-    ready.then(() => {
+    ready.then(syncOptions).then(() => {
+      if(dialog.open)return;
       section=which; dialog.dataset.side=which==='appearance'?'right':'left';
       editing=structuredClone(saved);
       for(const key of fields) if(el(key)) el(key).value=editing[key]??'';
@@ -627,14 +700,8 @@
       }
       const profile=editing.profiles?.find(p=>p.id===editing.profileId);
       if(profile){for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
-      if(!db)throw Error('Browser storage is unavailable.');
-      const protectedData=await protect(editing);
-      await new Promise((resolve,reject)=>{
-        const tx=db.transaction('profiles','readwrite');
-        tx.objectStore('profiles').put(wrappingKey,'key:'+owner);
-        tx.objectStore('profiles').put(protectedData,owner);
-        tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
-      });
+      if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
+      await upload(editing);localOnly=false;
       saved=structuredClone(editing);apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
     } catch(err){el('optionStatus').textContent=err.message||'Could not save settings.';}
   };
@@ -652,7 +719,7 @@
     });
   }
   window.RosethornProxy={
-    async enabled(){await ready;return saved.proxyEnabled;},
+    async enabled(){await ready;await pulling;return saved.proxyEnabled;},
     preset:()=>saved.selected||'default',
     budget:()=>Number(saved.context)||16384,
     async pick(answers){

@@ -759,7 +759,7 @@ input[type="range"].rt-chat-range::-moz-range-thumb {
   font-size: 14px;
   font-weight: 600;
   text-align: left;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .06);
+  box-shadow: none;
   transition: background .16s ease, border-color .16s ease, transform .15s ease, box-shadow .16s ease;
 }
 #toolsMenu button:hover {
@@ -767,7 +767,7 @@ input[type="range"].rt-chat-range::-moz-range-thumb {
   border-color: rgba(57, 255, 158, .55) !important;
   color: #FFFFFF !important;
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .54), 0 0 14px rgba(57, 255, 158, .14);
+  box-shadow: none;
 }
 
 /* Page elements */
@@ -832,7 +832,10 @@ html body [data-ui="option-font-family-17"] { font-family: Monoton, cursive; }
 #allChats .historyName::after {content:"";position:absolute;inset:0}
 #allChats .historyInfo {margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#b9d1c7}
 #allChats .historyInfo svg {width:14px;height:14px}
-#allChats .historyPreview {flex-basis:100%;margin-top:5px;line-height:1.5;font-size:14px;color:#e3d6dc;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#allChats .historyPreview {flex-basis:100%;margin-top:5px;line-height:1.5;font-size:14px;color:#e3d6dc;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+#historyResults {grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
+#toolsMenu:popover-open,#toolsMenu:popover-open button {box-shadow:none!important;filter:none!important;backdrop-filter:none!important}
+#toolsMenu:popover-open {padding:2px!important}
 #allChats[aria-busy] #historyResults {pointer-events:none;opacity:.65}
 @media(max-width:720px){
  #allChats h2 {flex-basis:calc(100% - 44px)}
@@ -844,3 +847,8 @@ html body [data-ui="option-font-family-17"] { font-family: Monoton, cursive; }
  #allChats button[aria-label="Rename chat"] {margin-right:auto}
 }
 @media(max-width:520px){#historySearch {flex-basis:100%}}
+
+dialog.rt-question {padding:20px;max-width:min(420px,92vw);overflow-wrap:anywhere}
+dialog.rt-question h3 {margin:0 0 12px}
+dialog.rt-question footer {display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+dialog.rt-question button[value=cancel] {background:transparent!important}

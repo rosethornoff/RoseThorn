@@ -13,18 +13,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Jura:wght@400;600;700&family=Lexend:wght@400;600&family=Monoton&family=Poppins:ital,wght@0,400;0,600;1,400&family=Press+Start+2P&family=Rock+Salt&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/chat.css?v=history44">
+  <link rel="stylesheet" href="css/chat.css?v=sync45">
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=history44"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=history44"></script>
+  <script defer src="js/security.js?v=sync45"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=sync45"></script>
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=inline27"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=sync45"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=petal29">
-  <script type="application/json" data-member-src="js/chat-history.js?v=tree1"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=history44"></script>
+  <script type="application/json" data-member-src="js/chat-history.js?v=sync45"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=sync45"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
@@ -146,7 +146,7 @@
         <p id="connectionStatus" role="status"></p><label>Model<select id="modelName"></select></label>
         <label>Manual model ID<input id="manualModel" placeholder="provider/model or leave blank" autocomplete="off" spellcheck="false"></label>
         <small>Manual ID overrides the list. Save to connect without model discovery.</small>
-        <small>Messages and enabled instructions are sent directly to this endpoint. Your key is encrypted on this browser for this account when you save. Clear it and save to forget it. Use only a trusted HTTPS endpoint.</small>
+        <small>Messages and enabled instructions are sent directly to this endpoint. Saving syncs your settings and encrypted API keys to this account across devices. Clear it and save to forget it. Use only a trusted HTTPS endpoint.</small>
       </fieldset>
       <section id="instructions"><div class="tabs"><button id="presetTab" type="button">Presets</button><button id="promptTab" type="button">Prompt</button></div>
         <div id="presets"><label>Import preset (.json)<input id="presetFile" type="file" accept=".json,application/json"></label>

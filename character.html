@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Character profile, bio, definition, soundtrack, and community reviews." />
   <title>Rosethorn — Character</title>
-  <link rel="stylesheet" href="css/character.css?v=wide40">
+  <link rel="stylesheet" href="css/character.css?v=sync45">
   <link rel="stylesheet" href="css/site-layout.css">
   <script defer src="js/site-layout.js?v=frost20"></script>
   <link rel="stylesheet" href="css/header-menu.css?v=cards-6">
@@ -85,12 +85,6 @@
     </div>
     <div class="banner-scrim"></div>
 
-    <!-- Scheduled Auto-Publish Countdown Overlay on Banner -->
-    <div class="banner-countdown-overlay" id="bannerCountdownOverlay" aria-live="polite">
-      <div class="banner-countdown-timer" id="bannerCountdownTimer">00h 00m 00s</div>
-      <div class="banner-countdown-date" id="bannerCountdownDate"></div>
-    </div>
-
     <!-- Author-only Banner Controls -->
     <div class="banner-creator-tools" id="bannerCreatorTools">
       <button type="button" class="banner-tool-btn" id="toggleBannerFocusBtn" aria-expanded="false">↕ Focus</button>
@@ -106,6 +100,13 @@
 
     <!-- Banner Bottom Info Overlay -->
     <div class="banner-foreground">
+    <!-- Scheduled Auto-Publish Countdown Overlay on Banner -->
+    <div class="banner-countdown-overlay" id="bannerCountdownOverlay" aria-live="polite">
+      <div class="banner-countdown-timer" id="bannerCountdownTimer">00h 00m 00s</div>
+      <div class="banner-countdown-date" id="bannerCountdownDate"></div>
+    </div>
+
+
       <div class="container banner-header-row">
         <!-- Square Rounded Avatar -->
         <div class="hero-avatar-wrap" id="heroAvatarBtn" role="button" tabindex="0" aria-label="Enlarge character avatar">
@@ -562,13 +563,13 @@
             <div class="rt-cal-time-pickers">
               <div class="rt-cal-time-spin">
                 <button type="button" id="rtCalHourDec" aria-label="Decrease hour">−</button>
-                <span id="rtCalHourVal">12</span>
+                <input id="rtCalHourVal" type="text" inputmode="numeric" maxlength="2" aria-label="Hour" value="12">
                 <button type="button" id="rtCalHourInc" aria-label="Increase hour">+</button>
               </div>
               <span data-ui="span-color-3">:</span>
               <div class="rt-cal-time-spin">
                 <button type="button" id="rtCalMinDec" aria-label="Decrease minute">−</button>
-                <span id="rtCalMinVal">00</span>
+                <input id="rtCalMinVal" type="text" inputmode="numeric" maxlength="2" aria-label="Minutes" value="00">
                 <button type="button" id="rtCalMinInc" aria-label="Increase minute">+</button>
               </div>
             </div>
@@ -639,13 +640,13 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=slay39"></script>
-  <script src="js/chat-store.js?v=persona32"></script>
+  <script src="js/security.js?v=sync45"></script>
+  <script src="js/chat-store.js?v=sync45"></script>
   <script src="js/header-menu.js?v=shine1"></script>
   <!-- SoundCloud Widget API for live Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async></script>
 
-  <script src="js/character.js?v=wide40"></script>
+  <script src="js/character.js?v=sync45"></script>
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>

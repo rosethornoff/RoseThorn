@@ -41,6 +41,16 @@ const API = window.ROSETHORN_API || {
     let assigningChatId = null;
     let pendingDelete = null;
 
+    const account=RT.owner();
+    let settingsVersion=-1,saves=Promise.resolve();
+    async function readSettings(){
+      const remote=await RT.chatConfig(account,'list',settingsVersion);
+      settingsVersion=remote.version;
+      if(!remote.version&&localStorage.getItem(SETTINGS_KEY)){
+        settingsVersion=(await RT.chatConfig(account,'list',0,settings)).version;
+      }
+      return {ok:true,json:async()=>remote.value};
+    }
     let settings = {
       showContinue: true,
       showPreviews: true,
@@ -491,13 +501,13 @@ const API = window.ROSETHORN_API || {
         settings.defaultSort = document.getElementById('setDefaultSort').value;
         sortMode = settings.defaultSort;
         chatSortSelect.value = sortMode;
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-        window.showToast('Chat settings saved');
-        try {
-          await fetch(API.endpoints.chatSettings(), {
-            method: 'PUT', credentials: 'include', headers: API.headers, body: JSON.stringify(settings)
-          });
-        } catch {}
+        const value={...settings};
+        saves=saves.then(async()=>{
+          if(settingsVersion<0)throw Error();
+          settingsVersion=(await RT.chatConfig(account,'list',settingsVersion,value)).version;
+          localStorage.setItem(SETTINGS_KEY,JSON.stringify(value));
+          window.showToast('Chat settings saved');
+        }).catch(()=>window.showToast('Settings not saved. Reload to sync changes.'));
       };
 
       ['setShowContinue', 'setShowPreviews', 'setConfirmDelete', 'setDefaultSort']
@@ -576,24 +586,19 @@ else if (activeView === 'settings') {
 
       if (editingFolderId) {
         const target = folders.find(f => String(f.id) === String(editingFolderId));
-        if (target) target.name = name;
-        try {
-          await fetch(API.endpoints.chatFolderById(editingFolderId), {
-            method: 'PATCH', credentials: 'include', headers: API.headers, body: JSON.stringify({ name })
-          });
-        } catch {}
+        try{
+          const res=await fetch(API.endpoints.chatFolderById(editingFolderId),{method:'PATCH',credentials:'include',headers:API.headers,body:JSON.stringify({name})});
+          if(!res.ok)throw Error();
+          if(target)target.name=name;
+        }catch{return window.showToast('Could not rename folder.')}
         window.showToast('Folder renamed');
-      } else {
-        let created = { id: 'local_' + Date.now(), name };
-        try {
-          const res = await fetch(API.endpoints.chatFolders(), {
-            method: 'POST', credentials: 'include', headers: API.headers, body: JSON.stringify({ name })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            created = data.folder || data || created;
-          }
-        } catch {}
+      }else{
+        let created;
+        try{
+          const res=await fetch(API.endpoints.chatFolders(),{method:'POST',credentials:'include',headers:API.headers,body:JSON.stringify({name})});
+          if(!res.ok)throw Error();
+          created=await res.json();
+        }catch{return window.showToast('Could not create folder.')}
         folders.push({ id: String(created.id), name: created.name || name });
         window.showToast('Folder created');
       }
@@ -696,17 +701,15 @@ else if (activeView === 'settings') {
           return;
         }
       }
+      if(!local){
+        try{await window.RosethornChats.update(chat.id,{folder_id:folderId})}
+        catch{return window.showToast('Could not move chat.')}
+      }
       chat.folderId = folderId;
       closeModal('assignFolderModal');
       renderActiveView();
       window.showToast(folderId ? 'Chat moved to folder' : 'Chat removed from folder');
-      if (local) return;
-      try {
-        await fetch(API.endpoints.chatById(assigningChatId), {
-          method: 'PATCH', credentials: 'include', headers: API.headers,
-          body: JSON.stringify({ folder_id: folderId })
-        });
-      } catch {}
+
     });
 
     async function performDeleteChat(id) {
@@ -738,6 +741,8 @@ else if (activeView === 'settings') {
         await performDeleteChat(task.id);
       } else if (task.type === 'folder') {
         try {
+          const res=await fetch(API.endpoints.chatFolderById(task.id),{method:'DELETE',credentials:'include',headers:API.headers});
+          if(!res.ok)throw Error();
           window.RosethornChats.clearLocalFolder(task.id);
         } catch {
           window.showToast('Could not delete folder.');
@@ -749,9 +754,7 @@ else if (activeView === 'settings') {
         if (activeView === `folder:${task.id}`) activeView = 'all';
         renderActiveView();
         window.showToast('Folder deleted');
-        try {
-          await fetch(API.endpoints.chatFolderById(task.id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-        } catch {}
+
       }
     });
 
@@ -778,7 +781,7 @@ else if (activeView === 'settings') {
         const [chatsRes, foldersRes, settingsRes] = await Promise.allSettled([
           fetch(API.endpoints.myChats(), { credentials: 'include', headers: API.headers }),
           fetch(API.endpoints.chatFolders(), { credentials: 'include', headers: API.headers }),
-          fetch(API.endpoints.chatSettings(), { credentials: 'include', headers: API.headers })
+          readSettings()
         ]);
 
         if (chatsRes.status === 'fulfilled' && chatsRes.value.ok) {
@@ -810,6 +813,9 @@ else if (activeView === 'settings') {
     }
 
     loadChatsData();
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden&&!document.body.classList.contains('no-scroll'))saves.then(loadChatsData);
+    });
     window.addEventListener('pageshow', event => {
       if (event.persisted) loadChatsData();
     });
