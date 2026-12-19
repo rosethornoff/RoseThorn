@@ -23,12 +23,16 @@ dialog.feed-dialog{margin:auto;box-sizing:border-box;width:min(580px,94vw);max-h
 .feed-dialog button[hidden]{display:none}
 .feed-actions button,.feed-dialog .feed-tools button,.feed-dialog .feed-emojis button{border:0;background:transparent;padding:6px 0;box-shadow:none;border-radius:0}
 .feed-dialog form .feed-submit{align-items:flex-start;justify-content:flex-end}
-.feed-submit .rt-gif-picker{margin:0;min-width:0;flex:1}
+.feed-submit .rt-gif-picker{margin:0;min-width:0;flex:1;justify-content:flex-end}
 .feed-submit .rt-gif-picker>div{order:3}
+.feed-submit .rt-gif-picker>button:last-child{order:-1}
+.feed-inline{margin-top:8px}
+.feed-dialog .feed-inline textarea{min-height:68px}
+.feed-dialog .feed-emojis:not([hidden]){position:fixed;z-index:5;flex-wrap:nowrap;justify-content:space-evenly;gap:0;width:min(254px,calc(94vw - 28px));box-sizing:border-box;padding:5px 6px;border-radius:22px;border:1px solid #ff8fbe66;background:#20372f;box-shadow:0 6px 22px #0009}
+.feed-dialog .feed-emojis button{flex:1;border-radius:50%;font-size:19px;line-height:24px}
+.feed-dialog .feed-emojis button:hover,.feed-dialog .feed-emojis button[aria-pressed=true]{background:#ff73ab26;color:#ff82bc}
+.feed-tools button[aria-expanded=true]{color:#ff82bc}
 .feed-submit .rt-gif-picker img{width:58px}
 .feed-dialog .feed-reply{margin-left:24px}
 .feed-tools,.feed-emojis:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px;color:#edc8da}
 .feed-dialog .feed-tools button:hover,.feed-dialog button[aria-pressed=true]{color:#ff82bc}
-.feed-emojis button{font-size:19px}
-.feed-emojis button[aria-pressed=true]{box-shadow:0 2px #ff82bc!important}
-.feed-dialog form>button{margin-bottom:6px;overflow-wrap:anywhere}
