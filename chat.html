@@ -22,9 +22,9 @@
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=sync45"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
-  <link rel="stylesheet" href="css/chat-history.css?v=petal29">
+  <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=sync45"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=sync45"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=turn48"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
@@ -44,7 +44,7 @@
 <use xlink:href="#bloom" transform="translate(45 32) rotate(-17) scale(.084)"/><use xlink:href="#bud" transform="translate(250 45) rotate(18) scale(.112)"/><use xlink:href="#bloom" transform="translate(436 131) rotate(21) scale(.053)"/><use xlink:href="#bud" transform="translate(66 214) rotate(-24) scale(.096)"/><use xlink:href="#bloom" transform="translate(277 253) rotate(-9) scale(.073)"/>
 </pattern></defs><rect width="100%" height="100%" fill="url(#roseTile)"/></svg>
   <header class="site-bar">
-    <a class="secondary" id="back" href="my_chats.html">← Back</a>
+    <a class="secondary" id="back" href="my_chats.html" aria-label="Back">←<span> Back</span></a>
     <button class="secondary" id="settingsButton">Chat settings</button>
     <a class="secondary" id="viewCharacter" hidden>View character</a>
     <button class="secondary" type="button" id="musicButton" aria-controls="musicPanel" aria-expanded="false" hidden>
@@ -52,6 +52,12 @@
       Music
     </button>
     <button class="secondary" id="appearanceButton">Customize</button>
+    <button class="secondary" type="button" id="chatGear" aria-controls="settingsButton appearanceButton" aria-label="Chat options" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M10 2h4l.6 2.5 2 .8 2.2-1.2 2.1 2.1-1.2 2.2.8 2L23 11v3l-2.5.6-.8 2 1.2 2.2-2.1 2.1-2.2-1.2-2 .8L14 23h-4l-.6-2.5-2-.8-2.2 1.2-2.1-2.1 1.2-2.2-.8-2L1 14v-3l2.5-.6.8-2-1.2-2.2 2.1-2.1 2.2 1.2 2-.8Z" transform="translate(0 -.5)"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </button>
     <section id="musicPanel" aria-labelledby="musicTitle" hidden>
       <div class="music-head">
         <div><small id="musicPlatform"></small><h2 id="musicTitle">Soundtrack</h2></div>

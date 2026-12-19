@@ -25,7 +25,7 @@
 #messages .message{position:relative;align-items:flex-start}
 .turn-side{flex:none;display:grid;justify-items:center;gap:5px;width:68px}
 #messages .turn-side .portrait{width:100%;height:auto;aspect-ratio:68/88;border-radius:9px}
-.turn-side>span{border-radius:16px;background:#120d1b70;color:white;font:500 11px/1.5 system-ui;padding:2px 6px;max-width:100%;overflow-wrap:anywhere}
+
 #messages .turn-copy{min-width:0;flex:1}
 .turn-head,.turn-tools:not([hidden]),#removeBar:not([hidden]){display:flex;align-items:center;gap:4px}
 .turn-head{margin-bottom:4px}
@@ -50,7 +50,7 @@
 #messages .pick:focus-visible{outline:2px solid white;outline-offset:2px}
 #removeBar{justify-content:center;margin-bottom:8px}
 #removeBar button:first-of-type{background:#b22345}
-@media(max-width:620px){.turn-side{width:46px}.turn-side>span{font-size:10px;padding:2px 3px}.turn-head button{min-width:28px}.turn-head{flex-wrap:wrap}}
+@media(max-width:620px){.turn-side{width:46px}.turn-head button{min-width:28px}.turn-head{flex-wrap:wrap}}
 
 #messages .message.editing-turn{width:100%;max-width:100%}
 #messages .editing-turn .rt-turn-actions{display:none}
@@ -61,3 +61,23 @@
 .editing-turn .turn-tools button:nth-child(2){background:#14674d}
 .editing-turn .turn-tools button:last-child{background:#922748}
 @media(max-width:720px){#messages .turn-input{font-size:16px}}
+
+#messages .turn-head {gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.turn-identity {min-width:0;flex:1 1 90px}
+.turn-metrics {display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px;color:inherit;opacity:.82;font:500 12px/1.5 system-ui;font-variant-numeric:tabular-nums}
+.user .turn-side {order:4}
+.user .turn-identity {order:3}
+.user .turn-metrics {justify-content:flex-end}
+#messages .rt-swipes button {background:none;border:0;border-radius:0;box-shadow:none;color:inherit;cursor:pointer}
+#messages .rt-swipes button:hover {color:#ff83b6}
+#chatGear {display:none}
+@media(max-width:720px){
+  .site-bar:has(#chatGear) {flex-wrap:nowrap;gap:5px;padding-inline:8px}
+  .site-bar #back span {display:none}
+  .site-bar #back,.site-bar #chatGear {display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;padding:0;font-size:20px}
+  .site-bar #chatGear {margin-left:auto}
+  .site-bar #viewCharacter {margin-left:0}
+  .site-bar:has(#chatGear[aria-expanded=false]) :is(#appearanceButton,#settingsButton) {display:none}
+  .site-bar:has(#chatGear[aria-expanded=true]) :is(#musicButton,#viewCharacter) {display:none}
+  .site-bar:has(#chatGear) :is(#settingsButton,#appearanceButton) {flex:1;min-width:0;padding:8px 4px;font-size:clamp(12px,3.6vw,14px);white-space:nowrap}
+}

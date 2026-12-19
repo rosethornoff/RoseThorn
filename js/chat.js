@@ -2,6 +2,15 @@
   const store = window.RosethornChats;
   const chatId = new URLSearchParams(location.search).get('id');
   const get = id => document.getElementById(id);
+  const gear=get('chatGear');
+  const closeOptions=()=>gear.setAttribute('aria-expanded','false');
+  gear.onclick=()=>gear.setAttribute('aria-expanded',String(gear.getAttribute('aria-expanded')!=='true'));
+  document.addEventListener('click',event=>{
+    if(!gear.contains(event.target))closeOptions();
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&gear.getAttribute('aria-expanded')==='true'){closeOptions();gear.focus()}
+  });
   const conversation = get('conversation');
   const chatState = get('chatState');
   const loadStatus = get('loadStatus');
@@ -229,7 +238,10 @@
       const face=document.createElement('div'); face.className='portrait';
       portrait(face,author.textContent,user ? message.persona_avatar : characterAvatar);
       const side=document.createElement('div');side.className='turn-side';side.append(face);
-      const badge=(value,title)=>{const chip=document.createElement('span');chip.title=title;chip.textContent=value;side.append(chip)};
+      const identity=document.createElement('div');identity.className='turn-identity';
+      const metrics=document.createElement('div');metrics.className='turn-metrics';
+      identity.append(author,metrics);
+      const badge=(value,title)=>{const chip=document.createElement('span');chip.title=title;chip.textContent=value;metrics.append(chip)};
       badge('#'+(message.num||i+1),'Message number');
       const stats=message.stats;
       if(!user){
@@ -237,7 +249,7 @@
         if(stats?.ms!=null)badge((stats.ms/1000).toFixed(1)+' s','Generation time');
       }
       const copy=document.createElement('div');copy.className='turn-copy';
-      const header=document.createElement('div');header.className='turn-head';header.append(author);
+      const header=document.createElement('div');header.className='turn-head';header.append(side,identity);
       const controls=actions(message,header);
       copy.append(header);
       if(!user&&stats?.note&&RosethornProxy.reasoningVisible()){
@@ -245,7 +257,7 @@
         details.className='turn-note';label.textContent='Reasoning';details.append(label,document.createTextNode(stats.note));copy.append(details);
       }
       copy.append(body,controls);
-      row.append(side,copy);selectable(row,message);
+      row.append(copy);selectable(row,message);
       fragment.append(row);
     }
     chatState.hidden = fragment.childElementCount > 0;

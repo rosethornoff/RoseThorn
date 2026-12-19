@@ -933,7 +933,7 @@ function renderRightPanel() {
           const isSelected = String(ch.id) === String(activeTestCharId);
           return `
             <div class="assigned-char-card ${isSelected ? 'active-test' : ''}" data-pick-test-char="${escapeHtml(ch.id)}">
-              ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml((ch.name || 'C').charAt(0).toUpperCase())}</span>`}
+              ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml(Array.from(ch.name || 'C')[0].toUpperCase())}</span>`}
               <div class="assigned-info">
                 <div class="assigned-name">${escapeHtml(ch.name || 'Character')}</div>
                 <div class="assigned-sub">${isSelected ? 'Active for Test Chat' : 'Click to test with'}</div>
@@ -1128,14 +1128,14 @@ async function loadUserCharacters() {
   const collected = [];
   const seen = new Set();
   function addChar(c) {
-    if (!c || !c.name) return;
+    if (!c?.id || !c.name || /^вы$/i.test(c.name.trim())) return;
     const id = String(c.id || c.name);
     if (seen.has(id)) return;
     seen.add(id);
     collected.push({
       id,
       name: c.name,
-      avatar: c.avatar || c.image || '',
+      avatar: c.avatarUrl || c.imageUrl || c.avatar || c.image || '',
       personality: c.personality || '',
       scenario: c.scenario || ''
     });
@@ -1150,12 +1150,6 @@ async function loadUserCharacters() {
     }
   } catch {}
 
-  for (const k of ['rosethorn_my_characters_v1', 'rosethorn_drafts_v1', 'rosethorn_characters_v1']) {
-    try {
-      const arr = JSON.parse(localStorage.getItem(k) || '[]');
-      if (Array.isArray(arr)) arr.forEach(addChar);
-    } catch {}
-  }
   userCharacters = collected;
 }
 
@@ -1175,7 +1169,7 @@ async function openAssignModal() {
     mount.innerHTML = userCharacters.map(ch => `
       <label class="assign-check-row">
         <input type="checkbox" value="${escapeHtml(ch.id)}" ${assignedIds.has(String(ch.id)) ? 'checked' : ''} />
-        ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml(ch.name.charAt(0).toUpperCase())}</span>`}
+        ${ch.avatar ? `<img class="assigned-av" src="${escapeHtml(ch.avatar)}" alt="" />` : `<span class="assigned-av">${escapeHtml(Array.from(ch.name)[0].toUpperCase())}</span>`}
         <span style="font-weight:650; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(ch.name)}</span>
       </label>
     `).join('');

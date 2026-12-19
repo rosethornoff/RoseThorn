@@ -775,7 +775,14 @@ a { color: inherit; text-decoration: none; }
   cursor: pointer; transition: .15s ease;
 }
 .assign-check-row:hover { border-color: rgba(255,143,190,.42); }
-.assign-check-row input { accent-color: var(--pink); width: 17px; height: 17px; margin: 0; }
+.assign-check-row input[type=checkbox] {
+  appearance:none; -webkit-appearance:none; flex:none; width:19px; height:19px; margin:0; padding:0;
+  display:grid; place-items:center; cursor:pointer; border:1px solid #ffffff60; border-radius:6px; background:#0a1713;
+}
+.assign-check-row input[type=checkbox]:checked {background:linear-gradient(135deg,#d91b6e,#ff4593);border-color:#ff8fbe}
+.assign-check-row input:checked::after {content:"";width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.assign-check-row input:focus-visible {outline:2px solid #ff8fbe;outline-offset:3px}
+.assign-check-row:has(:checked) {border-color:#ff8fbe80}
 
 .history-item {
   padding: 12px 14px; border-radius: 13px;
