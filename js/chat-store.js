@@ -233,6 +233,18 @@ window.RosethornChats = (() => {
       const chat=getLocal(id);
       return saveLocal(Object.assign(chat,patch));
     },
+    removeChat:id=>isLocal(id)?saveLocal(null,id):request(endpoints.chatById(id),'DELETE'),
+    forkLocal(id,title,items){
+      const c=getLocal(id),now=new Date().toISOString();
+      const greeting=c.messages.find(m=>!m.parent_id&&m.role==='assistant');
+      const messages=items || (greeting?[{role:'assistant',content:greeting.content,created_at:now}]:[]);
+      let head=null;
+      for(const row of messages){
+        row.parent_id=head;row.id=head=newId();row.created_at ||= now;
+      }
+      return saveLocal({...c,id:'local:'+newId(),title,messages,head,summary_text:'',
+        created_at:now,updated_at:now,last_message:messages.at(-1)?.content||'',message_count:messages.length}).id;
+    },
     deleteLocal: id => saveLocal(null, id),
     clearLocalFolder: folderId => localChats().filter(chat => chat.folder_id === folderId)
       .forEach(chat => moveLocal(chat.id, null))

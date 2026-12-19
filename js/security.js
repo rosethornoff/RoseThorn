@@ -1499,6 +1499,8 @@
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
     templates:()=>db('bio_templates?select=id,title,html,category&order=created_at.desc'),
+    characterChats:id=>rpc('rt_character_chats',{source_id:uuid(id)}),
+    importChat:(id,title,items)=>rpc('rt_import_chat',{source_id:uuid(id),chat_title:title,items}),
     exportChat:async id=>allRows('messages?select=id,parent_id,role,content,created_at,persona_name,memory_note&chat_id=eq.'+uuid(id)+'&order=created_at,id'),
     chatHistory:(cid,op,args)=>rpc('rt_history',{cid:uuid(cid),op,args}),
     deleteTemplate:id=>rpc('rt_delete_bio_template',{target:uuid(id)}),

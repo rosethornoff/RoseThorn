@@ -398,9 +398,166 @@
       finally{submitting=false;apply.disabled=cancel.disabled=false}
     };
   };
+  function activePath(rows,head){
+    if(!head)return rows;
+    const index=new Map(rows.map(m=>[m.id,m])),path=[];
+    for(let id=head;id;){
+      const m=index.get(id);
+      if(!m)throw Error('Incomplete history');
+      index.delete(id);path.push(m);id=m.parent_id;
+    }
+    return path.reverse();
+  }
+
+  function parseHistory(raw,jsonl){
+    const data=jsonl?raw.trim().split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x)):JSON.parse(raw);
+    const rows=Array.isArray(data)?data:data.messages;
+    if(!Array.isArray(rows))throw Error();
+    const meta=rows[0];
+    const header=meta && !meta.role && meta.mes==null && ('chat_metadata' in meta || 'character_name' in meta || 'head' in meta);
+    const path=activePath(header?rows.slice(1):rows,data.head || (header && meta.head));
+    if(!path.length||path.length>10000)throw Error();
+    return path.map(m=>{
+      const role=m.role ?? (m.is_system?'system':m.is_user===true?'user':m.is_user===false?'assistant':null);
+      const content=m.content??m.mes;
+      if(!['assistant','user','system'].includes(role)||typeof content!=='string'||!content.trim())throw Error();
+      const date=Date.parse(m.created_at||m.send_date);
+      const name=m.persona_name??m.name;
+      return {role,content,created_at:Number.isFinite(date)?new Date(date).toISOString():undefined,
+        persona_name:role==='user'&&typeof name==='string'?name.slice(0,120):undefined};
+    });
+  }
+
+  const historyPopup=get('allChats'),historyStatus=get('historyStatus'),searchChats=get('historySearch');
+  let sessions=[],historyBusy=false;
+  const localSession=store.isLocal(chatId);
+  const openSession=id=>location.assign(store.href(id));
+  function sessionTitle(row){return row.title?.trim()||characterName}
+  async function historyTask(run){
+    if(historyBusy)return;
+    historyBusy=true;historyStatus.textContent='Working…';
+    historyPopup.setAttribute('aria-busy','true');
+    try{await run();historyStatus.textContent=''}
+    catch(error){
+      const message=error.name==='QuotaExceededError'?'Local storage is full.':'Could not complete this action. Please try again.';
+      (historyPopup.open?historyStatus:sendStatus).textContent=message;
+    }finally{historyBusy=false;historyPopup.removeAttribute('aria-busy')}
+  }
+
+  function newSession(){
+    if(!activeChat||historyBusy||!confirm('Start a new chat with '+characterName+'? Your current chat will be kept.'))return;
+    historyTask(async()=>{
+      const c=activeChat,local=c.settings?.localPersonaId;
+      const id=localSession?store.forkLocal(chatId,null):await store.start({id:c.character_id},{
+        id:local||c.persona_id,local:!!local,name:c.persona_name,avatar:c.persona_avatar,description:c.persona_description
+      },c.greeting_index||0);
+      openSession(id);
+    });
+  }
+
+  function showSessions(){
+    sessions=[];searchChats.value='';get('historyResults').replaceChildren();
+    get('historyTitle').textContent='Chat history · '+characterName;
+    historyPopup.showModal();searchChats.focus();
+    historyTask(async()=>{
+      sessions=localSession?store.localChats().filter(c=>c.id===chatId||(
+        activeChat.character_id&&c.character_id===activeChat.character_id)).map(c=>({
+          id:c.id,title:c.title,updated_at:c.updated_at,n:c.messages.length,active_message:c.head,
+          preview:(c.messages.find(m=>m.id===c.head)||c.messages.at(-1))?.content.slice(-420),
+          bytes:new Blob(c.messages.map(m=>m.content)).size
+        })).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)):await RT.characterChats(chatId);
+      renderSessions();
+    });
+  }
+
+  const historyPaths={
+    edit:'M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
+    export:'M13 3H4v18h12v-5 M10 10h12 M18 6l4 4-4 4',
+    text:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6',
+    trash:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',
+    count:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2z'
+  };
+  function historySvg(key){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',historyPaths[key]);svg.append(path);return svg;
+  }
+  async function downloadSession(row,format){
+    const rows=localSession?store.localChats().find(c=>c.id===row.id).messages:await RT.exportChat(row.id);
+    const title=sessionTitle(row);
+    const value=format==='jsonl'?[{character_name:characterName,title,head:row.active_message},...rows].map(m=>JSON.stringify(m)).join('\n'):
+      activePath(rows,row.active_message).map(m=>(m.role==='user'?m.persona_name||'User':m.role==='system'?'System':characterName)+': '+m.content).join('\n\n');
+    const link=document.createElement('a');
+    link.download=title.replace(/[\\/:*?"<>|]/g,'_')+'.'+format;
+    link.href=URL.createObjectURL(new Blob([value],{type:format==='txt'?'text/plain;charset=utf-8':'application/x-ndjson'}));
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }
+  function renderSessions(){
+    const results=get('historyResults'),query=searchChats.value.trim().toLowerCase();
+    results.replaceChildren();
+    for(const row of sessions){
+      const title=sessionTitle(row);
+      if(![title,row.preview].join(' ').toLowerCase().includes(query))continue;
+      const card=document.createElement('article');
+      if(row.id===chatId)card.setAttribute('aria-current','true');
+      function node(tag,cls,value){
+        const el=document.createElement(tag);el.className=cls;el.textContent=value;card.append(el);return el;
+      }
+      function action(key,label,fn){
+        const btn=node('button','historyIcon','');
+        btn.title=label;btn.setAttribute('aria-label',label);btn.append(historySvg(key));
+        btn.onclick=()=>historyTask(fn);
+      }
+      const open=node('button','historyName',title);
+      open.onclick=()=>{if(!historyBusy)row.id===chatId?historyPopup.close():openSession(row.id)};
+      action('edit','Rename chat',async()=>{
+        const value=prompt('Chat name (up to 100 characters)',title)?.trim();
+        if(!value||value===title)return;
+        if(value.length>100)return alert('Please use up to 100 characters.');
+        await store.update(row.id,{title:value});row.title=value;renderSessions();
+      });
+      const size=row.bytes<1024?row.bytes+' B':row.bytes<1048576?(row.bytes/1024).toFixed(2)+' KB':(row.bytes/1048576).toFixed(2)+' MB';
+      const when=new Date(row.updated_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+      const info=node('span','historyInfo',when+' · '+size+' · '+row.n);
+      info.title='Last updated · Message text size · Messages (all branches)';
+      info.append(historySvg('count'));
+      action('export','Export JSONL',()=>downloadSession(row,'jsonl'));
+      action('text','Download TXT',()=>downloadSession(row,'txt'));
+      action('trash','Delete chat',async()=>{
+        if(!confirm('Permanently delete “'+title+'” and all its messages?'))return;
+        await store.removeChat(row.id);
+        sessions=sessions.filter(c=>c.id!==row.id);
+        if(row.id===chatId)location.replace(sessions.length?store.href(sessions[0].id):'my_chats.html');
+        else renderSessions();
+      });
+      node('div','historyPreview',row.preview||'No messages yet');
+      results.append(card);
+    }
+    if(!results.childElementCount)results.textContent=query?'No matching chats.':'No chats yet.';
+  }
+  searchChats.oninput=renderSessions;
+  get('historyClose').onclick=()=>historyPopup.close();
+  get('historyNew').onclick=newSession;
+  get('historyImport').onclick=()=>{if(!historyBusy)get('historyFile').click()};
+  get('historyFile').onchange=event=>{
+    const file=event.target.files[0];event.target.value='';
+    if(!file)return;
+    historyTask(async()=>{
+      let items;
+      try{
+        if(file.size>16*1024*1024)throw Error();
+        items=parseHistory(await file.text(),/\.jsonl$/i.test(file.name));
+      }catch{return alert('Choose a valid JSON or JSONL chat with 1–10,000 messages, up to 16 MB.')}
+      const title=file.name.replace(/\.jsonl?$/i,'').replace(/\s*-\s*\d{4}-\d\d-\d\d@.*$/,'').trim().slice(0,100)||characterName;
+      openSession(localSession?store.forkLocal(chatId,title,items):await RT.importChat(chatId,title,items));
+    });
+  };
+
   get('toolsMenu').onclick=async event=>{
     const action=event.target.dataset.action;if(!action||submitting)return;
     get('toolsMenu').hidePopover();
+    if(action==='new-chat')return newSession();
+    if(action==='all-chats')return showSessions();
     if(action==='delete'){mode(!selecting);return}
     if(selecting)return;
     if(!await window.RosethornProxy.enabled()){sendStatus.textContent='Connect a provider in Chat settings and save your selection first.';return;}

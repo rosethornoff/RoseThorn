@@ -13,18 +13,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Jura:wght@400;600;700&family=Lexend:wght@400;600&family=Monoton&family=Poppins:ital,wght@0,400;0,600;1,400&family=Press+Start+2P&family=Rock+Salt&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/chat.css?v=persona32">
+  <link rel="stylesheet" href="css/chat.css?v=history44">
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=persona32"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=persona32"></script>
+  <script defer src="js/security.js?v=history44"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=history44"></script>
   <script type="application/json" data-member-src="js/chat-providers.js"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=inline27"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=petal29">
   <script type="application/json" data-member-src="js/chat-history.js?v=tree1"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=persona32"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=history44"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
@@ -97,7 +97,19 @@
       </div>
     </form>
   </main>
-<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="delete">Delete messages</button><button data-action="summary">Summarize chat</button></div>
+<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="delete">Delete messages</button><button data-action="summary">Summarize chat</button><button data-action="new-chat">New chat</button><button data-action="all-chats">All chats</button></div>
+<dialog id="allChats" aria-labelledby="historyTitle">
+  <div class="historyTop">
+    <h2 id="historyTitle">Chat history</h2>
+    <button id="historyNew">+ New chat</button>
+    <button id="historyImport">Import chat</button>
+    <input id="historyFile" type="file" accept=".json,.jsonl,application/json" hidden>
+    <input id="historySearch" type="search" placeholder="Search chats…" aria-label="Search chats">
+    <button class="historyIcon" aria-label="Close chat history" id="historyClose">×</button>
+  </div>
+  <div id="historyStatus" role="status"></div>
+  <div id="historyResults"></div>
+</dialog>
 <dialog id="bioDialog" aria-labelledby="bioName"><header><h2 id="bioName"></h2><button type="button" aria-label="Close biography" data-close-dialog>×</button></header><article class="rt-bio" id="bioText"></article></dialog>
 <dialog id="blockDialog" aria-labelledby="editorHeading"><form id="blockForm"><header><h2 id="editorHeading">Edit prompt</h2></header>
 <div class="block-fields"><label>Name<input id="editName" required></label><label>Role<select id="editRole"><option>system</option><option>user</option><option>assistant</option></select></label>

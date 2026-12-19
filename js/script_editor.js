@@ -298,9 +298,10 @@ function updateLorebookChecksAndStats() {
   editorStats.textContent = `Entries: ${entries.length} · ~${totalTokens.toLocaleString()} tokens · Depth: ${currentScript.depth || 3}`;
 }
 
-const loreTags = ['👤 Персонаж','📍 Локация','🎒 Предмет','📜 Лор','⚡ Событие','🏛️ Фракция','💞 Отношения','📖 Предыстория','🔒 Секрет','🌍 Мир','✨ Магия','⚙️ Технология','🎭 Культура','🏺 История','⭐ Важное'];
+const loreTags = ["👤 Character","📍 Location","🎒 Item","📜 Lore","⚡ Event","🏛️ Faction","💞 Relationships","📖 Backstory","🔒 Secret","🌍 World","✨ Magic","⚙️ Technology","🎭 Culture","🏺 History","⭐ Important"];
+const legacyTags = new Map(['👤 Персонаж','📍 Локация','🎒 Предмет','📜 Лор','⚡ Событие','🏛️ Фракция','💞 Отношения','📖 Предыстория','🔒 Секрет','🌍 Мир','✨ Магия','⚙️ Технология','🎭 Культура','🏺 История','⭐ Важное'].map((tag,i)=>[tag,loreTags[i]]));
 function entryTags(ent) {
-  return String(ent.tag || '').split(' | ').map(x=>x.trim()).filter(Boolean);
+  return String(ent.tag || '').split(' | ').map(x=>legacyTags.get(x.trim()) || x.trim()).filter(Boolean);
 }
 function tagPicker(ent) {
   const selected = entryTags(ent);

@@ -810,3 +810,37 @@ html body [data-ui="option-font-family-17"] { font-family: Monoton, cursive; }
 #personaConfirm button{padding:10px 15px;border-radius:12px;border:1px solid #ff8fbe66;color:white;background:#d41d69;cursor:pointer}
 #personaConfirm button+button{background:transparent;margin-left:8px}
 #personaConfirm button:disabled{opacity:.6}
+
+#toolsMenu:popover-open {max-height:calc(100dvh - 105px);overflow-y:auto!important}
+#allChats {width:min(930px,96vw);max-height:88dvh;padding:clamp(12px,2vw,22px);color:#f7e6ee;background:linear-gradient(145deg,#132c23,#0a1914);border:1px solid #ffffff30}
+#allChats[open] {display:flex;flex-direction:column;gap:12px}
+#allChats .historyTop,#historyResults article {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#allChats h2 {margin:0 auto 0 0;font-size:18px;overflow-wrap:anywhere;max-height:3em;overflow:auto}
+#historySearch {flex:1 1 155px;min-width:0;width:160px;padding:10px 12px}
+#historyFile,#historyStatus:empty {display:none!important}
+#allChats :is(#historyNew,#historyImport) {border-radius:12px;font-size:14px;padding:9px 13px}
+#allChats #historyImport {background:#ffffff09}
+#historyResults {overflow:auto;overscroll-behavior:contain;min-height:0;display:grid;gap:10px}
+#historyResults article {position:relative;padding:14px;border:1px solid #ffffff21;border-radius:15px;background:#06140e88;gap:4px;cursor:pointer}
+#historyResults article[aria-current] {border-color:#ff69a7;background:#f02d7910}
+#historyResults article:hover {border-color:#ffa0c7}
+#allChats button:is(.historyIcon,.historyName) {background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:0!important;color:inherit!important;min-width:0;min-height:0;transform:none!important;filter:none!important}
+#allChats .historyIcon {position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;font-size:23px}
+#allChats svg {width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#allChats button:is(.historyIcon,.historyName):hover {color:#ff81b5!important}
+#allChats .historyName {font-size:16px;font-weight:700;text-align:left;overflow-wrap:anywhere;max-width:45%;position:static}
+#allChats .historyName::after {content:"";position:absolute;inset:0}
+#allChats .historyInfo {margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#b9d1c7}
+#allChats .historyInfo svg {width:14px;height:14px}
+#allChats .historyPreview {flex-basis:100%;margin-top:5px;line-height:1.5;font-size:14px;color:#e3d6dc;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#allChats[aria-busy] #historyResults {pointer-events:none;opacity:.65}
+@media(max-width:720px){
+ #allChats h2 {flex-basis:calc(100% - 44px)}
+ #allChats #historyClose {order:-1}
+ #historyResults article {padding:10px}
+ #allChats .historyName {max-width:calc(100% - 150px)}
+ #allChats .historyInfo {order:1;flex-basis:100%;margin:0}
+ #allChats .historyPreview {order:2}
+ #allChats button[aria-label="Rename chat"] {margin-right:auto}
+}
+@media(max-width:520px){#historySearch {flex-basis:100%}}
