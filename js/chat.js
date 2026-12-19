@@ -327,7 +327,15 @@ if(m.role==='user'&&m.id===activeChat.head){
   }
 
   draft.addEventListener('input', () => { send.disabled = submitting || !draft.value.trim(); });
+const isTouchDevice = () =>
+    window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+  draft.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    if (isTouchDevice() || event.shiftKey) return;
+    event.preventDefault();
+    if (!send.disabled) composer.requestSubmit();
+  });
   composer.addEventListener('submit', async event => {
     event.preventDefault();
     const content = draft.value.trim();
