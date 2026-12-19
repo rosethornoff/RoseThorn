@@ -40,13 +40,45 @@ window.RosethornChats = (() => {
     return response.json();
   }
 
+  async function personas() {
+    let rows;
+    try {
+      const res = await fetch(endpoints.personas(), { credentials: 'include', headers });
+      if (res.ok) {
+        const data = await res.json();
+        rows = data.personas || data.data || data;
+      }
+    } catch {}
+    const local = !Array.isArray(rows) || !rows.length;
+    if (local) {
+      try { rows = JSON.parse(localStorage.getItem('rosethorn_personas_v1:' + window.RT.owner())); }
+      catch { return []; }
+    }
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(p => p?.id != null).map(p => ({
+      id: String(p.id), local,
+      name: p.name || 'Persona', pronouns: p.pronouns || '',
+      avatar: p.avatar || p.avatarUrl || p.avatar_url || '',
+      desc: p.appearance || p.description || p.desc || '',
+      isDefault: Boolean(p.isDefault ?? p.is_default)
+    }));
+  }
+
+  // Local personas live only in this browser. Save their snapshot without a foreign key.
+  function personaFields(p) {
+    return {
+      persona_id: !p?.local && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(p?.id) ? p.id : null,
+      persona_name: p?.name || 'User',
+      persona_avatar: p?.avatar || p?.avatarUrl || p?.avatar_url || '',
+      persona_description: p?.appearance || p?.description || p?.desc || ''
+    };
+  }
+
   async function start(character, persona, greetingIndex) {
     if (!character.isLocalDraft) {
       try {
         const data = await request(endpoints.createChat(), 'POST', {
-          character_id: character.id, persona_id: persona?.id ?? null,
-          greeting_index: greetingIndex,persona_name:persona?.name,persona_avatar:persona?.avatar||persona?.avatarUrl,
-          persona_description:persona?.appearance||persona?.desc
+          character_id: character.id, greeting_index: greetingIndex, ...personaFields(persona)
         });
         const id = idOf(data?.chat || data?.data || data || {});
         if (id == null || id === '') throw new Error('Chat ID missing.');
@@ -70,7 +102,7 @@ window.RosethornChats = (() => {
       character_name: character.chatName || character.name, character_avatar: character.avatarUrl,
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
       character_is_draft: character.isLocalDraft,
-      persona_avatar: persona?.avatar || persona?.avatarUrl || '', persona_description: persona?.appearance || persona?.desc || '', persona_id: persona?.id ?? null, persona_name: persona?.name || 'User',
+      ...personaFields(persona),
       created_at: now, updated_at: now, last_message: content, message_count: content ? 1 : 0,
       messages: content ? [{ role: 'assistant', content, created_at: now }] : []
     };
@@ -194,7 +226,7 @@ window.RosethornChats = (() => {
   }
 
   return {
-    href, isLocal, newId, start, open, history, context, generate, localChats, moveLocal,
+    href, isLocal, newId, personas, personaFields, start, open, history, context, generate, localChats, moveLocal,
     async update(id, patch) {
       if (!isLocal(id)) return request(endpoints.chatById(id),'PATCH',patch);
       const chat=getLocal(id);

@@ -772,11 +772,10 @@
     if(path==='/me/chats'||path==='/chats'||path.startsWith('/chats/')){
       if(!uid)fail(401);
       if(path==='/me/chats'){
-        const [rows,personas,[me]]=await Promise.all([db('chats?order=updated_at.desc'),db('personas?select=id,name,avatar_url,is_default').catch(()=>[]),db('profiles?select=username,display_name,avatar_display&id=eq.'+uuid(uid)).catch(()=>[])]);
+        const [rows,personas,[me]]=await Promise.all([db('chats?order=updated_at.desc'),db('personas?select=id,name,avatar_url').catch(()=>[]),db('profiles?select=username,display_name,avatar_display&id=eq.'+uuid(uid)).catch(()=>[])]);
         const byId=new Map(personas.map(p=>[p.id,p]));
-        const fallback=personas.find(p=>p.is_default);
         for(const row of rows){
-          const p=byId.get(row.persona_id)||(!row.persona_id&&row.persona_name==='User'?fallback:null);
+          const p=byId.get(row.persona_id);
           row.persona_name=p?.name||(row.persona_name!=='User'&&row.persona_name)||me?.display_name||me?.username||'User';
           row.persona_avatar=image(p?.avatar_url)||image(row.persona_avatar)||image(me?.avatar_display);
         }

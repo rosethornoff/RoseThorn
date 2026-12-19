@@ -798,6 +798,18 @@ function renderComments() {
 // =========================================================================
 // PERSONA MODAL
 // =========================================================================
+function showPersonaAvatar(box, person) {
+  const initial = person.name[0].toUpperCase();
+  box.textContent = initial;
+  if (!person.avatar) return;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.style.cssText = 'width:38px;height:38px;object-fit:cover;border-radius:inherit';
+  img.onerror = () => { if (img.parentNode === box) box.textContent = initial; };
+  box.replaceChildren(img);
+  img.src = person.avatar;
+}
+
 function renderPersonas() {
   const list = document.getElementById('personaList');
   list.innerHTML = '';
@@ -809,7 +821,7 @@ function renderPersonas() {
   }
   const active = PERSONAS.find(p => p.id === activePersonaId) || PERSONAS[0];
   activePersonaId = active.id;
-  document.getElementById('activePersonaAvatar').textContent = active.name[0].toUpperCase();
+  showPersonaAvatar(document.getElementById('activePersonaAvatar'), active);
   document.getElementById('activePersonaName').textContent = active.pronouns ? `${active.name} (${active.pronouns})` : active.name;
 
   PERSONAS.forEach(p => {
@@ -817,12 +829,13 @@ function renderPersonas() {
     btn.type = 'button';
     btn.className = `persona-option ${p.id === activePersonaId ? 'active' : ''}`;
     btn.innerHTML = `
-      <div class="persona-avatar">${escapeHtml(p.name[0])}</div>
+      <div class="persona-avatar"></div>
       <div>
         <div style="font-weight:700; font-size:14px;">${escapeHtml(p.name)} <span style="font-weight:400; color:var(--sage); font-size:12px;">(${escapeHtml(p.pronouns)})</span></div>
         <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(p.desc)}</div>
       </div>
     `;
+    showPersonaAvatar(btn.querySelector('.persona-avatar'), p);
     btn.addEventListener('click', () => {
       activePersonaId = p.id;
       renderPersonas();
@@ -1883,33 +1896,8 @@ async function loadSessionAndPersonasFromDB() {
     console.info('Auth DB endpoint not connected yet:', err);
   }
 
-  if (CURRENT_USER && DB_CONFIG.personasUrl) {
-    try {
-      const pRes = await fetch(DB_CONFIG.personasUrl, { headers: DB_CONFIG.headers, credentials: 'include' });
-      if (pRes.ok) {
-        const pData = await pRes.json();
-        PERSONAS = Array.isArray(pData) ? pData : (pData.personas || pData.data || []);
-      }
-    } catch (err) {
-      console.info('Personas DB endpoint not connected yet:', err);
-    }
-  }
-  if (!PERSONAS.length) {
-    try {
-      const cached = JSON.parse(localStorage.getItem(('rosethorn_personas_v1:' + window.RT.owner())) || '[]');
-      if (Array.isArray(cached) && cached.length) {
-        PERSONAS = cached.map(p => ({
-          id: String(p.id),
-          name: p.name || 'Persona',
-          pronouns: p.pronouns || '',
-          desc: p.appearance || p.description || p.desc || '',
-          isDefault: Boolean(p.isDefault || p.is_default)
-        }));
-        const def = PERSONAS.find(p => p.isDefault);
-        if (def) activePersonaId = def.id;
-      }
-    } catch (_) {}
-  }
+  PERSONAS = await window.RosethornChats.personas();
+  activePersonaId = PERSONAS.find(p => p.isDefault)?.id || '';
 }
 
 async function loadCharacterFromDB() {

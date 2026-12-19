@@ -335,19 +335,14 @@
   get('personaPick').onclick=async()=>{
     if(submitting)return;
     const list=get('personaList'); list.replaceChildren();get('personaDialog').showModal();
-    let people=[];
-    try {
-      const res=await fetch(window.ROSETHORN_API.endpoints.personas(),{credentials:'include'});
-      if(res.ok){const data=await res.json();people=data.personas||data.data||data;}
-    }catch{}
-    if(!Array.isArray(people)||!people.length)try{people=JSON.parse(localStorage.getItem(('rosethorn_personas_v1:' + window.RT.owner()))||'[]');}catch{people=[];}
+    const people = await store.personas();
     for(const person of [{id:null,name:'User'},...people]){
       const btn=document.createElement('button');const face=document.createElement('span');face.className='portrait';
       portrait(face,person.name,person.avatar||person.avatarUrl||person.avatar_url||accountAvatar);
       btn.append(face,document.createTextNode(person.name));
       btn.onclick=async()=>{
-        try{await store.update(chatId,{persona_id:person.id,persona_name:person.name,persona_avatar:person.avatar||person.avatarUrl||person.avatar_url||'',persona_description:person.appearance||person.desc||''});get('personaDialog').close();await load();}
-        catch{btn.textContent='Could not switch persona. Retry';}
+        try{await store.update(chatId,store.personaFields(person));get('personaDialog').close();await load();}
+        catch{btn.lastChild.textContent=person.name+' · Could not switch persona. Retry';}
       };list.append(btn);
     }
   };
