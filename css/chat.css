@@ -987,3 +987,9 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
   color: #f7e6ee;
   cursor: pointer;
 }
+
+/* Отступ между кнопками Save/Remove profile в Chat settings */
+#saveProfile,
+#removeProfile {
+  margin: 4px 6px 4px 0;
+}
