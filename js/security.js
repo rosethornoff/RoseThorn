@@ -776,8 +776,9 @@
         const byId=new Map(personas.map(p=>[p.id,p]));
         for(const row of rows){
           const p=byId.get(row.persona_id);
-          row.persona_name=p?.name||(row.persona_name!=='User'&&row.persona_name)||me?.display_name||me?.username||'User';
-          row.persona_avatar=image(p?.avatar_url)||image(row.persona_avatar)||image(me?.avatar_display);
+          const account=!row.persona_id&&!row.settings?.localPersonaId&&(!row.persona_name||row.persona_name==='User');
+          row.persona_name=account?(me?.display_name||me?.username||'User'):(p?.name||row.persona_name);
+          row.persona_avatar=image(p?.avatar_url)||image(row.persona_avatar)||(account?image(me?.avatar_display):'');
         }
         return rows;
       }
@@ -785,7 +786,7 @@
         const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
         const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.chat_name?.trim()||c.name,
-          character_avatar:image(c.avatar_url),persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
+          character_avatar:image(c.avatar_url),settings:{localPersonaId:b.settings?.localPersonaId||null},persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
           persona_avatar:image(persona.avatar_url||b.persona_avatar),persona_description:persona.description||b.persona_description,greeting_index:b.greeting_index||0}));
         const greeting=c.character_definitions?.greetings?.[b.greeting_index||0];
         if(greeting){
@@ -799,7 +800,7 @@
       if(method==='DELETE')return first(await db(filter,'DELETE'));
       if(method==='PATCH'&&path==='/chats/'+cid){
         const patch={};
-        for(const k of ['persona_id','persona_name','persona_description','persona_avatar','summary_text','folder_id','title']){
+        for(const k of ['persona_id','persona_name','persona_description','persona_avatar','settings','summary_text','folder_id','title']){
           if(k in b)patch[k]=b[k];
         }
         return first(await db(filter,'PATCH',patch));

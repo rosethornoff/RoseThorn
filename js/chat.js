@@ -212,7 +212,7 @@
       row.className = user ? 'message user' : 'message';
       const author = document.createElement('strong');
       author.className = 'message-meta';
-      author.textContent = user ? (message.persona_name || personaName) : characterName;
+      author.textContent = user ? (message.persona_name || 'User') : characterName;
       const body = document.createElement('div');
       body.className = 'message-body';
       const escaped = content
@@ -227,7 +227,7 @@
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(/(«[^»]+»|"[^"]+")/g, '<span class="chat-dialogue">$1</span>');
       const face=document.createElement('div'); face.className='portrait';
-      portrait(face,author.textContent,user ? (message.persona_avatar || activeChat.persona_avatar || activeChat.persona?.avatar || accountAvatar) : characterAvatar);
+      portrait(face,author.textContent,user ? message.persona_avatar : characterAvatar);
       const side=document.createElement('div');side.className='turn-side';side.append(face);
       const badge=(value,title)=>{const chip=document.createElement('span');chip.title=title;chip.textContent=value;side.append(chip)};
       badge('#'+(message.num||i+1),'Message number');
@@ -278,7 +278,7 @@
       document.title = characterName + ' · Rosethorn Chat';
       get('characterName').disabled=false;
       characterAvatar=chat.character_avatar || chat.characterAvatar || character.avatar || character.avatar_url || character.avatarUrl;
-      portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar || accountAvatar);
+      portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar || (isAccount(chat) ? accountAvatar : ''));
       get('summaryBox').hidden=!chat.summary_text;
       get('summaryText').textContent=chat.summary_text||'';
       composer.hidden = false;
@@ -332,19 +332,71 @@
     }
   });
 
+  function isAccount(chat) {
+    return !chat.persona_id && !chat.settings?.localPersonaId &&
+      (!chat.persona_name || chat.persona_name === 'User');
+  }
+
+  function currentPersona(chat, people, user) {
+    if (chat.persona_id) return people.find(p=>p.id===chat.persona_id && !p.local);
+    const key=chat.settings?.localPersonaId;
+    if (key) return people.find(p=>p.local && p.id===key);
+    if (isAccount(chat)) return user;
+    // Chats created before local IDs were saved only have a persona snapshot.
+    const matches=people.filter(p=>p.name===chat.persona_name);
+    return matches.find(p=>(p.avatar||'')===(chat.persona_avatar||'') &&
+      (p.desc||'')===(chat.persona_description||'')) || (matches.length===1 ? matches[0] : null);
+  }
+
+  let pickerVersion=0;
   get('personaPick').onclick=async()=>{
-    if(submitting)return;
-    const list=get('personaList'); list.replaceChildren();get('personaDialog').showModal();
-    const people = await store.personas();
-    for(const person of [{id:null,name:'User'},...people]){
-      const btn=document.createElement('button');const face=document.createElement('span');face.className='portrait';
-      portrait(face,person.name,person.avatar||person.avatarUrl||person.avatar_url||accountAvatar);
-      btn.append(face,document.createTextNode(person.name));
-      btn.onclick=async()=>{
-        try{await store.update(chatId,store.personaFields(person));get('personaDialog').close();await load();}
-        catch{btn.lastChild.textContent=person.name+' · Could not switch persona. Retry';}
-      };list.append(btn);
+    if(submitting || !activeChat)return;
+    const version=++pickerVersion;
+    const dialog=get('personaDialog'),list=get('personaList'),panel=get('personaConfirm');
+    const apply=get('personaSwitch'),cancel=get('personaCancel'),notice=panel.querySelector('p');
+    list.textContent='Loading…';panel.hidden=true;dialog.showModal();
+    const people=await store.personas();
+    if(!dialog.open || version!==pickerVersion)return;
+    const user={id:null,name:'User',avatar:accountAvatar};
+    const current=currentPersona(activeChat,people,user);
+    const options=[user,...people];
+    if(!current)options.push({name:personaName,avatar:activeChat.persona_avatar});
+    const original=current||options.at(-1);
+    let selected=original;
+    function select(person){
+      selected=person;
+      options.forEach((p,i)=>list.children[i].setAttribute('aria-pressed',String(p===person)));
+      panel.hidden=person===original;
+      notice.textContent=panel.hidden?'':'Switch to '+person.name+'? Previous messages will keep their original names and avatars.';
     }
+    list.replaceChildren();
+    for(const person of options){
+      const btn=document.createElement('button'),face=document.createElement('span');
+      btn.type='button';face.className='portrait';
+      portrait(face,person.name,person.avatar);
+      const label=document.createElement('span');label.textContent=person.name;
+      btn.append(face,label);
+      if(person===original){
+        const tag=document.createElement('small');tag.textContent='Current';btn.append(tag);
+      }
+      btn.onclick=()=>{if(!submitting)select(person)};
+      list.append(btn);
+    }
+    select(original);
+    cancel.onclick=()=>{if(!submitting)select(original)};
+    apply.onclick=async()=>{
+      if(submitting||selected===original)return;
+      submitting=true;apply.disabled=cancel.disabled=true;
+      try{
+        const patch=store.personaFields(selected,activeChat.settings);
+        await store.update(chatId,patch);
+        Object.assign(activeChat,patch);
+        personaName=patch.persona_name;
+        portrait(get('personaPick'),personaName,patch.persona_avatar);
+        dialog.close();
+      }catch{notice.textContent='Could not switch persona. Please try again.'}
+      finally{submitting=false;apply.disabled=cancel.disabled=false}
+    };
   };
   get('toolsMenu').onclick=async event=>{
     const action=event.target.dataset.action;if(!action||submitting)return;

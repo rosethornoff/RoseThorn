@@ -65,8 +65,9 @@ window.RosethornChats = (() => {
   }
 
   // Local personas live only in this browser. Save their snapshot without a foreign key.
-  function personaFields(p) {
+  function personaFields(p, settings = {}) {
     return {
+      settings: { ...settings, localPersonaId: p?.local ? String(p.id) : null },
       persona_id: !p?.local && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(p?.id) ? p.id : null,
       persona_name: p?.name || 'User',
       persona_avatar: p?.avatar || p?.avatarUrl || p?.avatar_url || '',
@@ -230,9 +231,6 @@ window.RosethornChats = (() => {
     async update(id, patch) {
       if (!isLocal(id)) return request(endpoints.chatById(id),'PATCH',patch);
       const chat=getLocal(id);
-      if ('persona_id' in patch) for (const m of chat.messages) {
-        if (m.role==='user' && !m.persona_name) Object.assign(m,{persona_name:chat.persona_name,persona_avatar:chat.persona_avatar||''});
-      }
       return saveLocal(Object.assign(chat,patch));
     },
     deleteLocal: id => saveLocal(null, id),

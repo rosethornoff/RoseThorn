@@ -800,3 +800,13 @@ html body [data-ui="option-font-family-17"] { font-family: Monoton, cursive; }
 #personaDialog>button{background:#d41d69;color:white}
 #personaDialog button:hover,#personaDialog>a:hover{border-color:#ff8fbe}
 
+
+#personaList button[aria-pressed=true]{border-color:#ff79b6;background:#ff519d24;box-shadow:inset 0 0 0 1px #ff79b6}
+#personaList button[aria-pressed=true]::after{content:"✓";margin-left:auto;color:#ff93c4;font-weight:800}
+#personaList button span:nth-child(2){overflow-wrap:anywhere;min-width:0}
+#personaList small{margin-left:auto;color:#ffbad9}
+#personaConfirm{margin:0 0 18px;overflow-wrap:anywhere}
+#personaConfirm p{margin:0 0 12px}
+#personaConfirm button{padding:10px 15px;border-radius:12px;border:1px solid #ff8fbe66;color:white;background:#d41d69;cursor:pointer}
+#personaConfirm button+button{background:transparent;margin-left:8px}
+#personaConfirm button:disabled{opacity:.6}

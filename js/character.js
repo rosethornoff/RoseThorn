@@ -1289,7 +1289,7 @@ document.getElementById('startChatBtn').addEventListener('click', async event =>
   button.disabled = true;
   const p = PERSONAS.find(x => x.id === activePersonaId);
   try {
-    const id = await window.RosethornChats.start(BOT_DATA, p, activeGreetingIdx);
+    const id = await window.RosethornChats.start(BOT_DATA, p || {name:'User', avatar:CURRENT_USER?.avatarUrl}, activeGreetingIdx);
     window.location.assign(window.RosethornChats.href(id));
   } catch (error) {
     if (error.status === 401) window.location.assign('index.html?auth=login');
