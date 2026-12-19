@@ -754,8 +754,23 @@ function renderSpotlight(list) {
   document.getElementById('spotName').textContent = featured.name;
   const chats7d = Number(featured.chats7d ?? featured.chats_7d ?? featured.weeklyChats ?? 0) || 0;
   const msgs7d = Number(featured.messages7d ?? featured.messages_7d ?? featured.weeklyMessages ?? featured.messagesCount ?? 0) || 0;
-  const statsSuffix = (chats7d || msgs7d) ? ` · ${formatCount(chats7d)} chats · ${formatCount(msgs7d)} msgs (7d)` : '';
-  document.getElementById('spotDesc').textContent = (featured.quote || featured.description || '') + statsSuffix;
+  const tags = (featured.tags || []).filter(tag =>
+    siteDbTagsIndex.get(tag.toLowerCase())?.isCore || featured.emojis?.[tag]
+  ).slice(0, 4);
+  const desc = document.getElementById('spotDesc');
+  desc.replaceChildren();
+  if (tags.length) {
+    const row = document.createElement('span');
+    row.className = 'tags';
+    for (const tag of tags) {
+      const chip = document.createElement('span');
+      chip.className = 'tag';
+      chip.textContent = RT.characterTag(tag, featured.emojis?.[tag] || siteDbTagsIndex.get(tag.toLowerCase())?.emoji);
+      row.append(chip);
+    }
+    desc.append(row);
+  }
+  if (chats7d || msgs7d) desc.append(`${formatCount(chats7d)} chats · ${formatCount(msgs7d)} msgs`);
   spotCard.style.cursor = 'pointer';
   spotCard.onclick = e => {
     e.stopPropagation();
