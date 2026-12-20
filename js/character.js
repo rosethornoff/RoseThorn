@@ -1423,7 +1423,7 @@ async function refreshContinueChat(){
           .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))[0]?.id
       : await RT.latestCharacterChat(id);
     if(!chatId||version!==continueRequest||BOT_DATA.id!==id)return;
-    continueChat.href=window.RosethornChats.href(chatId);
+    continueChat.href=window.RosethornChats.href(chatId,{characterId:BOT_DATA.id,draft:!!BOT_DATA.isLocalDraft});
     continueChat.hidden=false;
   }catch{ /* Starting a new chat remains available if history is offline. */ }
 }
@@ -1439,7 +1439,7 @@ document.getElementById('startChatBtn').addEventListener('click', async event =>
   const p = PERSONAS.find(x => x.id === activePersonaId);
   try {
     const id = await window.RosethornChats.start(BOT_DATA, p || {name:'User', avatar:CURRENT_USER?.avatarUrl}, activeGreetingIdx);
-    window.location.assign(window.RosethornChats.href(id));
+    window.location.assign(window.RosethornChats.href(id,{characterId:BOT_DATA.id,draft:!!BOT_DATA.isLocalDraft}));
   } catch (error) {
     if (error.status === 401) window.location.assign('index.html?auth=login');
     else showToast('Could not start the chat. Please try again.');
@@ -2171,8 +2171,12 @@ async function loadCharacterFromDB() {
 // =========================================================================
 // INITIALIZE PAGE
 // =========================================================================
-const linkedChatId = new URLSearchParams(location.search).get('chat');
-if (linkedChatId) location.replace(window.RosethornChats.href(linkedChatId));
+const linkedChatParams = new URLSearchParams(location.search);
+const linkedChatId = linkedChatParams.get('chat');
+if (linkedChatId) {
+  const characterId=linkedChatParams.get('draft')||linkedChatParams.get('id');
+  location.replace(window.RosethornChats.href(linkedChatId,characterId?{characterId,draft:linkedChatParams.has('draft')}:null));
+}
 else loadCharacterFromDB();
 window.addEventListener('load', () => {
   if (BOT_DATA.soundtrack && BOT_DATA.soundtrack.url && window.SC && window.SC.Widget) {

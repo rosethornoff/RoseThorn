@@ -3,7 +3,26 @@ window.RosethornChats = (() => {
   const { endpoints, headers } = window.ROSETHORN_API;
   const storageKey = 'rosethorn_local_chats_v2:' + window.RT.owner();
   const idOf = chat => chat.id ?? chat.chat_id;
-  const href = id => 'chat.html?' + new URLSearchParams({ id });
+  // Keep the entry point in the link, so each tab has its own return destination.
+  function href(id,origin=null){
+    const params=new URLSearchParams({id});
+    if(origin){
+      params.set('from','character');
+      if(origin.characterId)params.set('return_id',origin.characterId);
+      if(origin.draft)params.set('return_draft','1');
+    }
+    return 'chat.html?'+params;
+  }
+  function returnOrigin(search){
+    const params=new URLSearchParams(search);
+    return params.get('from')==='character'
+      ? {characterId:params.get('return_id'),draft:params.get('return_draft')==='1'}
+      : null;
+  }
+  function backHref(origin){
+    if(!origin?.characterId)return 'my_chats.html';
+    return 'character.html?'+new URLSearchParams({[origin.draft?'draft':'id']:origin.characterId});
+  }
   const isLocal = id => String(id).startsWith('local:');
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, '0')).join('');
@@ -228,7 +247,7 @@ window.RosethornChats = (() => {
   }
 
   return {
-    href, isLocal, newId, personas, personaFields, start, open, history, context, generate, localChats, moveLocal,
+    href, returnOrigin, backHref, isLocal, newId, personas, personaFields, start, open, history, context, generate, localChats, moveLocal,
     async update(id, patch) {
       if (!isLocal(id)) return request(endpoints.chatById(id),'PATCH',patch);
       const chat=getLocal(id);

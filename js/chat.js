@@ -2,6 +2,16 @@
   const store = window.RosethornChats;
   const chatId = new URLSearchParams(location.search).get('id');
   const get = id => document.getElementById(id);
+  let returnOrigin=store.returnOrigin(location.search);
+  const back=get('back');
+  function syncBack(chat){
+    // Use the conversation's actual character once loaded, not an arbitrary return URL.
+    const cid=chat?.character_id??chat?.characterId??chat?.character?.id;
+    if(returnOrigin&&cid)returnOrigin={characterId:cid,draft:!!chat.character_is_draft};
+    back.href=store.backHref(returnOrigin);
+    back.setAttribute('aria-label',returnOrigin?.characterId?'Back to character':'Back to My Chats');
+  }
+  syncBack();
   const gear=get('chatGear');
   const closeOptions=()=>gear.setAttribute('aria-expanded','false');
   gear.onclick=()=>gear.setAttribute('aria-expanded',String(gear.getAttribute('aria-expanded')!=='true'));
@@ -306,6 +316,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
+      syncBack(chat);
       await ChatTools.sync();
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
       const cid=chat.character_id??chat.characterId??chat.character?.id;
@@ -480,7 +491,7 @@
   const historyPopup=get('allChats'),historyStatus=get('historyStatus'),searchChats=get('historySearch');
   let sessions=[],historyBusy=false;
   const localSession=store.isLocal(chatId);
-  const openSession=id=>location.assign(store.href(id));
+  const openSession=id=>location.assign(store.href(id,returnOrigin));
   function sessionTitle(row){return row.title?.trim()||characterName}
   async function historyTask(run){
     if(historyBusy)return;
@@ -576,7 +587,7 @@
         if(!await RT.ask('Delete chat','Permanently delete “'+title+'” and all its messages?','Delete'))return;
         await store.removeChat(row.id);
         sessions=sessions.filter(c=>c.id!==row.id);
-        if(row.id===chatId)location.replace(sessions.length?store.href(sessions[0].id):'my_chats.html');
+        if(row.id===chatId)location.replace(sessions.length?store.href(sessions[0].id,returnOrigin):store.backHref(returnOrigin));
         else renderSessions();
       });
       node('div','historyPreview',row.preview||'No messages yet');
