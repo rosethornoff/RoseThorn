@@ -44,7 +44,9 @@
     await RT.ready;
     if(RT.owner()!=='guest'){
       try{
-        const res=await fetch('/api/auth/me');
+        const ctrl=new AbortController();
+const t=setTimeout(()=>ctrl.abort(),4000);
+const res=await fetch('/api/auth/me',{signal:ctrl.signal}).finally(()=>clearTimeout(t));
         if(!res.ok&&res.status>=500&&protectedPage){
           root.removeAttribute('data-members-only');
           const retry=document.createElement('button');
