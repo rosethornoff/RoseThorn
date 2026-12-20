@@ -85,12 +85,17 @@ window.RosethornChats = (() => {
       return id;
     }
 
-    const greeting = document.createElement('template');
-    greeting.innerHTML = character.definition.greetings?.[greetingIndex] || '';
-    greeting.content.querySelectorAll('script, style').forEach(node => node.remove());
-    greeting.content.querySelectorAll('br, p, div').forEach(node => node.after('\n'));
-    const content = greeting.content.textContent.trim();
-    const now = new Date().toISOString();
+    const openings=(character.definition.greetings||[]).map((g,index)=>{
+      const greeting=document.createElement('template');
+      greeting.innerHTML=g||'';
+      greeting.content.querySelectorAll('script, style').forEach(node=>node.remove());
+      greeting.content.querySelectorAll('br, p, div').forEach(node=>node.after('\n'));
+      return {index,content:greeting.content.textContent.trim()};
+    }).filter(g=>g.content);
+    const chosen=Math.max(0,openings.findIndex(g=>g.index===Number(greetingIndex||0)));
+    const now=new Date().toISOString();
+    const messages=openings.map(g=>({id:newId(),parent_id:null,role:'assistant',content:g.content,created_at:now}));
+    const head=messages[chosen]?.id||null,content=messages[chosen]?.content||'';
     const chat = {
       id: 'local:' + newId(), character_id: character.id,
       character_bio: character.bioHtml || character.customBio || character.description || '',
@@ -100,8 +105,8 @@ window.RosethornChats = (() => {
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
       character_is_draft: character.isLocalDraft,
       ...personaFields(persona),
-      created_at: now, updated_at: now, last_message: content, message_count: content ? 1 : 0,
-      messages: content ? [{ role: 'assistant', content, created_at: now }] : []
+      created_at:now,updated_at:now,last_message:content,message_count:messages.length,
+      greeting_index:openings[chosen]?.index||0,opening_options:openings,head,messages
     };
     return saveLocal(chat).id;
   }
@@ -233,13 +238,20 @@ window.RosethornChats = (() => {
     forkLocal(id,title,items){
       const c=getLocal(id),now=new Date().toISOString();
       const greeting=c.messages.find(m=>!m.parent_id&&m.role==='assistant');
-      const messages=items || (greeting?[{role:'assistant',content:greeting.content,created_at:now}]:[]);
+      const options=c.opening_options||(greeting?[{index:c.greeting_index||0,content:greeting.content}]:[]);
+      const messages=items||options.map(g=>({role:'assistant',content:g.content,created_at:now}));
       let head=null;
-      for(const row of messages){
-        row.parent_id=head;row.id=head=newId();row.created_at ||= now;
+      if(items){
+        for(const row of messages){
+          row.parent_id=head;row.id=head=newId();row.created_at ||= now;
+        }
+      }else{
+        for(const row of messages){row.parent_id=null;row.id=newId()}
+        const chosen=Math.max(0,options.findIndex(g=>g.index===c.greeting_index));
+        head=messages[chosen]?.id||null;
       }
       return saveLocal({...c,id:'local:'+newId(),title,messages,head,summary_text:'',
-        created_at:now,updated_at:now,last_message:messages.at(-1)?.content||'',message_count:messages.length}).id;
+        created_at:now,updated_at:now,last_message:messages.find(m=>m.id===head)?.content||'',message_count:messages.length}).id;
     },
     deleteLocal: id => saveLocal(null, id),
     clearLocalFolder: folderId => localChats().filter(chat => chat.folder_id === folderId)

@@ -778,6 +778,22 @@
     return job;
   }
   let paletteWrite=Promise.resolve();
+  // Openings are alternative roots of the same conversation, never sequential turns.
+  function chatOpenings(definition){
+    const rows=Array.isArray(definition?.greetings)?definition.greetings:[];
+    return rows.map((g,index)=>{
+      const t=document.createElement('template');t.innerHTML=rich(g);
+      return {index,content:t.content.textContent};
+    }).filter(g=>g.content.trim());
+  }
+  async function addOpeningSwipes(cid,root,alternatives,chosen=0){
+    if(!alternatives.length)return;
+    const result=await rpc('rt_history',{cid,op:'reroll',args:{
+      target:root,head:root,key:crypto.randomUUID().replaceAll('-',''),answers:alternatives
+    }});
+    const selected=[root,...result.ids][chosen]||root;
+    if(result.head!==selected)await rpc('rt_history',{cid,op:'select',args:{head:result.head,target:selected}});
+  }
   async function route(path,method,b,query){
     await ready;
     if(/^\/me\/(scripts|personas|persona-groups)(\/|$)/.test(path))await libraryReady;
@@ -939,14 +955,17 @@
       if(path==='/chats'&&method==='POST'){
         const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
+        const openings=chatOpenings(c.character_definitions);
+        const chosen=Math.max(0,openings.findIndex(g=>g.index===Number(b.greeting_index||0)));
         const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.chat_name?.trim()||c.name,
           character_avatar:image(c.avatar_url),settings:{localPersonaId:b.settings?.localPersonaId||null},persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
-          persona_avatar:image(persona.avatar_url||b.persona_avatar),persona_description:persona.description||b.persona_description,greeting_index:b.greeting_index||0}));
-        const greeting=c.character_definitions?.greetings?.[b.greeting_index||0];
-        if(greeting){
-          const t=document.createElement('template');t.innerHTML=rich(greeting);
-          await db('messages','POST',{chat_id:chat.id,role:'assistant',content:t.content.textContent});
+          persona_avatar:image(persona.avatar_url||b.persona_avatar),persona_description:persona.description||b.persona_description,greeting_index:openings[chosen]?.index||0}));
+        if(openings.length){
+          const root=first(await db('messages','POST',{chat_id:chat.id,role:'assistant',content:openings[0].content}));
+          await addOpeningSwipes(chat.id,root.id,openings.slice(1).map(g=>g.content),chosen);
         }
+        chat.settings={...chat.settings,openingAlternatesLoaded:true};
+        await db('chats?id=eq.'+chat.id,'PATCH',{settings:chat.settings});
         return {chat};
       }
       const cid=uuid(path.split('/')[2]);
@@ -963,7 +982,25 @@
         await rpc('rt_turn',{cid,client_id:b.client_message_id,question:b.content,answer:b.assistant_reply||null});
       }else if(method!=='GET')fail(404);
       const chat=first(await db(filter));
-      const page=await rpc('rt_history',{cid,op:'read',args:{}});
+      let page=await rpc('rt_history',{cid,op:'read',args:{}});
+      // Recover legacy chats only if the untouched opening is still the current turn.
+      // Do not change established conversations, edited openings, or user-deleted swipes.
+      const opening=page.messages?.length===1?page.messages[0]:null;
+      if(chat.character_id&&!chat.settings?.openingAlternatesLoaded&&opening?.role==='assistant'
+         &&!opening.parent_id&&opening.id===page.head&&opening.swipes?.length===1){
+        try{
+          const [source]=await db('characters?select=character_definitions(greetings)&id=eq.'+chat.character_id);
+          const openings=chatOpenings(source?.character_definitions);
+          const selected=openings.find(g=>g.index===Number(chat.greeting_index||0));
+          if(selected?.content===opening.content){
+            const rest=openings.filter(g=>g.index!==selected.index).map(g=>g.content);
+            await addOpeningSwipes(cid,opening.id,rest);
+            chat.settings={...chat.settings,openingAlternatesLoaded:true};
+            await db(filter,'PATCH',{settings:chat.settings});
+            page=await rpc('rt_history',{cid,op:'read',args:{}});
+          }
+        }catch{page=await rpc('rt_history',{cid,op:'read',args:{}});}
+      }
       const messages=page.messages;
       for(const m of messages)if(m.portrait)m.persona_avatar=page.portraits[m.portrait];
       chat.head=page.head;chat.summary_text=page.memory;
