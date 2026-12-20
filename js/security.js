@@ -355,7 +355,7 @@
   'Comic Sans MS', 'Comic Neue', 'Lobster', 'Roboto Slab', 'Great Vibes'
 ,'Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Impact','cursive','monospace'];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
-  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO'.split(' '));
+  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT'.split(' '));
   const allowedStyleProps=new Set((
     'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
     'transform transform-origin transform-style perspective perspective-origin backface-visibility rotate scale translate clip-path opacity filter backdrop-filter -webkit-backdrop-filter mix-blend-mode isolation ' +
@@ -481,6 +481,15 @@
         node.src=attrs.src;node.alt=attrs.alt||'';node.referrerPolicy='no-referrer';node.loading='lazy';node.decoding='async';
       }
       if(tag==='DETAILS'&&'open' in attrs)node.open=true;
+      if(tag==='INPUT'){
+        if(!attrs.id||!/^[a-z][\w-]{0,60}$/i.test(attrs.id)){node.remove();continue}
+        node.type='text';node.readOnly=true;node.tabIndex=-1;node.setAttribute('inputmode','none');
+        node.id='rt-bio-'+attrs.id;
+      }
+      if(tag==='LABEL'&&attrs.for&&/^[a-z][\w-]{0,60}$/i.test(attrs.for)){
+        node.setAttribute('for','rt-bio-'+attrs.for);
+        node.style.cursor='pointer';
+      }
     }
 
     // Second pass: contain layout inside the bio box while preserving horizontal scroll galleries
