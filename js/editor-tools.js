@@ -31,6 +31,7 @@ function reflectSelection(owner){
  if(!area)return;
  for(const b of area.querySelectorAll('[data-cmd],[data-format],[data-inline-format]')){
    const cmd=b.dataset.cmd||b.dataset.format||b.dataset.inlineFormat;
+   if(/^justify/.test(cmd)&&window.RosethornPostImages?.isSelected(owner))continue;
    b.setAttribute('aria-pressed',String(document.queryCommandState(cmd)));
  }
  const select=one('#bioFont,.post-font',area);

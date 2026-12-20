@@ -455,3 +455,6 @@ body #profilePanel #avatarWrap.cutout::before,body #profilePanel #avatarWrap.cut
   .rt-table-panel{padding:12px}.rt-table-grid-scroll{max-height:140px}
   .rt-post-table :is(td,th){min-width:80px;padding:.45em .5em}
 }
+
+/* Inline post pictures keep their aspect ratio at every saved size. */
+.rt-post-content img:not(.rt-notice-picture){max-width:100%;max-height:none;height:auto;object-fit:contain}

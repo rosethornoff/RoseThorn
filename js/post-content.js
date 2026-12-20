@@ -42,6 +42,7 @@ function sanitizeRichHtml(dirty) {
         for(const attr of [...child.attributes])child.removeAttribute(attr.name);
         child.src=src;child.alt=alt;child.loading='lazy';child.referrerPolicy='no-referrer';
         if(/^\d{1,3}%$/.test(width))child.style.width=Math.max(10,Math.min(100,parseInt(width)))+'%';
+        else if(width==='auto')child.style.width='auto';
         else if(/^\d{1,4}(?:px)?$/.test(width))child.style.width=Math.max(10,Math.min(1600,parseInt(width)))+'px';
         child.style.display='block';child.style.maxWidth='100%';child.style.height='auto';
         child.style.marginLeft=left==='auto'?'auto':'0';

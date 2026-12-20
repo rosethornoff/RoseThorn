@@ -948,6 +948,7 @@ function updatePublishState() {
   document.getElementById('publishPost').disabled = !currentProfile?.isOwner || (!hasText && pendingFiles.length === 0);
 }
 function execFormat(command, value = null) {
+  if(window.RosethornPostImages?.applyFormat(editor,command))return;
   restoreEditorSelection();
   document.execCommand('styleWithCSS', false, true);
   if(command==='removeFormat')RT.resetFormatting(editor);
@@ -1086,41 +1087,33 @@ function openPostImage(src,alt){
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
   dialog.onclose=()=>dialog.remove();dialog.showModal();
 }
-function editPostImage(field,existing){
+function editPostImage(field){
   if(!field||!currentProfile?.isOwner)return;
   const selection=getSelection();
   const savedRange=selection.rangeCount&&field.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():
     (field===editor?savedSelection:inlineSavedRanges.get(field));
+  window.RosethornPostImages?.clear();
   const dialog=document.createElement('dialog');dialog.className='rt-post-image-dialog';
-  dialog.innerHTML='<form><header><strong>Post image</strong><button type="button" data-close aria-label="Close">×</button></header><label>Image URL<input name="url" type="url" placeholder="https://…"></label><label>Or upload a file<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>Alt text<input name="alt" maxlength="200"></label><label>Width (%)<input name="width" type="number" min="10" max="100" value="100" required></label><label>Alignment<select name="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><p role="status"></p><footer><button type="button" data-remove hidden>Remove image</button><button type="submit">Apply</button></footer></form>';
+  dialog.innerHTML='<form><header><strong>Post image</strong><button type="button" data-close aria-label="Close">×</button></header><label>Image URL<input name="url" type="url" placeholder="https://…"></label><label>Or upload a file<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><p role="status"></p><footer><button type="submit">Apply</button></footer></form>';
   const form=dialog.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
-  const source=existing?.getAttribute('src')||'';
-  if(source.startsWith('https://'))f.url.value=source;
-  f.alt.value=existing?.alt||'';
-  if(existing?.style.width?.endsWith('%'))f.width.value=parseInt(existing.style.width);
-  f.align.value=existing?.style.marginLeft==='auto'?(existing.style.marginRight==='auto'?'center':'right'):'left';
   form.querySelector('[data-close]').onclick=()=>dialog.close();
-  const remove=form.querySelector('[data-remove]');remove.hidden=!existing;
-  remove.onclick=()=>{existing?.remove();field.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};
   form.onsubmit=async event=>{
     event.preventDefault();submit.disabled=true;status.textContent='Loading image…';
     try{
       const file=f.file.files[0];
-      if(file&&file.size>5242880)throw Error('Choose an image up to 5 MB.');
-      const src=postImageUrl(file?await RT.prepareImage(file,1600):f.url.value.trim()||source);
+      if(file&&(!/^image\/(?:png|jpeg|webp|gif)$/.test(file.type)||file.size>5242880))throw Error('Choose a PNG, JPEG, GIF or WebP up to 5 MB.');
+      const src=postImageUrl(file?await RT.prepareImage(file,1600):f.url.value.trim());
       if(!src)throw Error('Enter a secure HTTPS image URL or upload an image.');
-      const image=document.createElement('img');image.src=src;image.alt=f.alt.value;image.referrerPolicy='no-referrer';
+      const image=document.createElement('img');image.src=src;image.alt='';image.referrerPolicy='no-referrer';
       await image.decode();
-      image.style.cssText='display:block;max-width:100%;height:auto;width:'+Math.max(10,Math.min(100,Number(f.width.value)))+'%;margin-left:'+(f.align.value==='left'?'0':'auto')+';margin-right:'+(f.align.value==='right'?'0':'auto');
-      if(existing&&field.contains(existing))existing.replaceWith(image);
-      else{
-        const range=savedRange&&field.contains(savedRange.commonAncestorContainer)?savedRange:document.createRange();
-        if(range!==savedRange){range.selectNodeContents(field);range.collapse(false)}
-        range.deleteContents();range.insertNode(image);range.setStartAfter(image);range.collapse(true);
-        dialog.close();field.focus();selection.removeAllRanges();selection.addRange(range);
-      }
+      if(!dialog.open||!field.isConnected)return;
+      image.style.cssText='display:block;max-width:100%;height:auto;width:100%;margin-left:0;margin-right:auto';
+      const range=savedRange&&field.contains(savedRange.commonAncestorContainer)?savedRange:document.createRange();
+      if(range!==savedRange){range.selectNodeContents(field);range.collapse(false)}
+      range.deleteContents();range.insertNode(image);range.setStartAfter(image);range.collapse(true);
+      dialog.close();selection.removeAllRanges();selection.addRange(range);
       field.dispatchEvent(new Event('input',{bubbles:true}));
-      if(dialog.open)dialog.close();
+      window.RosethornPostImages?.select(field,image);
     }catch(error){status.textContent=error.message==='The source image cannot be decoded.'?'Image could not be loaded.':error.message||'Could not load image.';submit.disabled=false}
   };
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
@@ -1140,7 +1133,7 @@ document.addEventListener('click',event=>{
   const img=event.target.closest('img');
   if(!img)return;
   const field=img.closest('#postEditor,.inline-rich-editor');
-  if(field){event.preventDefault();editPostImage(field,img);return}
+  if(field){event.preventDefault();if(currentProfile?.isOwner)window.RosethornPostImages?.select(field,img);return}
   if(img.closest('.post-body,.post-attachment')){event.preventDefault();openPostImage(img.src,img.alt)}
 });
 function startInlineEditPost(postCard) {
@@ -1184,6 +1177,7 @@ function cancelInlineEdit(postCard) {
 }
 // Chromium can drop the parent span when it turns blocks into list items.
 function postCommand(root,command,value){
+  if(window.RosethornPostImages?.applyFormat(root,command))return;
   if(!/^insert(Ordered|Unordered)List$/.test(command))return document.execCommand(command,false,value);
   const runs=[];
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -1204,6 +1198,7 @@ function postCommand(root,command,value){
   if(current&&sel.isCollapsed)document.execCommand('fontName',false,'"'+current+'"');
 }
 function applyInlineFormat(inlineEditor, command) {
+  if(window.RosethornPostImages?.applyFormat(inlineEditor,command))return;
   restoreInlineSelection(inlineEditor);
   document.execCommand('styleWithCSS', false, true);
   if(command==='removeFormat')RT.resetFormatting(inlineEditor);
