@@ -19,7 +19,7 @@
       for(const [attr,v] of old.attrs)v===null?img.removeAttribute(attr):img.setAttribute(attr,v);
       state.delete(img);
     }
-    if(!root.hasAttribute('data-manual-gif')||!(gif(src)||img.matches('.comment-gif-display,[alt^="GIF" i]')))return;
+    if(img.closest('#bioVisualEditor,#postEditor,.inline-rich-editor,.rt-editor-media-dialog')||!root.hasAttribute('data-manual-gif')||!(gif(src)||img.matches('.comment-gif-display,[alt^="GIF" i]')))return;
     const attrs=['role','tabindex','aria-label','aria-pressed','data-gif-state'].map(a=>[a,img.getAttribute(a)]);
     state.set(img,{src,attrs});
     img.setAttribute('role','button');img.tabIndex=0;

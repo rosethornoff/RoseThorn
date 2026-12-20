@@ -2329,3 +2329,5 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 .rt-linked-type svg{width:17px;height:17px;flex:none;display:block}
 .rt-linked-lorebook:not(a){cursor:default}
 #shareBotBtn svg{display:block;flex:none;vertical-align:middle}
+
+.rt-linked-staff{display:flex;align-items:center;justify-content:center;min-height:36px;margin-top:6px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--book-theme),transparent 30%);border-radius:8px;color:#ffe1ed;text-decoration:none;background:#ffffff0b;font-size:12px;font-weight:600}.rt-linked-staff:hover{background:#ffffff19}@media(max-width:600px){.rt-linked-staff{min-height:44px}}

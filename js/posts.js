@@ -51,6 +51,7 @@ function renderFeedPost(author, post, authorAvatar) {
   content.className = 'rt-post-content';
   if (post.contentHtml) content.innerHTML = sanitizeRichHtml(post.contentHtml);
   else content.textContent = post.content || '';
+  decoratePostGifs(content,post.id);
   for (const attachment of post.attachments || []) {
     const url = mediaUrl(attachment.url);
     const kind = attachment.mimeType?.split('/')[0];

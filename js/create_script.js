@@ -359,7 +359,7 @@ function syncTypeUI() {
 function syncPreviewAndSubmit() {
   const t = titleInput.value;
   titleCount.textContent = `${t.length}/100`;
-  descCount.textContent = `${descInput.value.length}/120000`;
+  descCount.textContent = `${RTEditorMedia.markupLength(descInput.value)}/120000`;
   previewTitle.textContent = t.trim() || 'Untitled Script';
   previewTypeBadge.textContent = state.type === 'advanced' ? 'Advanced' : 'Lorebook';
   const depthVal = depthInput.value || 3;
@@ -369,8 +369,8 @@ function syncPreviewAndSubmit() {
   } else {
     previewMeta.textContent = `Live theme preview · Depth: ${depthVal}`;
   }
-  submitBtn.disabled = !t.trim()||descInput.value.length>120000;
-  descCount.classList.toggle('is-over-limit',descInput.value.length>120000);
+  submitBtn.disabled = !t.trim()||!RTEditorMedia.bioWithinLimits(descInput.value);
+  descCount.classList.toggle('is-over-limit',!RTEditorMedia.bioWithinLimits(descInput.value));
 }
 
 titleInput.addEventListener('input', syncPreviewAndSubmit);
@@ -444,7 +444,7 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
   e.preventDefault();
   const title = titleInput.value.trim();
   if (!title) return;
-  if(descInput.value.length>120000){window.showToast('Description is too long. Maximum: 120,000 characters.');return;}
+  if(!RTEditorMedia.bioWithinLimits(descInput.value)){window.showToast('Description exceeds 120,000 HTML characters or 10 MB including embedded images.');return;}
 
   const depth = Math.min(10, Math.max(1, Number(depthInput.value) || 3));
   const starterCode = state.type === 'advanced'

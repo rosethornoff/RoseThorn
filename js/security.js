@@ -1646,6 +1646,12 @@ function isSafeSvgBg(meta,body){
       return rpc('rt_vote',{round_id:uuid(round),choice:uuid(choice)});
     },
     templates:()=>db('bio_templates?select=id,title,html,category&order=created_at.desc'),
+    templateFavorites:async()=>{await ready;if(!session||preview) return [];return (await db('bio_template_favorites?select=template_id')).map(row=>row.template_id)},
+    setTemplateFavorite:async(id,enabled)=>{
+      await ready;if(!session||preview)fail(403);const target=uuid(id);
+      if(enabled){try{await db('bio_template_favorites','POST',{template_id:target})}catch(err){if(err.status!==409)throw err}}
+      else await db('bio_template_favorites?template_id=eq.'+target,'DELETE');
+    },
     chatConfig:async(account_id,slot_name,known=-1,changes=null)=>{
       if(session?.id!==account_id||persisted()?.id!==account_id)throw Error('Sign in again.');
       const result=await rpc('rt_chat_config',{account_id,slot_name,known,changes});
@@ -1717,9 +1723,17 @@ function isSafeSvgBg(meta,body){
     },
     scriptInfo:async id=>{
       await ready;
-      const s=first(await db('scripts?select=id,name,description,about_html,thumbnail_url,script_type,user_id,is_public,theme_color,message_depth,allow_copy_download,shared_entries,created_at,updated_at,profiles(username)&id=eq.'+uuid(id)));
-      const canShare=s.is_public&&s.allow_copy_download&&Array.isArray(s.shared_entries);
-      return {id:s.id,publicId:s.is_public?s.id:undefined,depth:s.message_depth,allowCopyDownload:canShare,entries:canShare?s.shared_entries:[],title:s.name,type:s.script_type,description:s.description,aboutHtml:s.about_html||'',thumbnailUrl:image(s.thumbnail_url),themeColor:s.theme_color,isPublic:s.is_public,createdAt:s.created_at,updatedAt:s.updated_at,creatorName:s.profiles?.username,readOnly:s.user_id!==session?.id}
+      const s=first(await db('scripts?select=id,name,description,about_html,thumbnail_url,script_type,user_id,is_public,publish_at,theme_color,message_depth,allow_copy_download,shared_entries,created_at,updated_at,profiles(username)&id=eq.'+uuid(id)));
+      const visible=s.is_public&&(!s.publish_at||Date.parse(s.publish_at)<=Date.now());
+      const canShare=visible&&s.allow_copy_download&&Array.isArray(s.shared_entries);
+      const staffAccess=s.user_id!==session?.id&&!!session&&!preview&&(!canShare||s.script_type==='advanced')&&await RT.isAdmin().catch(()=>false);
+      return {staffAccess,id:s.id,publicId:visible?s.id:undefined,depth:s.message_depth,allowCopyDownload:canShare,entries:canShare?s.shared_entries:[],title:s.name,type:s.script_type,description:s.description,aboutHtml:s.about_html||'',thumbnailUrl:image(s.thumbnail_url),themeColor:s.theme_color,isPublic:visible,createdAt:s.created_at,updatedAt:s.updated_at,creatorName:s.profiles?.username,readOnly:s.user_id!==session?.id}
+    },
+    staffScriptSource:async id=>{
+      await ready;if(preview||!await RT.isAdmin())fail(403);
+      const s=first(await db('scripts?select=id,code,entries,rt_library_drafts(code,entries)&id=eq.'+uuid(id)));
+      const d=Array.isArray(s.rt_library_drafts)?s.rt_library_drafts[0]:s.rt_library_drafts;
+      return {entries:d?.entries??s.entries??[],code:d?.code??s.code??''};
     },
     followers:()=>rpc('rt_my_followers'),
     thread:(cid,action,item,value_text)=>rpc('rt_thread',{cid,action,item,value_text}),
@@ -1727,8 +1741,14 @@ function isSafeSvgBg(meta,body){
     gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
     saveGif:src=>db('rt_saved_gifs?select=key','POST',{src}),
     forgetGif:key=>db('rt_saved_gifs?key=eq.'+encodeURIComponent(key),'DELETE'),
-    reviewPostGifs:async id=>((await db('posts?select=attachments&id=eq.'+uuid(id)))[0]?.attachments||[]).filter(a=>a.mimeType==='image/gif').map(a=>image(a.url)).filter(Boolean),
-    reportPostGif:id=>rpc('rt_report',{kind:'post_gif',target:uuid(id),reason_text:'GIF in post',detail_text:'Review GIF attachments.'}),
+    reviewPostGifs:async id=>{
+      const row=(await db('posts?select=attachments,content&id=eq.'+uuid(id)))[0];if(!row)return [];
+      const urls=(row.attachments||[]).filter(a=>a.mimeType==='image/gif').map(a=>image(a.url));
+      const doc=new DOMParser().parseFromString(row.content||'','text/html');
+      for(const img of doc.body.querySelectorAll('img[src]')){const src=img.getAttribute('src');if(/^GIF/i.test(img.alt)||/^data:image\/gif;|\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(src))urls.push(image(src))}
+      return [...new Set(urls.filter(Boolean))];
+    },
+    reportPostGif:id=>rpc('rt_report',{kind:'post_gif',target:uuid(id),reason_text:'GIF in post',detail_text:'Review embedded or attached GIFs.'}),
     reviewGif:async id=>image((await db('post_comments?select=gif_url&id=eq.'+uuid(id)))[0]?.gif_url),
     reportGif:id=>rpc('rt_report',{kind:'gif',target:uuid(id),reason_text:'GIF in post comment',detail_text:'Review the attached GIF.'}),
     pinPost:async(id,pinned)=>first(await db('posts?id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id)+'&select=id,is_pinned','PATCH',{is_pinned:pinned})),
@@ -1772,9 +1792,10 @@ document.addEventListener('click',async e=>{
  btn.disabled=true;
  try{
    if(btn.dataset.postGif==='save'){
-     await RT.saveGif(btn.parentElement.previousElementSibling.src);
+     const prior=btn.parentElement.previousElementSibling;
+     await RT.saveGif(btn.dataset.gifSrc||prior?.src||prior?.querySelector('img')?.src);
      btn.textContent='Saved ✓';
-   }else if(await RT.ask('Report GIF?','Moderators will review GIFs attached to this post.','Report')){
+   }else if(await RT.ask('Report GIF?','Moderators will review GIFs in this post.','Report')){
      await RT.reportPostGif(btn.dataset.post);btn.textContent='Reported ✓';
    }else btn.disabled=false;
  }catch(error){btn.textContent=error.status===409?'Already saved':'Could not complete';btn.disabled=false}

@@ -211,10 +211,24 @@ document.addEventListener('click',async e=>{
  const [copy,insert]=d.querySelectorAll('footer button'),form=one('form',d);
  one('header button',d).onclick=()=>d.close();d.onclose=()=>d.remove();
  let entries=[],category='All',activeColor=0,hue=0,sat=0;
+ let favorites=new Set(),favoritesReady=false,changingFavorite=false;
  const tabs=one('.rt-categories',d),choice=one('select',form),square=one('.rt-sv',d),swatches=one('.rt-swatches',d),slider=one('.rt-hue',d),picker=one('.rt-hex input',d);
  let val=1;
  const drafts=new Map();
  let selected,removing=false;
+ const favorite=make('button','rt-template-favorite','♡ Favorite');favorite.type='button';favorite.disabled=true;favorite.setAttribute('aria-pressed','false');
+ copy.before(favorite);
+ function paintFavorite(){const on=!!selected&&favorites.has(selected.id);favorite.disabled=!favoritesReady||!selected?.id||changingFavorite;favorite.setAttribute('aria-pressed',String(on));favorite.textContent=on?'♥ Favorited':'♡ Favorite'}
+ favorite.onclick=async()=>{
+   if(!selected?.id||!favoritesReady||changingFavorite)return;
+   const entry=selected,enable=!favorites.has(entry.id);changingFavorite=true;paintFavorite();
+   try{
+     await RT.setTemplateFavorite(entry.id,enable);
+     if(enable)favorites.add(entry.id);else favorites.delete(entry.id);
+     draw();status.textContent=enable?'Saved to favorites.':'Removed from favorites.';
+   }catch{status.textContent='Could not save your favorite. Please try again.'}
+   finally{changingFavorite=false;paintFavorite()}
+ };
  const remove=make('button','rt-delete-template','Delete template');
  remove.type='button';remove.disabled=true;
  remove.style.cssText='color:#ff95ae;border-color:#ff658a80';
@@ -231,10 +245,10 @@ document.addEventListener('click',async e=>{
    }catch{status.textContent='Could not delete the template. Please try again.'}
    finally{removing=false;remove.disabled=!selected?.id}
  };
- for(const name of ['All','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons']){
-   if(name!=='All')choice.add(new Option(name,name));
+ for(const name of ['All','Favorites','Text','Panels','Buttons','Tables','Tags','Headings','Dividers','Image frames','Link buttons']){
+   if(name!=='All'&&name!=='Favorites')choice.add(new Option(name,name));
    const b=make('button','',name);b.type='button';tabs.append(b);
-   b.onclick=()=>{category=name;if(name!=='All')choice.value=name;draw()};
+   b.onclick=()=>{category=name;if(name!=='All'&&name!=='Favorites')choice.value=name;draw()};
  }
  // Only replace the selected color token in a style attribute, never text or fragment links.
  function tokens(){
@@ -297,18 +311,19 @@ document.addEventListener('click',async e=>{
  };
  function draw(){
    for(const b of tabs.children)b.setAttribute('aria-pressed',String(category===b.textContent));
-   square.parentElement.hidden=true;selected=null;remove.disabled=true;
+   const prior=selected?.id;
+   square.parentElement.hidden=true;selected=null;remove.disabled=true;paintFavorite();
    nav.replaceChildren();preview.replaceChildren();code.value='';copy.disabled=insert.disabled=true;
-   for(const t of entries.filter(t=>(category==='All'||t.category===category)&&t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
-     const b=make('button','');b.type='button';b.textContent=t.title;
+   for(const t of entries.filter(t=>(category==='All'||(category==='Favorites'?favorites.has(t.id):t.category===category))&&t.title.toLowerCase().includes(search.value.trim().toLowerCase()))){
+     const b=make('button','');b.type='button';b.dataset.templateId=t.id;b.textContent=(favorites.has(t.id)?'♥ ':'')+t.title;
      b.onclick=()=>{
        for(const entry of nav.children)entry.setAttribute('aria-pressed',String(entry===b));
-       selected=t;remove.disabled=removing||!t.id;code.value=drafts.get(t)??t.html;code.oninput();
+       selected=t;remove.disabled=removing||!t.id;code.value=drafts.get(t)??t.html;code.oninput();paintFavorite();
      };
      nav.append(b);
    }
    status.textContent=nav.children.length?'':'No matching templates';
-   nav.firstChild?.click();
+   ([...nav.children].find(b=>b.dataset.templateId===prior)||nav.firstChild)?.click();
  }
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.value);status.textContent='Copied'}catch{code.parentElement.open=true;code.select()}};
  insert.onclick=()=>{
@@ -317,7 +332,7 @@ document.addEventListener('click',async e=>{
    if(desc){
      const prior=window.RTDescription(desc).aboutHtml;
      const next=[prior,block].filter(Boolean).join('\n\n');
-     if(next.length>desc.maxLength){status.textContent='Description is too long.';return}
+     if(window.RTEditorMedia?!RTEditorMedia.bioWithinLimits(next):(desc.maxLength>0&&next.length>desc.maxLength)){status.textContent='Description is too long.';return}
      desc.value=next;desc.dispatchEvent(new Event('input',{bubbles:true}));d.close();desc.focus();return;
    }
    if(raw.classList.contains('active'))raw.setRangeText('\n\n'+block+'\n\n',raw.selectionStart,raw.selectionEnd,'end');
@@ -340,7 +355,7 @@ document.addEventListener('click',async e=>{
    }catch{status.textContent='Could not publish. Check the name and HTML.'}
    finally{send.disabled=false}
  };
- try{entries=await RT.templates();draw();if(await RT.isAdmin()){form.parentElement.hidden=false;copy.after(remove)}}
+ try{entries=await RT.templates();draw();try{favorites=new Set(await RT.templateFavorites());favoritesReady=RT.owner()!=='guest';draw()}catch{status.textContent='Could not load favorites.'}if(await RT.isAdmin()){form.parentElement.hidden=false;copy.after(remove)}}
  catch{status.textContent='Could not load template library.'}
 });
 
@@ -432,9 +447,9 @@ async function crop(file){
 }
 const replay=new WeakSet();
 for(const name of ['change','drop','paste'])window.addEventListener(name,async e=>{
- if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile'||e.target.closest?.('[data-rt-editor-file],.rt-editor-media-dialog')||(name==='paste'&&e.target.closest?.('#bioVisualEditor,#bioHtmlEditor')))return;
+ if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile'||e.target.closest?.('[data-rt-editor-file],.rt-editor-media-dialog,.rt-gif-picker,#commentEmojiPicker')||((name==='paste'||name==='drop')&&(e.target.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor')||document.activeElement?.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor'))))return;
  const el=e.target,files=[...(el.files||e.clipboardData?.files||e.dataTransfer?.files||[])];
- const eligible=f=>f.type.startsWith('image/')&&f.size<=5242880;
+ const eligible=f=>f.type.startsWith('image/')&&f.type!=='image/gif'&&f.size<=5242880;
  if(!files.some(eligible)||files.some(f=>f.type.startsWith('image/')&&f.size>5242880))return;
  e.preventDefault();e.stopImmediatePropagation();
  const dt=new DataTransfer();

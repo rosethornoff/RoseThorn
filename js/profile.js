@@ -603,13 +603,16 @@ function renderInlinePostEditor(content) {
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
       <div class="rt-toolbar-right">
-        <button type="button" class="tool-button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 10V20M3 15L21 15M3 10H21M6.2 20H17.8C18.9201 20 19.4802 20 19.908 19.782C20.2843 19.5903 20.5903 19.2843 20.782 18.908C21 18.4802 21 17.9201 21 16.8V7.2C21 6.0799 21 5.51984 20.782 5.09202C20.5903 4.71569 20.2843 4.40973 19.908 4.21799C19.4802 4 18.9201 4 17.8 4H6.2C5.0799 4 4.51984 4 4.09202 4.21799C3.71569 4.40973 3.40973 4.71569 3.21799 5.09202C3 5.51984 3 6.07989 3 7.2V16.8C3 17.9201 3 18.4802 3.21799 18.908C3.40973 19.2843 3.71569 19.5903 4.09202 19.782C4.51984 20 5.07989 20 6.2 20Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Table</button><button type="button" class="tool-button" data-post-image title="Insert an image into the post"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9m16-4v7a2 2 0 0 1-2 2h-2m4-9c-6.442 0-9.105 1.985-11.055 4.243M2 13v4a1 1 0 0 0 1 1v0h11M2 13c1.403-.234 2.637-.293 4.945.243M14 18c-1.704-2.768-4.427-4.148-7.055-4.757M6.5 5C6 5 5 5.3 5 6.5S6 8 6.5 8 8 7.7 8 6.5 7 5 6.5 5z M22 6v12a4 4 0 0 1-4 4H6"></path></svg> Image</button><button type="button" class="tool-button" data-post-link title="Insert or edit a link" aria-label="Insert or edit a link"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></svg> Link</button>
-        <button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
+<button type="button" class="tool-button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 10V20M3 15L21 15M3 10H21M6.2 20H17.8C18.9201 20 19.4802 20 19.908 19.782C20.2843 19.5903 20.5903 19.2843 20.782 18.908C21 18.4802 21 17.9201 21 16.8V7.2C21 6.0799 21 5.51984 20.782 5.09202C20.5903 4.71569 20.2843 4.40973 19.908 4.21799C19.4802 4 18.9201 4 17.8 4H6.2C5.0799 4 4.51984 4 4.09202 4.21799C3.71569 4.40973 3.40973 4.71569 3.21799 5.09202C3 5.51984 3 6.07989 3 7.2V16.8C3 17.9201 3 18.4802 3.21799 18.908C3.40973 19.2843 3.71569 19.5903 4.09202 19.782C4.51984 20 5.07989 20 6.2 20Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Table</button>
+<button type="button" class="tool-button" data-post-link title="Insert or edit a link" aria-label="Insert or edit a link"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></svg> Link</button>
+<button type="button" class="tool-button" data-post-gif-insert title="Insert GIF">GIF</button>
+<button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
           <span>Tags</span>
           <span class="tags-tool-count" data-inline-tags-count hidden>0</span>
         </button>
-      </div>
+<button type="button" class="tool-button attach-tool" data-post-image title="Insert an image into the post"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9m16-4v7a2 2 0 0 1-2 2h-2m4-9c-6.442 0-9.105 1.985-11.055 4.243M2 13v4a1 1 0 0 0 1 1v0h11M2 13c1.403-.234 2.637-.293 4.945.243M14 18c-1.704-2.768-4.427-4.148-7.055-4.757M6.5 5C6 5 5 5.3 5 6.5S6 8 6.5 8 8 7.7 8 6.5 7 5 6.5 5z M22 6v12a4 4 0 0 1-4 4H6"></path></svg> <span>Image</span></button>
+</div>
     </div>
     <div class="inline-rich-editor" contenteditable="true" role="textbox" aria-label="Edit post text" aria-multiline="true" data-placeholder="Edit your post…">${content}</div>
     <div class="rt-edit-attachments" data-edit-attachments></div>
@@ -705,6 +708,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}<span data-pinned-label>${post.isPinned?' · 📌 Pinned':''}</span></div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
   }).join('');
   if(avatarUrl)feed.querySelectorAll('.post-avatar img').forEach(img=>img.src=avatarUrl);
+  feed.querySelectorAll('.post-card').forEach(card=>decoratePostGifs(card.querySelector('.post-body'),card.dataset.postId));
   feed.querySelectorAll('[data-open-comment-emoji]').forEach(button => {
     button.dataset.emojiClickBound = 'true';
     button.onclick = event => { event.preventDefault(); openCommentEmoji(button); };
@@ -1087,49 +1091,7 @@ function openPostImage(src,alt){
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
   dialog.onclose=()=>dialog.remove();dialog.showModal();
 }
-function editPostImage(field){
-  if(!field||!currentProfile?.isOwner)return;
-  const selection=getSelection();
-  const savedRange=selection.rangeCount&&field.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():
-    (field===editor?savedSelection:inlineSavedRanges.get(field));
-  window.RosethornPostImages?.clear();
-  const dialog=document.createElement('dialog');dialog.className='rt-post-image-dialog';
-  dialog.innerHTML='<form><header><strong>Post image</strong><button type="button" data-close aria-label="Close">×</button></header><label>Image URL<input name="url" type="url" placeholder="https://…"></label><label>Or upload a file<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><p role="status"></p><footer><button type="submit">Apply</button></footer></form>';
-  const form=dialog.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
-  form.querySelector('[data-close]').onclick=()=>dialog.close();
-  form.onsubmit=async event=>{
-    event.preventDefault();submit.disabled=true;status.textContent='Loading image…';
-    try{
-      const file=f.file.files[0];
-      if(file&&(!/^image\/(?:png|jpeg|webp|gif)$/.test(file.type)||file.size>5242880))throw Error('Choose a PNG, JPEG, GIF or WebP up to 5 MB.');
-      const src=postImageUrl(file?await RT.prepareImage(file,1600):f.url.value.trim());
-      if(!src)throw Error('Enter a secure HTTPS image URL or upload an image.');
-      const image=document.createElement('img');image.src=src;image.alt='';image.referrerPolicy='no-referrer';
-      await image.decode();
-      if(!dialog.open||!field.isConnected)return;
-      image.style.cssText='display:block;max-width:100%;height:auto;width:100%;margin-left:0;margin-right:auto';
-      const range=savedRange&&field.contains(savedRange.commonAncestorContainer)?savedRange:document.createRange();
-      if(range!==savedRange){range.selectNodeContents(field);range.collapse(false)}
-      range.deleteContents();range.insertNode(image);range.setStartAfter(image);range.collapse(true);
-      dialog.close();selection.removeAllRanges();selection.addRange(range);
-      field.dispatchEvent(new Event('input',{bubbles:true}));
-      window.RosethornPostImages?.select(field,image);
-    }catch(error){status.textContent=error.message==='The source image cannot be decoded.'?'Image could not be loaded.':error.message||'Could not load image.';submit.disabled=false}
-  };
-  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
-}
-document.addEventListener('pointerdown',event=>{
-  const button=event.target.closest('[data-post-image]');
-  if(!button)return;
-  const field=button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||editor;
-  if(field===editor)saveEditorSelection();else saveInlineSelection(field);
-});
 document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-post-image]');
-  if(button){
-    editPostImage(button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||editor);
-    return;
-  }
   const img=event.target.closest('img');
   if(!img)return;
   const field=img.closest('#postEditor,.inline-rich-editor');
@@ -1144,7 +1106,8 @@ function startInlineEditPost(postCard) {
   const display = postCard.querySelector('.post-content-display');
   if(!display)return;
   postCard.querySelector('[data-inline-editor]')?.remove();
-  display.insertAdjacentHTML('afterend',renderInlinePostEditor(display.querySelector('.post-body').innerHTML));
+  const editableBody=display.querySelector('.post-body').cloneNode(true);editableBody.querySelectorAll('[data-inline-gif]').forEach(node=>node.remove());
+  display.insertAdjacentHTML('afterend',renderInlinePostEditor(editableBody.innerHTML));
   const inlineEditor=postCard.querySelector('[data-inline-editor]');
   const postId = String(postCard.dataset.postId || '');
   const postObj = (currentProfile.posts || []).find(p => String(p.id) === postId);
@@ -1263,31 +1226,6 @@ async function saveInlinePost(postCard) {
   }
 }
 
-document.getElementById('savedPostGifs').onclick=async()=>{
-  const dialog=document.createElement('dialog');
-  dialog.className='rt-saved-gifs';
-  dialog.innerHTML='<header>Saved GIFs <button type="button">Close ×</button></header><section>Loading…</section>';
-  document.body.append(dialog);
-  dialog.querySelector('button').onclick=()=>dialog.close();
-  dialog.onclose=()=>dialog.remove();
-  dialog.showModal();
-  const box=dialog.querySelector('section');
-  try{
-    const gifs=await RT.gifs();
-    box.textContent=gifs.length?'':'Save a GIF from a post or comment first.';
-    for(const row of gifs){
-      const btn=document.createElement('button'),pic=new Image();
-      pic.alt='Attach GIF';pic.src=safeUrl(row.src);btn.append(pic);box.append(btn);
-      btn.onclick=async()=>{
-        try{
-          const data=await (await fetch(pic.src,{referrerPolicy:'no-referrer'})).blob();
-          if(data.type!=='image/gif'||data.size>5242880)throw Error();
-          addFiles([new File([data],row.key+'.gif',{type:data.type})]);dialog.close();
-        }catch{btn.textContent='GIF unavailable'}
-      };
-    }
-  }catch{box.textContent='Could not load saved GIFs'}
-};
 function addFiles(files) {
   const supported = [...files].filter(file => file && (file.type.startsWith('image/') || file.type.startsWith('video/')));
   const skipped = [...files].length - supported.length;
@@ -1999,7 +1937,6 @@ function applyProfileCustomization(custom = {}) {
   const cardTargets = [
     panel,
     ...document.querySelectorAll('.post-composer'),
-    ...document.querySelectorAll('.post-card'),
     ...document.querySelectorAll('.tabs'),
     ...document.querySelectorAll('.panel-intro'),
     ...document.querySelectorAll('.lorebook-card')
@@ -2344,7 +2281,7 @@ try{
   if(legacy.length){
     const copy=document.createElement('button');
     copy.type='button';copy.className='gif-tool-button';copy.textContent='Import browser GIFs';
-    document.getElementById('commentGifFile').before(copy);
+    document.getElementById('commentGifAdd').before(copy);
     copy.onclick=async()=>{
       if(!await RT.ask('Import browser GIFs?', 'Copy '+legacy.length+' GIFs saved in this browser to your account? On a shared device these may belong to another user.', 'Import'))return;
       copy.disabled=true;
@@ -2497,14 +2434,14 @@ function renderUserGifLibrary() {
   });
 }
 
-function selectCommentGif(url, shouldSave = true) {
-  if (!activeCommentForm) return;
+function selectCommentGif(url, shouldSave = true, form=activeCommentForm, refocus=activeCommentInput) {
+  if (!form?.isConnected) return;
   const cleanUrl = safeUrl(url);
   if (!cleanUrl) { showToast('This GIF link is not valid.'); return; }
   if(shouldSave)rememberGif(cleanUrl);
-  const hiddenInput = activeCommentForm.elements.gifUrl;
+  const hiddenInput = form.elements.gifUrl;
   hiddenInput.value = cleanUrl;
-  const preview = activeCommentForm.nextElementSibling;
+  const preview = form.nextElementSibling;
   if (preview?.matches('[data-comment-gif-preview]')) {
     preview.innerHTML = `<img src="${escapeHTML(cleanUrl)}" alt="Selected GIF" /><button class="comment-gif-remove" type="button" data-remove-comment-gif aria-label="Remove GIF">×</button>`;
     preview.hidden = false;
@@ -2514,18 +2451,17 @@ function selectCommentGif(url, shouldSave = true) {
       preview.innerHTML = '';
     });
   }
-  const inputToRefocus = activeCommentInput;
   closeCommentEmoji();
-  inputToRefocus?.focus();
+  refocus?.focus();
 }
 
-function addLocalCommentGif(file) {
-  if (!file || !activeCommentForm) return;
+function addLocalCommentGif(file,form=activeCommentForm,refocus=activeCommentInput) {
+  if (!file || !form) return;
   const isGif = file.cardSource?.type==='image/gif'||file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
   if (!isGif) { showToast('Choose a GIF file.'); return; }
   if (file.size > 5 * 1024 * 1024) { showToast('Maximum GIF size is 5 MB.'); return; }
   const reader = new FileReader();
-  reader.onload = () => selectCommentGif(String(reader.result || ''), true);
+  reader.onload = () => selectCommentGif(String(reader.result || ''), true,form,refocus);
   reader.onerror = () => showToast('Could not read this GIF.');
   reader.readAsDataURL(file.cardSource?.type==="image/gif"?file.cardSource:file);
 }
@@ -2541,18 +2477,16 @@ document.querySelectorAll('[data-expression-tab]').forEach(button => button.addE
 document.getElementById('closeCommentEmoji').addEventListener('click', closeCommentEmoji);
 
 
-document.getElementById('commentGifFile').addEventListener('change', event => {
-  addLocalCommentGif(event.target.files?.[0]);
-  event.target.value = '';
-});
+document.getElementById('commentGifAdd').addEventListener('click',()=>{const form=activeCommentForm,input=activeCommentInput;window.RTEditorMedia.pickImage({gif:true,apply:src=>selectCommentGif(src,true,form,input)})});
 
 document.addEventListener('paste', event => {
-  if (commentEmojiPicker.hidden || gifExpressionPanel.hidden || !activeCommentForm) return;
-  const gifFile = [...(event.clipboardData?.items || [])].map(item => item.kind === 'file' ? item.getAsFile() : null).find(file => file && (file.cardSource?.type==='image/gif'||file.type === 'image/gif' || /\.gif$/i.test(file.name || '')));
-  if (gifFile) { event.preventDefault(); addLocalCommentGif(gifFile); }
+  const targetForm=event.target.closest?.('form'),form=targetForm?.elements?.gifUrl?targetForm:(!commentEmojiPicker.hidden&&!gifExpressionPanel.hidden?activeCommentForm:null);
+  if(!form)return;
+  const gifFile = [...(event.clipboardData?.files||[]),...[...(event.clipboardData?.items || [])].map(item => item.kind === 'file' ? item.getAsFile() : null)].find(file => file && (file.cardSource?.type==='image/gif'||file.type === 'image/gif' || /\.gif$/i.test(file.name || '')));
+  if (gifFile) { event.preventDefault(); addLocalCommentGif(gifFile,form,form.querySelector('[name=comment]')||activeCommentInput); }
 });
 document.addEventListener('pointerdown', event => {
-  if (!commentEmojiPicker.hidden && !event.target.closest('#commentEmojiPicker') && !event.target.closest('[data-open-comment-emoji]')) closeCommentEmoji();
+  if (!commentEmojiPicker.hidden && !event.target.closest('#commentEmojiPicker,.rt-editor-media-dialog') && !event.target.closest('[data-open-comment-emoji]')) closeCommentEmoji();
 });
 window.addEventListener('resize', () => { if (!commentEmojiPicker.hidden && activeCommentInput) closeCommentEmoji(); });
 
@@ -2832,7 +2766,6 @@ document.addEventListener('change',e=>{
 postTextColor.addEventListener('pointerdown', saveEditorSelection);
 postTextColor.addEventListener('mousedown', saveEditorSelection);
 postTextColor.addEventListener('change', event => applyPostTextColor(event.target.value));
-document.getElementById('attachButton').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => addFiles(fileInput.files));
 attachmentTray.addEventListener('click', event => {
   const button = event.target.closest('[data-remove-file]');
@@ -2843,17 +2776,11 @@ attachmentTray.addEventListener('click', event => {
   pendingFiles = pendingFiles.filter(file => file.id !== id);
   renderPendingAttachments(); updatePublishState();
 });
-editor.addEventListener('paste', event => {
-  const items = [...(event.clipboardData?.items || [])];
-  const files = items.map(item => item.kind === 'file' ? item.getAsFile() : null).filter(Boolean);
-  const media = files.filter(file => file.type.startsWith('image/') || file.type.startsWith('video/'));
-  if (media.length) { event.preventDefault(); addFiles(media); }
-});
 editor.addEventListener('dragover', event => { event.preventDefault(); editor.classList.add('drag-over'); });
 editor.addEventListener('dragleave', () => editor.classList.remove('drag-over'));
 editor.addEventListener('drop', event => {
   event.preventDefault(); editor.classList.remove('drag-over');
-  if (event.dataTransfer?.files?.length) addFiles(event.dataTransfer.files);
+  if (event.dataTransfer?.files?.length) addFiles([...event.dataTransfer.files].filter(f=>f.type.startsWith('video/')));
 });
 document.getElementById('publishPost').addEventListener('click', publishPost);
 

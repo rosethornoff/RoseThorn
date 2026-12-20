@@ -506,6 +506,11 @@ function renderLorebook() {
       info.className='rt-linked-description';info.textContent=description.replace(/\s+/g,' ');
       card.append(info);
     }
+    if(!link&&book.staffId&&/^[a-f0-9-]{36}$/i.test(book.staffId)){
+      const staff=document.createElement('a');staff.className='rt-linked-staff';staff.textContent='Moderation: view';
+      staff.href=Routes.url(isScript?'script':'lorebook',book.staffId,book.title);
+      card.append(staff);
+    }
     mount.append(card);
   }
 }

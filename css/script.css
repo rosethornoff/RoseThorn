@@ -638,3 +638,5 @@ a { color: inherit; text-decoration: none; }
 /* Hide inaccessible controls and source, including while access is being checked. */
 html[data-script-page]:not([data-access]) body{visibility:hidden}
 #scriptActionBar[hidden],#editAboutBtn[hidden],#sourceSection[hidden],#sourceDivider[hidden],.book-panel[hidden]{display:none!important}
+
+.staff-source-area{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 0}.staff-source-area[hidden]{display:none!important}.staff-source-area .bar-btn{border-color:#ff9bc681;color:#ffbacd}.staff-source-area [role=status]{font-size:12px;color:var(--text-muted,#cbaeba)}

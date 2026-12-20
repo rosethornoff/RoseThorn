@@ -20,7 +20,7 @@
     return button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor') || document.getElementById('postEditor');
   }
   document.addEventListener('pointerdown', e => { if (e.target.closest('[data-post-table]')) remember(); }, true);
-  function changed(field) { field.dispatchEvent(new Event('input',{bubbles:true})); }
+  function changed(field) { field.querySelectorAll('table.rt-post-table').forEach(t=>window.syncPostTableFrame?.(t));field.dispatchEvent(new Event('input',{bubbles:true})); }
   function focusCell(field,cell) {
     if (!cell?.isConnected || !field.contains(cell)) return;
     field.focus({preventScroll:true});
@@ -255,7 +255,7 @@
       '<div data-pane="layout" role="tabpanel"><section><div class="rt-table-actions"><button type="button" data-action="row-before">+ Row above</button><button type="button" data-action="row-after">+ Row below</button><button type="button" data-action="col-before">+ Column left</button><button type="button" data-action="col-after">+ Column right</button><button type="button" data-action="row-remove">− Row</button><button type="button" data-action="col-remove">− Column</button></div></section>'+
       '<section><h3>Merge cells</h3><div class="rt-table-actions"><button type="button" data-action="merge-right">Merge right →</button><button type="button" data-action="merge-down">Merge down ↓</button><button type="button" data-action="split-cell">Split cell</button></div></section><section><h3>Table borders</h3><div class="rt-table-slider-label"><label for="rt-table-border">Thickness</label><output data-border-value></output></div><input id="rt-table-border" type="range" name="border" min="0" max="12" value="1">'+swatch('borderColor','Color','#687d74')+'<button type="button" data-action="borderless">No borders</button><div data-picker-slot="borderColor"></div></section></div>'+
       '<div data-pane="cell" role="tabpanel" hidden><section>'+swatch('fill','Fill color','#d83c86')+'<div data-picker-slot="fill"></div><div class="rt-table-slider-label"><label for="rt-table-opacity">Fill opacity</label><output data-opacity-value></output></div><input id="rt-table-opacity" type="range" name="opacity" min="0" max="100" value="0"><button type="button" data-action="clear-fill">No fill</button><div class="rt-table-align"><label>Horizontal<select name="horizontal"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label><label>Vertical<select name="vertical"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label></div></section></div>'+
-      '<div data-pane="media" role="tabpanel" hidden><section><label>Image / GIF URL<input name="imageUrl" type="url" placeholder="https://…"></label><div class="rt-table-media"><button type="button" data-action="image-url">Add image</button><label class="rt-table-upload">Upload<input name="upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label></div><div data-media-list class="rt-table-media-list"></div><p role="status" class="rt-table-status"></p></section></div></div>'+
+      '<div data-pane="media" role="tabpanel" hidden><section><div class="rt-table-media"><button type="button" data-action="image-picker">Add image / GIF</button><button type="button" data-action="gif-picker">Saved GIFs</button></div><p class="rt-editor-media-hint">URL, device or clipboard</p><div data-media-list class="rt-table-media-list"></div><p role="status" class="rt-table-status"></p></section></div></div>'+
       '<footer><button type="button" data-action="remove-table" class="rt-table-danger">Remove table</button><button type="button" data-action="done" class="rt-table-done">Done</button></footer>';
     const get=n=>panel.querySelector('[name="'+n+'"]'),status=panel.querySelector('[role=status]'),grid=panel.querySelector('.rt-table-grid');
     const allCells=()=>[...table.rows].flatMap(row=>[...row.cells]),rows=()=>[...table.rows];
@@ -296,7 +296,7 @@
       const [fill,opacity]=colorInfo(cell.style.backgroundColor,'#d83c86');get('fill').value=fill;get('opacity').value=opacity;
       panel.querySelector('[data-opacity-value]').value=opacity+'%';rangePaint(get('opacity'));paintSwatch('fill');
       const sample=allCells()[0],computed=getComputedStyle(sample);
-      const border=sample.style.borderTopStyle==='none'?0:parseFloat(computed.borderTopWidth)||0;
+      const border=sample.style.borderTopStyle==='none'?0:parseFloat(sample.style.borderTopWidth||getComputedStyle(table).borderTopWidth)||0;
       get('border').value=border;panel.querySelector('[data-border-value]').value=border+' px';rangePaint(get('border'));
       get('borderColor').value=colorInfo(sample.style.borderTopColor||computed.borderTopColor,'#687d74')[0];paintSwatch('borderColor');
       get('horizontal').value=['left','center','right','justify'].includes(cell.style.textAlign)?cell.style.textAlign:'left';
@@ -372,27 +372,28 @@
       panel.querySelector('.rt-table-panel').scrollTop=0;schedule(true);
     });
     panel.querySelector('.rt-table-cells').addEventListener('toggle',()=>schedule(true));
-    async function addImage(file){
-      if(busy)return;
-      const destination=cell;busy=true;status.textContent='Loading image…';
+    async function addImage(src,destination,gif=false){
+      if(busy||!table.contains(destination))return;busy=true;status.textContent='Loading image…';
       try{
-        if(file&&(!/^image\/(?:png|jpeg|gif|webp)$/.test(file.type)||file.size>5242880))throw Error('Choose a PNG, JPEG, GIF or WebP up to 5 MB.');
-        const src=postImageUrl(file?await RT.prepareImage(file,1600):get('imageUrl').value);
-        if(!src)throw Error('Enter a secure HTTPS image URL.');
-        const img=document.createElement('img');img.src=src;img.alt='';img.referrerPolicy='no-referrer';await img.decode();
+        const safe=postImageUrl(src);if(!safe)throw Error('Invalid image URL.');
+        const img=document.createElement('img');img.src=safe;img.alt=gif||/^data:image\/gif;|\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(safe)?'GIF':'';img.referrerPolicy='no-referrer';
         if(active!==state||!table.contains(destination))return;
         if(destination.childNodes.length===1&&destination.firstChild.nodeName==='BR')destination.replaceChildren();
         img.style.cssText='max-width:100%;height:auto;width:100%;display:block';
         const align=destination.style.textAlign||'left';img.style.marginLeft=align==='left'||align==='justify'?'0':'auto';img.style.marginRight=align==='right'?'0':'auto';
-        destination.append(img);get('imageUrl').value='';status.textContent='Image added.';changed(field);refresh();schedule(true);
+        destination.append(img);status.textContent='Image added.';changed(field);refresh();schedule(true);
       }catch(error){status.textContent=error.message||'Could not load image.'}
-      finally{busy=false;get('upload').value=''}
+      finally{busy=false}
     }
-    get('upload').onchange=()=>{const file=get('upload').files[0];if(file)addImage(file)};
+    function openMedia(gif){
+      const destination=cell;if(!window.RTEditorMedia||confirming)return;confirming=true;
+      const d=RTEditorMedia.pickImage({gif,saved:gif,apply:src=>addImage(src,destination,gif)});
+      d.addEventListener('close',()=>{confirming=false;schedule(true)},{once:true});
+    }
     panel.addEventListener('click',async e=>{
       const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;
       if(action==='done'){closePanel();return}
-      if(action==='image-url'){addImage();return}
+      if(action==='image-picker'||action==='gif-picker'){openMedia(action==='gif-picker');return}
       if(action==='borderless'){get('border').value=0;border();return}
       if(action==='clear-fill'){get('opacity').value=0;fill();return}
       if(action==='remove-table'){

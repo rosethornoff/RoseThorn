@@ -683,6 +683,7 @@ body.profile-style-liquid-glass .post-composer {
 
 body.profile-style-liquid-glass .post-card {
   overflow: visible;
+  --glass-fill:linear-gradient(135deg,rgba(16,40,31,.32),rgba(8,19,15,.25));
 }
 
 body.profile-style-liquid-glass .profile-panel > *,

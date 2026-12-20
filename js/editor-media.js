@@ -1,6 +1,6 @@
 /* Shared image and link tools for rich text editors. */
 (()=>{
-  const fields='#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor',bioFields='#bioVisualEditor,#bioHtmlEditor';
+  const fields='#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor',postFields='#postEditor,.inline-rich-editor';
   const ranges=new WeakMap(),images=new WeakMap();
   const validLink=value=>{const s=value.trim();if(!/^https?:\/\/[^\s"'<>]+$/i.test(s))return '';try{return new URL(s).href}catch{return ''}};
   const validImage=value=>/^(https:\/\/[^\s"'<>]+|data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+)$/i.test(value);
@@ -16,18 +16,68 @@
   function restore(f,r){f.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)}
   function changed(f){f.dispatchEvent(new Event('input',{bubbles:true}))}
   function insert(f,r,node){
-    if(html(f)){f.setRangeText(node.outerHTML,r.start,r.end,'end');changed(f);return}
-    restore(f,r);r.deleteContents();r.insertNode(node);r.setStartAfter(node);r.collapse(true);restore(f,r);changed(f);
+    if(!f?.isConnected)return;
+    if(html(f)){f.setRangeText(node.outerHTML,Math.min(r.start,f.value.length),Math.min(r.end,f.value.length),'end');f.focus({preventScroll:true});changed(f);return}
+    if(!r||!inside(f,r.startContainer)||!inside(f,r.endContainer)){r=document.createRange();r.selectNodeContents(f);r.collapse(false)}
+    // Mutate the saved range before focusing; focusing a modal's underlying editor can reset the caret.
+    r.deleteContents();r.insertNode(node);r.setStartAfter(node);r.collapse(true);restore(f,r);changed(f);
   }
   function selectImage(f,img){
     const old=images.get(f);if(old&&old!==img)old.classList.remove('rt-editor-image-selected');
     if(img){images.set(f,img);img.classList.add('rt-editor-image-selected')}else images.delete(f);
   }
   function selectedImage(f){const post=window.RosethornPostImages?.getImage(f),bio=images.get(f);return post||(bio&&f.contains(bio)?bio:null)}
-  function clipboardImage(e){return [...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'))||[...(e.clipboardData?.items||[])].find(f=>f.kind==='file'&&f.type.startsWith('image/'))?.getAsFile()}
-  async function prepare(file){if(!file||!file.type.startsWith('image/'))throw Error('Choose an image.');if(file.size>5*1024*1024)throw Error('Image must be 5 MB or smaller.');const src=await RT.prepareImage(file,1600);if(!validImage(src))throw Error('Unsupported image.');return src}
-  async function fromURL(value){if(!validImage(value.trim()))throw Error('Enter a valid HTTPS image URL.');try{return await RT.resolveImage(value.trim())}catch{throw Error('Could not load the image. Check the URL.')}}
-  function picture(src){const img=document.createElement('img');img.src=src;img.alt='';img.style.maxWidth='100%';img.style.height='auto';return img}
+  const imageFile=f=>f&&(f.type.startsWith('image/')||/\.(?:png|jpe?g|gif|webp|bmp|avif)$/i.test(f.name||''));
+  function clipboardImage(e){
+    const data=e.clipboardData;
+    return [...(data?.files||[])].find(imageFile)||[...(data?.items||[])].filter(f=>f.kind==='file').map(f=>f.getAsFile()).find(imageFile);
+  }
+  function clipboardURL(e){
+    // Browsers sometimes provide a copied picture as HTML instead of a file.
+    const raw=e.clipboardData?.getData('text/html');if(!raw)return '';
+    const doc=new DOMParser().parseFromString(raw,'text/html'),imgs=doc.body.querySelectorAll('img');
+    if(imgs.length!==1||doc.body.textContent.trim())return '';
+    const src=imgs[0].getAttribute('src')||'';return validImage(src)?src:'';
+  }
+  async function prepare(file,gif=false){
+    if(!imageFile(file))throw Error('Choose an image.');
+    if(gif&&file.type!=='image/gif'&&!/\.gif$/i.test(file.name||''))throw Error('Choose a GIF file.');
+    if(file.size>5*1024*1024){
+      // A screenshot often arrives as an oversized uncompressed PNG. Resize still screenshots locally.
+      if(gif||file.type==='image/gif'||file.size>30*1024*1024||!/^image\/(?:png|jpeg|bmp|webp)$/.test(file.type))throw Error('Image must be 5 MB or smaller.');
+      if(['image/png','image/webp'].includes(file.type)){
+        const marks=new TextDecoder('latin1').decode(await file.slice(0,65536).arrayBuffer());
+        if(marks.includes(file.type==='image/png'?'acTL':'ANIM'))throw Error('Animated images must be 5 MB or smaller.');
+      }
+      const url=URL.createObjectURL(file);
+      try{
+        const img=new Image();img.src=url;await img.decode();
+        const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+        const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        file=await new Promise(resolve=>c.toBlob(resolve,'image/webp',.84));if(!file)throw Error('Could not resize the image.');
+      }finally{URL.revokeObjectURL(url)}
+    }
+    const src=await RT.prepareImage(file,1600);if(!validImage(src))throw Error('Unsupported image.');return src;
+  }
+  async function fromURL(value){
+    const raw=String(value||'').trim();
+    const embedded=raw.match(/\[img\](https:\/\/[^\s\[]+)\[\/img\]/i)||raw.match(/<img\b[^>]*?\bsrc=["'](https:\/\/[^"'<>\s]+)["']/i);
+    const src=embedded?embedded[1].replaceAll('&amp;','&'):raw;
+    if(!validImage(src))throw Error('Enter a valid HTTPS image URL.');
+    try{return await RT.resolveImage(src)}catch{throw Error('Could not load the image. Use a direct image link.')}
+  }
+  function picture(src,f,gif=false){
+    const img=document.createElement('img');img.src=src;img.alt=gif||/^data:image\/gif;|\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(src)?'GIF':'';
+    img.referrerPolicy='no-referrer';img.style.maxWidth='100%';img.style.height='auto';
+    if(f.matches(postFields)){img.style.display='block';img.style.width='100%';img.style.marginLeft='0';img.style.marginRight='auto'}
+    return img;
+  }
+  async function insertMedia(f,r,source,gif=false){
+    const src=typeof source==='string'?await fromURL(source):await prepare(source,gif);
+    if(!f.isConnected)return;const node=picture(src,f,gif);insert(f,r,node);
+    return node;
+  }
   function dialog(title,markup,apply){
     const d=document.createElement('dialog');d.className='rt-editor-media-dialog';
     d.innerHTML='<form method="dialog"><header><strong></strong><button type="button" class="rt-editor-media-close" aria-label="Close">×</button></header><div class="rt-editor-media-body">'+markup+'<p class="rt-editor-media-status" role="status" hidden></p></div><footer><button type="button" data-media-cancel>Cancel</button><button type="submit" class="rt-editor-media-apply">Apply</button></footer></form>';
@@ -39,19 +89,35 @@
     d.addEventListener('submit',async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;message('');try{await apply(d);d.close()}catch(err){message(err?.message||'Something went wrong.',true)}finally{submit.disabled=false}});
     d.showModal();return {d,message};
   }
-  function openImage(f){
-    if(!f)return;const range=capture(f);let pending=null;
-    const {d,message}=dialog('Insert image','<label>Image URL<input type="url" data-media-url placeholder="https://…" autocomplete="off"></label><label>Or upload from your device<input type="file" accept="image/*" data-rt-editor-file></label><button type="button" data-media-paste>Paste image</button><p class="rt-editor-media-hint">You can also paste an image directly into the editor.</p>',async d=>{
-      const src=pending?await prepare(pending):await fromURL(d.querySelector('[data-media-url]').value);insert(f,range,picture(src));
+  function pickImage({gif=false,saved=false,apply}={}){
+    let pending=null;
+    const label=gif?'GIF':'image';
+    const {d,message}=dialog('Insert '+label,'<label>'+label.charAt(0).toUpperCase()+label.slice(1)+' URL<input type="text" inputmode="url" data-media-url placeholder="https://…" autocomplete="off"></label><label>Or upload from your device<input type="file" accept="'+(gif?'image/gif,.gif':'image/*')+'" data-rt-editor-file></label><button type="button" data-media-paste>Paste '+label+'</button><div class="rt-editor-media-preview" hidden><img alt="Selected image"></div>'+(saved?'<section class="rt-editor-saved-media"><strong>Saved GIFs</strong><div data-media-saved>Loading…</div></section>':'')+'<p class="rt-editor-media-hint">Ctrl+V also works directly in the editor.</p>',async d=>{
+      const src=pending?await prepare(pending,gif):await fromURL(d.querySelector('[data-media-url]').value);
+      if(!d.open)return;d.close();await apply?.(src);
     });
-    const input=d.querySelector('[data-rt-editor-file]'),url=d.querySelector('[data-media-url]');
-    function choose(file){if(!file)return;pending=file;url.value='';message(file.name||'Image from clipboard')}
-    input.onchange=()=>choose(input.files[0]);url.oninput=()=>{pending=null;input.value='';message('')};
-    d.addEventListener('paste',e=>{const file=clipboardImage(e);if(file){e.preventDefault();e.stopPropagation();choose(file)}});
+    const input=d.querySelector('[data-rt-editor-file]'),url=d.querySelector('[data-media-url]'),preview=d.querySelector('.rt-editor-media-preview'),pic=preview.firstElementChild;
+    let objectURL='';
+    function release(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL=''}}
+    function show(src){release();preview.hidden=!src;if(src)pic.src=src;else pic.removeAttribute('src')}
+    function choose(file){if(!file)return;pending=file;url.value='';show('');objectURL=URL.createObjectURL(file);pic.src=objectURL;preview.hidden=false;message(file.name||'Image from clipboard')}
+    function chooseURL(src){pending=null;input.value='';url.value=src;show(src);message('')}
+    input.onchange=()=>choose(input.files[0]);url.oninput=()=>{pending=null;input.value='';show(validImage(url.value.trim())?url.value.trim():'');message('')};
+    d.addEventListener('close',release,{once:true});
+    d.addEventListener('paste',e=>{const file=clipboardImage(e),src=clipboardURL(e);if(file||src){e.preventDefault();e.stopPropagation();file?choose(file):chooseURL(src)}});
     d.querySelector('[data-media-paste]').onclick=async()=>{
       try{const items=await navigator.clipboard.read();for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);choose(new File([blob],'Clipboard image',{type}));return}}message('Clipboard contains no image.',true)}
       catch{message('Use Ctrl+V or your device’s Paste action in this window or editor.')}
     };
+    if(saved){
+      const grid=d.querySelector('[data-media-saved]');
+      RT.gifs().then(rows=>{if(!d.isConnected)return;grid.textContent=rows.length?'':'No saved GIFs yet.';for(const row of rows){if(!validImage(row.src))continue;const btn=document.createElement('button'),img=new Image();btn.type='button';img.src=row.src;img.alt='Choose GIF';img.loading='lazy';btn.append(img);btn.onclick=()=>chooseURL(row.src);grid.append(btn)}}).catch(()=>{grid.textContent='Could not load saved GIFs.'});
+    }
+    return d;
+  }
+  function openImage(f,{gif=false}={}){
+    if(!f)return;const range=capture(f);window.RosethornPostImages?.clear();
+    return pickImage({gif,saved:gif,apply:src=>{if(!f.isConnected)return;const node=picture(src,f,gif);insert(f,range,node);if(f.matches(postFields))window.RosethornPostImages?.select(f,node)}});
   }
   function anchorAt(f,r){
     if(html(f))return null;
@@ -80,20 +146,38 @@
   }
   document.addEventListener('selectionchange',()=>{const n=getSelection()?.anchorNode,f=(n?.nodeType===1?n:n?.parentElement)?.closest(fields);if(f&&!html(f))capture(f)});
   document.addEventListener('pointerdown',e=>{
-    const button=e.target.closest?.('[data-post-link],#openLinkBarBtn,#openImgBarBtn');if(!button)return;
-    const f=button.matches('[data-post-link]')?(button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||document.getElementById('postEditor')):document.getElementById('bioVisualEditor');
+    const button=e.target.closest?.('[data-post-link],[data-post-image],[data-post-gif-insert],#openLinkBarBtn,#openImgBarBtn');if(!button)return;
+    const f=button.matches('[data-post-link],[data-post-image],[data-post-gif-insert]')?(button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||document.getElementById('postEditor')):document.getElementById('bioVisualEditor');
     if(f&&!html(f))capture(f);e.preventDefault();
   },true);
   document.addEventListener('click',e=>{
-    const button=e.target.closest?.('[data-post-link]');
-    if(button){e.preventDefault();const f=button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||document.getElementById('postEditor');if(f)openLink(f);return}
+    const button=e.target.closest?.('[data-post-link],[data-post-image],[data-post-gif-insert]');
+    if(button){e.preventDefault();const f=button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||document.getElementById('postEditor');if(f){if(button.matches('[data-post-link]'))openLink(f);else openImage(f,{gif:button.hasAttribute('data-post-gif-insert')})}return}
     const f=e.target.closest?.('#bioVisualEditor');
     if(f){const img=e.target.closest('img');if(img){e.preventDefault();selectImage(f,img)}else selectImage(f,null)}
   },true);
+  function fieldFrom(e){
+    const direct=e.target.closest?.(fields)||document.activeElement?.closest?.(fields);
+    if(direct)return direct;
+    if(e.target!==document.body&&e.target!==document.documentElement)return null;
+    const n=getSelection()?.anchorNode;return (n?.nodeType===1?n:n?.parentElement)?.closest(fields);
+  }
+  function failed(err){RT.ask?.('Unable to insert image',err?.message||'Choose an image under 5 MB.','OK')}
   window.addEventListener('paste',e=>{
-    const f=e.target.closest?.(bioFields),file=clipboardImage(e);if(!f||!file)return;
+    if(e.target.closest?.('.rt-editor-media-dialog'))return;
+    const f=fieldFrom(e),file=clipboardImage(e),src=clipboardURL(e);
+    if(!f||(!file&&!src))return;
     e.preventDefault();e.stopImmediatePropagation();const range=capture(f);
-    prepare(file).then(src=>insert(f,range,picture(src))).catch(err=>RT.ask?.('Unable to paste image',err?.message||'Choose an image under 5 MB.','OK'));
+    insertMedia(f,range,file||src).catch(failed);
   },true);
-  window.RTEditorMedia={openImage,openLink};
+  window.addEventListener('drop',e=>{
+    const f=e.target.closest?.(fields),files=[...(e.dataTransfer?.files||[])].filter(imageFile);
+    if(!f||!files.length)return;
+    e.preventDefault();e.stopImmediatePropagation();f.classList.remove('drag-over');
+    const range=document.caretRangeFromPoint?.(e.clientX,e.clientY)||capture(f);
+    (async()=>{let r=range;for(const file of files){const node=await insertMedia(f,r,file);if(node&&!html(f)){r=document.createRange();r.setStartAfter(node);r.collapse(true)}else r=capture(f)}})().catch(failed);
+  },true);
+  const markupLength=raw=>String(raw||'').replace(/data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+/gi,'[embedded image]').length;
+  const bioWithinLimits=raw=>String(raw||'').length<=10000000&&markupLength(raw)<=120000;
+  window.RTEditorMedia={openImage,openLink,pickImage,insertMedia:(f,source,gif=false)=>insertMedia(f,capture(f),source,gif),clipboardImage,markupLength,bioWithinLimits};
 })();

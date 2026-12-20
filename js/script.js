@@ -134,10 +134,12 @@ function highlightJsLine(line) {
 
 function canReadSource(script){
   if(!script)return false;
-  if(!script.readOnly)return true;
+  if(!script.readOnly||script.staffRevealed)return true;
   return Boolean(script.allowCopyDownload ?? script.isCodePublic ?? false)
     &&(script.type!=='advanced'||Boolean(script.code?.trim()));
 }
+
+function canExportSource(script){return !!script&&!script.staffRevealed&&canReadSource(script)}
 
 function renderSourceCode(script) {
   const isAdvanced = script.type === 'advanced';
@@ -154,17 +156,17 @@ function renderSourceCode(script) {
     return;
   }
   rawSourceText = isAdvanced
-    ? (script.code && script.code.trim() ? script.code : defaultStarterCode(script.title))
+    ? (script.staffRevealed?String(script.code||''):(script.code && script.code.trim() ? script.code : defaultStarterCode(script.title)))
     : formatLorebookSourceJson(script);
 
   document.getElementById('sourceHeading').textContent = isAdvanced ? 'Script Source' : 'Lorebook Source';
-  document.getElementById('accessLabel').textContent = script.isPublic
+  document.getElementById('accessLabel').textContent = script.staffRevealed?'Moderation · Read only':script.isPublic
     ? (canCopyDl ? 'Public · Copy & download enabled' : 'Public · Copy & download disabled')
     : (canCopyDl ? 'Private · Copy & download enabled' : 'Owner access');
   const copyBtn = document.getElementById('copySourceBtn');
   const dlBtn = document.getElementById('downloadSourceBtn');
-  if (copyBtn) copyBtn.style.display = canRead ? 'inline-flex' : 'none';
-  if (dlBtn) dlBtn.style.display = canRead ? 'inline-flex' : 'none';
+  if (copyBtn) copyBtn.style.display = canExportSource(script) ? 'inline-flex' : 'none';
+  if (dlBtn) dlBtn.style.display = canExportSource(script) ? 'inline-flex' : 'none';
   document.getElementById('depthLabel').textContent = `Context depth ${script.depth || 3}`;
   document.getElementById('extraSourceMeta').textContent = isAdvanced
     ? ` · ${rawSourceText.split('\n').length} lines`
@@ -317,6 +319,8 @@ function renderPage() {
   aboutView.innerHTML = richDesc ? RT.cleanBio(richDesc) : `<p class="empty-desc">No description yet.</p>`;
 
   // Source viewer
+  document.getElementById('staffSourceArea').hidden=!(s.readOnly&&s.staffAccess);
+  document.getElementById('staffReadSourceBtn').textContent=s.staffRevealed?'Moderation: hide source':'Moderation: view source';
   renderSourceCode(s);
 }
 
@@ -634,7 +638,7 @@ document.getElementById('configureLink')?.addEventListener('click', e => {
 
 // ================= COPY & DOWNLOAD SOURCE =================
 document.getElementById('copySourceBtn').addEventListener('click', async () => {
-  if(!canReadSource(currentScript))return;
+  if(!canExportSource(currentScript))return;
   try {
     await navigator.clipboard.writeText(rawSourceText);
     window.showToast('Source copied to clipboard');
@@ -644,7 +648,7 @@ document.getElementById('copySourceBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('downloadSourceBtn').addEventListener('click', () => {
-  if (!canReadSource(currentScript)) return;
+  if (!canExportSource(currentScript)) return;
   const isAdv = currentScript.type === 'advanced';
   const ext = isAdv ? 'js' : 'json';
   const mime = isAdv ? 'application/javascript' : 'application/json';
@@ -654,6 +658,30 @@ document.getElementById('downloadSourceBtn').addEventListener('click', () => {
   a.download = `${(currentScript.title || 'script').replace(/[^a-z0-9_-]+/gi, '_')}.${ext}`;
   a.click();
 });
+
+const staffSourceButton=document.getElementById('staffReadSourceBtn');
+const staffSourceStatus=document.getElementById('staffSourceStatus');
+let staffSourceRequest=0;
+function clearStaffSource(){
+  staffSourceRequest++;
+  if(!currentScript?.staffRevealed)return;
+  currentScript.staffRevealed=false;currentScript.entries=[];currentScript.code='';
+  staffSourceButton.textContent='Moderation: view source';staffSourceStatus.textContent='';renderSourceCode(currentScript);
+}
+staffSourceButton.onclick=async()=>{
+  const script=currentScript;if(!script?.readOnly||!script.staffAccess)return;
+  if(script.staffRevealed){clearStaffSource();return}
+  const request=++staffSourceRequest;staffSourceButton.disabled=true;staffSourceStatus.textContent='Loading…';
+  try{
+    const source=await RT.staffScriptSource(script.id);
+    if(request!==staffSourceRequest||script!==currentScript)return;
+    script.entries=Array.isArray(source.entries)?source.entries:[];script.code=source.code||'';script.staffRevealed=true;
+    staffSourceButton.textContent='Moderation: hide source';staffSourceStatus.textContent='';renderSourceCode(script);
+    document.getElementById('sourceSection').scrollIntoView({block:'nearest'});
+  }catch{if(request===staffSourceRequest)staffSourceStatus.textContent='Unable to load source. Check moderation access.'}
+  finally{staffSourceButton.disabled=false}
+};
+window.addEventListener('pagehide',clearStaffSource);
 
 // ================= INIT =================
 async function initScriptPage() {

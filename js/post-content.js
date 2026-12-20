@@ -13,6 +13,31 @@ function postImageUrl(value) {
   const raw=String(value||'').trim();
   return /^(https:\/\/[^\s"'<>]+|data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+)$/i.test(raw)&&(!raw.startsWith('data:')||raw.length<=6990550)?raw:'';
 }
+// Keep the outer rounded stroke intact and draw each internal grid line once.
+function syncPostTableFrame(table){
+  const rows=[...table.rows],slots=[],positions=[];
+  for(let r=0;r<rows.length;r++){
+    slots[r]||=[];let c=0;
+    for(const cell of rows[r].cells){
+      while(slots[r][c])c++;
+      const h=Math.min(Math.max(1,cell.rowSpan||1),rows.length-r),w=Math.max(1,cell.colSpan||1);
+      positions.push({cell,r,c,h,w});
+      for(let y=r;y<r+h;y++){slots[y]||=[];for(let x=c;x<c+w;x++)slots[y][x]=cell}
+      c+=w;
+    }
+  }
+  const width=Math.max(0,...slots.map(row=>row.length)),sample=positions[0]?.cell;
+  if(!sample)return;
+  // Inline cell border styles survive the HTML sanitizer; derive the frame from them.
+  const noBorder=sample.style.borderTopStyle==='none'||sample.style.borderTopWidth==='0px';
+  const size=noBorder?'0px':sample.style.borderTopWidth||'1px';
+  const color=sample.style.borderTopColor||'#687d74';
+  table.style.border=noBorder?'0 none':size+' solid '+color;
+  for(const {cell,r,c,h,w} of positions){
+    cell.classList.toggle('rt-table-edge-right',c+w===width);
+    cell.classList.toggle('rt-table-edge-bottom',r+h===rows.length);
+  }
+}
 function sanitizeRichHtml(dirty) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(dirty || '', 'text/html');
@@ -102,6 +127,7 @@ function sanitizeRichHtml(dirty) {
   };
   walker(doc.body);
   for (const table of doc.body.querySelectorAll('table.rt-post-table')) {
+    syncPostTableFrame(table);
     if (table.parentElement?.tagName === 'DIV' && table.parentElement.childNodes.length === 1) {
       table.parentElement.className = 'rt-post-table-wrap';
     } else {
@@ -113,6 +139,17 @@ function sanitizeRichHtml(dirty) {
   return doc.body.innerHTML;
 }
 
+function decoratePostGifs(content,id){
+  if(!content||!window.RT?.gifButtons||!/^[a-f0-9-]{36}$/i.test(id))return;
+  for(const img of content.querySelectorAll('img[src]')){
+    const src=postImageUrl(img.getAttribute('src'));
+    if(!src||!(/^GIF/i.test(img.alt)||/^data:image\/gif;|\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(src)))continue;
+    const target=img.closest('a')||img;
+    target.insertAdjacentHTML('afterend',RT.gifButtons(id));
+    const actions=target.nextElementSibling;actions.dataset.inlineGif='true';
+    actions.querySelector('[data-post-gif="save"]').dataset.gifSrc=src;
+  }
+}
 window.RosethornPostTags = (() => {
   const CORE = [
     { id: 'anons', label: 'Anons', tone: 'anons' },
