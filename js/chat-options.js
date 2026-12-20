@@ -700,7 +700,24 @@ let activeColorPop = null;
       apply(editing);
     };
   }
+  const previewBar=document.createElement('div');
+  previewBar.className='rt-preview-bar';previewBar.hidden=true;
+  previewBar.innerHTML='<span>Chat preview</span><button type="button" data-expand>↑ Continue editing</button><button type="button" data-save>Save</button><button type="button" data-cancel aria-label="Discard preview">×</button>';
+  document.body.append(previewBar);
+  let savingOptions=false;
+  function expandPreview(){
+    previewBar.hidden=true;dialog.showModal();el('previewChatStyle').focus();
+  }
+  el('previewChatStyle').onclick=()=>{
+    if(section!=='appearance'||savingOptions)return;
+    for(const key of fields)if(el(key)&&!el(key).closest('#connection,#instructions'))editing[key]=el(key).value;
+    apply(editing);dialog.close();previewBar.hidden=false;previewBar.querySelector('[data-expand]').focus();
+  };
+  previewBar.querySelector('[data-expand]').onclick=expandPreview;
+  previewBar.querySelector('[data-save]').onclick=()=>el('optionsForm').requestSubmit();
+  previewBar.querySelector('[data-cancel]').onclick=()=>{previewBar.hidden=true;apply(saved)};
   function open(which) {
+    if(!previewBar.hidden){if(which==='appearance'){expandPreview();return}previewBar.hidden=true;apply(saved)}
     ready.then(syncOptions).then(() => {
       if(dialog.open)return;
       section=which; dialog.dataset.side=which==='appearance'?'right':'left';
@@ -715,6 +732,7 @@ let activeColorPop = null;
       el('connection').disabled=which==='appearance';
       el('appearance').hidden=which!=='appearance';
       el('dialogTitle').textContent=which==='appearance'?'Customize chat':'Chat settings';
+      el('previewChatStyle').hidden=which!=='appearance';
       el('optionStatus').textContent='';
       el('presetFile').value=el('backgroundFile').value='';
       el('removeImage').disabled=!editing.image;
@@ -729,6 +747,8 @@ let activeColorPop = null;
   el('settingsButton').onclick=() => open('settings');
   function closeDrawer(){
     discovery?.abort();
+    previewBar.hidden=true;
+    if(!dialog.open){apply(saved);return}
     if(dialog.dataset.closing)return;
     dialog.dataset.closing='true';
     const offset=dialog.dataset.side==='right'?'100%':'-100%';
@@ -789,10 +809,13 @@ let activeColorPop = null;
   el('removeImage').onclick=()=>{if(!confirm('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
   el('optionsForm').onsubmit=async e=>{
     e.preventDefault();
+    if(savingOptions)return;
     if(section==='settings'&&window.ChatTools.tab()!=='proxy'){
       try{await window.ChatTools.save();closeDrawer()}catch(err){el('optionStatus').textContent=err.message}
       return;
     }
+    const previewSave=previewBar.querySelector('[data-save]');
+    savingOptions=true;previewSave.disabled=true;previewSave.textContent='Saving…';
     try {
       if(section==="settings" && editing.mode==="preset")remember();
       for(const key of fields) if(el(key)) editing[key]=el(key).value;
@@ -817,7 +840,10 @@ let activeColorPop = null;
       if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
       await upload(editing);localOnly=false;
       saved=structuredClone(editing);apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
-    } catch(err){el('optionStatus').textContent=err.message||'Could not save settings.';}
+    } catch(err){
+      if(!previewBar.hidden)expandPreview();
+      el('optionStatus').textContent=err.message||'Could not save settings.';
+    }finally{savingOptions=false;previewSave.disabled=false;previewSave.textContent='Save';}
   };
   async function chooseReply(values){
     const choices=values.filter(text=>typeof text==='string' && text.trim());
@@ -832,6 +858,20 @@ let activeColorPop = null;
       panel.showModal();
     });
   }
+  function providerNotice(level,message){
+    window.dispatchEvent(new CustomEvent('rt-provider-notice',{detail:{level,message}}));
+  }
+  function providerError(status,detail=''){
+    const hint=({400:'Check model and generation settings.',401:'Check the API key.',403:'Check model access.',404:'Check endpoint and model ID.',402:'Insufficient credits.',408:'The provider timed out.',409:'The provider reported a conflict.',422:'Check request parameters.',429:'Rate limit reached. Try later.',503:'The provider is temporarily unavailable.'})[status]||'Check provider availability.';
+    let safe=typeof detail==='string'?detail:'';
+    if(saved.apiKey)safe=safe.split(saved.apiKey).join('[redacted]');
+    safe=safe.replace(/https?:\/\/[^\s]+/gi,'[URL]').replace(/(?:Bearer\s+|(?:api[_ -]?key|token)\s*[:=]\s*)[^\s,;]+/gi,'[redacted]').replace(/\b(?:sk|AIza)[-_A-Za-z0-9]{12,}\b/g,'[redacted]').replace(/\s+/g,' ').slice(0,320);
+    return Object.assign(Error((status?'Provider HTTP '+status+'. ':'Provider error. ')+hint+(safe?' '+safe:'')),{providerLevel:[402,408,429,503].includes(status)?'warning':'error'});
+  }
+  const notifyFinish=reason=>{
+    if(reason==='length'||reason==='max_tokens')providerNotice('warning','The provider reached its output limit. The reply may be incomplete.');
+    if(reason==='content_filter'||reason==='safety')providerNotice('warning','The provider filtered part or all of the reply.');
+  };
   window.RosethornProxy={
     async enabled(){await ready;await pulling;return saved.proxyEnabled;},
     preset:()=>saved.selected||'default',
@@ -843,6 +883,7 @@ let activeColorPop = null;
     },
     reasoningVisible:()=>saved.showReasoning==='on',
     async reply(chat,content,utility=false){
+      try{
       const notes=[],started=performance.now();let tokens;
       function capture(i,item){
         if(saved.showReasoning!=='on'||utility)return;
@@ -922,7 +963,8 @@ let activeColorPop = null;
       const checked=new URL(p.endpoint);
       if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
       const submit=()=>fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
-      let response=await submit();
+      let response;
+      try{response=await submit()}catch{throw Object.assign(Error('Could not reach the provider. Check the network and HTTPS endpoint.'),{providerLevel:'error'})}
       if(response.status===400||response.status===422){
         const info=(await response.clone().json().catch(()=>({})))?.error?.message||'';
         if(/unsupported|not supported|not permitted|unknown parameter/i.test(info)){
@@ -930,13 +972,14 @@ let activeColorPop = null;
           if(rejected.length){
             if(rejected.includes('max_tokens')&&info.includes('max_completion_tokens'))body.max_completion_tokens=body.max_tokens;
             for(const k of rejected)delete body[k];
+            providerNotice('info','The provider rejected unsupported parameters. Retrying with compatible settings.');
             response=await submit();
           }
         }
       }
       if(!response.ok){
-        const hint=({400:'Check model and generation settings.',401:'Check the API key.',403:'Check model access.',404:'Check endpoint and model ID.',402:'Insufficient credits.',429:'Rate limit reached. Try later.'})[response.status]||'Check provider availability.';
-        throw Error('Proxy returned HTTP '+response.status+'. '+hint);
+        const payload=await response.json().catch(()=>({}));
+        throw providerError(response.status,payload.error?.message??payload.message??'');
       }
       if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -952,10 +995,11 @@ let activeColorPop = null;
               if(data==='[DONE]'){finished=true;break;}
               if(!data)continue;
               const chunk=JSON.parse(data);
-              if(chunk.error)throw Error('Streaming failed.');
+              if(chunk.error)throw providerError(Number(chunk.error.code)||0,chunk.error.message);
               tokens=chunk.usage?.completion_tokens??tokens;
               for(const choice of chunk.choices||[]){
                 capture(choice.index||0,choice.delta);
+                 notifyFinish(choice.finish_reason);
                 const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
               }
               el('sendStatus').textContent=alternatives[0]||'';
@@ -966,12 +1010,18 @@ let activeColorPop = null;
         return finish(alternatives);
       }
       const payload=await response.json();
+      if(payload.error)throw providerError(Number(payload.error.code)||0,payload.error.message);
       tokens=payload.usage?.completion_tokens;
       return finish((payload.choices||[]).map((choice,i)=>{
+        notifyFinish(choice.finish_reason);
         capture(i,choice.message);
         const text=choice.message?.content??choice.text;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));
+      }catch(error){
+        providerNotice(error.providerLevel||'error',error.message||'The provider could not complete this request.');
+        throw error;
+      }
     }
   };
 
@@ -980,7 +1030,7 @@ let activeColorPop = null;
     const optDialog = document.getElementById('optionsDialog');
     if (optDialog) {
       optDialog.addEventListener('click', e => {
-        if (e.target === optDialog) optDialog.close();
+        if (e.target === optDialog) closeDrawer();
       });
 
       // Draggable width resize handle for Chat settings / Customize drawer

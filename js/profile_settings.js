@@ -657,15 +657,16 @@
   }
 
   async function persistBlockedTags() {
-    try { localStorage.setItem('rosethorn_blocked_tags', JSON.stringify(state.blockedTags)); } catch {}
+    try { localStorage.setItem('rosethorn_blocked_tags:'+RT.owner(), JSON.stringify(state.blockedTags)); } catch {}
     try {
       if (API.endpoints.blockedTags) {
-        await fetch(API.endpoints.blockedTags(), {
+        const res=await fetch(API.endpoints.blockedTags(), {
           method: 'PUT',
           credentials: 'include',
           headers: API.headers,
           body: JSON.stringify({ tags: state.blockedTags })
         });
+        if(!res.ok)showToast('Tags saved on this device only. Account sync failed.');
       }
     } catch {}
   }
@@ -878,7 +879,7 @@
 
   async function loadBlocks() {
     try {
-      const savedTags = JSON.parse(localStorage.getItem('rosethorn_blocked_tags') || '[]');
+      const savedTags = JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+RT.owner()) ?? localStorage.getItem('rosethorn_blocked_tags') ?? '[]');
       if (Array.isArray(savedTags)) state.blockedTags = savedTags;
     } catch {}
     try {
@@ -910,7 +911,7 @@
         if (res.ok) {
           const payload = await res.json();
           const list = Array.isArray(payload) ? payload : (payload.tags || []);
-          if (list.length) state.blockedTags = list;
+          if (Array.isArray(list)) state.blockedTags = list;
         }
       })()
     ]);

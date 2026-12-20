@@ -22,6 +22,22 @@
   const send = get('send');
   const sendStatus = get('sendStatus');
   let characterName,accountAvatar='';
+  const providerBanner=document.createElement('aside');
+  providerBanner.className='rt-provider-notice';providerBanner.hidden=true;
+  const providerCopy=document.createElement('div'),providerTitle=document.createElement('strong'),providerText=document.createElement('p'),providerClose=document.createElement('button');
+  providerText.setAttribute('role','status');providerText.setAttribute('aria-live','polite');
+  providerClose.type='button';providerClose.textContent='×';providerClose.setAttribute('aria-label','Dismiss provider notification');
+  providerCopy.append(providerTitle,providerText);providerBanner.append(providerCopy,providerClose);document.body.append(providerBanner);
+  let bannerTimer;
+  providerClose.onclick=()=>{clearTimeout(bannerTimer);providerBanner.hidden=true};
+  window.addEventListener('rt-provider-notice',event=>{
+    const level=['error','warning','info'].includes(event.detail?.level)?event.detail.level:'error';
+    providerBanner.dataset.level=level;providerTitle.textContent=level==='error'?'Provider error':level==='warning'?'Provider warning':'Provider notice';
+    providerText.textContent=String(event.detail?.message||'').slice(0,700);
+    providerBanner.style.setProperty('--notice-top',Math.max(12,(document.querySelector('.site-bar')?.getBoundingClientRect().bottom||0)+10)+'px');
+    providerBanner.hidden=false;clearTimeout(bannerTimer);
+    if(level==='info')bannerTimer=setTimeout(()=>providerBanner.hidden=true,6500);
+  });
   const account=fetch('/api/auth/me').then(r=>r.json()).then(data=>accountAvatar=data.user?.avatarUrl||'').catch(()=>'');
   let personaName;
   let activeChat, characterAvatar;

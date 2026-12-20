@@ -96,7 +96,7 @@ function compactNumber(value) {
 function renderPopularTags(tags = []) {
   const target = document.getElementById('creatorTags');
   const normalized = Array.isArray(tags) ? [...tags]
-    .filter(tag => tag && (tag.name || tag.tag))
+    .filter(tag => tag && (tag.name || tag.tag) && !['fempov','anypov','malepov','male','female'].includes(String(tag.name || tag.tag).trim().toLowerCase()))
     .sort((a, b) => Number(!!b.slay) - Number(!!a.slay) || Number(b.usageCount ?? b.count ?? 0) - Number(a.usageCount ?? a.count ?? 0))
      : [];
   if (!normalized.length) {
@@ -602,6 +602,7 @@ function renderInlinePostEditor(content) {
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
       <div class="rt-toolbar-right">
+        <button type="button" class="tool-button" data-post-image title="Insert an image into the post">▧ Image</button>
         <button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
           <span>Tags</span>
@@ -610,6 +611,7 @@ function renderInlinePostEditor(content) {
       </div>
     </div>
     <div class="inline-rich-editor" contenteditable="true" role="textbox" aria-label="Edit post text" aria-multiline="true" data-placeholder="Edit your post…">${content}</div>
+    <div class="rt-edit-attachments" data-edit-attachments></div>
     <div class="rt-selected-post-tags-tray" data-inline-tags-tray aria-label="Selected post tags"></div>
     <div class="rt-composer-flairs" data-inline-tags-panel hidden>
       <div class="rt-composer-flairs-head">
@@ -941,7 +943,7 @@ function restoreEditorSelection() {
   editor.focus({ preventScroll: true });
 }
 function updatePublishState() {
-  const hasText = editor.innerText.trim().length > 0;
+  const hasText = editor.innerText.trim().length > 0 || !!editor.querySelector('img');
   document.getElementById('publishPost').disabled = !currentProfile?.isOwner || (!hasText && pendingFiles.length === 0);
 }
 function execFormat(command, value = null) {
@@ -1056,6 +1058,90 @@ function restoreInlineSelection(inlineEditor) {
   }
   inlineEditor.focus({ preventScroll: true });
 }
+function renderEditAttachments(card,attachments){
+  const area=card.querySelector('[data-edit-attachments]');
+  area.replaceChildren();
+  area.hidden=!attachments.length;
+  for(const [index,a] of attachments.entries()){
+    const item=document.createElement('div');item.dataset.keepAttachment=index;
+    item.className='rt-edit-attachment';
+    const src=safeUrl(a.url);
+    if(src){
+      const img=document.createElement('img');img.src=src;img.alt=a.fileName||'Attachment';img.title='Open image';img.loading='lazy';img.tabIndex=0;
+      img.onclick=()=>openPostImage(src,img.alt);
+      img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}};
+      item.append(img);
+    }
+    const remove=document.createElement('button');remove.type='button';remove.textContent='× Remove';remove.onclick=()=>{item.remove();area.hidden=!area.children.length};
+    item.append(remove);area.append(item);
+  }
+}
+function openPostImage(src,alt){
+  if(!safeUrl(src))return;
+  const dialog=document.createElement('dialog');dialog.className='rt-post-image-view';
+  const img=document.createElement('img');img.src=src;img.alt=alt||'Post image';
+  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close image');close.onclick=()=>dialog.close();
+  dialog.append(img,close);document.body.append(dialog);
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+  dialog.onclose=()=>dialog.remove();dialog.showModal();
+}
+function editPostImage(field,existing){
+  if(!field||!currentProfile?.isOwner)return;
+  const selection=getSelection();
+  const savedRange=selection.rangeCount&&field.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():
+    (field===editor?savedSelection:inlineSavedRanges.get(field));
+  const dialog=document.createElement('dialog');dialog.className='rt-post-image-dialog';
+  dialog.innerHTML='<form><header><strong>Post image</strong><button type="button" data-close aria-label="Close">×</button></header><label>Image URL<input name="url" type="url" placeholder="https://…"></label><label>Or upload a file<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>Alt text<input name="alt" maxlength="200"></label><label>Width (%)<input name="width" type="number" min="10" max="100" value="100" required></label><label>Alignment<select name="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><p role="status"></p><footer><button type="button" data-remove hidden>Remove image</button><button type="submit">Apply</button></footer></form>';
+  const form=dialog.querySelector('form'),f=form.elements,status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
+  const source=existing?.getAttribute('src')||'';
+  if(source.startsWith('https://'))f.url.value=source;
+  f.alt.value=existing?.alt||'';
+  if(existing?.style.width?.endsWith('%'))f.width.value=parseInt(existing.style.width);
+  f.align.value=existing?.style.marginLeft==='auto'?(existing.style.marginRight==='auto'?'center':'right'):'left';
+  form.querySelector('[data-close]').onclick=()=>dialog.close();
+  const remove=form.querySelector('[data-remove]');remove.hidden=!existing;
+  remove.onclick=()=>{existing?.remove();field.dispatchEvent(new Event('input',{bubbles:true}));dialog.close()};
+  form.onsubmit=async event=>{
+    event.preventDefault();submit.disabled=true;status.textContent='Loading image…';
+    try{
+      const file=f.file.files[0];
+      if(file&&file.size>5242880)throw Error('Choose an image up to 5 MB.');
+      const src=postImageUrl(file?await RT.prepareImage(file,1600):f.url.value.trim()||source);
+      if(!src)throw Error('Enter a secure HTTPS image URL or upload an image.');
+      const image=document.createElement('img');image.src=src;image.alt=f.alt.value;image.referrerPolicy='no-referrer';
+      await image.decode();
+      image.style.cssText='display:block;max-width:100%;height:auto;width:'+Math.max(10,Math.min(100,Number(f.width.value)))+'%;margin-left:'+(f.align.value==='left'?'0':'auto')+';margin-right:'+(f.align.value==='right'?'0':'auto');
+      if(existing&&field.contains(existing))existing.replaceWith(image);
+      else{
+        const range=savedRange&&field.contains(savedRange.commonAncestorContainer)?savedRange:document.createRange();
+        if(range!==savedRange){range.selectNodeContents(field);range.collapse(false)}
+        range.deleteContents();range.insertNode(image);range.setStartAfter(image);range.collapse(true);
+        dialog.close();field.focus();selection.removeAllRanges();selection.addRange(range);
+      }
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      if(dialog.open)dialog.close();
+    }catch(error){status.textContent=error.message==='The source image cannot be decoded.'?'Image could not be loaded.':error.message||'Could not load image.';submit.disabled=false}
+  };
+  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+}
+document.addEventListener('pointerdown',event=>{
+  const button=event.target.closest('[data-post-image]');
+  if(!button)return;
+  const field=button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||editor;
+  if(field===editor)saveEditorSelection();else saveInlineSelection(field);
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-post-image]');
+  if(button){
+    editPostImage(button.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||editor);
+    return;
+  }
+  const img=event.target.closest('img');
+  if(!img)return;
+  const field=img.closest('#postEditor,.inline-rich-editor');
+  if(field){event.preventDefault();editPostImage(field,img);return}
+  if(img.closest('.post-body,.post-attachment')){event.preventDefault();openPostImage(img.src,img.alt)}
+});
 function startInlineEditPost(postCard) {
   if (!currentProfile?.isOwner) return;
   document.querySelectorAll('.post-card.is-editing').forEach(card => {
@@ -1063,12 +1149,12 @@ function startInlineEditPost(postCard) {
   });
   const display = postCard.querySelector('.post-content-display');
   if(!display)return;
-  if(!postCard.querySelector('[data-inline-editor]')){
-    display.insertAdjacentHTML('afterend',renderInlinePostEditor(display.querySelector('.post-body').innerHTML));
-  }
+  postCard.querySelector('[data-inline-editor]')?.remove();
+  display.insertAdjacentHTML('afterend',renderInlinePostEditor(display.querySelector('.post-body').innerHTML));
   const inlineEditor=postCard.querySelector('[data-inline-editor]');
   const postId = String(postCard.dataset.postId || '');
   const postObj = (currentProfile.posts || []).find(p => String(p.id) === postId);
+  renderEditAttachments(postCard,postObj?.attachments||[]);
   const PT = window.RosethornPostTags;
   inlineEditTagsMap.set(postId, PT && postObj ? [...PT.extract(postObj)] : []);
   renderInlinePostTags(postCard);
@@ -1144,7 +1230,8 @@ async function saveInlinePost(postCard) {
   const postId = postCard.dataset.postId;
   const field = postCard.querySelector('.inline-rich-editor');
   const contentHtml = sanitizeRichHtml(field?.innerHTML || '').trim();
-  if (!field?.innerText.trim() && !(currentProfile.posts || []).find(post => String(post.id) === String(postId))?.attachments?.length) {
+  const keep=[...postCard.querySelectorAll('[data-keep-attachment]')].map(el=>Number(el.dataset.keepAttachment));
+  if (!field?.innerText.trim() && !field?.querySelector('img') && !keep.length) {
     showToast('A post needs text or an attachment.'); return;
   }
   const button = postCard.querySelector('[data-post-action="save-edit"]');
@@ -1153,12 +1240,13 @@ async function saveInlinePost(postCard) {
   try {
     if (currentProfile.isDemo) {
       currentProfile.posts = (currentProfile.posts || []).map(post => String(post.id) === String(postId)
-        ? { ...post, contentHtml, postTags, editedAt: new Date().toISOString() } : post);
+        ? { ...post, contentHtml, postTags, attachments:(post.attachments||[]).filter((_,i)=>keep.includes(i)), editedAt: new Date().toISOString() } : post);
       persistDemoProfile();
     } else {
       const formData = new FormData();
       formData.append('contentHtml', contentHtml);
       formData.append('postTags', JSON.stringify(postTags));
+      formData.append('keepAttachmentIndices',JSON.stringify(keep));
       const response = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
         method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData
       });
@@ -1236,7 +1324,7 @@ function clearPendingAttachments() {
 async function publishPost() {
   if (!currentProfile?.isOwner) { showToast('Only the profile owner can publish posts.'); return; }
   const contentHtml = sanitizeRichHtml(editor.innerHTML).trim();
-  if (!editor.innerText.trim() && !pendingFiles.length) { showToast('Write something or attach a file first.'); return; }
+  if (!editor.innerText.trim() && !editor.querySelector('img') && !pendingFiles.length) { showToast('Write something or attach a file first.'); return; }
   const button = document.getElementById('publishPost');
   button.disabled = true; button.textContent = 'Publishing…';
   try {
@@ -2011,8 +2099,31 @@ function syncProfileEffectIntensityUI() {
   updateRangeFill(slider);
 }
 
+const profilePreviewBar=document.createElement('div');
+profilePreviewBar.className='rt-preview-bar';profilePreviewBar.hidden=true;
+profilePreviewBar.innerHTML='<span>Profile preview</span><button type="button" data-expand>↑ Continue editing</button><button type="button" data-save>Save</button><button type="button" data-cancel aria-label="Discard preview">×</button>';
+document.body.append(profilePreviewBar);
+function expandProfileStyle(){
+  profilePreviewBar.hidden=true;
+  customizeStyleBackdrop.classList.add('open');
+  customizeStyleBackdrop.setAttribute('aria-hidden','false');
+  document.body.classList.add('no-scroll');
+  document.getElementById('previewProfileStyle').focus();
+}
+document.getElementById('previewProfileStyle').onclick=()=>{
+  applyProfileCustomization(draftCustomStyle);
+  customizeStyleBackdrop.classList.remove('open');
+  customizeStyleBackdrop.setAttribute('aria-hidden','true');
+  document.body.classList.remove('no-scroll');
+  profilePreviewBar.hidden=false;
+  profilePreviewBar.querySelector('[data-expand]').focus();
+};
+profilePreviewBar.querySelector('[data-expand]').onclick=expandProfileStyle;
+profilePreviewBar.querySelector('[data-save]').onclick=()=>customizeStyleForm.requestSubmit();
+profilePreviewBar.querySelector('[data-cancel]').onclick=()=>closeCustomizeStyle(true);
 function openCustomizeStyle() {
   if (!currentProfile?.isOwner) return;
+  if(!profilePreviewBar.hidden){expandProfileStyle();return}
   draftCustomStyle = JSON.parse(JSON.stringify(currentProfile.customization || {}));
   activeColorTab = 'card';
   activeStopIdx = 0;
@@ -2043,6 +2154,7 @@ function openCustomizeStyle() {
 }
 
 function closeCustomizeStyle(revert = false) {
+  profilePreviewBar.hidden=true;
   if (revert) applyProfileCustomization(currentProfile?.customization || {});
   customizeStyleBackdrop.classList.remove('open');
   customizeStyleBackdrop.setAttribute('aria-hidden', 'true');
@@ -2133,6 +2245,8 @@ customizeStyleForm.addEventListener('submit', async e => {
   e.preventDefault();
   if (!currentProfile?.isOwner) return;
   const btn = document.getElementById('saveStyleButton');
+  const previewSave=profilePreviewBar.querySelector('[data-save]');
+  previewSave.disabled=true;previewSave.textContent='Saving…';
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const cleanCustom = JSON.parse(JSON.stringify(draftCustomStyle));
@@ -2152,6 +2266,7 @@ customizeStyleForm.addEventListener('submit', async e => {
     showToast('Could not save profile style.');
   } finally {
     btn.disabled = false; btn.textContent = 'Save style';
+    previewSave.disabled=false;previewSave.textContent='Save';
   }
 });
 

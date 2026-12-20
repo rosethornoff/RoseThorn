@@ -752,7 +752,7 @@ function renderSpotlight(list) {
     spotAvatar.replaceChildren(placeholder);RT.cover(featured,placeholder);
   }
   document.getElementById('spotName').textContent = featured.name;
-  const chats7d = Number(featured.chats7d ?? featured.chats_7d ?? featured.weeklyChats ?? 0) || 0;
+  const chats7d = Number(featured.chats7d ?? featured.chats_7d ?? featured.weeklyChats ?? featured.chatsCount ?? 0) || 0;
   const msgs7d = Number(featured.messages7d ?? featured.messages_7d ?? featured.weeklyMessages ?? featured.messagesCount ?? 0) || 0;
   const tags = (featured.tags || []).filter(tag =>
     siteDbTagsIndex.get(tag.toLowerCase())?.isCore || featured.emojis?.[tag]

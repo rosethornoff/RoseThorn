@@ -9,14 +9,45 @@ function normalizeFontName(raw) {
   return postFonts.find(f => f.toLowerCase() === primary.toLowerCase()) || '';
 }
 
+function postImageUrl(value) {
+  const raw=String(value||'').trim();
+  return /^(https:\/\/[^\s"'<>]+|data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+)$/i.test(raw)&&(!raw.startsWith('data:')||raw.length<=6990550)?raw:'';
+}
 function sanitizeRichHtml(dirty) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(dirty || '', 'text/html');
-  const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A']);
+  const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A','IMG']);
   const walker = (node) => {
     [...node.childNodes].forEach(child => {
       if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
+      if(child.nodeType===Node.TEXT_NODE){
+        const text=child.textContent,pattern=/!\[([^\]\n]*)\]\((https:\/\/[^\s)]+)\)/g;
+        let match,pos=0,changed=false;
+        const fragment=doc.createDocumentFragment();
+        while((match=pattern.exec(text))){
+          const src=postImageUrl(match[2]);if(!src)continue;
+          fragment.append(text.slice(pos,match.index));
+          const img=doc.createElement('img');img.src=src;img.alt=match[1].slice(0,200);img.loading='lazy';img.referrerPolicy='no-referrer';
+          fragment.append(img);pos=pattern.lastIndex;changed=true;
+        }
+        if(changed){fragment.append(text.slice(pos));child.replaceWith(fragment)}
+        return;
+      }
       if (child.nodeType !== Node.ELEMENT_NODE) return;
+      if(child.tagName==='IMG'){
+        const src=postImageUrl(child.getAttribute('src')),alt=String(child.getAttribute('alt')||'').slice(0,200);
+        const width=child.style.width||child.getAttribute('width')||'';
+        const left=child.style.marginLeft,right=child.style.marginRight;
+        if(!src){child.remove();return}
+        for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        child.src=src;child.alt=alt;child.loading='lazy';child.referrerPolicy='no-referrer';
+        if(/^\d{1,3}%$/.test(width))child.style.width=Math.max(10,Math.min(100,parseInt(width)))+'%';
+        else if(/^\d{1,4}(?:px)?$/.test(width))child.style.width=Math.max(10,Math.min(1600,parseInt(width)))+'px';
+        child.style.display='block';child.style.maxWidth='100%';child.style.height='auto';
+        child.style.marginLeft=left==='auto'?'auto':'0';
+        child.style.marginRight=right==='auto'?'auto':'0';
+        return;
+      }
       if (!allowed.has(child.tagName)) {
         if (['SCRIPT', 'STYLE'].includes(child.tagName)) { child.remove(); return; }
         walker(child);

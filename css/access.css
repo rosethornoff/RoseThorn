@@ -19,3 +19,6 @@ html[data-profile-page]:not([data-access]) body{visibility:hidden}
 .rt-pages button:disabled{opacity:.42;cursor:default}
 .rt-pages button[aria-current],.rt-pages button:enabled:hover{background:#e52679;color:white;opacity:1}
 .rt-pages small{flex:0 0 100%;text-align:center;color:#abd2c2;font:13px system-ui}
+
+/* Suppress native blue tap flash on touch screens, preserving focus-visible styles. */
+@media (hover:none), (pointer:coarse){*{-webkit-tap-highlight-color:transparent}}

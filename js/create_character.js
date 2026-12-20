@@ -69,6 +69,7 @@ function getDefaultState() {
     firstMessages: [''],
     activeMsgIndex: 0,
     exampleDialogs: '',
+    importedLorebooks: [],
     textareaHeights: {}
   };
 }
@@ -1060,7 +1061,22 @@ function importCard(card){
     state.musicUrl=text(extra.soundtrack.url);
     state.musicVolume=Math.max(0,Math.min(100,Number(extra.soundtrack.volume)||0));
   }
+  const books=Array.isArray(extra.lorebooks)&&extra.lorebooks.length?extra.lorebooks:card.character_book?[card.character_book]:[];
+  const words=value=>Array.isArray(value)?value.map(String).join(', '):text(value);
+  state.importedLorebooks=books.slice(0,20).filter(b=>b&&Array.isArray(b.entries)).map((book,index)=>({
+    title:(text(book.title)||text(book.name)||state.name+' lorebook '+(index+1)).slice(0,150),
+    description:text(book.description),themeColor:/^#[0-9a-f]{6}$/i.test(book.themeColor)?book.themeColor:'#C084FC',
+    depth:Math.max(1,Math.min(100,Math.round(Number(book.depth??book.scan_depth)||3))),
+    entries:book.entries.filter(e=>e&&typeof e==='object').slice(0,1000).map((e,i)=>({
+      id:crypto.randomUUID(),title:text(e.title||e.comment||e.name),keywords:words(e.keywords??e.keysRaw??e.keys??e.key),
+      secondaryKeys:words(e.secondaryKeys??e.secondary_keys??e.keysecondary),content:text(e.content),
+      active:!!(e.active??e.enabled??!e.disable),constant:!!e.constant,caseSensitive:!!(e.caseSensitive??e.case_sensitive),
+      wholeWords:!!(e.wholeWords??e.match_whole_words??e.extensions?.rosethorn?.wholeWords),
+      tag:text(e.tag||e.extensions?.rosethorn?.tag),order:Number(e.order??e.insertion_order??i)||0
+    }))
+  }));
   hydrateUI();
+  if(state.importedLorebooks.length)showToast(state.importedLorebooks.length+' embedded lorebook(s) will be saved and attached.');
 }
 
 let avatarVersion=0,loadedAvatar;
@@ -1076,7 +1092,7 @@ async function handleAvatarFile(file) {
       const card=payload.data||payload;
       if(typeof card.name!=='string'||!card.name.trim())throw Error();
       if(version===avatarVersion&&await RT.ask('Import JSON card?',card.name+' · Replace the character fields and greetings? Your bio and avatar will stay unchanged.','Import')){
-        importCard(card);saveDraft();showToast('JSON card imported');
+        importCard(card);saveDraft();showToast(state.importedLorebooks.length?'Card and '+state.importedLorebooks.length+' lorebook(s) imported. Save to attach.':'JSON card imported');
       }
     }catch{showToast('Choose a valid character JSON file.',true)}
     return;
@@ -2051,6 +2067,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
       url: state.musicUrl.trim(),
       volume: state.musicVolume
     } : null,
+    importedLorebooks:state.importedLorebooks||[],
     definition: {
       personality: state.personality,
       scenario: state.scenario,

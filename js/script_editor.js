@@ -253,8 +253,8 @@ function evaluateEntryWarnings(ent, allEntries) {
     warnings.push(`Large entry (~${estimateTokens(ent.content)} tokens) may consume significant context.`);
   }
   if (keys.length) {
-    const dup = allEntries.some(other => other.id !== ent.id && String(other.keywords || '').split(',').map(x => x.trim().toLowerCase()).some(k => keys.includes(k)));
-    if (dup) warnings.push('Shares one or more keywords with another entry.');
+    const dup = [...new Set(allEntries.filter(other => other.id !== ent.id).flatMap(other => String(other.keywords || '').split(',').map(x => x.trim().toLowerCase()).filter(k => keys.includes(k))))];
+    if (dup.length) warnings.push('Shared keywords: '+dup.join(', ')+'. Multiple entries can activate together.');
   }
   return warnings;
 }
@@ -273,7 +273,7 @@ function updateLorebookChecksAndStats() {
     if (w.length) {
       warnedEntriesCount++;
       const label = ent.title.trim() || (ent.keywords.trim() ? ent.keywords.split(',')[0].trim() : `Entry #${idx + 1}`);
-      notes.push(`<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(w[0])}</li>`);
+      notes.push(...w.map(note=>`<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(note)}</li>`));
     }
   });
 
@@ -281,7 +281,7 @@ function updateLorebookChecksAndStats() {
   if (warnedEntriesCount > 0) {
     checksPanel.classList.remove('all-clear');
     checksList.style.display = 'flex';
-    checksList.innerHTML = notes.slice(0, 6).join('');
+    checksList.innerHTML = notes.join('');
   } else {
     checksPanel.classList.add('all-clear');
     checksList.style.display = 'none';
@@ -383,7 +383,7 @@ function renderLorebookEditor() {
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">#${originalIndex + 1}</span>
                 ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
-                ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+                ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
               </div>
               <div style="font-weight:720; color:#fff; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(kwText)}</div>
               <div style="font-size:12.5px; color:var(--muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">
@@ -431,7 +431,7 @@ function renderLorebookEditor() {
                 ${kwDisplay}
                 ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
                 ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
-                ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+                ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
               </div>
 
               <div class="lb-entry-actions">
@@ -747,7 +747,7 @@ lbEntriesMount.addEventListener('input', e => {
         <span class="lb-kw-preview">${escapeHtml(ent.title.trim() || `Entry #${idx+1}`)}</span>
         ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
         ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
-        ${warns.length ? `<span class="lb-warn-badge">Warnings: ${warns.length}</span>` : ''}
+        ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
       `;
     }
     const tokenBadge = item.querySelector('.lb-entry-body span[style*="monospace"]');

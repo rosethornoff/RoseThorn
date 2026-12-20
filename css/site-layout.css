@@ -925,3 +925,6 @@ input[type="file"]:not([hidden])::-webkit-file-upload-button:hover {
     margin-left: auto;
   }
 }
+
+/* Keep keyboard focus, remove the browser’s native blue touch flash. */
+@media (hover:none), (pointer:coarse){html,body,button,a,input,select,textarea,[role="button"],label{-webkit-tap-highlight-color:transparent}}

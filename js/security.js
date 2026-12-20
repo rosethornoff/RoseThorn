@@ -656,7 +656,7 @@
       const stats=counts[row.id];
       if(!stats)continue;
       if(kind==='post')Object.assign(row,stats);
-      else Object.assign(row,{stats,messagesCount:stats.messages,chatsCount:stats.chats,likesCount:stats.likes,liked:stats.liked});
+      else Object.assign(row,{stats,messagesCount:stats.messages,chatsCount:stats.chats,chats7d:stats.chats7d,messages7d:stats.messages7d,likesCount:stats.likes,liked:stats.liked});
     }
     return rows;
   }
@@ -849,6 +849,31 @@
     if(path==='/me/account'){
       if(!uid||method!=='DELETE'||b.confirmation!=='DELETE')fail(403);
       return {id:await rpc('rt_request_closure',{confirmation:b.confirmation})};
+    }
+    if(path==='/me/blocked-tags'){
+      if(!uid)fail(401);
+      const key='rosethorn_blocked_tags:'+uid;
+      const normalizeTags=items=>Array.isArray(items)?[...new Set(items.filter(t=>typeof t==='string').map(t=>t.replace(/^#+/,'').trim()).filter(Boolean))].slice(0,500):[];
+      const local=()=>{try{return normalizeTags(JSON.parse(localStorage.getItem(key)??localStorage.getItem('rosethorn_blocked_tags')??'[]'))}catch{return []}};
+      const row=(await db('user_settings?select=account&user_id=eq.'+uuid(uid)))[0];
+      const account=row?.account||{};
+      const write=async tags=>{
+        const next={...account,blockedTags:tags};
+        if(row)await db('user_settings?user_id=eq.'+uuid(uid),'PATCH',{account:next});
+        else await db('user_settings','POST',{user_id:uid,account:next});
+        try{localStorage.setItem(key,JSON.stringify(tags));localStorage.removeItem('rosethorn_blocked_tags')}catch{}
+        return {tags};
+      };
+      if(method==='PUT')return write(normalizeTags(b.tags));
+      if(method!=='GET')fail(405);
+      if(Array.isArray(account.blockedTags)){
+        const tags=normalizeTags(account.blockedTags);
+        try{localStorage.setItem(key,JSON.stringify(tags));localStorage.removeItem('rosethorn_blocked_tags')}catch{}
+        return {tags};
+      }
+      const tags=local();
+      if(tags.length)return write(tags).catch(()=>({tags}));
+      return {tags:[]};
     }
     if(path==='/me/notification-settings'){
       if(!uid)fail(401);
@@ -1072,7 +1097,14 @@
       if(!creating&&method==='DELETE')return first(await db(target,'DELETE'));
       if(method!==(creating?'POST':'PATCH'))fail(405);
       const existing=creating?[]:first(await db(target)).attachments;
-      const attachments=Array.isArray(existing)?existing.filter(a=>a?.kind!=='tags'):[];
+      let attachments=Array.isArray(existing)?existing.filter(a=>a?.kind!=='tags'):[];
+      if(!creating&&b.keepAttachmentIndices!==undefined){
+        const keep=JSON.parse(b.keepAttachmentIndices);
+        if(!Array.isArray(keep)||keep.some(i=>!Number.isInteger(i)||i<0))fail(400);
+        let i=0;
+        attachments=attachments.filter(a=>!image(a?.url)||keep.includes(i++));
+      }
+      for(const src of String(b.contentHtml||'').matchAll(/data:image\/[^"'< >]+/gi))checkImageSize(src[0]);
       const tags=JSON.parse(b.postTags||'[]');
       if(Array.isArray(tags)&&tags.length)attachments.push({kind:'tags',values:tags});
       for(const file of b.files||[]){
@@ -1156,7 +1188,17 @@
       const rows=await allRows((mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):feed)+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
       const includeScheduled=!mine&&query.has('tab');
       const cards=includeScheduled?await upcoming(rows):rows;
-      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      let blocked=new Set();
+      if(!mine&&uid){
+        const normal=t=>String(t||'').replace(/^#+/,'').trim().toLowerCase();
+        try{
+          const {tags}=await route('/me/blocked-tags','GET',{},new URLSearchParams());
+          blocked=new Set(tags.map(normal));
+        }catch{
+          try{blocked=new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+uid)??localStorage.getItem('rosethorn_blocked_tags')??'[]').map(normal))}catch{}
+        }
+      }
+      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!c.tags.some(t=>blocked.has(String(t).replace(/^#+/,'').trim().toLowerCase()))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
     if(match||path==='/characters'){
@@ -1169,8 +1211,8 @@
         }
         const avatarField=Routes.path.endsWith('/create_character.html')?'avatar_url':'avatar_url:avatar_display';
         const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',banner_url,banner_position_y,soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
-        const [record,metrics]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}])]);
-        return {...card(first(record)),...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y};
+        const [record,metrics,lorebooks]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}]),rpc('rt_linked_lorebooks',{cid:id}).catch(()=>null)]);
+        return {...card(first(record)),...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y,lorebooks};
       }
       if(!uid)fail(401);
       const filter='characters?id=eq.'+id+'&user_id=eq.'+uuid(uid);
@@ -1191,7 +1233,7 @@
       if(b.name&&b.definition){
         checkImageSize(b.avatarUrl);
         for(const m of String(b.bioHtml||'').matchAll(/data:image\/[^"'<>\s]+/gi))checkImageSize(m[0]);
-        return {id:await rpc('rt_save_character',{cid:id,doc:b})};
+        return {id:await rpc(b.importedLorebooks?.length?'rt_save_character_with_lorebooks':'rt_save_character',{cid:id,doc:b})};
       }
       const patch={};
       if('isPublic' in b||'scheduledPublishAt' in b){
@@ -1346,7 +1388,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|chat-folders(?:\/[^/]+)?|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|blocked-tags|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|chat-folders(?:\/[^/]+)?|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }

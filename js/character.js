@@ -483,27 +483,23 @@ function renderSoundtrack() {
 }
 
 function renderLorebook() {
-  const btn = document.getElementById('openLorebookBtn');
-  const lb = BOT_DATA.lorebook;
-
-  if (!lb || !lb.title) {
-    btn.classList.add('hidden');
-    return;
+  const mount=document.getElementById('linkedLorebookCards');
+  const books=Array.isArray(BOT_DATA.lorebooks)?BOT_DATA.lorebooks:BOT_DATA.lorebook?[BOT_DATA.lorebook]:[];
+  document.getElementById('openLorebookBtn').classList.add('hidden');
+  mount.replaceChildren();mount.hidden=!books.length;
+  for(const book of books){
+    const link=book.id&&(book.isOwner||book.allowCopyDownload);
+    const card=document.createElement(link?'a':'div');
+    card.className='rt-linked-lorebook';
+    if(link)card.href=Routes.url('lorebook',book.id,book.title);
+    const color=/^#[0-9a-f]{6}$/i.test(book.themeColor)?book.themeColor:'#C084FC';
+    card.style.setProperty('--book-theme',color);
+    const type=document.createElement('span');type.textContent='📖 Lorebook';
+    const name=document.createElement('strong');name.textContent=book.title||'Lorebook';
+    const info=document.createElement('small');
+    info.textContent=book.isOwner?'Open lorebook ›':book.allowCopyDownload?'Open lorebook ›':'Copy & download disabled';
+    card.append(type,name,info);mount.append(card);
   }
-
-  btn.classList.remove('hidden');
-  const entries = Array.isArray(lb.entries) ? lb.entries : [];
-  document.getElementById('lorebookTitle').textContent = lb.title;
-  document.getElementById('lorebookMeta').textContent =
-    `${entries.length} world entries · Updated ${lb.updatedAt || 'recently'} · ${Number(lb.chatsCount || 0).toLocaleString()} chats`;
-
-  document.getElementById('lorebookModalTitle').textContent = `📖 ${lb.title}`;
-  document.getElementById('lorebookEntriesList').innerHTML = entries.map(entry => `
-    <div style="padding:12px; border-radius:12px; background:rgba(8,15,13,.6); border:1px solid var(--line);">
-      <strong style="color:var(--rose);">${escapeHtml(entry.title)}</strong>
-      <p style="margin:4px 0 0; color:var(--muted);">${escapeHtml(entry.body)}</p>
-    </div>
-  `).join('');
 }
 
 // =========================================================================
@@ -1191,12 +1187,10 @@ function paintLike(){
   document.getElementById('statFavIcon').textContent = isFavorited ? '♥' : '♡';
   document.getElementById('statFavBtn').classList.toggle('is-liked', isFavorited);
   document.getElementById('statFavBtn').setAttribute('aria-pressed', String(isFavorited));
-  document.getElementById('sideFavBtn').textContent = isFavorited ? '♥ Liked' : '♡ Like';
 
 }
 
 document.getElementById('statFavBtn').addEventListener('click', toggleFavorite);
-document.getElementById('sideFavBtn').addEventListener('click', toggleFavorite);
 
 const creatorFollowButton = document.getElementById('followCreatorBtn');
 function renderCreatorFollow() {
@@ -1311,6 +1305,22 @@ formats.addEventListener('change',async()=>{
     example_dialogs: stripHtml(def.examples || '')
   };
   const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:stripHtml(BOT_DATA.bioHtml||''),system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{rosethorn:{title:BOT_DATA.name,bio:BOT_DATA.bioHtml,color:BOT_DATA.cardColor,rating:BOT_DATA.ratingType,soundtrack:BOT_DATA.soundtrack}}};
+  if(BOT_DATA.lorebooks===null)return showToast('Could not load linked lorebooks. Reload before downloading.');
+  const books=(BOT_DATA.lorebooks||[]).filter(book=>(book.isOwner||book.allowCopyDownload)&&Array.isArray(book.entries));
+  if(books.length){
+    const words=value=>Array.isArray(value)?value.map(String).map(s=>s.trim()).filter(Boolean):String(value||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const entries=books.flatMap(book=>book.entries.map((e,i)=>({
+      id:i,name:e.title||e.comment||e.name||'',keys:words(e.keywords??e.keysRaw??e.keys??e.key),
+      secondary_keys:words(e.secondaryKeys??e.secondary_keys??e.keysecondary),
+      content:String(e.content||''),enabled:e.active??e.enabled??!e.disable,
+      constant:!!e.constant,case_sensitive:!!(e.caseSensitive??e.case_sensitive),
+      selective:words(e.secondaryKeys??e.secondary_keys??e.keysecondary).length>0,
+      insertion_order:Number(e.order??e.insertion_order??i),position:e.position||'before_char',
+      extensions:{rosethorn:{wholeWords:!!(e.wholeWords??e.match_whole_words),tag:e.tag||''}}
+    }))).map((e,i)=>({...e,id:i}));
+    data.character_book={name:books.map(b=>b.title).join(' / '),description:books.map(b=>b.description||'').filter(Boolean).join('\n'),scan_depth:Math.max(...books.map(b=>Number(b.depth)||3)),entries,extensions:{}};
+    data.extensions.rosethorn.lorebooks=books.map(({title,description,themeColor,depth,entries})=>({title,description,themeColor,depth,entries}));
+  }
   Object.assign(cardPayload,{spec:'chara_card_v2',spec_version:'2.0',data});
   let blob;
   try{blob=format==='png'?await cardPNG(cardPayload):new Blob([JSON.stringify(cardPayload, null, 2)], { type: 'application/json' });
@@ -2010,6 +2020,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   }
   if (record.soundtrack !== undefined) BOT_DATA.soundtrack = record.soundtrack;
   if (record.lorebook !== undefined) BOT_DATA.lorebook = record.lorebook;
+  BOT_DATA.lorebooks=record.lorebooks;
   if (record.definition) BOT_DATA.definition = { ...BOT_DATA.definition, ...record.definition };
   if (record.settings) BOT_DATA.settings = { ...BOT_DATA.settings, ...record.settings };
   for (const key of ['isPublic', 'allowProxy', 'allowPublishedChats']) {
