@@ -18,7 +18,7 @@
   function reflect(field){
     if(!isSelected(field))return false;
     const mode=alignmentOf(current.image),size=sizeOf(current.image);
-    toolbarArea(field)?.querySelectorAll('[data-format^="justify"],[data-inline-format^="justify"]').forEach(button=>{
+    toolbarArea(field)?.querySelectorAll('[data-format^="justify"],[data-inline-format^="justify"],[data-post-link]').forEach(button=>{
       const cmd=button.dataset.format||button.dataset.inlineFormat;
       button.setAttribute('aria-pressed',String(cmd!=='justifyFull'&&alignment[cmd]===mode));
     });
@@ -123,6 +123,7 @@
     const trash=makeButton('Remove image','',null);trash.className='rt-image-danger';
     // Use RoseThorn's existing comment/post delete icon, not an external icon.
     if(typeof PC_SVG_TRASH==='string')trash.innerHTML=PC_SVG_TRASH;else trash.textContent='×';
+    const link=makeButton('Link image','');link.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></svg>';link.onclick=()=>window.RTEditorMedia?.openLink(field,image);panel.append(link);
     trash.onclick=removeImage;panel.append(trash);
     panel.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
     handle=document.createElement('button');handle.type='button';handle.className='rt-image-resize';handle.setAttribute('aria-label','Resize image');handle.title='Drag to resize image; arrow keys adjust width';
@@ -168,5 +169,5 @@
   });
   document.addEventListener('input',e=>{if(current&&current.field===e.target&&!current.image.isConnected)clear()});
   document.addEventListener('scroll',schedule,true);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
-  window.RosethornPostImages={select,clear,applyFormat,isSelected,reflect};
+  window.RosethornPostImages={select,clear,applyFormat,isSelected,reflect,getImage:field=>isSelected(field)?current.image:null};
 })();

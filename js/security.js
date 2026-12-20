@@ -576,8 +576,9 @@ function isSafeSvgBg(meta,body){
   async function checkLink(e){
     const link=e.target.closest?.('a[href]');
     if(!link||!/^https?:$/.test(link.protocol)||e.button===2)return;
+    if(link.closest('[contenteditable="true"]')){e.preventDefault();return}
     const dest=link.href;
-    if(link.origin===location.origin&&!link.closest('.rt-bio,#bioRichContent,#fsBioContent,#bioLivePreview,#bioVisualEditor,.post-content'))return;
+    if(link.origin===location.origin&&!link.closest('.rt-bio,#bioRichContent,#fsBioContent,#bioLivePreview,#bioVisualEditor,.post-content,.post-body,.rt-post-content'))return;
     e.preventDefault();e.stopImmediatePropagation();
     if(await ask('Open link?',dest,'Open link'))window.open(dest,'_blank','noopener,noreferrer');
   }

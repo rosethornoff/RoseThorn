@@ -446,8 +446,8 @@ function openInlineBar(type) {
   bioInlineInput.focus();
 }
 
-document.getElementById('openImgBarBtn').addEventListener('click', () => openInlineBar('image'));
-document.getElementById('openLinkBarBtn').addEventListener('click', () => openInlineBar('link'));
+document.getElementById('openImgBarBtn').addEventListener('click', () => window.RTEditorMedia.openImage(bioMode==='html'?bioHtmlEditor:bioVisualEditor));
+document.getElementById('openLinkBarBtn').addEventListener('click', () => window.RTEditorMedia.openLink(bioMode==='html'?bioHtmlEditor:bioVisualEditor));
 document.getElementById('bioInlineCancel').addEventListener('click', () => bioInlineBar.classList.remove('open'));
 
 document.getElementById('bioInlineApply').addEventListener('click', () => {

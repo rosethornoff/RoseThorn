@@ -432,7 +432,7 @@ async function crop(file){
 }
 const replay=new WeakSet();
 for(const name of ['change','drop','paste'])window.addEventListener(name,async e=>{
- if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile')return;
+ if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile'||e.target.closest?.('[data-rt-editor-file],.rt-editor-media-dialog')||(name==='paste'&&e.target.closest?.('#bioVisualEditor,#bioHtmlEditor')))return;
  const el=e.target,files=[...(el.files||e.clipboardData?.files||e.dataTransfer?.files||[])];
  const eligible=f=>f.type.startsWith('image/')&&f.size<=5242880;
  if(!files.some(eligible)||files.some(f=>f.type.startsWith('image/')&&f.size>5242880))return;

@@ -408,8 +408,8 @@ body #profilePanel #avatarWrap.cutout::before,body #profilePanel #avatarWrap.cut
 :is(.rt-bio,.rich-editor,.post-content,#postEditor,.inline-rich-editor,#bioVisualEditor) [style*="Comic Neue" i]{font-family:"Comic Neue","Caveat",cursive!important}
 
 /* Draft and published post tables use the same contained layout. */
-.rt-post-table-wrap{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overscroll-behavior-x:contain;margin:.75em 0;scrollbar-width:thin}
-.rt-post-table{width:100%;border:0;border-collapse:collapse;table-layout:auto;font:inherit;color:inherit;margin:0}
+.rt-post-table-wrap{border-radius:8px;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overscroll-behavior-x:contain;margin:.75em 0;scrollbar-width:thin}
+.rt-post-table{border-radius:8px;width:100%;border:0;border-collapse:collapse;table-layout:auto;font:inherit;color:inherit;margin:0}
 .rt-post-table :is(td,th){border:1px solid #687d74;min-width:76px;max-width:440px;padding:.55em .65em;vertical-align:top;text-align:left;overflow-wrap:anywhere;word-break:normal;font:inherit;color:inherit;box-sizing:border-box}
 .rt-post-table :is(td,th) p:last-child{margin-bottom:0}
 .rt-post-table :is(td,th) img{max-width:100%;height:auto;object-fit:contain;vertical-align:middle;border-radius:4px}
@@ -502,3 +502,22 @@ body:has(.rt-table-context) .rt-csel-menu.open{z-index:10005}
 
 /* Inline post pictures keep their aspect ratio at every saved size. */
 .rt-post-content img:not(.rt-notice-picture){max-width:100%;max-height:none;height:auto;object-fit:contain}
+
+/* Shared rich editor image/link dialog */
+.rt-editor-media-dialog{width:min(410px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 24px);box-sizing:border-box;padding:0;border:1px solid #ff88bc42;border-radius:16px;background:#142a21;color:#f8e9f1;box-shadow:0 12px 40px #0009;font:inherit;overflow:auto}
+.rt-editor-media-dialog::backdrop{background:#080d0bd0;backdrop-filter:blur(2px)}
+.rt-editor-media-dialog form{margin:0}
+.rt-editor-media-dialog header,.rt-editor-media-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 15px;border-bottom:1px solid #ffffff16}
+.rt-editor-media-dialog footer{justify-content:flex-end;border-bottom:0;border-top:1px solid #ffffff16}
+.rt-editor-media-body{padding:15px;display:grid;gap:12px}
+.rt-editor-media-body label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.rt-editor-media-dialog input{width:100%;min-width:0;box-sizing:border-box;border-radius:9px;border:1px solid #ffffff26;background:#0b1913;color:#faf0f5;padding:10px;font:inherit}
+.rt-editor-media-dialog input[type=file]::file-selector-button{border:0;border-radius:7px;background:#e52576;color:white;padding:7px 10px;margin-right:8px;font:inherit;cursor:pointer}
+.rt-editor-media-dialog button{min-height:36px;border:1px solid #ffffff25;border-radius:9px;background:#ffffff0b;color:inherit;padding:8px 13px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.rt-editor-media-dialog button:hover{border-color:#ff8fbe80}
+.rt-editor-media-dialog .rt-editor-media-apply{background:linear-gradient(110deg,#e71573,#ff4ba2);border-color:#ff7abd;color:white;min-width:94px}
+.rt-editor-media-dialog button:disabled{opacity:.5;cursor:wait}
+.rt-editor-media-status,.rt-editor-media-hint{margin:0;font-size:12px;color:#a8c6b6;overflow-wrap:anywhere}
+.rt-editor-media-status.is-error{color:#ff97af}
+.rt-editor-image-selected{outline:2px solid #ff73ad;outline-offset:2px}
+@media(max-width:600px){.rt-editor-media-dialog input{font-size:16px}.rt-editor-media-dialog button{min-height:44px}}

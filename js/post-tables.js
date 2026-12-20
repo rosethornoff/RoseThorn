@@ -65,6 +65,111 @@
     if(!numbers||numbers.length<3)return [fallback,100];
     return ['#'+numbers.slice(0,3).map(n=>Math.max(0,Math.min(255,Math.round(Number(n)))).toString(16).padStart(2,'0')).join(''),numbers.length>3?Math.round(Number(numbers[3])*100):100];
   }
+  // Logical table slots, taking merged cells into account.
+  function geometry(table){
+    const rows=[...table.rows],slots=[],positions=new Map();
+    for(let r=0;r<rows.length;r++){
+      slots[r]||=[];let c=0;
+      for(const cell of rows[r].cells){
+        while(slots[r][c])c++;
+        const h=Math.min(Math.max(1,cell.rowSpan||1),rows.length-r),w=Math.max(1,cell.colSpan||1);
+        positions.set(cell,{r,c,h,w});
+        for(let y=r;y<r+h;y++){slots[y]||=[];for(let x=c;x<c+w;x++)slots[y][x]=cell}
+        c+=w;
+      }
+    }
+    const width=Math.max(0,...slots.map(row=>row.length));
+    return {rows,slots,positions,width,height:rows.length,valid:width>0&&slots.every(row=>Array.from({length:width},(_,i)=>row[i]).every(Boolean))};
+  }
+  function rectangle(g,cell,direction){
+    const p=g.positions.get(cell);if(!p||!g.valid)return null;
+    const adjacent=direction==='right'?g.slots[p.r]?.[p.c+p.w]:g.slots[p.r+p.h]?.[p.c];
+    if(!adjacent)return null;
+    const a=g.positions.get(adjacent);
+    const endR=direction==='down'?a.r+a.h:p.r+p.h,endC=direction==='right'?a.c+a.w:p.c+p.w;
+    const cells=new Set();
+    for(let r=p.r;r<endR;r++)for(let c=p.c;c<endC;c++){
+      const target=g.slots[r]?.[c],q=g.positions.get(target);
+      if(!q||q.r<p.r||q.c<p.c||q.r+q.h>endR||q.c+q.w>endC)return null;
+      cells.add(target);
+    }
+    return {cells,h:endR-p.r,w:endC-p.c};
+  }
+  function mergeCell(g,cell,direction){
+    const rect=rectangle(g,cell,direction);if(!rect)return cell;
+    for(const other of rect.cells){
+      if(other===cell)continue;
+      if(other.textContent.trim()||other.querySelector('img,table')){
+        if(cell.childNodes.length===1&&cell.firstChild.nodeName==='BR')cell.replaceChildren();
+        else if(cell.childNodes.length)cell.append(document.createElement('br'));
+        cell.append(...other.childNodes);
+      }
+      other.remove();
+    }
+    cell.rowSpan=rect.h;cell.colSpan=rect.w;
+    if(cell.rowSpan===1)cell.removeAttribute('rowspan');if(cell.colSpan===1)cell.removeAttribute('colspan');
+    return cell;
+  }
+  function cellAt(row,g,col,template){
+    const ref=[...row.cells].find(c=>(g.positions.get(c)?.c??Infinity)>=col);
+    return makeCell(row,ref?ref.cellIndex:-1,template);
+  }
+  function splitCell(g,cell){
+    const p=g.positions.get(cell);if(!p||p.h===1&&p.w===1)return cell;
+    cell.removeAttribute('rowspan');cell.removeAttribute('colspan');
+    for(let r=p.r;r<p.r+p.h;r++)for(let c=p.c;c<p.c+p.w;c++){
+      if(r===p.r&&c===p.c)continue;
+      const newCell=cellAt(g.rows[r],g,c,cell);newCell.style.cssText=cell.style.cssText;
+      g.positions.set(newCell,{r,c,h:1,w:1});
+    }
+    return cell;
+  }
+  function resizeGrid(table,g,cell,action){
+    const p=g.positions.get(cell);if(!p||!g.valid)return cell;
+    let r=p.r,c=p.c;
+    if(action==='row-before'||action==='row-after'){
+      const index=action==='row-before'?p.r:p.r+p.h;
+      if(g.height>=maxRows)return cell;
+      const row=table.insertRow(index),extended=new Set();
+      for(let x=0;x<g.width;x++){
+        const above=index>0?g.slots[index-1][x]:null,below=g.slots[index]?.[x];
+        if(above&&above===below){if(!extended.has(above)){above.rowSpan++;extended.add(above)}}
+        else makeCell(row,-1,cell);
+      }
+      r=index;
+    }else if(action==='row-remove'&&g.height>1){
+      const index=p.r,row=g.rows[index],next=g.rows[index+1],covering=new Set(g.slots[index]);
+      for(const item of covering){
+        const q=g.positions.get(item);
+        if(q.r<index){item.rowSpan=Math.max(1,q.h-1);if(item.rowSpan===1)item.removeAttribute('rowspan')}
+        else if(q.h>1&&next){
+          item.rowSpan=q.h-1;if(item.rowSpan===1)item.removeAttribute('rowspan');
+          const ref=[...next.cells].find(other=>(g.positions.get(other)?.c??Infinity)>q.c);
+          next.insertBefore(item,ref||null);
+        }
+      }
+      row.remove();r=Math.min(index,g.height-2);
+    }else if(action==='col-before'||action==='col-after'){
+      const index=action==='col-before'?p.c:p.c+p.w;
+      if(g.width>=maxCols)return cell;
+      const extended=new Set();
+      for(let y=0;y<g.height;y++){
+        const left=index>0?g.slots[y][index-1]:null,right=g.slots[y][index];
+        if(left&&left===right){if(!extended.has(left)){left.colSpan++;extended.add(left)}}
+        else cellAt(g.rows[y],g,index,cell);
+      }
+      c=index;
+    }else if(action==='col-remove'&&g.width>1){
+      const index=p.c;
+      for(const item of new Set(g.slots.map(row=>row[index]))){
+        if(!item)continue;const q=g.positions.get(item);
+        if(q.w>1){item.colSpan=q.w-1;if(item.colSpan===1)item.removeAttribute('colspan')}else item.remove();
+      }
+      c=Math.min(index,g.width-2);
+    }
+    const next=geometry(table);
+    return next.slots[Math.min(r,next.height-1)]?.[Math.min(c,next.width-1)]||table.querySelector('td,th');
+  }
   let active=null, hold=null, suppressClick=null, layoutFrame=0, revealNext=false;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   function hsv(hex){
@@ -148,7 +253,7 @@
       '<div class="rt-table-tabs" role="tablist" aria-label="Table options"><button type="button" role="tab" data-tab="layout" aria-selected="true">Layout</button><button type="button" role="tab" data-tab="cell" aria-selected="false">Cell</button><button type="button" role="tab" data-tab="media" aria-selected="false">Image</button></div>'+
       '<div class="rt-table-panel"><details class="rt-table-cells"><summary><span data-cell-label>Selected cell</span><span>Choose cell</span></summary><div class="rt-table-grid-scroll"><div class="rt-table-grid" aria-label="Table cells"></div></div></details>'+
       '<div data-pane="layout" role="tabpanel"><section><div class="rt-table-actions"><button type="button" data-action="row-before">+ Row above</button><button type="button" data-action="row-after">+ Row below</button><button type="button" data-action="col-before">+ Column left</button><button type="button" data-action="col-after">+ Column right</button><button type="button" data-action="row-remove">− Row</button><button type="button" data-action="col-remove">− Column</button></div></section>'+
-      '<section><h3>Table borders</h3><div class="rt-table-slider-label"><label for="rt-table-border">Thickness</label><output data-border-value></output></div><input id="rt-table-border" type="range" name="border" min="0" max="12" value="1">'+swatch('borderColor','Color','#687d74')+'<button type="button" data-action="borderless">No borders</button><div data-picker-slot="borderColor"></div></section></div>'+
+      '<section><h3>Merge cells</h3><div class="rt-table-actions"><button type="button" data-action="merge-right">Merge right →</button><button type="button" data-action="merge-down">Merge down ↓</button><button type="button" data-action="split-cell">Split cell</button></div></section><section><h3>Table borders</h3><div class="rt-table-slider-label"><label for="rt-table-border">Thickness</label><output data-border-value></output></div><input id="rt-table-border" type="range" name="border" min="0" max="12" value="1">'+swatch('borderColor','Color','#687d74')+'<button type="button" data-action="borderless">No borders</button><div data-picker-slot="borderColor"></div></section></div>'+
       '<div data-pane="cell" role="tabpanel" hidden><section>'+swatch('fill','Fill color','#d83c86')+'<div data-picker-slot="fill"></div><div class="rt-table-slider-label"><label for="rt-table-opacity">Fill opacity</label><output data-opacity-value></output></div><input id="rt-table-opacity" type="range" name="opacity" min="0" max="100" value="0"><button type="button" data-action="clear-fill">No fill</button><div class="rt-table-align"><label>Horizontal<select name="horizontal"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option></select></label><label>Vertical<select name="vertical"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label></div></section></div>'+
       '<div data-pane="media" role="tabpanel" hidden><section><label>Image / GIF URL<input name="imageUrl" type="url" placeholder="https://…"></label><div class="rt-table-media"><button type="button" data-action="image-url">Add image</button><label class="rt-table-upload">Upload<input name="upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label></div><div data-media-list class="rt-table-media-list"></div><p role="status" class="rt-table-status"></p></section></div></div>'+
       '<footer><button type="button" data-action="remove-table" class="rt-table-danger">Remove table</button><button type="button" data-action="done" class="rt-table-done">Done</button></footer>';
@@ -177,15 +282,16 @@
     state.select=select;
     function refresh(){
       if(!cell?.isConnected||!table.contains(cell)){select(table.rows[0]?.cells[0]);return}
-      const r=rows(),width=Math.max(...r.map(row=>row.cells.length));
+      const g=geometry(table),r=g.rows,width=g.width,p=g.positions.get(cell);
       grid.style.gridTemplateColumns='repeat('+width+', minmax(32px, 1fr))';grid.replaceChildren();
-      for(const row of r)for(const item of row.cells){
+      for(const [item,pos] of g.positions){
         const b=document.createElement('button');b.type='button';b.className='rt-table-grid-cell';b.setAttribute('aria-pressed',String(item===cell));
-        b.setAttribute('aria-label','Row '+(row.rowIndex+1)+', column '+(item.cellIndex+1));
-        b.textContent=(row.rowIndex+1)+':'+(item.cellIndex+1);b.style.backgroundColor=item.style.backgroundColor||'';
+        b.setAttribute('aria-label','Row '+(pos.r+1)+', column '+(pos.c+1));
+        b.textContent=(pos.r+1)+':'+(pos.c+1);b.style.backgroundColor=item.style.backgroundColor||'';
+        b.style.gridColumn=(pos.c+1)+' / span '+pos.w;b.style.gridRow=(pos.r+1)+' / span '+pos.h;
         b.onclick=()=>{select(item);panel.querySelector('.rt-table-cells').open=false;schedule(true)};grid.append(b);
       }
-      panel.querySelector('[data-cell-label]').textContent='Cell '+(cell.parentElement.rowIndex+1)+':'+(cell.cellIndex+1);
+      panel.querySelector('[data-cell-label]').textContent='Cell '+(p.r+1)+':'+(p.c+1)+(p.h>1||p.w>1?' ('+p.h+' × '+p.w+')':'');
       panel.querySelector('[data-dimensions]').textContent=r.length+' × '+width;
       const [fill,opacity]=colorInfo(cell.style.backgroundColor,'#d83c86');get('fill').value=fill;get('opacity').value=opacity;
       panel.querySelector('[data-opacity-value]').value=opacity+'%';rangePaint(get('opacity'));paintSwatch('fill');
@@ -195,7 +301,10 @@
       get('borderColor').value=colorInfo(sample.style.borderTopColor||computed.borderTopColor,'#687d74')[0];paintSwatch('borderColor');
       get('horizontal').value=['left','center','right','justify'].includes(cell.style.textAlign)?cell.style.textAlign:'left';
       get('vertical').value=['top','middle','bottom'].includes(cell.style.verticalAlign)?cell.style.verticalAlign:'top';
-      const isRegular=regular();
+      const isRegular=g.valid;
+      panel.querySelector('[data-action="merge-right"]').disabled=!rectangle(g,cell,"right");
+      panel.querySelector('[data-action="merge-down"]').disabled=!rectangle(g,cell,"down");
+      panel.querySelector('[data-action="split-cell"]').disabled=p.h===1&&p.w===1;
       for(const btn of panel.querySelectorAll('[data-action^="row-"],[data-action^="col-"]')){
         const action=btn.dataset.action;
         btn.disabled=!isRegular||(action==='row-remove'?r.length<=1:action==='col-remove'?width<=1:action.startsWith('row-')?r.length>=maxRows:width>=maxCols);
@@ -296,19 +405,11 @@
         if(wrap&&wrap.childNodes.length===1)wrap.remove();else table.remove();
         lastCells.delete(field);changed(field);return;
       }
-      if(!regular())return;
-      const row=cell.parentElement,ri=row.rowIndex,ci=cell.cellIndex,width=row.cells.length;
+      const g=geometry(table);if(!g.valid)return;
       let next=cell;
-      if(action.startsWith('row-')){
-        if(action==='row-remove'&&table.rows.length>1){table.deleteRow(ri);next=table.rows[Math.min(ri,table.rows.length-1)].cells[ci]}
-        else if(action!=='row-remove'&&table.rows.length<maxRows){
-          const newRow=table.insertRow(ri+(action==='row-after'?1:0));
-          for(let i=0;i<width;i++)makeCell(newRow,-1,row.cells[i]);next=newRow.cells[ci];
-        }
-      }else if(action.startsWith('col-')){
-        if(action==='col-remove'&&width>1){for(const r of rows())r.deleteCell(ci);next=table.rows[ri].cells[Math.min(ci,width-2)]}
-        else if(action!=='col-remove'&&width<maxCols){const index=ci+(action==='col-after'?1:0);for(const r of rows())makeCell(r,index,r.cells[ci]);next=table.rows[ri].cells[index]}
-      }
+      if(action==='merge-right'||action==='merge-down')next=mergeCell(g,cell,action==='merge-right'?'right':'down');
+      else if(action==='split-cell')next=splitCell(g,cell);
+      else if(action.startsWith('row-')||action.startsWith('col-'))next=resizeGrid(table,g,cell,action);
       changed(field);select(next,true);
     });
     document.body.append(spacer,panel);

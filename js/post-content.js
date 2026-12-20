@@ -73,7 +73,7 @@ function sanitizeRichHtml(dirty) {
       const rowspan = Number(child.getAttribute('rowspan'));
 
       for (const attr of [...child.attributes]) child.removeAttribute(attr.name);
-      if (child.tagName === 'A' && /^https?:\/\//i.test(href || '')) child.href = href;
+      if (child.tagName === 'A' && /^https?:\/\/[^\s"'<>]+$/i.test(href || '')) {child.href=href;child.target='_blank';child.rel='noopener noreferrer';}
       if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color)) child.style.color = color;
       if (['left','center','right','justify'].includes(align)) child.style.textAlign = align;
       if (/^\d+px$/.test(size) && parseInt(size, 10) >= 8 && parseInt(size, 10) <= 96) child.style.fontSize = size;
