@@ -603,7 +603,7 @@ function renderInlinePostEditor(content) {
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
       <div class="rt-toolbar-right">
-        <button type="button" class="tool-button" data-post-image title="Insert an image into the post">▧ Image</button>
+        <button type="button" class="tool-button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table">▦ Table</button><button type="button" class="tool-button" data-post-image title="Insert an image into the post">▧ Image</button>
         <button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
           <span>Tags</span>
@@ -944,7 +944,7 @@ function restoreEditorSelection() {
   editor.focus({ preventScroll: true });
 }
 function updatePublishState() {
-  const hasText = editor.innerText.trim().length > 0 || !!editor.querySelector('img');
+  const hasText = editor.innerText.trim().length > 0 || !!editor.querySelector('img,table');
   document.getElementById('publishPost').disabled = !currentProfile?.isOwner || (!hasText && pendingFiles.length === 0);
 }
 function execFormat(command, value = null) {
@@ -1196,12 +1196,12 @@ function postCommand(root,command,value){
   document.execCommand(command,false,value);
   for(const [n,font] of runs){
     if(!root.contains(n)||normalizeFontName(getComputedStyle(n.parentElement).fontFamily)===font)continue;
-    const span=document.createElement('span');span.style.fontFamily=font;n.before(span);span.append(n);
+    const span=document.createElement('span');span.style.fontFamily='"'+font+'"';n.before(span);span.append(n);
   }
   const sel=getSelection(),el=sel.anchorNode;
   const li=(el?.nodeType===1?el:el?.parentElement)?.closest('li');
-  if(current&&li&&root.contains(li))li.style.fontFamily=current;
-  if(current&&sel.isCollapsed)document.execCommand('fontName',false,current);
+  if(current&&li&&root.contains(li))li.style.fontFamily='"'+current+'"';
+  if(current&&sel.isCollapsed)document.execCommand('fontName',false,'"'+current+'"');
 }
 function applyInlineFormat(inlineEditor, command) {
   restoreInlineSelection(inlineEditor);
@@ -1232,7 +1232,7 @@ async function saveInlinePost(postCard) {
   const field = postCard.querySelector('.inline-rich-editor');
   const contentHtml = sanitizeRichHtml(field?.innerHTML || '').trim();
   const keep=[...postCard.querySelectorAll('[data-keep-attachment]')].map(el=>Number(el.dataset.keepAttachment));
-  if (!field?.innerText.trim() && !field?.querySelector('img') && !keep.length) {
+  if (!field?.innerText.trim() && !field?.querySelector('img,table') && !keep.length) {
     showToast('A post needs text or an attachment.'); return;
   }
   const button = postCard.querySelector('[data-post-action="save-edit"]');
@@ -1325,7 +1325,7 @@ function clearPendingAttachments() {
 async function publishPost() {
   if (!currentProfile?.isOwner) { showToast('Only the profile owner can publish posts.'); return; }
   const contentHtml = sanitizeRichHtml(editor.innerHTML).trim();
-  if (!editor.innerText.trim() && !editor.querySelector('img') && !pendingFiles.length) { showToast('Write something or attach a file first.'); return; }
+  if (!editor.innerText.trim() && !editor.querySelector('img,table') && !pendingFiles.length) { showToast('Write something or attach a file first.'); return; }
   const button = document.getElementById('publishPost');
   button.disabled = true; button.textContent = 'Publishing…';
   try {
@@ -2829,7 +2829,7 @@ document.addEventListener('change',e=>{
   if(field)restoreInlineSelection(field);else restoreEditorSelection();
   if(!(field||editor).contains(getSelection()?.anchorNode))return;
   document.execCommand('styleWithCSS',false,true);
-  document.execCommand('fontName',false,e.target.value);
+  document.execCommand('fontName',false,'"'+e.target.value+'"');
   (field||editor).dispatchEvent(new Event('input',{bubbles:true}));
   if(field)saveInlineSelection(field);else saveEditorSelection();
   window.RosethornCustomSelect?.sync(e.target);

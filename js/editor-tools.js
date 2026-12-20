@@ -84,7 +84,7 @@ function apply(target,selection,prop,value){
          child=p;
        }
      }else{
-       const span=document.createElement('span');span.style[prop]=value;n.replaceWith(span);span.append(n);
+       const span=document.createElement('span');span.style[prop]=prop==='fontFamily'?'"'+value+'"':value;n.replaceWith(span);span.append(n);
      }
    }
    if(selected.length)s.setBaseAndExtent(selected[0],0,selected.at(-1),selected.at(-1).length);

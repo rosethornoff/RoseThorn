@@ -396,7 +396,7 @@ const toolbar=document.getElementById('bioToolbar');
 const fontList=document.getElementById('bioFont');
 for(const font of RT.fonts){
   const opt=new Option(font,font);
-  opt.style.fontFamily=font;
+  opt.style.fontFamily='"'+font+'"';
   fontList.add(opt);
 }
 let bioRange;
@@ -418,7 +418,7 @@ function formatBio(command,value=null){
   restoreBio();
   document.execCommand('styleWithCSS',false,true);
   if(command==='removeFormat')RT.resetFormatting(bioVisualEditor);
-  else document.execCommand(command,false,value);
+  else document.execCommand(command,false,command==='fontName'&&value?'"'+value+'"':value);
   rememberBio();
   bioVisualEditor.dispatchEvent(new Event('input'));
 }

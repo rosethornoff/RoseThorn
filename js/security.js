@@ -353,7 +353,7 @@
   'Play', 'Montserrat Alternates', 'Press Start 2P', 'Caveat',
   'Yeseva One', 'Marck Script', 'Alumni Sans Collegiate One',
   'Comic Sans MS', 'Comic Neue', 'Lobster', 'Roboto Slab', 'Great Vibes'
-,'Arial','Georgia','Verdana','Garamond','Courier New','Times New Roman','Trebuchet MS','Impact','cursive','monospace'];
+];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
   const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT'.split(' '));
   const allowedStyleProps=new Set((

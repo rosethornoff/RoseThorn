@@ -16,7 +16,7 @@ function postImageUrl(value) {
 function sanitizeRichHtml(dirty) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(dirty || '', 'text/html');
-  const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A','IMG']);
+  const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A','IMG','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION']);
   const walker = (node) => {
     [...node.childNodes].forEach(child => {
       if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
@@ -63,6 +63,13 @@ function sanitizeRichHtml(dirty) {
       const bold = child.style.fontWeight;
       const italic = child.style.fontStyle;
       const decoration = child.style.textDecorationLine || child.style.textDecoration;
+      const cell = ['TD','TH'].includes(child.tagName);
+      const borderWidth = child.style.borderTopWidth;
+      const borderStyle = child.style.borderTopStyle;
+      const borderColor = child.style.borderTopColor;
+      const vertical = child.style.verticalAlign;
+      const colspan = Number(child.getAttribute('colspan'));
+      const rowspan = Number(child.getAttribute('rowspan'));
 
       for (const attr of [...child.attributes]) child.removeAttribute(attr.name);
       if (child.tagName === 'A' && /^https?:\/\//i.test(href || '')) child.href = href;
@@ -70,7 +77,20 @@ function sanitizeRichHtml(dirty) {
       if (['left','center','right','justify'].includes(align)) child.style.textAlign = align;
       if (/^\d+px$/.test(size) && parseInt(size, 10) >= 8 && parseInt(size, 10) <= 96) child.style.fontSize = size;
       if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(bg)) child.style.backgroundColor = bg;
-      if (font) child.style.fontFamily = `"${font}"`;
+      if (font) child.style.fontFamily = '"' + font + '"';
+      if (child.tagName === 'TABLE') child.className = 'rt-post-table';
+      if (cell) {
+        if (Number.isInteger(colspan) && colspan > 1 && colspan <= 30) child.colSpan = colspan;
+        if (Number.isInteger(rowspan) && rowspan > 1 && rowspan <= 30) child.rowSpan = rowspan;
+        if (['top','middle','bottom'].includes(vertical)) child.style.verticalAlign = vertical;
+        if (bg === 'transparent') child.style.backgroundColor = bg;
+        if (borderStyle === 'none' || borderWidth === '0px') child.style.border = '0 none';
+        else if (borderStyle === 'solid' && /^\d{1,2}(?:\.\d+)?px$/.test(borderWidth) && parseFloat(borderWidth) <= 12) {
+          child.style.borderWidth = borderWidth;
+          child.style.borderStyle = 'solid';
+          if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(borderColor)) child.style.borderColor = borderColor;
+        }
+      }
       if (['bold', '700'].includes(bold)) child.style.fontWeight = 'bold';
       if (italic === 'italic') child.style.fontStyle = 'italic';
       if (decoration && /(underline|line-through)/i.test(decoration)) {
@@ -80,6 +100,15 @@ function sanitizeRichHtml(dirty) {
     });
   };
   walker(doc.body);
+  for (const table of doc.body.querySelectorAll('table.rt-post-table')) {
+    if (table.parentElement?.tagName === 'DIV' && table.parentElement.childNodes.length === 1) {
+      table.parentElement.className = 'rt-post-table-wrap';
+    } else {
+      const wrap = doc.createElement('div');
+      wrap.className = 'rt-post-table-wrap';
+      table.before(wrap); wrap.append(table);
+    }
+  }
   return doc.body.innerHTML;
 }
 
