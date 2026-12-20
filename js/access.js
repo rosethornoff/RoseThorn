@@ -3,9 +3,9 @@
   const page=Routes.path.split('/').pop()||'index.html';
   const params=new URLSearchParams(location.search);
   const ownProfile=page==='profile.html'&&!(params.get('user')||params.get('author'));
-  const protectedPage=ownProfile||root.hasAttribute('data-members-only');
+  const protectedPage=ownProfile||page==='script.html'&&!params.get('id')||root.hasAttribute('data-members-only');
   if(protectedPage)root.dataset.membersOnly='';
-  const publicPages=new Set(['index.html','character.html','profile.html','polls.html']);
+  const publicPages=new Set(['index.html','character.html','profile.html','polls.html','script.html']);
   const loginURL='index.html?auth=login';
   let member=false;
   function login(){
@@ -33,7 +33,8 @@
       const url=new URL(link.href,location.href);
       const file=url.searchParams.has('page')?url.searchParams.get('page')+'.html':url.pathname.split('/').pop();
       if(url.origin===location.origin&&file.endsWith('.html')&&(!publicPages.has(file)||
-        file==='profile.html'&&!(url.searchParams.get('user')||url.searchParams.get('author'))))restricted=true;
+        file==='profile.html'&&!(url.searchParams.get('user')||url.searchParams.get('author'))||
+        file==='script.html'&&!url.searchParams.get('id')))restricted=true;
     }
     if(!restricted)return;
     event.preventDefault();event.stopImmediatePropagation();
@@ -60,15 +61,15 @@ const res=await fetch('/api/auth/me',{signal:ctrl.signal}).finally(()=>clearTime
     if(!member&&protectedPage){location.replace(loginURL);return;}
     root.dataset.access=member?'member':'guest';
     window.dispatchEvent(new Event('rt-access-ready'));
-    if(member){
-      for(const placeholder of document.querySelectorAll('script[data-member-src]')){
-        await new Promise((resolve,reject)=>{
-          const tag=document.createElement('script');
-          tag.src=placeholder.dataset.memberSrc;
-          tag.onload=resolve;tag.onerror=reject;placeholder.replaceWith(tag);
-        });
-      }
-    }else{
+    for(const placeholder of document.querySelectorAll('script[data-member-src]')){
+      if(!member&&!(page==='script.html'&&placeholder.hasAttribute('data-public-script')))continue;
+      await new Promise((resolve,reject)=>{
+        const tag=document.createElement('script');
+        tag.src=placeholder.dataset.memberSrc;
+        tag.onload=resolve;tag.onerror=reject;placeholder.replaceWith(tag);
+      });
+    }
+    if(!member){
       const input=document.querySelector('#commentInput');
       if(input){input.readOnly=true;input.placeholder='Log in to comment';}
       const create=document.querySelector('[data-open-create]');

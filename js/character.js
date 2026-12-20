@@ -488,16 +488,17 @@ function renderLorebook() {
   document.getElementById('openLorebookBtn').classList.add('hidden');
   mount.replaceChildren();mount.hidden=!books.length;
   for(const book of books){
-    const link=book.id&&(book.isOwner||book.allowCopyDownload);
+    const link=book.id&&(book.isOwner||book.isPublic);
+    const isScript=book.type==='advanced';
     const card=document.createElement(link?'a':'div');
     card.className='rt-linked-lorebook';
-    if(link)card.href=Routes.url('lorebook',book.id,book.title);
+    if(link)card.href=Routes.url(isScript?'script':'lorebook',book.id,book.title);
     const color=/^#[0-9a-f]{6}$/i.test(book.themeColor)?book.themeColor:'#C084FC';
     card.style.setProperty('--book-theme',color);
-    const type=document.createElement('span');type.textContent='📖 Lorebook';
+    const type=document.createElement('span');type.textContent=isScript?'⌘ Script':'📖 Lorebook';
     const name=document.createElement('strong');name.textContent=book.title||'Lorebook';
     const info=document.createElement('small');
-    info.textContent=book.isOwner?'Open lorebook ›':book.allowCopyDownload?'Open lorebook ›':'Copy & download disabled';
+    info.textContent=link?(book.isOwner||book.allowCopyDownload?('Open '+(isScript?'script':'lorebook')+' ›'):'View description ›'):'Private';
     card.append(type,name,info);mount.append(card);
   }
 }
@@ -1306,7 +1307,7 @@ formats.addEventListener('change',async()=>{
   };
   const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:stripHtml(BOT_DATA.bioHtml||''),system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{rosethorn:{title:BOT_DATA.name,bio:BOT_DATA.bioHtml,color:BOT_DATA.cardColor,rating:BOT_DATA.ratingType,soundtrack:BOT_DATA.soundtrack}}};
   if(BOT_DATA.lorebooks===null)return showToast('Could not load linked lorebooks. Reload before downloading.');
-  const books=(BOT_DATA.lorebooks||[]).filter(book=>(book.isOwner||book.allowCopyDownload)&&Array.isArray(book.entries));
+  const books=(BOT_DATA.lorebooks||[]).filter(book=>book.type!=='advanced'&&(book.isOwner||book.allowCopyDownload)&&Array.isArray(book.entries));
   if(books.length){
     const words=value=>Array.isArray(value)?value.map(String).map(s=>s.trim()).filter(Boolean):String(value||'').split(',').map(s=>s.trim()).filter(Boolean);
     const entries=books.flatMap(book=>book.entries.map((e,i)=>({

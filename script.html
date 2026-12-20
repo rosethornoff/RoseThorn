@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-members-only lang="en">
+<html data-script-page lang="en">
 <head>
   <script src="js/routes.js?v=studio14"></script>
   <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Script & Lorebook Page: overview, rich description, stats, and source viewer." />
   <title>Script Page — Rosethorn</title>
-  <link rel="stylesheet" href="css/script.css?v=books47">
+  <link rel="stylesheet" href="css/script.css?v=public-bio1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec20-fixes1">
   <link rel="stylesheet" href="css/header-menu.css?v=cards-6">
   <link rel="stylesheet" href="css/script-configure.css">
@@ -43,14 +43,14 @@
 
       <div class="nav-actions">
         <div id="rtNotifMount"></div>
-        <div id="rtProfileMenuMount"></div>
+        <div id="rtProfileMenuMount"></div><a class="guest-login" href="./?auth=login">Log In</a>
       </div>
     </div>
   </header>
 
   <main class="container page-main">
     <!-- Top Editor / Owner Action Bar -->
-    <div class="script-actionbar" id="scriptActionBar">
+    <div class="script-actionbar" id="scriptActionBar" hidden>
       <div class="actionbar-left">
         <span class="actionbar-type-icon" id="barTypeIcon" aria-hidden="true"></span>
         <h2 class="actionbar-title" id="barTitle">Loading...</h2>
@@ -127,7 +127,7 @@
         <div class="about-card">
           <div class="about-header">
             <h2 class="section-title">About this script</h2>
-            <button type="button" class="edit-outline-btn" id="editAboutBtn">
+            <button type="button" class="edit-outline-btn" id="editAboutBtn" hidden>
               <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>
               <span>Edit</span>
             </button>
@@ -215,10 +215,10 @@
         </div>
       </section>
 
-      <hr class="section-divider" />
+      <hr class="section-divider" id="sourceDivider" hidden />
 
       <!-- Section 2: Lorebook Source / Script Source -->
-      <section class="body-section">
+      <section class="body-section" id="sourceSection" hidden>
         <div class="source-header">
           <div>
             <h2 class="section-title" id="sourceHeading">Lorebook Source</h2>
@@ -276,10 +276,10 @@
   <div class="rt-toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=opening-swipes2"></script>
+  <script src="js/security.js?v=public-bio1"></script>
   <script src="js/header-menu.js?v=shine1"></script>
   <script type="application/json" data-member-src="js/script-configure.js?v=palette21"></script>
-  <script type="application/json" data-member-src="js/script.js?v=books47"></script>
+  <script type="application/json" data-public-script data-member-src="js/script.js?v=public-bio1"></script>
 
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">
@@ -295,6 +295,6 @@
     </nav>
   </footer>
   <script src="js/site-layout.js?v=frost20"></script>
-  <script defer src="js/access.js?v=studio14"></script>
+  <script defer src="js/access.js?v=public-bio1"></script>
 </body>
 </html>

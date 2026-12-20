@@ -132,21 +132,39 @@ function highlightJsLine(line) {
   return out || '&nbsp;';
 }
 
+function canReadSource(script){
+  if(!script)return false;
+  if(!script.readOnly)return true;
+  return Boolean(script.allowCopyDownload ?? script.isCodePublic ?? false)
+    &&(script.type!=='advanced'||Boolean(script.code?.trim()));
+}
+
 function renderSourceCode(script) {
   const isAdvanced = script.type === 'advanced';
+  const canCopyDl = Boolean(script.allowCopyDownload ?? script.isCodePublic ?? false);
+  const canRead=canReadSource(script);
+  // A locked public item has a Bio page, not an empty or misleading source viewer.
+  document.getElementById('sourceSection').hidden=!canRead;
+  document.getElementById('sourceDivider').hidden=!canRead;
+  if(!canRead){
+    rawSourceText='';
+    document.getElementById('bookEntries').replaceChildren();
+    document.getElementById('sourceGutter').replaceChildren();
+    document.getElementById('sourceCodeLines').replaceChildren();
+    return;
+  }
   rawSourceText = isAdvanced
     ? (script.code && script.code.trim() ? script.code : defaultStarterCode(script.title))
     : formatLorebookSourceJson(script);
 
   document.getElementById('sourceHeading').textContent = isAdvanced ? 'Script Source' : 'Lorebook Source';
-  const canCopyDl = Boolean(script.allowCopyDownload ?? script.isCodePublic ?? false);
   document.getElementById('accessLabel').textContent = script.isPublic
     ? (canCopyDl ? 'Public · Copy & download enabled' : 'Public · Copy & download disabled')
     : (canCopyDl ? 'Private · Copy & download enabled' : 'Owner access');
   const copyBtn = document.getElementById('copySourceBtn');
   const dlBtn = document.getElementById('downloadSourceBtn');
-  if (copyBtn) copyBtn.style.display = canCopyDl ? 'inline-flex' : 'none';
-  if (dlBtn) dlBtn.style.display = canCopyDl ? 'inline-flex' : 'none';
+  if (copyBtn) copyBtn.style.display = canRead ? 'inline-flex' : 'none';
+  if (dlBtn) dlBtn.style.display = canRead ? 'inline-flex' : 'none';
   document.getElementById('depthLabel').textContent = `Context depth ${script.depth || 3}`;
   document.getElementById('extraSourceMeta').textContent = isAdvanced
     ? ` · ${rawSourceText.split('\n').length} lines`
@@ -154,11 +172,10 @@ function renderSourceCode(script) {
 
   const source = document.getElementById('bookCode');
   const reader = document.getElementById('bookReader');
-  const locked = !isAdvanced && script.readOnly && !canCopyDl;
-  source.hidden = locked;
+  source.hidden = false;
   source.open = isAdvanced || !canCopyDl;
   source.querySelector('summary').hidden = isAdvanced;
-  reader.hidden = isAdvanced || !canCopyDl;
+  reader.hidden = isAdvanced;
   const body = document.getElementById('bookEntries');
   body.replaceChildren();
   if (!reader.hidden) {
@@ -191,13 +208,6 @@ function renderSourceCode(script) {
     }
     if (!number) body.textContent = 'No entries yet.';
   }
-  if (locked) {
-    rawSourceText='';
-    document.getElementById('extraSourceMeta').textContent='';
-    document.getElementById('sourceGutter').replaceChildren();
-    document.getElementById('sourceCodeLines').replaceChildren();
-    return;
-  }
   const lines = rawSourceText.split('\n');
   const gutterEl = document.getElementById('sourceGutter');
   const linesEl = document.getElementById('sourceCodeLines');
@@ -221,6 +231,8 @@ function setUnsaved(flag) {
 function renderPage() {
   if (!currentScript) return;
   const s = currentScript;
+  document.getElementById('scriptActionBar').hidden=!!s.readOnly;
+  document.getElementById('editAboutBtn').hidden=!!s.readOnly;
   Routes.show(s.type==='lorebook'?'lorebook':'script',(s.isPublic && s.publicId)||s.id,s.title);
   const isAdvanced = s.type === 'advanced';
   const hex = resolveThemeHex(s);
@@ -315,7 +327,7 @@ const aboutEditable = document.getElementById('bioVisualEditor');
 const editAboutBtn = document.getElementById('editAboutBtn');
 
 editAboutBtn.addEventListener('click', () => {
-  if (!currentScript) return;
+  if (!currentScript || currentScript.readOnly) return;
   const existing = currentScript.aboutHtml || (currentScript.description ? `<p>${escapeHtml(currentScript.description).replace(/\n/g, '<br>')}</p>` : '');
   setAboutValue(existing);
   aboutView.style.display='none';
@@ -621,6 +633,7 @@ document.getElementById('configureLink')?.addEventListener('click', e => {
 
 // ================= COPY & DOWNLOAD SOURCE =================
 document.getElementById('copySourceBtn').addEventListener('click', async () => {
+  if(!canReadSource(currentScript))return;
   try {
     await navigator.clipboard.writeText(rawSourceText);
     window.showToast('Source copied to clipboard');
@@ -630,7 +643,7 @@ document.getElementById('copySourceBtn').addEventListener('click', async () => {
 });
 
 document.getElementById('downloadSourceBtn').addEventListener('click', () => {
-  if (!currentScript) return;
+  if (!canReadSource(currentScript)) return;
   const isAdv = currentScript.type === 'advanced';
   const ext = isAdv ? 'js' : 'json';
   const mime = isAdv ? 'application/javascript' : 'application/json';
@@ -643,8 +656,9 @@ document.getElementById('downloadSourceBtn').addEventListener('click', () => {
 
 // ================= INIT =================
 async function initScriptPage() {
+  const member=document.documentElement.dataset.access==='member'&&RT.owner()!=='guest';
   // Load signed-in handle if available
-  try {
+  if(member)try {
     const meRes = await fetch((API.endpoints.me || API.endpoints.authMe)(), { credentials: 'include', headers: API.headers });
     if (meRes.ok) {
       const me = await meRes.json();
@@ -653,15 +667,15 @@ async function initScriptPage() {
     }
   } catch {}
 
-  try {
+  if(member)try {
     const cached = JSON.parse(localStorage.getItem(SCRIPTS_KEY) || '[]');
     if (Array.isArray(cached)) scripts = cached;
   } catch {}
 
   const targetId = new URLSearchParams(window.location.search).get('id');
 
-  // Try fetching from DB
-  try {
+  // Only authenticated owners may request owner-only records.
+  if(member)try {
     const endpoint = targetId
       ? (API.endpoints.scriptById ? API.endpoints.scriptById(targetId) : `/api/me/scripts/${encodeURIComponent(targetId)}`)
       : API.endpoints.scripts();
@@ -689,11 +703,11 @@ async function initScriptPage() {
   if(targetId && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(targetId)){
     try{
       const latest=await RT.scriptInfo(targetId);
-      if(!currentScript || latest.readOnly) currentScript={...latest,readOnly:true};
+      if(!member||latest.readOnly||!currentScript) currentScript={...latest,readOnly:true};
       else Object.assign(currentScript,{creatorName:latest.creatorName,readOnly:false});
-    }catch{ if(currentScript?.id!==targetId) currentScript=null; }
-  }
-  if(!currentScript&&targetId){
+    }catch{ currentScript=null; }
+  }else if(!member)currentScript=null;
+  if(!currentScript&&(targetId||!member)){
     document.getElementById('heroTitle').textContent='Script unavailable';
     document.getElementById('sourceHeading').closest('section').hidden=true;
     document.querySelectorAll('#editAboutBtn,.bar-btn').forEach(el=>el.style.display='none');
@@ -717,7 +731,6 @@ async function initScriptPage() {
   }
 
   renderPage();
-  if(currentScript.readOnly)document.querySelectorAll('#editAboutBtn,.bar-btn:not(#downloadSourceBtn):not(#copySourceBtn)').forEach(el=>el.style.display='none');
 }
 
 initScriptPage();
