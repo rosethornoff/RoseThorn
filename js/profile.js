@@ -565,6 +565,7 @@ charactersGridEl.addEventListener('keydown', event => {
 });
 
 function renderLorebooks(lorebooks) {
+  lorebooks=(lorebooks||[]).filter(book=>book.isPublic===true);
   const grid = document.getElementById('lorebookGrid');
   if (!lorebooks.length) {
     grid.innerHTML = `<div class="empty-state"><span class="empty-icon">${ROSE_BUD_SVG}</span><strong>No lorebooks yet</strong><span>When you create lorebooks, they will be collected here.</span></div>`;

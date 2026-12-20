@@ -270,7 +270,6 @@ window.RosethornScriptConfigModal = (() => {
               <label class="rt-scfg-label" for="rtScfgDesc">Description<span class="rt-scfg-opt">(optional)</span></label>
               <span class="rt-scfg-count" id="rtScfgDescCount">0/120000</span>
             </div>
-            <button type="button" class="rt-full-btn rt-desc-templates" data-description-templates="rtScfgDesc">Templates</button>
           <textarea id="rtScfgDesc" class="rt-scfg-textarea" maxlength="120000" rows="3" placeholder="Describe what this script or lorebook does..."></textarea>
           </div>
 
@@ -456,7 +455,10 @@ window.RosethornScriptConfigModal = (() => {
         title,
         theme: colorState.themeHex,
         themeColor: colorState.themeHex,
-        ...window.RTDescription(descEl),
+        ...(descEl.value===(activeScript.aboutHtml||activeScript.description||'')?{}:{
+          ...window.RTDescription(descEl),
+          ...(/<[a-z][^>]*>/i.test(descEl.value)?{description:''}:{})
+        }),
         thumbnailUrl: draftThumbUrl,
         isPublic: document.getElementById('rtScfgPublic').checked,
         allowCopyDownload: document.getElementById('rtScfgCopyDownload').checked,

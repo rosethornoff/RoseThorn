@@ -140,3 +140,7 @@ a { color: inherit; text-decoration: none; }
 
 /* Page elements */
 html body [data-ui="post-controls-margin-bottom"] { margin-bottom:10px; }
+
+.rt-post-card header .rt-feed-author{display:inline-flex;align-items:center;gap:9px;min-width:0;font-weight:650}
+.rt-post-card header .rt-feed-avatar{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;border:1px solid #ff8fbe55;background:#253c32;color:#ffd9e8;font-size:14px;font-weight:700}
+.rt-post-card header .rt-feed-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:50%;object-fit:cover}

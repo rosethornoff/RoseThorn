@@ -484,11 +484,13 @@ function renderSoundtrack() {
 
 function renderLorebook() {
   const mount=document.getElementById('linkedLorebookCards');
-  const books=Array.isArray(BOT_DATA.lorebooks)?BOT_DATA.lorebooks:BOT_DATA.lorebook?[BOT_DATA.lorebook]:[];
+  // Private linked works are never shown to visitors. The owner may see the
+  // association here, but can open private items only from their own Scripts list.
+  const books=(Array.isArray(BOT_DATA.lorebooks)?BOT_DATA.lorebooks:BOT_DATA.lorebook?[BOT_DATA.lorebook]:[]).filter(book=>book.isPublic||book.isOwner);
   document.getElementById('openLorebookBtn').classList.add('hidden');
   mount.replaceChildren();mount.hidden=!books.length;
   for(const book of books){
-    const link=book.id&&(book.isOwner||book.isPublic);
+    const link=book.id&&book.isPublic;
     const isScript=book.type==='advanced';
     const card=document.createElement(link?'a':'div');
     card.className='rt-linked-lorebook';
@@ -497,9 +499,15 @@ function renderLorebook() {
     card.style.setProperty('--book-theme',color);
     const type=document.createElement('span');type.textContent=isScript?'⌘ Script':'📖 Lorebook';
     const name=document.createElement('strong');name.textContent=book.title||'Lorebook';
-    const info=document.createElement('small');
-    info.textContent=link?(book.isOwner||book.allowCopyDownload?('Open '+(isScript?'script':'lorebook')+' ›'):'View description ›'):'Private';
-    card.append(type,name,info);mount.append(card);
+    card.append(type,name);
+    const description=String(book.description||'').trim();
+    // Only the plain author description belongs in this card, never HTML source.
+    if(description&&!/<\/?[a-z][^>]*>|&lt;\/?[a-z][^&]*&gt;|<!--/i.test(description)){
+      const info=document.createElement('small');
+      info.className='rt-linked-description';info.textContent=description.replace(/\s+/g,' ');
+      card.append(info);
+    }
+    mount.append(card);
   }
 }
 

@@ -1030,15 +1030,15 @@ function isSafeSvgBg(meta,body){
     }
     if(path==='/me/feed'&&method==='GET'){
       if(!uid)fail(401);
-      const follows=await allRows('follows?select=creator_id,profiles!follows_creator_id_fkey(username)&user_id=eq.'+uuid(uid)+'&order=creator_id');
-      const authors=new Map(follows.filter(f=>f.profiles).map(f=>[uuid(f.creator_id),f.profiles.username]));
+      const follows=await allRows('follows?select=creator_id,profiles!follows_creator_id_fkey(username,avatar_display)&user_id=eq.'+uuid(uid)+'&order=creator_id');
+      const authors=new Map(follows.filter(f=>f.profiles).map(f=>[uuid(f.creator_id),{username:f.profiles.username,avatar:image(f.profiles.avatar_display)}]));
       const ids=[...authors.keys()],chunks=[];
       for(let i=0;i<ids.length;i+=75){
         chunks.push(allRows('posts?is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id&user_id=in.('+ids.slice(i,i+75).join(',')+')'));
       }
       const rows=(await Promise.all(chunks)).flat();
       const posts=await activity(rows.map(profilePost),'post');
-      return posts.map((post,i)=>({author:authors.get(rows[i].user_id),post}));
+      return posts.map((post,i)=>({author:authors.get(rows[i].user_id)?.username||'Member',authorAvatar:authors.get(rows[i].user_id)?.avatar||'',post}));
     }
     if(path.startsWith('/me/following')){
       if(!uid)fail(401);
@@ -1133,8 +1133,8 @@ function isSafeSvgBg(meta,body){
     }
     if(path.endsWith('/books')&&method==='GET'){
       const author=uuid(query.get('author'));
-      const books=await allRows('scripts?select=id,name,description,updated_at&script_type=eq.lorebook&user_id=eq.'+author+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc');
-      return books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at}));
+      const books=await allRows('scripts?select=id,name,description,updated_at,is_public&script_type=eq.lorebook&user_id=eq.'+author+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc');
+      return books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at,isPublic:t.is_public===true}));
     }
     if(path.endsWith('/posts')&&method==='GET'&&path.split('/').length===4){
       if(!uid)fail(401);

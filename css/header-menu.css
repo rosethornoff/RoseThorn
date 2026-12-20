@@ -193,3 +193,10 @@
 .rt-csel:has(.post-font),#bioToolbar .rt-csel{width:auto;flex:0 1 auto;min-width:0}
 .rt-csel:has(.post-font) .rt-csel-trigger,#bioToolbar .rt-csel-trigger{height:32px;min-height:0;font-size:12px;padding:4px 9px;max-width:132px}
 
+
+/* Character notifications use the available card width; ordinary account notifications retain small avatars. */
+#rtNotifList .rt-notif-character{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:12px 14px}
+#rtNotifList .rt-notif-character .rt-notif-item-icon{grid-column:1/-1;width:100%;height:auto;aspect-ratio:16/8;border-radius:12px;display:block;overflow:hidden;background:#10251c}
+#rtNotifList .rt-notif-character .rt-notif-item-icon>.rt-notice-picture{display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;object-fit:cover;object-position:center 30%;border-radius:0}
+#rtNotifList .rt-notif-character .rt-notif-item-body{grid-column:1;min-width:0}
+#rtNotifList .rt-notif-character .rt-notif-unread-dot{grid-column:2}

@@ -1027,3 +1027,8 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 #optionsDialog header h2{flex:1;min-width:0}
 
 .rt-provider-notice{--notice-color:#ff8fbe;position:fixed;top:var(--notice-top,66px);left:50%;transform:translateX(-50%);z-index:1000;width:min(560px,calc(100% - 24px));display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 15px;border:1px solid var(--notice-color);border-radius:16px;background:color-mix(in srgb,var(--notice-color) 12%,#151b19);color:#fff;box-shadow:0 10px 28px #0008;overflow-wrap:anywhere;animation:rt-provider-in .18s ease-out}.rt-provider-notice[hidden]{display:none!important}.rt-provider-notice[data-level=error]{--notice-color:#ff788c}.rt-provider-notice[data-level=warning]{--notice-color:#ffd17a}.rt-provider-notice[data-level=info]{--notice-color:#94d9ff}.rt-provider-notice strong{color:var(--notice-color);font-size:13px}.rt-provider-notice p{margin:4px 0 0;font-size:13px;line-height:1.45}.rt-provider-notice button{color:inherit;border:0;background:transparent;font-size:24px;line-height:1;cursor:pointer;padding:3px 6px}@keyframes rt-provider-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}@media(prefers-reduced-motion:reduce){.rt-provider-notice{animation:none}}
+
+/* Paragraphs must survive automatic page translation (which may collapse text-node whitespace). */
+.message-body:not(.rt-regex-body)>.rt-chat-paragraph{margin:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:inherit;font:inherit}
+.message-body:not(.rt-regex-body)>.rt-chat-paragraph+.rt-chat-paragraph{margin-top:1em}
+.message-body:not(.rt-regex-body)>.rt-chat-paragraph:empty{min-height:1em}

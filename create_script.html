@@ -11,13 +11,14 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Create a new Script or Lorebook with a custom theme color." />
   <title>Create Script — Rosethorn</title>
-  <link rel="stylesheet" href="css/create_script.css">
+  <link rel="stylesheet" href="css/create_script.css?v=dec20-ui2">
   <link rel="stylesheet" href="css/site-layout.css">
-  <link rel="stylesheet" href="css/header-menu.css?v=cards-6">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec20-ui2">
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css">
   <link rel="stylesheet" href="css/rich.css?v=palette21">
+  <link rel="stylesheet" href="css/script-bio.css?v=script-desc1">
   <script defer src="js/editor-tools.js?v=library40"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
@@ -181,11 +182,79 @@
           <!-- Description -->
           <div class="form-section">
             <div class="label-row">
-              <label class="field-label" for="scriptDesc">Description <span class="opt-tag">(optional)</span></label>
+              <label class="field-label" for="bioVisualEditor">Description <span class="opt-tag">(optional)</span></label>
               <span class="char-count" id="descCount">0/120000</span>
             </div>
-            <button type="button" class="rt-full-btn rt-desc-templates" data-description-templates="scriptDesc">Templates</button>
-          <textarea id="scriptDesc" class="text-area" maxlength="120000" rows="4" placeholder="Describe what this script or lorebook does..."></textarea>
+            <textarea id="scriptDesc" maxlength="120000" hidden aria-hidden="true"></textarea>
+            <div class="bio-wrapper" id="bioWrapper">
+            <!-- Collapsed Placeholder Bar -->
+            <div class="bio-toolbar" id="bioToolbar">
+              <div class="tb-group">
+                <select class="tb-select" id="bioHeadingSelect"  aria-label="Text style">
+                  <option value="P">Paragraph</option>
+                  <option value="H1">Heading 1</option>
+                  <option value="H2">Heading 2</option>
+                  <option value="H3">Heading 3</option>
+                </select>
+                <select id="bioFont"  class="tb-select" aria-label="Text font"><option value="">Font</option></select>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="tb-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+                <button type="button" class="tb-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+                <button type="button" class="tb-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+              </div>
+
+              <div class="tb-group">
+<button type="button" class="tb-btn" data-cmd="justifyLeft" title="Align Left" aria-label="Align Left"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M170.667 181.333h426.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tb-btn" data-cmd="justifyCenter" title="Align Center" aria-label="Align Center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M298.667 181.333h426.666a32 32 0 0 1 0 64H298.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM298.667 778.667h426.666a32 32 0 0 1 0 64H298.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tb-btn" data-cmd="justifyRight" title="Align Right" aria-label="Align Right"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path transform="translate(1024 0) scale(-1 1)" d="M170.667 181.333h426.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tb-btn" data-cmd="justifyFull" title="Justify" aria-label="Justify"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M170.667 181.333h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+              </div>
+
+              <div class="tb-group">
+                <label class="tb-btn bio-color" title="Highlight"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M957.6 507.4L603.2 158.2a7.9 7.9 0 0 0-11.2 0L353.3 393.4a8.03 8.03 0 0 0-.1 11.3l.1.1 40 39.4-117.2 115.3a8.03 8.03 0 0 0-.1 11.3l.1.1 39.5 38.9-189.1 187H72.1c-4.4 0-8.1 3.6-8.1 8V860c0 4.4 3.6 8 8 8h344.9c2.1 0 4.1-.8 5.6-2.3l76.1-75.6 40.4 39.8a7.9 7.9 0 0 0 11.2 0l117.1-115.6 40.1 39.5a7.9 7.9 0 0 0 11.2 0l238.7-235.2c3.4-3 3.4-8 .3-11.2zM389.8 796.2H229.6l134.4-133 80.1 78.9-54.3 54.1zm154.8-62.1L373.2 565.2l68.6-67.6 171.4 168.9-68.6 67.6zM713.1 658L450.3 399.1 597.6 254l262.8 259-147.3 145z"/></svg><input type="color" value="#b03370" aria-label="Highlight" data-color-command="hiliteColor"></label>
+                <label class="tb-btn bio-color" title="Text color"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path  d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10a2.5 2.5 0 0 0 2.5-2.5c0-.61-.23-1.2-.64-1.67a.53.53 0 0 1-.13-.33c0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9ZM16 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M13 7.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8 7.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"/></svg><input type="color" value="#ff8fbe" aria-label="Text color" data-color-command="foreColor"></label>
+              </div>
+              <div class="tb-group">
+                <button type="button" class="tb-btn" id="openImgBarBtn" title="Insert Image URL"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path  d="M18 9V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9m16-4v7a2 2 0 0 1-2 2h-2m4-9c-6.442 0-9.105 1.985-11.055 4.243M2 13v4a1 1 0 0 0 1 1v0h11M2 13c1.403-.234 2.637-.293 4.945.243M14 18c-1.704-2.768-4.427-4.148-7.055-4.757M6.5 5C6 5 5 5.3 5 6.5S6 8 6.5 8 8 7.7 8 6.5 7 5 6.5 5z M22 6v12a4 4 0 0 1-4 4H6"/></svg></button>
+                <button type="button" class="tb-btn" id="openLinkBarBtn" title="Insert Link"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M816.512 320a112.576 112.576 0 0 0-192-79.552l-21.312 21.376a38.4 38.4 0 0 1-54.4-54.336l21.376-21.376a189.248 189.248 0 0 1 267.584 267.712l-170.56 170.624a187.904 187.904 0 0 1-267.968-0.256 38.4 38.4 0 0 1 54.848-53.76 110.912 110.912 0 0 0 158.464 0l171.008-170.88c21.12-21.12 32.896-49.728 32.896-79.552z M130.752 704c0-50.176 19.904-98.304 55.36-133.76l170.688-170.688a187.84 187.84 0 0 1 267.968 0.256 38.4 38.4 0 0 1-54.848 53.76 110.912 110.912 0 0 0-158.528 0l-0.256 0.32-170.688 170.624a112.512 112.512 0 0 0 159.04 159.04l21.312-21.376a38.4 38.4 0 0 1 54.4 54.336l-21.376 21.376A189.248 189.248 0 0 1 130.752 704z"/></svg></button>
+              </div>
+
+              <div class="tb-group">
+                <button type="button" class="rt-full-btn" id="expandBioEditor" aria-pressed="false">⛶ Fullscreen</button>
+<button type="button" class="rt-full-btn" id="rtTemplates">Templates</button>
+<button type="button" class="tb-btn" id="bioModeToggle">HTML</button>
+              </div>
+            </div>
+
+            <!-- Inline Insert Bar (Image / Link) -->
+            <div class="tb-inline-bar" id="bioInlineBar">
+              <input type="url" id="bioInlineInput" placeholder="Paste URL...">
+              <button type="button" class="btn btn-primary" id="bioInlineApply">Insert</button>
+              <button type="button" class="btn btn-ghost" id="bioInlineCancel">Cancel</button>
+            </div>
+
+            <!-- Resizable Split Editor + Live Preview -->
+            <div class="bio-split" id="bioSplit">
+              <div class="bio-pane bio-pane-editor">
+                <div class="bio-pane-head">
+                  <span id="bioEditorModeLabel">Visual Editor</span>
+                  <span>Drag bottom edge to resize</span>
+                </div>
+                <div id="bioVisualEditor" class="bio-visual-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Description visual editor" data-placeholder="Describe your script or lorebook, or switch to HTML for a custom layout..."></div>
+                <textarea id="bioHtmlEditor" class="bio-html-editor" maxlength="120000" aria-label="Description HTML editor" placeholder="Enter raw HTML/CSS for your description..."></textarea>
+              </div>
+
+              <div id="bioDivider" role="separator" aria-label="Editor width" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" tabindex="0"></div><div class="bio-pane">
+                <div class="bio-pane-head">
+                  
+                  <span class="live-tag">Live preview</span>
+                </div>
+                <div id="bioLivePreview" class="bio-live-preview about-content rt-bio"><p class="bio-empty-preview">Start typing in the editor to see the final rendered result here...</p></div>
+              </div>
+            </div>
+          </div>
           </div>
 
           <!-- Thumbnail Image -->
@@ -256,9 +325,10 @@
   <div class="rt-toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=public-bio1"></script>
-  <script src="js/header-menu.js?v=shine1"></script>
-  <script type="application/json" data-member-src="js/create_script.js?v=cloud42"></script>
+  <script src="js/security.js?v=dec20-ui2"></script>
+  <script src="js/header-menu.js?v=dec20-ui2"></script>
+  <script type="application/json" data-member-src="js/script-description-editor.js?v=dec20-ui2"></script>
+  <script type="application/json" data-member-src="js/create_script.js?v=dec20-ui2"></script>
 
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">

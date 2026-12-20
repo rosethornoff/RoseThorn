@@ -446,3 +446,12 @@ html body [data-ui="div-font-size-2"] { font-size:12px; color:var(--sage); margi
 html body [data-ui="div-display"] { display:flex; flex-direction:column; gap:14px; font-size:14px; color:var(--muted); }
 html body [data-ui="strong-color"] { color:#fff; }
 html body [data-ui="p-margin"] { margin:4px 0 0; }
+
+/* Use the Bio workspace on the script creation page, matching the script's theme. */
+#scriptDesc[hidden]{display:none!important}
+#bioWrapper .bio-live-preview{background:color-mix(in srgb,var(--accent,#c084fc) 16%,#0a1612);color:var(--text);min-width:0}
+#bioWrapper .bio-visual-editor,#bioWrapper .bio-html-editor{min-width:0;min-height:0;overflow:auto}
+#bioWrapper .bio-empty-preview{opacity:.6;font-size:13px;font-style:italic}
+#descCount.is-over-limit{color:#ff708c}
+@media (max-width:700px){#bioWrapper .tb-group{flex-wrap:wrap;min-width:0}#bioWrapper .bio-toolbar{gap:4px;padding:8px}#bioWrapper .tb-inline-bar{flex-wrap:wrap}#bioWrapper .tb-inline-bar input{flex:1 1 100%}}
+body.editing-bio :is(.form-panel,.editor-grid,.page-shell,main){overflow:visible;transform:none;filter:none;backdrop-filter:none}

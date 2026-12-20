@@ -369,11 +369,13 @@ function syncPreviewAndSubmit() {
   } else {
     previewMeta.textContent = `Live theme preview · Depth: ${depthVal}`;
   }
-  submitBtn.disabled = !t.trim();
+  submitBtn.disabled = !t.trim()||descInput.value.length>120000;
+  descCount.classList.toggle('is-over-limit',descInput.value.length>120000);
 }
 
 titleInput.addEventListener('input', syncPreviewAndSubmit);
 descInput.addEventListener('input', syncPreviewAndSubmit);
+const descriptionEditor=window.RTCreateDescriptionEditor(descInput);
 depthInput.addEventListener('input', syncPreviewAndSubmit);
 templateSelect.addEventListener('change', () => {
   state.template = templateSelect.value || 'basic';
@@ -442,6 +444,7 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
   e.preventDefault();
   const title = titleInput.value.trim();
   if (!title) return;
+  if(descInput.value.length>120000){window.showToast('Description is too long. Maximum: 120,000 characters.');return;}
 
   const depth = Math.min(10, Math.max(1, Number(depthInput.value) || 3));
   const starterCode = state.type === 'advanced'
@@ -454,7 +457,7 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
     code: starterCode,
     themeColor: state.themeHex,
     theme: state.themeHex,
-    ...window.RTDescription(descInput),
+    ...descriptionEditor.payload(),
     thumbnailUrl: state.thumbnailDataUrl,
     settings: { depth },
     depth,
@@ -497,7 +500,7 @@ async function initPage() {
       document.getElementById('formHeading').textContent = 'Edit Script';
       submitBtn.textContent = 'Save Changes';
       titleInput.value = existing.title || '';
-      descInput.value = existing.aboutHtml || existing.description || '';
+      descriptionEditor.set(existing.aboutHtml || existing.description || '',existing.description||'');
       depthInput.value = existing.settings?.depth ?? existing.depth ?? 3;
       state.type = existing.type === 'advanced' ? 'advanced' : 'lorebook';
       state.template = existing.template && ADVANCED_TEMPLATES[existing.template] ? existing.template : 'basic';

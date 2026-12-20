@@ -271,11 +271,18 @@
         body.classList.add('rt-regex-body');
         body.innerHTML=RT.cleanBio(content);
         for(const img of body.querySelectorAll('img'))img.referrerPolicy='no-referrer';
-      }else body.innerHTML = escaped
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/(«[^»]+»|"[^"]+")/g, '<span class="chat-dialogue">$1</span>');
+      }else {
+        // Use actual paragraph and line-break nodes, not whitespace-only formatting;
+        // browser page translation can normalize whitespace inside a single text node.
+        body.innerHTML=escaped.replace(/\r\n?/g,'\n').split(/\n[\t ]*\n/).map(paragraph=>
+          '<p class="rt-chat-paragraph">'+paragraph
+            .replace(/`([^`]+)`/g,'<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+            .replace(/\*([^*]+)\*/g,'<em>$1</em>')
+            .replace(/(«[^»]+»|"[^"]+")/g,'<span class="chat-dialogue">$1</span>')
+            .replace(/\n/g,'<br>')+'</p>'
+        ).join('');
+      }
       const face=document.createElement('div'); face.className='portrait';
       portrait(face,author.textContent,user ? message.persona_avatar : characterAvatar);
       const side=document.createElement('div');side.className='turn-side';side.append(face);

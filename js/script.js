@@ -336,7 +336,7 @@ editAboutBtn.addEventListener('click', () => {
   aboutEditable.focus();
 });
 
-const {setAboutValue,readAbout}=(()=>{
+const {setAboutValue,readAbout,readDescription}=(()=>{
   let bioMode='visual',inlineBarAction;
   const state={bioHtml:''};
   const [bioVisualEditor,bioHtmlEditor,bioSplit,bioModeToggle,bioEditorModeLabel,bioInlineInput,bioInlineBar,bioLivePreview]=
@@ -517,7 +517,8 @@ heightGrip.onkeydown=e=>{
       bioVisualEditor.innerHTML=bioHtmlEditor.value=state.bioHtml;
       syncBioPreview()
     },
-    readAbout:()=>RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML)
+    readAbout:()=>RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML),
+    readDescription:()=>bioMode==='html'?'':(bioVisualEditor.innerText||bioVisualEditor.textContent||'').trim().slice(0,500)
   }
 })();
 function closeAboutEditor() {
@@ -531,7 +532,7 @@ document.getElementById('cancelAboutBtn').addEventListener('click', closeAboutEd
 document.getElementById('applyAboutBtn').addEventListener('click', () => {
   if (!currentScript) return;
   const cleaned = readAbout();
-  const plainText = aboutEditable.textContent.trim();
+  const plainText = readDescription();
   currentScript.aboutHtml = cleaned;
   currentScript.description = plainText;
   setUnsaved(true);

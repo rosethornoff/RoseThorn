@@ -194,7 +194,7 @@
       visible.forEach(item => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}`;
+        btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' rt-notif-character' : ''}`;
         btn.innerHTML = `
           <span class="rt-notif-item-icon"><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
           <span class="rt-notif-item-body">

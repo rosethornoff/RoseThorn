@@ -13,13 +13,20 @@ function mediaUrl(value) {
   }
 }
 
-function renderFeedPost(author, post) {
+function renderFeedPost(author, post, authorAvatar) {
   const card = document.createElement('article');
   card.className = 'rt-post-card';
   const header = card.appendChild(document.createElement('header'));
   const profileLink = header.appendChild(document.createElement('a'));
   profileLink.href = 'profile.html?user=' + encodeURIComponent(author) + '#postsPanel';
-  profileLink.textContent = '@' + author;
+  profileLink.className='rt-feed-author';
+  const face=document.createElement('span');face.className='rt-feed-avatar';face.textContent=String(author||'?').charAt(0).toUpperCase();
+  const url=mediaUrl(authorAvatar);
+  if(url){
+    const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+    img.addEventListener('error',()=>img.remove(),{once:true});face.append(img);
+  }
+  profileLink.append(face,document.createTextNode('@'+author));
   const date = new Date(post.createdAt);
   if (post.createdAt && Number.isFinite(date.getTime())) {
     const time = header.appendChild(document.createElement('time'));
@@ -275,8 +282,8 @@ async function loadFollowingPosts() {
     const PT = window.RosethornPostTags;
 
 
-    const entries = posts.map(({ author, post }) => {
-      const card = renderFeedPost(author, post);
+    const entries = posts.map(({ author, post, authorAvatar }) => {
+      const card = renderFeedPost(author, post, authorAvatar);
       return { post, card, text: card.textContent.toLowerCase(), date: Date.parse(post.createdAt) || 0 };
     });
     function updateFeed() {

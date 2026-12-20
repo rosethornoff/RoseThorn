@@ -2322,3 +2322,5 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 .cta-quick-actions{grid-template-columns:1fr}
 
 .rt-linked-lorebooks{display:grid;gap:8px;width:100%}.rt-linked-lorebooks[hidden]{display:none!important}.rt-linked-lorebook{display:grid;gap:3px;padding:12px 15px;border:1px solid color-mix(in srgb,var(--book-theme),transparent 30%);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--book-theme) 28%,#0a1612),#101d18);color:#fff;text-decoration:none;overflow-wrap:anywhere;box-shadow:inset 0 1px 0 #ffffff16}.rt-linked-lorebook span{color:color-mix(in srgb,var(--book-theme),white 38%);font-size:11px;font-weight:700;letter-spacing:.04em}.rt-linked-lorebook small{color:#d5c9d0}.rt-linked-lorebook:is(a):hover{border-color:var(--book-theme);filter:brightness(1.12)}
+
+.rt-linked-lorebook .rt-linked-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;font-size:12px;line-height:1.35;color:#d5c9d0;min-width:0;white-space:normal}

@@ -148,7 +148,6 @@ function renderScripts() {
       <div class="empty-state">
         <h3>No scripts or lorebooks yet</h3>
         <p>Create your first Lorebook or Advanced Script to enrich your characters' worlds.</p>
-        <a href="create_script.html" class="btn btn-primary" id="emptyNewScriptBtn">＋ Create New Script</a>
       </div>
     `;
     return;
@@ -321,11 +320,17 @@ document.getElementById('scriptForm').addEventListener('submit', async e => {
   if (!title) return;
 
   const type = document.getElementById('scriptTypeSelect').value;
+  const descriptionField=document.getElementById('scriptDescInput');
+  const previous=scripts.find(row=>row.id===editingScriptId);
+  const descriptionPatch=previous&&descriptionField.value===(previous.aboutHtml||previous.description||'')?{}:{
+    ...window.RTDescription(descriptionField),
+    ...(/<[a-z][^>]*>/i.test(descriptionField.value)?{description:''}:{})
+  };
   const payload = {
     title,
     type,
     theme: selectedTheme,
-    ...window.RTDescription(document.getElementById('scriptDescInput')),
+    ...descriptionPatch,
     code: type === 'advanced' ? document.getElementById('scriptCodeInput').value : '',
     entries: type === 'lorebook' ? draftEntries.filter(x => x.title.trim() || x.content.trim()) : [],
     updatedAt: new Date().toISOString()
