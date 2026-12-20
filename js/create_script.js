@@ -466,6 +466,7 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
 
   submitBtn.disabled = true;
 
+  if(!state.editingId)payload.isPublic=false;
   if(!state.editingId && payload.type==='lorebook'){
     payload.entries=[{id:'ent_'+crypto.randomUUID(),title:'',keywords:'',content:'',active:true,order:100}];
   }

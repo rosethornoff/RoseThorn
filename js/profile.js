@@ -112,10 +112,10 @@ function renderPopularTags(tags = []) {
   }).join('');
   if(normalized.length>4){
     const btn=document.createElement('button');
-    btn.type='button';btn.className='tag-chip';
+    btn.type='button';btn.className='tag-chip tag-more-toggle';
     btn.setAttribute('aria-expanded',String(expanded));
     btn.setAttribute('aria-label',expanded?'Show top four tags':'Show all core tags');
-    btn.textContent=expanded?'−':'+';
+    btn.innerHTML=expanded?'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     btn.onclick=()=>{draw(!expanded);target.querySelector('button').focus({preventScroll:true})};
     target.append(btn);
   }
@@ -603,7 +603,7 @@ function renderInlinePostEditor(content) {
       <button type="button" data-inline-format="insertUnorderedList" title="Bulleted list">☷</button>
       <button type="button" data-inline-format="insertOrderedList" title="Numbered list">1.</button>
       <div class="rt-toolbar-right">
-        <button type="button" class="tool-button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table">▦ Table</button><button type="button" class="tool-button" data-post-image title="Insert an image into the post">▧ Image</button>
+        <button type="button" class="tool-button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 10V20M3 15L21 15M3 10H21M6.2 20H17.8C18.9201 20 19.4802 20 19.908 19.782C20.2843 19.5903 20.5903 19.2843 20.782 18.908C21 18.4802 21 17.9201 21 16.8V7.2C21 6.0799 21 5.51984 20.782 5.09202C20.5903 4.71569 20.2843 4.40973 19.908 4.21799C19.4802 4 18.9201 4 17.8 4H6.2C5.0799 4 4.51984 4 4.09202 4.21799C3.71569 4.40973 3.40973 4.71569 3.21799 5.09202C3 5.51984 3 6.07989 3 7.2V16.8C3 17.9201 3 18.4802 3.21799 18.908C3.40973 19.2843 3.71569 19.5903 4.09202 19.782C4.51984 20 5.07989 20 6.2 20Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Table</button><button type="button" class="tool-button" data-post-image title="Insert an image into the post"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9m16-4v7a2 2 0 0 1-2 2h-2m4-9c-6.442 0-9.105 1.985-11.055 4.243M2 13v4a1 1 0 0 0 1 1v0h11M2 13c1.403-.234 2.637-.293 4.945.243M14 18c-1.704-2.768-4.427-4.148-7.055-4.757M6.5 5C6 5 5 5.3 5 6.5S6 8 6.5 8 8 7.7 8 6.5 7 5 6.5 5z M22 6v12a4 4 0 0 1-4 4H6"></path></svg> Image</button>
         <button type="button" class="tool-button tags-tool" data-inline-tags-toggle aria-expanded="false" title="Edit post tags">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
           <span>Tags</span>

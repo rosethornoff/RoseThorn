@@ -16,6 +16,7 @@ window.RosethornScriptConfigModal = (() => {
 
   let backdrop = null;
   let activeScript = null;
+  let initialVisibility = false;
   let onSaveCb = null;
   let draftThumbUrl = '';
 
@@ -460,7 +461,7 @@ window.RosethornScriptConfigModal = (() => {
           ...(/<[a-z][^>]*>/i.test(descEl.value)?{description:''}:{})
         }),
         thumbnailUrl: draftThumbUrl,
-        isPublic: document.getElementById('rtScfgPublic').checked,
+        ...(document.getElementById('rtScfgPublic').checked!==initialVisibility?{isPublic:document.getElementById('rtScfgPublic').checked}:{}),
         allowCopyDownload: document.getElementById('rtScfgCopyDownload').checked,
         allowComments: document.getElementById('rtScfgComments').checked,
         depth,
@@ -509,7 +510,8 @@ window.RosethornScriptConfigModal = (() => {
     loadSavedColors();
     setThumb(script.thumbnailUrl || '');
 
-    document.getElementById('rtScfgPublic').checked = Boolean(script.isPublic);
+    initialVisibility=script.isPublic===true;
+    document.getElementById('rtScfgPublic').checked=initialVisibility;
     document.getElementById('rtScfgCopyDownload').checked = Boolean(script.allowCopyDownload ?? script.isCodePublic ?? false);
     document.getElementById('rtScfgComments').checked = script.allowComments !== undefined ? Boolean(script.allowComments) : true;
     document.getElementById('rtScfgDepth').value = Number(script.settings?.depth ?? script.depth ?? 3);

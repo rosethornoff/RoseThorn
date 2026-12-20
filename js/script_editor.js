@@ -1179,8 +1179,22 @@ async function openAssignModal() {
 
 async function saveAssignedCharactersToDb(chars) {
   const book=currentScript;
-  if(!book || (!book.id.includes('-')&&!await publishCurrentScript()))return false;
-  return await RT.saveItem('script',book.id,{characterIds:chars.map(c=>c.id)},'assign') && book===currentScript;
+  if(!book||book.readOnly)return false;
+  // A new local draft is saved privately; association never publishes it.
+  if(!/^[a-f0-9-]{36}$/i.test(book.id)&&!await publishCurrentScript(null,true))return false;
+  if(saving&&!await saving)return false;
+  if(book!==currentScript)return false;
+  if(!await RT.saveItem('script',book.id,{characterIds:chars.map(c=>c.id)},'assign')||book!==currentScript)return false;
+  // Sync the visibility indicator from the server, not from stale local data.
+  try{
+    const res=await fetch(API.endpoints.scriptById(book.id),{credentials:'include',headers:API.headers});
+    if(res.ok&&book===currentScript){
+      const data=await res.json(),saved=data.script||data;
+      if(typeof saved.isPublic==='boolean')book.isPublic=saved.isPublic;
+      syncEditorPublishButtons();
+    }
+  }catch{}
+  return book===currentScript;
 }
 
 document.getElementById('saveAssignedBtn').addEventListener('click', async () => {
@@ -1278,7 +1292,7 @@ async function publishCurrentScript(makePublic = null, automatic=false) {
   const version=editRevision;
   const fresh=!/^[a-f0-9-]{36}$/i.test(book.id);
   const changes={entries:book.entries,code:book.code};
-  if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth});
+  if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth,isPublic:false});
   if(makePublic!==null){
     changes.isPublic=!!makePublic;
     changes.versions=[{savedAt:new Date().toISOString(),code:book.code,entries:book.entries.map(e=>({...e}))},...book.versions].slice(0,20);
@@ -1296,6 +1310,7 @@ async function publishCurrentScript(makePublic = null, automatic=false) {
   }
   if(!id)return false;
   book.id=id;
+  if(fresh&&makePublic===null)book.isPublic=false;
   if(makePublic!==null){book.isPublic=!!makePublic;book.versions=changes.versions}
   book.updatedAt=new Date().toISOString();
   persistLocal();

@@ -174,7 +174,7 @@
         emoji: (typeof item === 'object' && item && item.emoji) ? item.emoji : (lookup ? lookup.emoji : '')
       });
     }
-    return result.filter(t=>CORE_TAG_LOOKUP.has(t.name.toLowerCase())&&!/^(oc|canon|anyPOV|femPOV|malePOV)$/i.test(t.name)).sort((a,b)=>b.usageCount-a.usageCount);
+    return result.filter(t=>CORE_TAG_LOOKUP.has(t.name.toLowerCase())&&!/^(oc|canon)$/i.test(t.name)).sort((a,b)=>Number(/^(any|fem|male)pov$/i.test(b.name))-Number(/^(any|fem|male)pov$/i.test(a.name))||b.usageCount-a.usageCount);
   }
 
   function normalizeCreator(entry) {
@@ -323,10 +323,10 @@
         : '';
 
       const tagsHtml = creator.coreTags.length > 0
-        ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.slice(0,4).reverse().map(tag => {
+        ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.map((tag,i) => {
             const emojiPart = tag.emoji ? `<span>${escapeHtml(tag.emoji)}</span>` : '';
-            return `<span class="creator-core-tag">${emojiPart}<span>${escapeHtml(tag.name)} ${tag.usageCount||''}</span></span>`;
-          }).join('')}${creator.coreTags.length>4?`<details><summary aria-label="More tags">＋</summary>${creator.coreTags.slice(4).map(t=>`<span class="creator-core-tag">${escapeHtml(t.emoji)} ${escapeHtml(t.name)} ${t.usageCount||''}</span>`).join('')}</details>`:''}</div>`
+            return `<span class="creator-core-tag"${i>=4?' data-extra-tag hidden':''}>${emojiPart}<span>${escapeHtml(tag.name)} ${tag.usageCount||''}</span></span>`;
+          }).join('')}${creator.coreTags.length>4?`<button type="button" class="creator-more-tags" data-more-creator-tags aria-label="Show more tags" aria-expanded="false"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>`
         : '';
 
       const followersCount = creator.followers ?? 0;
@@ -357,6 +357,15 @@
     }).join('');
 
     container.innerHTML = `<div class="following-grid">${cardsHtml}</div>`;
+    container.querySelectorAll('[data-more-creator-tags]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const expanded=btn.getAttribute('aria-expanded')!=='true';
+        btn.setAttribute('aria-expanded',String(expanded));
+        btn.setAttribute('aria-label',expanded?'Show fewer tags':'Show more tags');
+        btn.innerHTML=expanded?'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        btn.closest('.creator-core-tags').querySelectorAll('[data-extra-tag]').forEach(tag=>tag.hidden=!expanded);
+      });
+    });
     if(inbound){
       container.querySelectorAll('.creator-actions').forEach(el=>el.remove());
       return;

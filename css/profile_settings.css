@@ -748,3 +748,11 @@ html body [data-ui="block-tag-box-margin-bottom"] { margin-bottom: 18px; }
 .session-header span:nth-child(3){display:none}
 .session-cell{overflow-wrap:anywhere}
 #profAvatarUrl::placeholder{color:#b4cfc3}
+
+/* Consistent compact chips and a standalone circular expansion button. */
+.creator-core-tags{align-items:center;align-content:flex-start;gap:4px 5px}
+.creator-core-tags .creator-core-tag{flex:0 0 auto;align-self:center;box-sizing:border-box;min-height:23px;padding:2px 8px;line-height:1.35}
+.creator-core-tags .creator-core-tag[hidden]{display:none!important}
+.creator-more-tags{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;align-self:center;flex:0 0 24px;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;border:1px solid rgba(57,255,158,.25);border-radius:50%;background:rgba(31,77,60,.78);color:#D2FBE6;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.creator-more-tags svg{display:block;width:15px;height:15px;flex:none;pointer-events:none}
+.creator-more-tags:hover,.creator-more-tags:focus-visible,.creator-more-tags[aria-expanded=true]{border-color:#ff8fbe80;color:#ffc1d9}
