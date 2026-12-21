@@ -1640,3 +1640,7 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 #creatorTags .tag-more-toggle{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;flex:0 0 26px;border-radius:50%;align-self:center;cursor:pointer}
 #creatorTags .tag-more-toggle svg{width:15px;height:15px;display:block;flex:none;pointer-events:none}
 :is([data-post-table],[data-post-image],[data-post-link]) svg{width:17px;height:17px;flex:none;vertical-align:middle}
+
+#revokeAward[hidden]{display:none!important}
+.rt-revoke-award{display:inline-flex;align-self:flex-start;margin-top:8px;color:#ff9eba;border-color:#ff739d60;min-height:32px;font-size:12px;background:#ff407c0d}
+.rt-revoke-award:hover{background:#ff407c24;border-color:#ff8fbe}

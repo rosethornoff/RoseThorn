@@ -128,11 +128,14 @@ function renderPopularTags(tags = []) {
  * Hides the medals box completely and lets Class fill the row cleanly when empty.
  */
 let currentEventMedals = [];
+let canManageMedals=false,revokingMedal=false;
 
 function renderEventMedals(medals = []) {
   const medalsList = document.getElementById('eventMedalsList');
   const valid = Array.isArray(medals) ? medals.filter(m => m && (m.title || m.name || m.icon || m.imageUrl)) : [];
   currentEventMedals = valid;
+  const revoke=document.getElementById('revokeAward');
+  if(revoke)revoke.hidden=!canManageMedals||!valid.some(m=>m.id);
 
   if (!valid.length) {
     medalsList.innerHTML = '<span class="rt-award"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path  d="M11.146 7.023Q12 5.49 12.854 7.023L12.952 7.199Q13.11 7.58 13.597 7.688L13.788 7.732C14.526 7.899 14.895 7.982 14.983 8.264C15.071 8.547 14.819 8.841 14.316 9.429L14.186 9.581Q13.88 9.93 13.94 10.373L13.959 10.576C14.035 11.361 14.073 11.754 13.844 11.928C13.614 12.103 13.268 11.944 12.577 11.625L12.399 11.543Q12 11.33 11.601 11.543L11.423 11.625C10.732 11.944 10.386 12.103 10.156 11.928C9.927 11.754 9.965 11.361 10.041 10.576L10.061 10.373Q10.12 9.93 9.814 9.581L9.684 9.429C9.181 8.841 8.929 8.547 9.017 8.264C9.105 7.982 9.474 7.899 10.212 7.732L10.403 7.688Q10.89 7.58 11.048 7.199Z M7.351 15L6.714 17.323C6.086 19.615 5.772 20.761 6.191 21.388C7 22.6 8 22 10.439 20.658Q12 19.6 13.561 20.658C16 22 17 22.6 17.809 21.388C18.228 20.761 17.914 19.615 17.286 17.323L16.649 15 M5.5 6.397A7 7 0 1 0 9.397 2.5"/></svg> AWARDS</span>';
@@ -191,6 +194,7 @@ function openBadgesShowcase() {
             <div class="badge-card-event">${eventName}</div>
             <p class="badge-card-desc">${desc}</p>
             ${dateStr ? `<div class="badge-card-date">${dateStr}</div>` : ''}
+            ${canManageMedals&&medal.id?`<button type="button" class="btn btn-outline rt-revoke-award" data-revoke-award="${escapeHTML(medal.id)}">Revoke award</button>`:''}
           </div>
         </article>
       `;
@@ -208,6 +212,27 @@ function closeBadgesShowcase() {
   document.body.classList.remove('no-scroll');
 }
 
+async function revokeProfileMedal(id){
+  const target=currentProfile,medal=currentEventMedals.find(m=>m.id===id);
+  if(!canManageMedals||revokingMedal||!target?.id||!medal)return;
+  revokingMedal=true;
+  const title=medal.title||medal.name||'Award';
+  try{
+    if(!await RT.ask('Revoke award?', 'Remove “'+title+'” from @'+target.username+'? The award will no longer appear on their profile. Voting results will remain unchanged.', 'Revoke award'))return;
+    if(currentProfile?.id!==target.id)return;
+    const medals=await RT.revokeMedal(target.id,id);
+    if(currentProfile?.id!==target.id)return;
+    currentProfile.eventMedals=medals;
+    renderEventMedals(medals);
+    if(badgesBackdrop.classList.contains('open'))openBadgesShowcase();
+    showToast('Award revoked');
+  }catch{showToast('Unable to revoke award. Refresh and try again.')}
+  finally{revokingMedal=false;}
+}
+document.getElementById('badgesShowcaseBody').addEventListener('click',event=>{
+  const button=event.target.closest('[data-revoke-award]');
+  if(button)revokeProfileMedal(button.dataset.revokeAward);
+});
 const eventMedalsBoxEl = document.getElementById('eventMedalsBox');
 eventMedalsBoxEl.addEventListener('click', openBadgesShowcase);
 eventMedalsBoxEl.addEventListener('keydown', e => {
@@ -3375,7 +3400,9 @@ const grantButton=document.getElementById('grantAward');
 const awardDialog=document.getElementById('awardDialog');
 const awardStatus=document.getElementById('awardStatus');
 const confirmAward=document.getElementById('confirmAward');
-RT.canAward().then(allowed=>{grantButton.hidden=!allowed;if(allowed){const b=document.createElement('button');b.type='button';b.className=grantButton.className;b.textContent='Request ban';b.onclick=()=>RT.notice('profile',currentProfile.id);grantButton.after(b);
+RT.canAward().then(allowed=>{canManageMedals=allowed;grantButton.hidden=!allowed;if(allowed){
+  const revoke=document.getElementById('revokeAward');revoke.hidden=!currentEventMedals.some(m=>m.id);revoke.onclick=openBadgesShowcase;
+  if(badgesBackdrop.classList.contains('open'))openBadgesShowcase();const b=document.createElement('button');b.type='button';b.className=grantButton.className;b.textContent='Request ban';b.onclick=()=>RT.notice('profile',currentProfile.id);grantButton.after(b);
   const frost=document.createElement('button');frost.type='button';frost.className=b.className;
   function refreshFreeze(){
     frost.hidden=!currentProfile?.id||currentProfile.accountStatus==='moderation';

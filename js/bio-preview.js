@@ -45,14 +45,14 @@
         ranges[top.index].end=start;stack.pop();
       }
       const index=ranges.length;
-      ranges.push({start,end:i});
+      ranges.push({start,end:i,openEnd:i,tag});
       edits.push({at:start+m[0].length,text:' '+marker+'="'+index+'"'});
       if(rawTags.has(tag)){
         if(tag==='plaintext'){ranges[index].end=raw.length;break;}
         const re=new RegExp('</'+tag+'\\s*>','ig');re.lastIndex=i;
         const close=re.exec(raw);i=close?re.lastIndex:raw.length;ranges[index].end=i;continue;
       }
-      if(!voidTags.has(tag)&&(!/\/\s*>$/.test(raw.slice(start,i))||tag!=='svg'&&tag!=='math'))stack.push({tag,index});
+      if(!voidTags.has(tag)&&(!/\/\s*>$/.test(raw.slice(start,i))||!(tag==='svg'||tag==='math'||stack.some(x=>x.tag==='svg'||x.tag==='math'))))stack.push({tag,index});
     }
     const chunks=[];let last=0;
     for(const edit of edits){chunks.push(raw.slice(last,edit.at),edit.text);last=edit.at;}
@@ -77,6 +77,125 @@
     editor.scrollTop=Math.max(0,y-editor.clientHeight*.25);
   }
 
+
+  // Find exact attribute value offsets in the original opening tag, rather than
+  // serializing DOM nodes (which would rewrite unrelated HTML and CSS).
+  function attributes(open){
+    const attrs=new Map(),start=/^<[\w:-]+/.exec(open)?.[0].length||0;
+    const re=/\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+    re.lastIndex=start;
+    for(let m;(m=re.exec(open));){
+      const name=m[1].toLowerCase(),quoted=m[2]!==undefined||m[3]!==undefined;
+      const value=m[2]??m[3]??m[4];
+      if(value===undefined||attrs.has(name))continue;
+      let end=m.index+m[0].length-(quoted?1:0);
+      // The unquoted value of a self-closing SVG tag may run into its slash.
+      if(!quoted&&value.endsWith('/')&&open.slice(end)==='>')end--;
+      const from=end-(value.length-(!quoted&&value.endsWith('/')&&open.slice(end)==='/>'?1:0));
+      attrs.set(name,{value:open.slice(from,end),start:from,end,quoted});
+    }
+    return attrs;
+  }
+  function declarations(style){
+    const out=[];let start=0,quote='',depth=0,colon=-1;
+    for(let i=0;i<=style.length;i++){
+      const c=style[i];
+      if(quote){if(c==='\\')i++;else if(c===quote)quote='';continue;}
+      if(c==='"'||c==="'"){quote=c;continue;}
+      if(c==='(')depth++;
+      if(c===')')depth=Math.max(0,depth-1);
+      if(!depth&&c===':'&&colon<0)colon=i;
+      if(i===style.length||(!depth&&c===';')){
+        if(colon>=start)out.push({key:style.slice(start,colon).trim().toLowerCase(),start:colon+1,end:i,value:style.slice(colon+1,i)});
+        start=i+1;colon=-1;
+      }
+    }
+    return out;
+  }
+  function hexColor(value){
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.fillStyle='#ff8fbe';ctx.fillStyle=value;
+    const c=ctx.fillStyle;
+    if(/^#[\da-f]{6}$/i.test(c))return c;
+    const m=c.match(/[\d.]+/g);
+    return m?.length>=3?'#'+m.slice(0,3).map(n=>Math.max(0,Math.min(255,Math.round(Number(n)))).toString(16).padStart(2,'0')).join(''):'#ff8fbe';
+  }
+  function replace(open,start,end,value){return open.slice(0,start)+value+open.slice(end)}
+  function tintToken(token,hex){
+    if(/^#[\da-f]{8}$/i.test(token))return hex+token.slice(-2);
+    if(/^#[\da-f]{4}$/i.test(token))return hex+token.at(-1).repeat(2);
+    const alpha=token.match(/(?:rgba|hsla)\([^)]*,\s*([\d.]+%?)\s*\)$/i)||token.match(/\/\s*([\d.]+%?)\s*\)$/);
+    if(alpha){
+      const a=Number.parseFloat(alpha[1])/(alpha[1].endsWith('%')?100:1);
+      return hex+Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0');
+    }
+    return hex;
+  }
+  function palette(open,element){
+    const attrs=attributes(open),style=attrs.get('style'),decls=declarations(style?.value||'');
+    const computed=getComputedStyle(element),slots=[];
+    const colorProps=/^(?:--[\w-]+|color|background(?:-color|-image)?|(?:border|outline)(?:-[a-z]+)*(?:-color)?|(?:box|text)-shadow|text-decoration(?:-color)?|fill|stroke|stop-color|-webkit-text-fill-color)$/;
+    const label=name=>name.replace(/^--/,'').replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
+    // Individual gradient/shadow/border stops are edited without disturbing
+    // positions, radius, transparency of other stops, or fragment URLs.
+    for(const [number,d] of decls.entries()){
+      if(!colorProps.test(d.key))continue;
+      const re=/url\([^)]*\)|#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|(?:rgba?|hsla?)\([^)]*\)/gi;
+      let index=0;
+      for(const token of d.value.matchAll(re)){
+        if(/^url/i.test(token[0]))continue;
+        const from=style.start+d.start+token.index,until=from+token[0].length;
+        slots.push({key:'token:'+number+':'+(++index),title:label(d.key)+' · '+index,hex:hexColor(token[0]),write:hex=>replace(open,from,until,tintToken(token[0],hex))});
+      }
+    }
+    const svg=element.namespaceURI==='http://www.w3.org/2000/svg';
+    const props=svg?[['fill','SVG fill'],['stroke','SVG stroke']]:[['color','Text'],['background','Background (solid)'],['border-color','Border']];
+    if(element.localName==='stop')props.unshift(['stop-color','Gradient stop']);
+    for(const [prop,title] of props){
+      const attr=attrs.get(prop==='background'?'bgcolor':prop);
+      const direct=decls.filter(d=>d.key===prop).at(-1);
+      const val=prop==='background'?computed.backgroundColor:computed.getPropertyValue(prop);
+      const write=hex=>{
+        if(!direct&&attr&&!decls.some(d=>d.key.startsWith(prop+'-'))&&computed.getPropertyValue(prop)!=='none'){
+          return replace(open,attr.start,attr.end,hex);
+        }
+        if(direct&&(prop!=='background'||!/\b(?:url|gradient)\s*\(/i.test(direct.value))){
+          const v=direct.value,leading=v.match(/^\s*/)[0],trailing=v.match(/\s*(?:!important\s*)?$/i)[0];
+          return replace(open,style.start+direct.start,style.start+direct.end,leading+hex+trailing);
+        }
+        // Keep the remaining declarations untouched; append only the requested
+        // override. Quoting an originally unquoted style is not necessary.
+        if(style){
+          const separator=style.value.trim().endsWith(';')?'':';';
+          return replace(open,style.end,style.end,separator+prop+':'+hex);
+        }
+        const at=open.search(/\/?\s*>$/);
+        return replace(open,at,at,' style="'+prop+':'+hex+'"');
+      };
+      slots.push({key:'property:'+prop,title,hex:hexColor(val),write});
+    }
+    // Explicit HTML/SVG color attributes should also be individually editable,
+    // including the stops of an SVG gradient.
+    for(const name of ['color','bgcolor','fill','stroke','stop-color']){
+      const a=attrs.get(name);
+      if(!a||/^url\(/i.test(a.value)||!CSS.supports('color',a.value))continue;
+      slots.push({key:'attribute:'+name,title:label(name)+' (attribute)',hex:hexColor(a.value),write:hex=>replace(open,a.start,a.end,tintToken(a.value,hex))});
+    }
+    return slots;
+  }
+  function hslToHex(h,s,l){
+    const a=s*Math.min(l,1-l),part=n=>{
+      const k=(n+h/30)%12;
+      return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');
+    };
+    return '#'+part(0)+part(8)+part(4);
+  }
+  function fromHex(hex){
+    const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255);
+    const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
+    return [d?((hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360:0,d?d/(1-Math.abs(2*l-1)):0,l];
+  }
+
   let controller;
   function setup(){
     const preview=document.getElementById('bioLivePreview'),editor=document.getElementById('bioHtmlEditor');
@@ -87,10 +206,102 @@
     button.type='button';button.className='rt-bio-inspect-toggle';button.title='Select element to find its HTML';
     button.setAttribute('aria-pressed','false');
     button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path d="m9 9 5 10 1.5-3.5L19 14 9 9Z"/></svg><span>Select element</span>';
-    head.append(button);
-    let active=false,hovered=null,selected=null,ranges=[],raw='';
+    const tools=document.createElement('div');tools.className='rt-bio-inspect-actions';
+    const colorButton=document.createElement('button');colorButton.type='button';colorButton.className='rt-bio-inspect-toggle rt-bio-element-color';
+    colorButton.title='Change selected element color';colorButton.setAttribute('aria-label','Change selected element color');
+    colorButton.setAttribute('aria-expanded','false');colorButton.disabled=true;
+    colorButton.innerHTML='<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M256,0C114.842,0,0,114.84,0,256s114.842,256,256,256s256-114.84,256-256S397.158,0,256,0z M458.897,174.829h-182.65 L376.978,74.098C413.516,98.478,442.326,133.558,458.897,174.829z M212.293,41.858c14.128-2.88,28.744-4.394,43.707-4.394 c30.782,0,60.094,6.411,86.685,17.947L212.293,185.802V41.858z M174.829,53.103v182.65L74.098,135.022 C98.478,98.484,133.558,69.674,174.829,53.103z M43.707,307.901c-4.07-16.644-6.244-34.022-6.244-51.901 c0-30.784,6.411-60.094,17.946-86.684l130.393,130.391H43.707V307.901z M53.103,337.171h182.65L135.022,437.902 C98.484,413.522,69.674,378.442,53.103,337.171z M299.707,470.143c-14.128,2.878-28.744,4.394-43.707,4.394 c-30.782-0.001-60.094-6.412-86.685-17.949l130.393-130.391V470.143z M299.707,273.217l-26.49,26.49h-34.434l-26.49-26.49v-34.433 l26.49-26.49h34.434l26.49,26.489V273.217z M337.171,458.897v-182.65l100.732,100.732 C413.522,413.516,378.442,442.326,337.171,458.897z M326.329,212.293h143.813c2.88,14.128,4.394,28.743,4.394,43.707 c0,30.784-6.411,60.094-17.946,86.684L326.329,212.293z"/></svg>';
+    tools.append(colorButton,button);head.append(tools);
+    let active=false,hovered=null,selected=null,selectedIndex=null,ranges=[],raw='',expectedRaw=null,picker=null;
     const clearHover=()=>{hovered?.removeAttribute('data-rt-inspect-hover');hovered=null;};
-    const clearSelection=()=>{selected?.removeAttribute('data-rt-inspect-selected');selected=null;};
+    function closePicker(focus=false){
+      if(!picker)return;
+      picker.remove();picker=null;colorButton.setAttribute('aria-expanded','false');
+      if(focus&&selected){editor.focus({preventScroll:true});const range=ranges[selectedIndex];if(range)editor.setSelectionRange(range.start,range.end,'forward');}
+    }
+    const clearSelection=()=>{
+      selected?.removeAttribute('data-rt-inspect-selected');selected=null;selectedIndex=null;colorButton.disabled=true;closePicker();
+    };
+    function restoreSelection(index){
+      const element=preview.querySelector('['+marker+'="'+index+'"]');
+      if(!element||!ranges[index]){clearSelection();return false;}
+      selected=element;selectedIndex=index;selected.setAttribute('data-rt-inspect-selected','');colorButton.disabled=false;
+      editor.setSelectionRange(ranges[index].start,ranges[index].end,'forward');
+      return true;
+    }
+    function changeOpening(open){
+      const range=ranges[selectedIndex];
+      if(!range||editor.value!==raw)return false;
+      const next=raw.slice(0,range.start)+open+raw.slice(range.openEnd);
+      if(next===raw)return true;
+      expectedRaw=next;
+      const top=editor.scrollTop,left=editor.scrollLeft;
+      editor.setRangeText(open,range.start,range.openEnd,'preserve');
+      editor.dispatchEvent(new Event('input',{bubbles:true}));
+      editor.scrollTop=top;editor.scrollLeft=left;
+      return raw===next;
+    }
+    function openColor(){
+      if(picker){closePicker(true);return;}
+      if(!selected||!active||editor.value!==raw)return;
+      const range=ranges[selectedIndex];
+      if(!range)return;
+      const original=raw.slice(range.start,range.openEnd),p=document.createElement('div');
+      p.className='rt-picker rt-bio-color-picker';p.setAttribute('role','dialog');p.setAttribute('aria-label','Element color');
+      p.innerHTML='<h3>Element color</h3><label class="rt-bio-color-property">Color<select aria-label="Color property"></select></label><div class="rt-bio-color-wheel" role="slider" tabindex="0" aria-label="Hue and saturation" aria-valuemin="0" aria-valuemax="359"><i></i></div><label class="rt-bio-lightness">Lightness<input type="range" min="0" max="100" step="1" value="50" aria-label="Lightness"></label><label>HEX <input type="text" maxlength="7" spellcheck="false" aria-label="Hex color"></label><div class="rt-decide"><button type="button" class="cancel">Cancel</button><button type="button" class="ok">Done</button></div>';
+      (colorButton.closest('dialog')||document.body).append(p);picker=p;colorButton.setAttribute('aria-expanded','true');
+      const menu=p.querySelector('select'),wheel=p.querySelector('.rt-bio-color-wheel'),thumb=wheel.querySelector('i'),light=p.querySelector('[type=range]'),hex=p.querySelector('[type=text]');
+      let slots=palette(original,selected),slot,h=0,s=1,l=.5;
+      function fillMenu(key){
+        menu.replaceChildren();
+        for(const item of slots){
+          const opt=document.createElement('option');opt.value=item.key;opt.textContent=item.title;menu.append(opt);
+        }
+        if(slots.some(item=>item.key===key))menu.value=key;
+      }
+      fillMenu();
+      function paint(update=false){
+        const color=hslToHex(h,s,l);
+        const angle=(h-90)*Math.PI/180;
+        thumb.style.left=50+Math.cos(angle)*s*48+'%';thumb.style.top=50+Math.sin(angle)*s*48+'%';
+        thumb.style.background=color;wheel.style.setProperty('--wheel-light',l<.5?'rgba(0,0,0,'+(1-2*l)+')':'rgba(255,255,255,'+(2*l-1)+')');
+        wheel.setAttribute('aria-valuenow',String(Math.round(h)%360));wheel.setAttribute('aria-valuetext','Hue '+Math.round(h)+'°, saturation '+Math.round(s*100)+'%');
+        light.value=Math.round(l*100);hex.value=color.toUpperCase();
+        if(update&&slot)changeOpening(slot.write(color));
+      }
+      function choose(reset=false){
+        // Rebase when switching properties; keep prior live edits intact.
+        const key=menu.value;
+        if(reset){const r=ranges[selectedIndex];if(!r||!selected)return;slots=palette(raw.slice(r.start,r.openEnd),selected);fillMenu(key);}
+        slot=slots.find(item=>item.key===menu.value)||slots[0];if(!slot)return;
+        [h,s,l]=fromHex(slot.hex);paint();
+      }
+      choose();
+      menu.onchange=()=>choose(true);
+      const pointer=e=>{
+        const r=wheel.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+        h=(Math.atan2(y,x)*180/Math.PI+450)%360;s=Math.min(1,Math.hypot(x,y)/(r.width/2));paint(true);
+      };
+      wheel.onpointerdown=e=>{e.preventDefault();wheel.setPointerCapture(e.pointerId);pointer(e)};
+      wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))pointer(e)};
+      wheel.onkeydown=e=>{
+        if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight')h=(h+(e.key==='ArrowRight'?5:355))%360;
+        else s=Math.max(0,Math.min(1,s+(e.key==='ArrowUp'?.05:-.05)));paint(true);
+      };
+      light.oninput=()=>{l=Number(light.value)/100;paint(true)};
+      hex.oninput=()=>{if(/^#[a-f\d]{6}$/i.test(hex.value)){[h,s,l]=fromHex(hex.value);paint(true)}};
+      hex.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();closePicker(true)}};
+      p.querySelector('.ok').onclick=()=>closePicker(true);
+      p.querySelector('.cancel').onclick=()=>{changeOpening(original);closePicker(true)};
+      const r=colorButton.getBoundingClientRect();
+      p.style.left=Math.max(6,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
+      p.style.top=Math.max(6,r.bottom+p.offsetHeight+10>innerHeight?r.top-p.offsetHeight-6:r.bottom+6)+'px';
+    }
+    colorButton.addEventListener('click',openColor);
+    document.addEventListener('pointerdown',event=>{
+      if(picker&&!picker.contains(event.target)&&!colorButton.contains(event.target))closePicker();
+    },true);
     function setActive(value){
       active=value;
       preview.toggleAttribute('data-rt-inspect',value);
@@ -121,9 +332,9 @@
       if(!range)return;
       if(!editor.classList.contains('active'))document.getElementById('bioModeToggle')?.click();
       if(editor.value!==raw)return; // A stale preview must never select wrong code.
-      clearSelection();selected=element;selected.setAttribute('data-rt-inspect-selected','');
+      clearSelection();
       editor.focus({preventScroll:true});
-      editor.setSelectionRange(range.start,range.end,'forward');
+      restoreSelection(Number(element.getAttribute(marker)));
       scrollToSource(editor,range.start);
       if(matchMedia('(max-width:700px)').matches)editor.scrollIntoView({block:'nearest'});
     },true);
@@ -131,15 +342,29 @@
       if(active){event.preventDefault();event.stopImmediatePropagation();}
     },true);
     document.addEventListener('keydown',event=>{
-      if(active&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setActive(false);button.focus({preventScroll:true});}
+      if(active&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();if(picker){closePicker(true);return;}setActive(false);button.focus({preventScroll:true});}
     },true);
     return {
       preview,
       render(source,empty){
-        clearHover();clearSelection();
-        raw=String(source||'').replace(/\r\n?/g,'\n');const marked=markSource(raw);ranges=marked.ranges;
+        clearHover();
+        const next=String(source||'').replace(/\r\n?/g,'\n');
+        const keep=active&&selectedIndex!==null&&(next===expectedRaw||next===raw),index=selectedIndex;
+        // Don't collapse an already-open tab or detail when recoloring its contents.
+        const interactive=keep?[...preview.querySelectorAll('details,input[type=radio],input[type=checkbox]')].filter(el=>el.hasAttribute(marker)).map(el=>[el.getAttribute(marker),el.localName==='details'?el.open:el.checked]):[];
+        const top=preview.scrollTop,left=preview.scrollLeft;
+        if(!keep)clearSelection();
+        raw=next;expectedRaw=null;const marked=markSource(raw);ranges=marked.ranges;
         const html=RT.cleanBio(marked.html,{inspect:true});
         preview.innerHTML=(raw.trim()&&html)||empty||'';
+        if(keep){
+          for(const [id,value] of interactive){
+            const el=preview.querySelector('['+marker+'="'+id+'"]');
+            if(el?.localName==='details')el.open=value;
+            else if(el?.localName==='input')el.checked=value;
+          }
+          preview.scrollTop=top;preview.scrollLeft=left;restoreSelection(index);
+        }
       }
     };
   }

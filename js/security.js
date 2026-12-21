@@ -581,6 +581,8 @@
         }
         for(const [k] of attrs)node.removeAttribute(k);
         const attrMap=Object.fromEntries(attrs.map(([k,v])=>[k.toLowerCase(),v]));
+        if(options.inspect===true&&/^\d{1,7}$/.test(attrMap['data-rt-bio-source-index']))
+          node.setAttribute('data-rt-bio-source-index',attrMap['data-rt-bio-source-index']);
         if(ltag==='animate'||ltag==='animatetransform'){
           const targetAttr=String(attrMap.attributename||'').trim().toLowerCase();
           if(!allowedSvgAnimAttrs.has(targetAttr)){node.remove();continue}
@@ -1747,8 +1749,8 @@
     setTimeout(check,1800);setInterval(check,20000);
   }
   async function profileMedals(id){
-    const rows=await allRows('profile_awards?select=id,code,earned_at,poll_id,award_catalog(title,image_url)&recipient=eq.'+uuid(id)+'&order=earned_at.desc,id');
-    return rows.map(a=>({code:a.code,title:a.award_catalog.title,imageUrl:image(a.award_catalog.image_url),
+    const rows=await allRows('profile_awards?select=id,code,earned_at,poll_id,award_catalog(title,image_url)&revoked_at=is.null&recipient=eq.'+uuid(id)+'&order=earned_at.desc,id');
+    return rows.map(a=>({id:a.id,code:a.code,title:a.award_catalog.title,imageUrl:image(a.award_catalog.image_url),
       earnedAt:a.earned_at,eventName:a.poll_id?'Poll winner':'Community award',
       description:a.poll_id?'Won a Rosethorn community vote.':'Granted by the Rosethorn team.'}));
   }
@@ -1948,8 +1950,19 @@
     },
     medalCatalog:()=>db('award_catalog?select=code,title,image_url&order=title'),
     grantMedal:async(recipient,code)=>{
-      if(preview)fail(403);
-      await db('profile_awards','POST',{recipient:uuid(recipient),code});
+      if(preview||!await RT.canAward())fail(403);
+      const filter='profile_awards?recipient=eq.'+uuid(recipient)+'&code=eq.'+enc(code)+'&poll_id=is.null&revoked_at=not.is.null';
+      const [old]=await db(filter+'&select=id');
+      if(old){
+        const restored=await db(filter+'&id=eq.'+uuid(old.id),'PATCH',{revoked_at:null});
+        if(!restored?.length)fail(409);
+      }else await db('profile_awards','POST',{recipient:uuid(recipient),code});
+      return profileMedals(recipient);
+    },
+    revokeMedal:async(recipient,id)=>{
+      if(preview||!await RT.canAward())fail(403);
+      const changed=await db('profile_awards?id=eq.'+uuid(id)+'&recipient=eq.'+uuid(recipient)+'&revoked_at=is.null','PATCH',{revoked_at:new Date().toISOString()});
+      if(!changed?.length)fail(409);
       return profileMedals(recipient);
     },
     handleField,
