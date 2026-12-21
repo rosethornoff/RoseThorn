@@ -360,7 +360,11 @@
     s.textContent='.rt-bio summary::-webkit-details-marker{display:none}@keyframes swipe-out-left{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(-24px)}}@keyframes swipe-out-right{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(24px)}}@keyframes loading{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}@keyframes bounce{0%,100%{transform:translateY(-25%)}50%{transform:none}}@keyframes ping{75%,100%{transform:scale(2);opacity:0}}@keyframes fade-in{from{opacity:0}to{opacity:1}}@keyframes fade-out{from{opacity:1}to{opacity:0}}';
     (document.head||document.documentElement).append(s);
   }
+  const SVG_NS='http://www.w3.org/2000/svg';
   const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT BUTTON'.split(' '));
+  const allowedSvgTags=new Set('svg g defs symbol use path circle ellipse rect line polyline polygon text tspan textpath lineargradient radialgradient stop pattern clippath mask filter fegaussianblur fedropshadow feoffset feblend fecolormatrix fecomposite feflood femerge femergenode femorphology feturbulence fedisplacementmap fecomponenttransfer fefuncr fefuncg fefuncb fefunca animate animatetransform animatemotion mpath title desc'.split(' '));
+  const allowedSvgAttrs=new Set('viewbox preserveaspectratio xmlns d cx cy r rx ry x y x1 y1 x2 y2 width height points transform transform-origin gradientunits gradienttransform patternunits patterncontentunits patterntransform clippathunits maskunits maskcontentunits filterunits primitiveunits spreadmethod offset stop-color stop-opacity fill fill-opacity fill-rule clip-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-opacity stroke-miterlimit opacity color vector-effect paint-order text-anchor dominant-baseline font-family font-size font-weight font-style letter-spacing startoffset method spacing in in2 result mode operator type values stddeviation dx dy flood-color flood-opacity basefrequency numoctaves seed stitchtiles scale xchannelselector ychannelselector k1 k2 k3 k4 radius slope intercept amplitude exponent tablevalues from to by dur begin end repeatcount repeatdur calcmode keytimes keysplines additive accumulate path rotate aria-hidden role'.split(' '));
+  const allowedSvgAnimAttrs=new Set('transform opacity fill stroke stroke-dashoffset stroke-dasharray stroke-width r cx cy rx ry x y x1 y1 x2 y2 dx dy width height d points stddeviation basefrequency scale stop-color stop-opacity offset viewbox gradienttransform patterntransform'.split(' '));
   const allowedStyleProps=new Set((
     'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
     'transform transform-origin transform-style perspective perspective-origin backface-visibility rotate scale translate clip-path opacity filter backdrop-filter -webkit-backdrop-filter mix-blend-mode isolation ' +
@@ -379,6 +383,7 @@
     'border-radius border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius ' +
     'border-collapse border-spacing border-image-slice box-shadow outline outline-width outline-style outline-color outline-offset ' +
     'color background background-color background-image background-position background-position-x background-position-y background-size background-repeat background-repeat-x background-repeat-y background-attachment background-clip -webkit-background-clip background-origin background-blend-mode -webkit-text-fill-color accent-color ' +
+    'fill fill-opacity fill-rule clip-rule stroke stroke-width stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-opacity stop-color stop-opacity vector-effect paint-order dominant-baseline text-anchor mask ' +
     'font font-family font-weight font-style font-size font-variant font-variant-numeric font-variant-caps font-stretch font-kerning ' +
     'line-height letter-spacing word-spacing text-align text-align-last text-transform text-indent text-overflow text-wrap text-size-adjust -webkit-text-size-adjust ' +
     'text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-underline-offset text-shadow -webkit-text-stroke -webkit-text-stroke-width -webkit-text-stroke-color ' +
@@ -452,20 +457,32 @@
   };
   const bioClasses=value=>String(value||'').split(/\s+/).filter(v=>bioIdent.test(v)).slice(0,100).join(' ');
   const bioNames=value=>bioIdent.test(String(value||''))?String(value):'';
-  function safeBioCss(style,rootOnly=false){
+  const svgUrlRefProps=new Set(['fill','stroke','filter','clip-path','mask']);
+  function rewriteLocalUrlRef(val,prefix){
+    const m=val.match(/^url\(\s*["']?#([^"'\s)]+)["']?\s*\)$/i);
+    if(!m)return null;
+    const target=bioId(m[1]);
+    return target?'url(#'+prefix+target+')':null;
+  }
+  function safeBioCss(style,rootOnly=false,prefix=''){
     const out=document.createElement('span').style;
     for(let i=0;i<style.length;i++){
       const key=style[i],val=style.getPropertyValue(key).trim(),custom=/^--[a-z0-9_-]{1,60}$/i.test(key);
       if(rootOnly&&!custom||!custom&&!allowedStyleProps.has(key)&&key!=='content'||!val||/[<>]/.test(val))continue;
+      let nextVal=val;
       if(key==='background-image'){if(!isSafeBgImage(val))continue;}
-      else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
-      if(key==='content'&&!/^(?:none|normal|["'][^"'<>]*["'])$/i.test(val))continue;
-      if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
-      if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
-      if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val))continue;
-      out.setProperty(key,fitViewportUnits(key,val),style.getPropertyPriority(key));
-      if(key==='font-family')loadBioFonts(val);
-      if(key==='width'&&hasVw(val))out.setProperty('max-width','100%');
+      else if(svgUrlRefProps.has(key)&&/^url\s*\(/i.test(val)){
+        const ref=rewriteLocalUrlRef(val,prefix);
+        if(!ref)continue;
+        nextVal=ref;
+      }else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
+      if(key==='content'&&!/^(?:none|normal|["'][^"'<>]*["'])$/i.test(nextVal))continue;
+      if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(nextVal))continue;
+      if(key==='position'&&!/^(static|relative|absolute)$/.test(nextVal))continue;
+      if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(nextVal))continue;
+      out.setProperty(key,fitViewportUnits(key,nextVal),style.getPropertyPriority(key));
+      if(key==='font-family')loadBioFonts(nextVal);
+      if(key==='width'&&hasVw(nextVal))out.setProperty('max-width','100%');
     }
     return out.cssText;
   }
@@ -505,7 +522,7 @@
       }else if(t[0]===':'&&!t.startsWith('::')&&!t.includes('(')){
         if(!bioSimplePseudos.has(t.slice(1).toLowerCase()))return null;out+=t;
       }else if(/^[a-z]/i.test(t)){
-        if(!allowedBio.has(t.toUpperCase()))return null;out+=t;
+        if(!allowedBio.has(t.toUpperCase())&&!allowedSvgTags.has(t.toLowerCase()))return null;out+=t;
       }else out+=t;
     }
     return out;
@@ -522,9 +539,9 @@
           for(const selector of bioSelectorParts(rule.selectorText)){
             const isRoot=/^(?::root|html|body)$/i.test(selector),sel=isRoot?'':rewriteBioSelector(selector,bioPrefix);
             if(!isRoot&&!sel)continue;
-            const css=safeBioCss(rule.style,isRoot);
-            if(!css)continue;
-            a.push(selector+'{'+css+'}');b.push(scope+(isRoot?'':' '+sel)+'{'+css+'}');
+            const cssPlain=safeBioCss(rule.style,isRoot,''),cssScoped=safeBioCss(rule.style,isRoot,bioPrefix);
+            if(!cssPlain)continue;
+            a.push(selector+'{'+cssPlain+'}');b.push(scope+(isRoot?'':' '+sel)+'{'+cssScoped+'}');
           }
         }else if(rule.type===4&&rule.cssRules&&!/<\/style/i.test(rule.conditionText)&&/^[\w\s:().,/%+\-<>=]+$/.test(rule.conditionText)){
           const [innerA,innerB]=scan(rule.cssRules,depth+1);
@@ -545,12 +562,72 @@
   function cleanBio(raw,options={}){
     const source=options.source===true;
     const bioPrefix='rt-bio-'+(++bioSeq)+'-';
+    const refPrefix=source?'':bioPrefix;
     const scope='[data-rt-bio-scope="'+bioPrefix+'"]';
     const t=document.createElement('template');t.innerHTML=String(raw||'');
     // Re-sanitizing a saved/rendered Bio must not keep the old instance's IDs.
     for(const host of t.content.querySelectorAll('[data-rt-bio-scope]'))host.replaceWith(...host.childNodes);
     const rules=collectBioRules(t.content,scope,bioPrefix);
     for(const node of t.content.querySelectorAll('*')){
+      if(node.namespaceURI===SVG_NS){
+        const ltag=node.localName.toLowerCase();
+        if(!allowedSvgTags.has(ltag)){node.remove();continue}
+        const attrs=[...node.attributes].map(a=>[a.name,a.value]);
+        const css=[];
+        for(let i=0;i<node.style.length;i++){
+          const key=node.style[i];
+          if(!allowedStyleProps.has(key)&&!/^--[a-z0-9_-]{1,60}$/i.test(key))continue;
+          css.push([key,node.style.getPropertyValue(key).trim()]);
+        }
+        for(const [k] of attrs)node.removeAttribute(k);
+        const attrMap=Object.fromEntries(attrs.map(([k,v])=>[k.toLowerCase(),v]));
+        if(ltag==='animate'||ltag==='animatetransform'){
+          const targetAttr=String(attrMap.attributename||'').trim().toLowerCase();
+          if(!allowedSvgAnimAttrs.has(targetAttr)){node.remove();continue}
+          node.setAttribute('attributeName',attrMap.attributename.trim());
+        }
+        const classes=bioClasses(attrMap['data-rt-bio-class']||attrMap.class);
+        if(classes)node.setAttribute(source?'class':'data-rt-bio-class',classes);
+        const id=bioId(attrMap['data-rt-bio-id']||attrMap.id);
+        if(id){
+          node.setAttribute('id',refPrefix+id);
+          if(!source)node.setAttribute('data-rt-bio-id',id);
+        }
+        for(const [origName,rawVal] of attrs){
+          const k=origName.toLowerCase(),val=String(rawVal||'').trim();
+          if(!val||k==='id'||k==='class'||k==='style'||k==='attributename'||k.startsWith('data-rt-bio-')||k.startsWith('on'))continue;
+          if(k==='href'||k==='xlink:href'){
+            if(val.startsWith('#')){
+              const target=bioId(val.slice(1));
+              if(target)node.setAttribute('href','#'+refPrefix+target);
+            }
+            continue;
+          }
+          if(!allowedSvgAttrs.has(k))continue;
+          if(/javascript:|vbscript:|expression\s*\(|@import/i.test(val))continue;
+          if(svgUrlRefProps.has(k)&&/^url\s*\(/i.test(val)){
+            const ref=rewriteLocalUrlRef(val,refPrefix);
+            if(ref)node.setAttribute(origName,ref);
+            continue;
+          }
+          if(/url\s*\(/i.test(val))continue;
+          node.setAttribute(origName,val);
+          if(!source&&k==='font-family')loadBioFonts(val);
+        }
+        for(const [key,val] of css){
+          if(!val)continue;
+          let nextVal=val;
+          if(svgUrlRefProps.has(key)&&/^url\s*\(/i.test(val)){
+            const ref=rewriteLocalUrlRef(val,refPrefix);
+            if(!ref)continue;
+            nextVal=ref;
+          }else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
+          node.style.setProperty(key,fitViewportUnits(key,nextVal));
+          if(!source&&key==='font-family')loadBioFonts(nextVal);
+        }
+        if(ltag==='svg'&&!node.style.getPropertyValue('max-width'))node.style.setProperty('max-width','100%');
+        continue;
+      }
       const tag=node.tagName;
       if(node.namespaceURI!=='http://www.w3.org/1999/xhtml'||['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT','EMBED','FORM','NOSCRIPT'].includes(tag)){node.remove();continue}
       if(!allowedBio.has(tag)){node.replaceWith(...node.childNodes);continue}
@@ -566,7 +643,7 @@
       if(classes)node.setAttribute(source?'class':'data-rt-bio-class',classes);
       const id=bioId(attrs['data-rt-bio-id']||attrs.id);
       if(id){
-        node.id=source?id:bioPrefix+id;
+        node.id=refPrefix+id;
         if(!source)node.setAttribute('data-rt-bio-id',id);
       }
       if(options.inspect===true&&/^\d{1,7}$/.test(attrs['data-rt-bio-source-index']))
@@ -575,14 +652,19 @@
       let hadVwWidth=false, hadBreakoutMargin=false;
       for(const [key,val] of css){
         if(!val)continue;
+        let nextVal=val;
         if(key==='background-image'){if(!isSafeBgImage(val))continue;}
-        else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
-        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
-        if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
-        if(key==='width'&&hasVw(val))hadVwWidth=true;
-        if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val)){hadBreakoutMargin=true;continue;}
-        node.style.setProperty(key,fitViewportUnits(key,val));
-        if(!source&&key==='font-family')loadBioFonts(val);
+        else if(svgUrlRefProps.has(key)&&/^url\s*\(/i.test(val)){
+          const ref=rewriteLocalUrlRef(val,refPrefix);
+          if(!ref)continue;
+          nextVal=ref;
+        }else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
+        if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(nextVal))continue;
+        if(key==='position'&&!/^(static|relative|absolute)$/.test(nextVal))continue;
+        if(key==='width'&&hasVw(nextVal))hadVwWidth=true;
+        if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(nextVal)){hadBreakoutMargin=true;continue;}
+        node.style.setProperty(key,fitViewportUnits(key,nextVal));
+        if(!source&&key==='font-family')loadBioFonts(nextVal);
       }
       if(hadVwWidth){
         node.style.setProperty('max-width','100%');
@@ -609,7 +691,7 @@
           node.href=attrs.href;node.target='_blank';node.rel='noopener noreferrer';
         }else if(String(attrs.href||'').startsWith('#')){
           const target=bioId(attrs.href.slice(1));
-          if(target)node.setAttribute('href','#'+(source?'':bioPrefix)+target);
+          if(target)node.setAttribute('href','#'+refPrefix+target);
         }
       }
       if(tag==='IMG'){
@@ -636,14 +718,14 @@
       if(tag==='INPUT'||tag==='DETAILS'){
         const name=bioNames(attrs['data-rt-bio-name']||String(attrs.name||'').replace(/^(?:rt-bio-\d+-)+/,''));
         if(name){
-          node.setAttribute('name',source?name:bioPrefix+name);
+          node.setAttribute('name',refPrefix+name);
           if(!source)node.setAttribute('data-rt-bio-name',name);
         }
       }
       if(tag==='LABEL'){
         const target=bioId(attrs['data-rt-bio-for']||attrs.for);
         if(target){
-          node.setAttribute('for',source?target:bioPrefix+target);
+          node.setAttribute('for',refPrefix+target);
           if(!source)node.setAttribute('data-rt-bio-for',target);
           node.style.cursor='pointer';
         }
@@ -657,6 +739,7 @@
       && /^max-content$/i.test(el.style.getPropertyValue('width'));
 
     for(const node of t.content.querySelectorAll('*')){
+      if(node.namespaceURI===SVG_NS)continue;
       if(isHTrack(node)){
         if(node.style.getPropertyValue('max-width')==='100%')node.style.removeProperty('max-width');
         let p=node.parentElement, hasScroll=false;
@@ -674,6 +757,7 @@
     }
 
     for(const node of t.content.querySelectorAll('*')){
+      if(node.namespaceURI===SVG_NS)continue;
       let insideScroll=false, p=node.parentElement;
       while(p){
         if(isScrollHost(p)||isHTrack(p)){insideScroll=true;break}
