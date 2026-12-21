@@ -1,4 +1,4 @@
-/* The same rose-pink circular close control for all popup types. */
+/* Match the site's lightweight, translucent circular icon buttons. */
 button.rt-close-control, #allChats button.historyIcon.rt-close-control {
   --rt-close-size: 36px;
   box-sizing: border-box !important;
@@ -10,11 +10,11 @@ button.rt-close-control, #allChats button.historyIcon.rt-close-control {
   max-height: var(--rt-close-size) !important;
   flex: 0 0 var(--rt-close-size) !important;
   padding: 0 !important;
-  border: 2px solid rgba(102, 16, 64, .65) !important;
+  border: 1px solid var(--line, rgba(247, 214, 230, .18)) !important;
   border-radius: 50% !important;
-  background: rgba(180, 14, 116, .60) !important;
-  color: #560629 !important;
-  box-shadow: 0 2px 6px rgba(53, 3, 32, .42) !important;
+  background: rgba(255, 255, 255, .055) !important;
+  color: var(--text, #F7E6EE) !important;
+  box-shadow: none !important;
   display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
@@ -24,25 +24,25 @@ button.rt-close-control, #allChats button.historyIcon.rt-close-control {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: background-color .15s ease, box-shadow .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 button.rt-close-control[hidden] { display: none !important; }
 button.rt-close-control > svg.rt-close-icon {
   display: block !important;
-  width: 100% !important;
-  height: 100% !important;
+  width: 26px !important;
+  height: 26px !important;
   max-width: none !important;
   max-height: none !important;
   flex: 0 0 auto !important;
-  transform: scale(1.52);
+  transform: none !important;
   pointer-events: none;
   color: inherit !important;
   fill: none !important;
   stroke: none !important;
 }
 button.rt-close-control > svg.rt-close-icon path { fill: currentColor !important; stroke: none !important; pointer-events: none; }
-button.rt-close-control:hover, #allChats button.historyIcon.rt-close-control:hover { background: rgba(203, 25, 137, .76) !important; color: #560629 !important; border-color: rgba(122, 18, 80, .76) !important; }
-button.rt-close-control:active, #allChats button.historyIcon.rt-close-control:active { background: rgba(156, 10, 97, .70) !important; }
+button.rt-close-control:hover, #allChats button.historyIcon.rt-close-control:hover { background: rgba(255, 47, 135, .09) !important; color: var(--rose, #FF8FBE) !important; border-color: rgba(255, 47, 135, .45) !important; }
+button.rt-close-control:active, #allChats button.historyIcon.rt-close-control:active { background: rgba(255, 47, 135, .15) !important; }
 button.rt-close-control:focus-visible { outline: 2px solid #ff9acb !important; outline-offset: 3px !important; }
 button.rt-close-control:disabled { opacity: .5; cursor: default; }
 @media (pointer: coarse) { button.rt-close-control { --rt-close-size: 40px; } }
