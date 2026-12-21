@@ -272,55 +272,62 @@ async function openDiscussion(url,update,isOwner){
   catch{status.textContent='Could not load comments. Close and try again.'}
 }
 
-async function loadFollowingPosts() {
-  try {
-    const response=await fetch('/api/me/feed',{credentials:'include'});
-    if(!response.ok)throw Error('Feed unavailable');
-    const posts=await response.json();
-    const search = document.getElementById('postSearch');
-    const sort = document.getElementById('postSort');
-    const tagSelect = document.getElementById('feedPostTagSelect');
-    const PT = window.RosethornPostTags;
-
-
-    const entries = posts.map(({ author, post, authorAvatar }) => {
-      const card = renderFeedPost(author, post, authorAvatar);
-      return { post, card, text: card.textContent.toLowerCase(), date: Date.parse(post.createdAt) || 0 };
-    });
-    function updateFeed() {
-      const query = search.value.trim().toLowerCase();
-      const activeTag = tagSelect ? tagSelect.value : 'all';
-      const visible = entries.filter(entry =>
-        Routes.matches([entry.text],query) && (!PT || PT.matchesCoreFilter(entry.post, activeTag))
-      );
-      visible.sort((a, b) => {
-        if (sort.value === 'old') return a.date - b.date;
-        if (sort.value === 'popular') {
-          const popA = Number(a.post.likesCount || 0) + Number(a.post.commentsCount || 0);
-          const popB = Number(b.post.likesCount || 0) + Number(b.post.commentsCount || 0);
-          return (popB - popA) || (b.date - a.date);
-        }
-        const key = { likes: 'likesCount', comments: 'commentsCount' }[sort.value];
-        return (key && (Number(b.post[key] || 0) - Number(a.post[key] || 0))) || b.date - a.date;
-      });
-      feed.replaceChildren(...visible.map(entry => entry.card));
-      feedStatus.textContent =
-        visible.length ? '' : (query || activeTag !== 'all') ? 'No matching posts.' : 'No posts from creators you follow yet.';
+const search = document.getElementById('postSearch');
+const sort = document.getElementById('postSort');
+const tagSelect = document.getElementById('feedPostTagSelect');
+const PT = window.RosethornPostTags;
+let entries=[],loadRevision=0;
+function makeFeedEntry({author,post,authorAvatar}){
+  const card=renderFeedPost(author,post,authorAvatar);
+  return {post,card,text:card.textContent.toLowerCase(),date:Date.parse(post.createdAt)||0};
+}
+function updateFeed() {
+  const query=search.value.trim().toLowerCase(),activeTag=tagSelect?.value||'all';
+  const visible=entries.filter(entry=>Routes.matches([entry.text],query)&&(!PT||PT.matchesCoreFilter(entry.post,activeTag)));
+  visible.sort((a,b)=>{
+    if(sort.value==='old')return a.date-b.date;
+    if(sort.value==='popular'){
+      const popA=Number(a.post.likesCount||0)+Number(a.post.commentsCount||0);
+      const popB=Number(b.post.likesCount||0)+Number(b.post.commentsCount||0);
+      return (popB-popA)||(b.date-a.date);
     }
-    search.addEventListener('input', updateFeed);
-    sort.addEventListener('change', updateFeed);
-    if (tagSelect) tagSelect.addEventListener('change', updateFeed);
-    updateFeed();
-  } catch (error) {
-    if (error.status === 401) {
-      const signIn = document.createElement('a');
-      signIn.href = 'index.html?auth=login';
-      signIn.textContent = 'Sign in to see posts from creators you follow.';
-      feedStatus.replaceChildren(signIn);
-    } else feedStatus.textContent = 'Could not load your feed. Refresh to try again.';
+    const key={likes:'likesCount',comments:'commentsCount'}[sort.value];
+    return (key&&(Number(b.post[key]||0)-Number(a.post[key]||0)))||b.date-a.date;
+  });
+  feed.replaceChildren(...visible.map(entry=>entry.card));
+  feedStatus.textContent=visible.length?'':(query||activeTag!=='all')?'No matching posts.':'No posts yet.';
+}
+search.addEventListener('input',updateFeed);
+sort.addEventListener('change',updateFeed);
+tagSelect?.addEventListener('change',updateFeed);
+async function loadFollowingPosts(){
+  const rev=++loadRevision;
+  try{
+    const response=await fetch('/api/me/feed',{credentials:'include'});
+    if(!response.ok)throw Object.assign(Error('Feed unavailable'),{status:response.status});
+    const rows=await response.json();
+    if(rev!==loadRevision)return;
+    const fresh=rows.map(makeFeedEntry);
+    // Keep an acknowledged just-published post if the subsequent read is momentarily stale.
+    for(const entry of entries)if(entry.justPublished&&!fresh.some(x=>x.post.id===entry.post.id))fresh.push(entry);
+    entries=fresh;updateFeed();
+  }catch(error){
+    if(rev!==loadRevision)return;
+    if(error.status===401){
+      const signIn=document.createElement('a');signIn.href='index.html?auth=login';signIn.textContent='Sign in to see your feed.';feedStatus.replaceChildren(signIn);
+    }else if(!entries.length)feedStatus.textContent='Could not load your feed. Refresh to try again.';
   }
 }
-
+window.addEventListener('rt-feed-published',event=>{
+  const data=event.detail;
+  if(!data?.post?.id)return;
+  entries=entries.filter(x=>x.post.id!==data.post.id);
+  const entry=makeFeedEntry(data);entry.justPublished=true;entries.unshift(entry);
+  // Reveal the new post immediately, even when a previous filter would hide it.
+  search.value='';sort.value='new';if(tagSelect)tagSelect.value='all';
+  window.RosethornCustomSelect?.sync(sort);if(tagSelect)window.RosethornCustomSelect?.sync(tagSelect);
+  updateFeed();loadFollowingPosts();
+});
 
 (function initFeedPostTagSelect() {
   const sel = document.getElementById('feedPostTagSelect');

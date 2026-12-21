@@ -1296,8 +1296,13 @@
     }
     if(path==='/me/feed'&&method==='GET'){
       if(!uid)fail(401);
-      const follows=await allRows('follows?select=creator_id,profiles!follows_creator_id_fkey(username,avatar_display)&user_id=eq.'+uuid(uid)+'&order=creator_id');
+      const [follows,ownRows]=await Promise.all([
+        allRows('follows?select=creator_id,profiles!follows_creator_id_fkey(username,avatar_display)&user_id=eq.'+uuid(uid)+'&order=creator_id'),
+        db('profiles?select=username,avatar_display&id=eq.'+uuid(uid))
+      ]);
       const authors=new Map(follows.filter(f=>f.profiles).map(f=>[uuid(f.creator_id),{username:f.profiles.username,avatar:image(f.profiles.avatar_display)}]));
+      const own=ownRows[0];
+      if(own)authors.set(uuid(uid),{username:own.username,avatar:image(own.avatar_display)});
       const ids=[...authors.keys()],chunks=[];
       for(let i=0;i<ids.length;i+=75){
         chunks.push(allRows('posts?is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id&user_id=in.('+ids.slice(i,i+75).join(',')+')'));

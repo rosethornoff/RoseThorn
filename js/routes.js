@@ -1,6 +1,6 @@
 (()=>{
- const pages=new Set('admin character chat create_character create_script index my_characters my_chats my_personas polls posts profile profile_settings script script_editor scripts'.split(' '));
- const path=location.pathname,page=path.split('/').pop().replace(/\.html$/,'')||'index';
+ const pages=new Set('admin character chat create_character create_script index my_characters my_chats my_personas polls feed profile profile_settings script script_editor scripts'.split(' '));
+ const path=location.pathname,actualPage=path.split('/').pop().replace(/\.html$/,'')||'index',page=actualPage==='posts'?'feed':actualPage;
  const root=new URL('./',location.href);
  const slug=s=>String(s||'').trim().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'');
  const norm=s=>String(s||'').normalize('NFKC').toLowerCase().trim().replace(/^[@#]/,'');
@@ -19,9 +19,10 @@
  window.Routes={page,path,matches,url,show,norm};
  if(location.protocol==='file:')return;
  const u=new URL(location.href),p=u.searchParams;
+ if(actualPage==='posts'){p.delete('page');u.pathname=root.pathname+'feed.html';location.replace(u.href);return;}
  if(page==='index'){
    const k=kinds.find(key=>p.get(key)?.includes('_'+key+'-'));
-   const target=k==='lorebook'?'script':k||p.get('page');
+   const target=k==='lorebook'?'script':k||(p.get('page')==='posts'?'feed':p.get('page'));
    if(target!=='index'&&pages.has(target)){
      if(k){p.set(k==='profile'?'user':'id',p.get(k).split('_'+k+'-')[0]);p.delete(k)}
      if(target==='profile')p.set('_rtv','clear3');
@@ -36,7 +37,7 @@
    let v;try{v=new URL(a.href)}catch{return}
    const file=v.pathname.slice(root.pathname.length);
    if(v.origin!==root.origin||!v.pathname.startsWith(root.pathname)||!file.endsWith('.html'))return;
-   const dest=file.slice(0,-5);
+   const dest=file==='posts.html'?'feed':file.slice(0,-5);
    if(!pages.has(dest))return;
    v.pathname=root.pathname;
    if(dest!=='index')v.searchParams.set('page',dest);
