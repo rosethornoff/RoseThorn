@@ -306,10 +306,16 @@ body.no-scroll { overflow:hidden; }
 .panel-intro strong { color:var(--blush); font-size:13px; }
 .panel-intro p { margin:3px 0 0; color:var(--muted); font-size:11px; }
 .lorebook-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.lorebook-card { min-height:150px; padding:18px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(145deg,rgba(22,61,47,.82),rgba(12,25,19,.9)); }
-.lorebook-card h3 { margin:0 0 7px; color:var(--blush); font:19px Georgia,serif; }
-.lorebook-card p { margin:0; color:var(--muted); font-size:11px; line-height:1.6; }
-.lorebook-meta { display:flex; justify-content:space-between; margin-top:17px; color:var(--sage); font-size:10px; }
+.lorebook-card {
+  --book-accent:#C084FC;
+  min-height:150px; min-width:0; padding:18px; border-radius:16px;
+  border:1px solid color-mix(in srgb,var(--book-accent) 42%,transparent);
+  background:
+    radial-gradient(ellipse 90% 80% at 100% 0%,color-mix(in srgb,var(--book-accent) 55%,#0b0a0e) 0%,transparent 68%),
+    linear-gradient(145deg,color-mix(in srgb,var(--book-accent) 48%,#0b0a0e) 0%,color-mix(in srgb,var(--book-accent) 34%,#09080c) 55%,color-mix(in srgb,var(--book-accent) 23%,#07060a) 100%);
+}
+#lorebookGrid .lorebook-card h3 { margin:0 0 7px; color:#fff; font:19px Georgia,serif; overflow-wrap:anywhere; }
+#lorebookGrid .lorebook-card p { margin:0; color:#f0e9ef; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
 .post-composer { display:flex; gap:12px; margin:18px 0 14px; padding:16px; border:1px solid var(--line); border-radius:17px; background:rgba(16,40,31,.48); }
 .post-composer[hidden], .post-viewer-hint[hidden], .attachment-tray[hidden], .emoji-picker[hidden] { display:none !important; }
 .composer-avatar { width:39px; height:39px; display:grid; place-items:center; flex-shrink:0; overflow:hidden; border-radius:50%; color:#fff; background:linear-gradient(135deg,#FF5DA8,#4D1D3A); font:22px Georgia,serif; }
@@ -649,7 +655,6 @@ body.profile-style-liquid-glass .profile-panel,
 body.profile-style-liquid-glass .post-composer,
 body.profile-style-liquid-glass .post-card,
 body.profile-style-liquid-glass .bot-card,
-body.profile-style-liquid-glass .lorebook-card,
 body.profile-style-liquid-glass .panel-intro,
 body.profile-style-liquid-glass .tabs {
   position: relative;
@@ -693,14 +698,13 @@ body.profile-style-liquid-glass .profile-panel > *,
 body.profile-style-liquid-glass .post-composer > *,
 body.profile-style-liquid-glass .post-card > *,
 body.profile-style-liquid-glass .bot-card > *,
-body.profile-style-liquid-glass .lorebook-card > *,
 body.profile-style-liquid-glass .panel-intro > *,
 body.profile-style-liquid-glass .tabs > * {
   position: relative;
   z-index: 1;
 }
 
-body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card, .panel-intro, .lorebook-card):not(.is-light-card) {
+body.profile-style-liquid-glass :is(.profile-panel, .post-composer, .post-card, .panel-intro):not(.is-light-card) {
   color: #FFF7FA;
   text-shadow: 0 1px 6px rgba(0, 0, 0, .42);
 }
@@ -817,7 +821,6 @@ body.profile-style-no-containers .stat,
 body.profile-style-no-containers .post-composer,
 body.profile-style-no-containers .post-card,
 body.profile-style-no-containers .bot-card,
-body.profile-style-no-containers .lorebook-card,
 body.profile-style-no-containers .panel-intro,
 body.profile-style-no-containers .tabs,
 body.profile-style-no-containers .empty-state,
@@ -879,11 +882,8 @@ body:not(.profile-style-liquid-glass):not(.profile-style-chrome) .post-card.is-l
   background: rgba(255, 255, 255, .46);
   border-color: rgba(14, 24, 20, .14);
 }
-.panel-intro.is-light-card strong,
-.lorebook-card.is-light-card h3 { color: #0E1814; }
-.panel-intro.is-light-card p,
-.lorebook-card.is-light-card p,
-.lorebook-card.is-light-card .lorebook-meta { color: rgba(14, 24, 20, .74); }
+.panel-intro.is-light-card strong { color: #0E1814; }
+.panel-intro.is-light-card p { color: rgba(14, 24, 20, .74); }
 
 
 /* Profile background layer: always cover screen, never repeat */

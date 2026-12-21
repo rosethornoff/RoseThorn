@@ -564,6 +564,16 @@ charactersGridEl.addEventListener('keydown', event => {
   location.href = `character.html?id=${encodeURIComponent(card.dataset.characterId)}`;
 });
 
+function lorebookThemeColor(value) {
+  const themes = {
+    purple: '#C084FC', orange: '#FB923C', sunset: '#F472B6', midnight: '#818CF8',
+    red: '#FB7185', candy: '#FF2F87', forest: '#39FF9E', sky: '#38BDF8'
+  };
+  const raw = String(value || '').trim().toLowerCase();
+  const color = Object.hasOwn(themes, raw) ? themes[raw] : raw;
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : '#C084FC';
+}
+
 function renderLorebooks(lorebooks) {
   lorebooks=(lorebooks||[]).filter(book=>book.isPublic===true);
   const grid = document.getElementById('lorebookGrid');
@@ -571,7 +581,7 @@ function renderLorebooks(lorebooks) {
     grid.innerHTML = `<div class="empty-state"><span class="empty-icon">${ROSE_BUD_SVG}</span><strong>No lorebooks yet</strong><span>When you create lorebooks, they will be collected here.</span></div>`;
     return;
   }
-  grid.innerHTML = lorebooks.map(book => `<article class="lorebook-card"><a href="${Routes.url('lorebook',book.id,book.title)}"><h3>${escapeHTML(book.title || 'Untitled lorebook')}</h3></a><p>${escapeHTML(book.description || '')}</p><div class="lorebook-meta"><span>${book.updatedAt ? escapeHTML(new Date(book.updatedAt).toLocaleDateString()) : ''}</span></div></article>`).join('');
+  grid.innerHTML = lorebooks.map(book => `<article class="lorebook-card" style="--book-accent:${lorebookThemeColor(book.themeColor || book.theme)}"><a href="${Routes.url('lorebook',book.id,book.title)}"><h3>${escapeHTML(book.title || 'Untitled lorebook')}</h3></a><p>${escapeHTML(book.description || '')}</p></article>`).join('');
 
 }
 
@@ -1938,8 +1948,7 @@ function applyProfileCustomization(custom = {}) {
     panel,
     ...document.querySelectorAll('.post-composer'),
     ...document.querySelectorAll('.tabs'),
-    ...document.querySelectorAll('.panel-intro'),
-    ...document.querySelectorAll('.lorebook-card')
+    ...document.querySelectorAll('.panel-intro')
   ].filter(Boolean);
   const cardColors = Array.isArray(custom.cardColors) ? custom.cardColors.filter(c => /^#[0-9a-f]{6}$/i.test(c)) : [];
   const cardFill = buildColorFill(cardColors, custom.gradientDir || '135deg');

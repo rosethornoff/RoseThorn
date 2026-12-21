@@ -1282,8 +1282,8 @@
     }
     if(path.endsWith('/books')&&method==='GET'){
       const author=uuid(query.get('author'));
-      const books=await allRows('scripts?select=id,name,description,updated_at,is_public&script_type=eq.lorebook&user_id=eq.'+author+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc');
-      return books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at,isPublic:t.is_public===true}));
+      const books=await allRows('scripts?select=id,name,description,updated_at,is_public,theme_color&script_type=eq.lorebook&user_id=eq.'+author+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc');
+      return books.map(t=>({id:t.id,title:t.name,description:t.description,updatedAt:t.updated_at,themeColor:t.theme_color,isPublic:t.is_public===true}));
     }
     if(path.endsWith('/posts')&&method==='GET'&&path.split('/').length===4){
       if(!uid)fail(401);
