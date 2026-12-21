@@ -355,6 +355,11 @@
   'Comic Sans MS', 'Comic Neue', 'Lobster', 'Roboto Slab', 'Great Vibes'
 ];
   // Rebuild supported HTML. Only copy presentational CSS, never arbitrary attributes.
+  if(!document.getElementById('rt-bio-fx')){
+    const s=document.createElement('style');s.id='rt-bio-fx';
+    s.textContent='.rt-bio summary::-webkit-details-marker{display:none}@keyframes swipe-out-left{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(-24px)}}@keyframes swipe-out-right{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(24px)}}@keyframes loading{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}@keyframes bounce{0%,100%{transform:translateY(-25%)}50%{transform:none}}@keyframes ping{75%,100%{transform:scale(2);opacity:0}}@keyframes fade-in{from{opacity:0}to{opacity:1}}@keyframes fade-out{from{opacity:1}to{opacity:0}}';
+    (document.head||document.documentElement).append(s);
+  }
   const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT'.split(' '));
   const allowedStyleProps=new Set((
     'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
@@ -362,10 +367,10 @@
     'display flex flex-flow flex-direction flex-wrap flex-grow flex-basis flex-shrink order ' +
     'grid grid-auto-flow grid-auto-columns grid-auto-rows grid-template-columns grid-template-rows grid-template-areas grid-area grid-column grid-row grid-column-start grid-column-end grid-row-start grid-row-end ' +
     'align-items align-self align-content justify-content justify-items justify-self place-items place-content place-self gap row-gap column-gap ' +
-    'box-sizing aspect-ratio width min-width max-width height min-height max-height ' +
+    'container container-type container-name box-sizing aspect-ratio width min-width max-width height min-height max-height ' +
     'margin margin-top margin-right margin-bottom margin-left margin-inline margin-inline-start margin-inline-end margin-block margin-block-start margin-block-end ' +
     'padding padding-top padding-right padding-bottom padding-left padding-inline padding-inline-start padding-inline-end padding-block padding-block-start padding-block-end ' +
-    'overflow overflow-x overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y scroll-behavior scroll-snap-type scroll-snap-align scrollbar-width scrollbar-color -webkit-overflow-scrolling float clear vertical-align ' +
+    'overflow overflow-x overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y scroll-behavior scroll-snap-type scroll-snap-align scroll-snap-stop scroll-padding scroll-padding-top scroll-padding-right scroll-padding-bottom scroll-padding-left scroll-padding-inline scroll-padding-block scrollbar-width scrollbar-color -webkit-overflow-scrolling float clear vertical-align ' +
     'border border-width border-style border-color ' +
     'border-top border-top-width border-top-style border-top-color ' +
     'border-right border-right-width border-right-style border-right-color ' +
@@ -373,18 +378,20 @@
     'border-left border-left-width border-left-style border-left-color ' +
     'border-radius border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius ' +
     'border-collapse border-spacing border-image-slice box-shadow outline outline-width outline-style outline-color outline-offset ' +
-    'color background background-color background-image background-position background-position-x background-position-y background-size background-repeat background-clip -webkit-background-clip background-origin background-blend-mode -webkit-text-fill-color accent-color ' +
-    'font font-family font-weight font-style font-size font-variant font-stretch font-kerning ' +
-    'line-height letter-spacing word-spacing text-align text-align-last text-transform text-indent text-overflow text-wrap ' +
+    'color background background-color background-image background-position background-position-x background-position-y background-size background-repeat background-repeat-x background-repeat-y background-attachment background-clip -webkit-background-clip background-origin background-blend-mode -webkit-text-fill-color accent-color ' +
+    'font font-family font-weight font-style font-size font-variant font-variant-numeric font-variant-caps font-stretch font-kerning ' +
+    'line-height letter-spacing word-spacing text-align text-align-last text-transform text-indent text-overflow text-wrap text-size-adjust -webkit-text-size-adjust ' +
     'text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness text-underline-offset text-shadow -webkit-text-stroke -webkit-text-stroke-width -webkit-text-stroke-color ' +
     'white-space overflow-wrap word-wrap word-break hyphens writing-mode direction tab-size ' +
-    'list-style list-style-type list-style-position object-fit object-position table-layout columns column-count column-width column-rule cursor pointer-events user-select -webkit-user-select transition'
+    'list-style list-style-type list-style-position object-fit object-position table-layout columns column-count column-width column-rule ' +
+    'cursor pointer-events user-select -webkit-user-select -webkit-tap-highlight-color ' +
+    'transition transition-property transition-duration transition-timing-function transition-delay ' +
+    'animation animation-name animation-duration animation-timing-function animation-delay animation-iteration-count animation-direction animation-fill-mode animation-play-state animation-timeline animation-range animation-range-start animation-range-end ' +
+    'timeline-scope scroll-timeline scroll-timeline-name scroll-timeline-axis view-timeline view-timeline-name view-timeline-axis'
   ).split(/\s+/).filter(Boolean));
 
   const hasVw=val=>/(?:\d|\.)(?:d|s|l)?v[wi]\b/i.test(val);
-  const isBreakoutMargin=val=>(hasVw(val)&&val.includes('-'))
-    || (/calc\(/i.test(val)&&/100%|50%/.test(val)&&val.includes('-'))
-    || (/^-\d+(?:\.\d+)?px$/i.test(val)&&parseFloat(val)<-40);
+  const isBreakoutMargin=val=>hasVw(val)&&val.includes('-');
 
   function fitViewportUnits(key,val){
     if(!hasVw(val))return val;
@@ -396,6 +403,30 @@
       return `min(${val.replace(/(\d)(?:d|s|l)?v[wi]\b/gi,'$1cqi')}, 100%)`;
     }
     return val.replace(/(\d)(?:d|s|l)?v[wi]\b/gi,'$1cqi');
+  }
+
+  function isSafeSvgBg(meta,body){
+    let svg;
+    try{svg=/;\s*base64/i.test(meta)?atob(body.trim()):decodeURIComponent(body);}catch{return false}
+    if(/<script|foreignobject|javascript:|vbscript:|\bon[a-z]+\s*=|@import|expression\s*\(|(?:xlink:)?href\s*=|url\s*\(\s*["']?\s*https?:/i.test(svg))return false;
+    return /^\s*<svg\b/i.test(svg);
+  }
+  function isSafeBgImage(val){
+    let ok=true;
+    const checkUrl=raw=>{
+      const u=raw.trim();
+      if(/^https:\/\/[^\s"'<>\\)]+$/i.test(u))return 'none';
+      if(/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(u))return 'none';
+      const svg=u.match(/^data:image\/svg\+xml([^,]*),([\s\S]+)$/i);
+      if(svg&&isSafeSvgBg(svg[1],svg[2]))return 'none';
+      ok=false;return 'bad';
+    };
+    const cleaned=val
+      .replace(/url\(\s*"([^"]*)"\s*\)/gi,(_,u)=>checkUrl(u))
+      .replace(/url\(\s*'([^']*)'\s*\)/gi,(_,u)=>checkUrl(u))
+      .replace(/url\(\s*([^"'\s)]+)\s*\)/gi,(_,u)=>checkUrl(u));
+    if(!ok||/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(cleaned))return false;
+    return true;
   }
 
   // Read author styles in a detached tree. Only approved declarations survive,
@@ -425,22 +456,10 @@
       for(const el of root.children)if(el.style)el.style.cssText=varCss+el.style.cssText;
     }
   }
-function isSafeSvgBg(meta,body){
-    let svg;
-    try{svg=/;\s*base64/i.test(meta)?atob(body.trim()):decodeURIComponent(body);}catch{return false}
-    if(/<script|foreignobject|javascript:|vbscript:|\bon[a-z]+\s*=|@import|expression\s*\(|(?:xlink:)?href\s*=|url\s*\(\s*["']?\s*https?:/i.test(svg))return false;
-    return /^\s*<svg\b/i.test(svg);
-  }
-  function isSafeBgImage(val){
-    let ok=true;
-    const cleaned=val
-      .replace(/url\(\s*"data:image\/svg\+xml([^,"]*),([^"]*)"\s*\)/gi,(_,m,b)=>{if(!isSafeSvgBg(m,b))ok=false;return 'none'})
-      .replace(/url\(\s*'data:image\/svg\+xml([^,']*),([^']*)'\s*\)/gi,(_,m,b)=>{if(!isSafeSvgBg(m,b))ok=false;return 'none'})
-      .replace(/url\(\s*data:image\/svg\+xml([^,)\s]*),([^)\s]+)\s*\)/gi,(_,m,b)=>{if(!isSafeSvgBg(m,b))ok=false;return 'none'});
-    if(!ok||/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(cleaned))return false;
-    return /^(?:(?:linear|radial|conic|repeating-linear|repeating-radial|repeating-conic)-gradient\(|none\b|inherit$|initial$|unset$|var\()/i.test(cleaned.trim());
-  }
+
+  let bioSeq=0;
   function cleanBio(raw){
+    const bioPrefix='rt-bio-'+(++bioSeq)+'-';
     const t=document.createElement('template');t.innerHTML=String(raw||'');
     applyBioRules(t.content);
     for(const node of t.content.querySelectorAll('*')){
@@ -467,7 +486,6 @@ function isSafeSvgBg(meta,body){
         if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val)){hadBreakoutMargin=true;continue;}
         node.style.setProperty(key,fitViewportUnits(key,val));
       }
-      // Keep full-bleed / Janitor-style breakouts centered inside the bio box
       if(hadVwWidth){
         node.style.setProperty('max-width','100%');
         const ml=node.style.getPropertyValue('margin-left');
@@ -488,8 +506,12 @@ function isSafeSvgBg(meta,body){
       for(const k of ['width','height','align','valign','cellspacing','cellpadding','colspan','rowspan','border','bgcolor','color','face']){
         if(attrs[k]&&/^[\w#%, .-]{1,60}$/.test(attrs[k]))node.setAttribute(k,attrs[k]);
       }
-      if(tag==='A'&&/^https?:\/\/[^\s"'<>]+$/i.test(attrs.href)){
-        node.href=attrs.href;node.target='_blank';node.rel='noopener noreferrer';
+      if(tag==='A'){
+        if(/^https?:\/\/[^\s"'<>]+$/i.test(attrs.href)){
+          node.href=attrs.href;node.target='_blank';node.rel='noopener noreferrer';
+        }else if(/^#[a-z][\w-]{0,60}$/i.test(attrs.href)){
+          node.setAttribute('href','#'+bioPrefix+attrs.href.slice(1));
+        }
       }
       if(tag==='IMG'){
         if(!image(attrs.src)){node.remove();continue}
@@ -499,10 +521,12 @@ function isSafeSvgBg(meta,body){
       if(tag==='INPUT'){
         if(!attrs.id||!/^[a-z][\w-]{0,60}$/i.test(attrs.id)){node.remove();continue}
         node.type='text';node.readOnly=true;node.tabIndex=-1;node.setAttribute('inputmode','none');
-        node.id='rt-bio-'+attrs.id;
+        node.id=bioPrefix+attrs.id;
+      }else if(attrs.id&&/^[a-z][\w-]{0,60}$/i.test(attrs.id)){
+        node.id=bioPrefix+attrs.id;
       }
       if(tag==='LABEL'&&attrs.for&&/^[a-z][\w-]{0,60}$/i.test(attrs.for)){
-        node.setAttribute('for','rt-bio-'+attrs.for);
+        node.setAttribute('for',bioPrefix+attrs.for);
         node.style.cursor='pointer';
       }
     }
