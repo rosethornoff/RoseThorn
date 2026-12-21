@@ -67,10 +67,11 @@ function hexToRgbTuple(hex) {
 }
 
 function buildCardThemeStyle(themeVal) {
-  const resolved = NAMED_THEMES[themeVal] || themeVal || '#C084FC';
-  const rgb = hexToRgbTuple(resolved);
-  if (!rgb) return '';
-  return `--accent:${resolved};--accent-soft:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.18);--accent-border:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.42);`;
+  const key = String(themeVal || '').trim().toLowerCase();
+  const resolved = Object.hasOwn(NAMED_THEMES,key) ? NAMED_THEMES[key] : key;
+  const rgb = hexToRgbTuple(resolved) || [192,132,252];
+  const color = '#' + rgb.map(c => c.toString(16).padStart(2,'0')).join('');
+  return `--accent:${color};--accent-soft:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.18);--accent-border:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.42);`;
 }
 
 function normalizeScript(raw, idx = 0) {
@@ -133,9 +134,9 @@ function getFilteredScripts() {
 
 function renderTypeIcon(type) {
   if (type === 'advanced') {
-    return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.75 4.25C7.15 4.25 6.4 5 6.4 6.55V9.5C6.4 10.95 5.75 11.7 4.25 12C5.75 12.3 6.4 13.05 6.4 14.5V17.45C6.4 19 7.15 19.75 8.75 19.75"></path><path d="M15.25 4.25C16.85 4.25 17.6 5 17.6 6.55V9.5C17.6 10.95 18.25 11.7 19.75 12C18.25 12.3 17.6 13.05 17.6 14.5V17.45C17.6 19 16.85 19.75 15.25 19.75"></path><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle></svg>`;
+    return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.75 4.25C7.15 4.25 6.4 5 6.4 6.55V9.5C6.4 10.95 5.75 11.7 4.25 12C5.75 12.3 6.4 13.05 6.4 14.5V17.45C6.4 19 7.15 19.75 8.75 19.75"></path><path d="M15.25 4.25C16.85 4.25 17.6 5 17.6 6.55V9.5C17.6 10.95 18.25 11.7 19.75 12C18.25 12.3 17.6 13.05 17.6 14.5V17.45C17.6 19 16.85 19.75 15.25 19.75"></path><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle></svg>`;
   }
-  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.2C10.1 5.75 7.55 5.1 4.25 5.25V17.9C7.55 17.75 10.1 18.4 12 19.85C13.9 18.4 16.45 17.75 19.75 17.9V5.25C16.45 5.1 13.9 5.75 12 7.2Z"></path><path d="M12 7.2V19.85"></path></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.2C10.1 5.75 7.55 5.1 4.25 5.25V17.9C7.55 17.75 10.1 18.4 12 19.85C13.9 18.4 16.45 17.75 19.75 17.9V5.25C16.45 5.1 13.9 5.75 12 7.2Z"></path><path d="M12 7.2V19.85"></path><path d="M2.75 8V19.4C6.6 19.25 9.7 19.8 12 21.25C14.3 19.8 17.4 19.25 21.25 19.4V8" opacity="0.55"></path><path d="M14.75 6.05V11.75L16.1 10.55L17.45 11.75V5.5"></path></svg>`;
 }
 
 function renderScripts() {
@@ -186,8 +187,8 @@ function renderScripts() {
             <div class="card-top">
               ${thumbHtml}
               <div class="card-title-wrap">
-                <h3 class="card-title">${escapeHtml(s.title)}</h3>
                 <span class="type-badge">${renderTypeIcon(s.type)} ${typeLabel}</span>
+                <h3 class="card-title">${escapeHtml(s.title)}</h3>
               </div>
               <div class="card-actions">
                 <a class="card-icon-btn" href="${Routes.url(s.type==='lorebook'?'lorebook':'script',s.id,s.title)}" title="Open Script Page" aria-label="Open Script Page" onclick="event.stopPropagation();">

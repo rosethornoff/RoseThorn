@@ -308,14 +308,17 @@ body.no-scroll { overflow:hidden; }
 .lorebook-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .lorebook-card {
   --book-accent:#C084FC;
-  min-height:150px; min-width:0; padding:18px; border-radius:16px;
-  border:1px solid color-mix(in srgb,var(--book-accent) 42%,transparent);
-  background:
-    radial-gradient(ellipse 90% 80% at 100% 0%,color-mix(in srgb,var(--book-accent) 55%,#0b0a0e) 0%,transparent 68%),
-    linear-gradient(145deg,color-mix(in srgb,var(--book-accent) 48%,#0b0a0e) 0%,color-mix(in srgb,var(--book-accent) 34%,#09080c) 55%,color-mix(in srgb,var(--book-accent) 23%,#07060a) 100%);
+  display:grid; align-content:start; gap:3px; min-width:0; padding:12px 15px; border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--book-accent) 70%,transparent);
+  background:color-mix(in srgb,color-mix(in srgb,var(--book-accent) 30%,#101014) 88%,transparent);
+  color:#fff; text-decoration:none; overflow-wrap:anywhere; box-shadow:inset 0 1px 0 #ffffff16;
+  transition:border-color .16s ease,filter .16s ease;
 }
-#lorebookGrid .lorebook-card h3 { margin:0 0 7px; color:#fff; font:19px Georgia,serif; overflow-wrap:anywhere; }
-#lorebookGrid .lorebook-card p { margin:0; color:#f0e9ef; font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+#lorebookGrid .lorebook-card:is(:hover,:focus-visible) { border-color:var(--book-accent); filter:brightness(1.12); }
+#lorebookGrid .lorebook-card-type { display:flex; align-items:center; gap:5px; color:color-mix(in srgb,var(--book-accent),white 38%); font-size:11px; font-weight:700; letter-spacing:.04em; }
+#lorebookGrid .lorebook-card-type svg { width:17px; height:17px; flex:none; display:block; }
+#lorebookGrid .lorebook-card h3 { margin:0; color:#fff; font-family:inherit; font-size:16px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+#lorebookGrid .lorebook-card p { margin:0; color:#d5c9d0; font-size:12px; line-height:1.35; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; overflow-wrap:anywhere; }
 .post-composer { display:flex; gap:12px; margin:18px 0 14px; padding:16px; border:1px solid var(--line); border-radius:17px; background:rgba(16,40,31,.48); }
 .post-composer[hidden], .post-viewer-hint[hidden], .attachment-tray[hidden], .emoji-picker[hidden] { display:none !important; }
 .composer-avatar { width:39px; height:39px; display:grid; place-items:center; flex-shrink:0; overflow:hidden; border-radius:50%; color:#fff; background:linear-gradient(135deg,#FF5DA8,#4D1D3A); font:22px Georgia,serif; }

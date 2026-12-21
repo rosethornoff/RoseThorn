@@ -581,7 +581,15 @@ function renderLorebooks(lorebooks) {
     grid.innerHTML = `<div class="empty-state"><span class="empty-icon">${ROSE_BUD_SVG}</span><strong>No lorebooks yet</strong><span>When you create lorebooks, they will be collected here.</span></div>`;
     return;
   }
-  grid.innerHTML = lorebooks.map(book => `<article class="lorebook-card" style="--book-accent:${lorebookThemeColor(book.themeColor || book.theme)}"><a href="${Routes.url('lorebook',book.id,book.title)}"><h3>${escapeHTML(book.title || 'Untitled lorebook')}</h3></a><p>${escapeHTML(book.description || '')}</p></article>`).join('');
+  grid.innerHTML = lorebooks.map(book => {
+    const description = String(book.description || '').trim();
+    const plainDescription = description && !/<\/?[a-z][^>]*>|&lt;\/?[a-z][^&]*&gt;|<!--/i.test(description);
+    return `<a class="lorebook-card" href="${escapeHTML(Routes.url('lorebook',book.id,book.title))}" style="--book-accent:${lorebookThemeColor(book.themeColor || book.theme)}">
+      <span class="lorebook-card-type"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.2C10.1 5.75 7.55 5.1 4.25 5.25V17.9C7.55 17.75 10.1 18.4 12 19.85C13.9 18.4 16.45 17.75 19.75 17.9V5.25C16.45 5.1 13.9 5.75 12 7.2Z"></path><path d="M12 7.2V19.85"></path><path d="M2.75 8V19.4C6.6 19.25 9.7 19.8 12 21.25C14.3 19.8 17.4 19.25 21.25 19.4V8" opacity="0.55"></path><path d="M14.75 6.05V11.75L16.1 10.55L17.45 11.75V5.5"></path></svg>Lorebook</span>
+      <h3>${escapeHTML(book.title || 'Untitled lorebook')}</h3>
+      ${plainDescription ? `<p>${escapeHTML(description.replace(/\s+/g,' '))}</p>` : ''}
+    </a>`;
+  }).join('');
 
 }
 
