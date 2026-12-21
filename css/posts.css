@@ -185,7 +185,7 @@ html body [data-ui="post-controls-margin-bottom"] { margin-bottom:10px; }
 body .rt-post-page.feed-page{
   max-width:1056px;width:min(1056px,calc(100% - 44px));
   display:grid;grid-template-columns:minmax(0,236px) minmax(0,800px);
-  grid-template-areas:". hero" ". composer" "filters stream";
+  grid-template-areas:". hero" "filters composer" "filters stream";
   grid-template-rows:auto auto 1fr;gap:14px 20px;align-items:start;padding-block:24px;
 }
 .feed-page>*{min-width:0}
