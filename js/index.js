@@ -632,6 +632,16 @@ async function openAuthorProfile(author) {
       </div>
     `;
 
+    // Keep the initial as a fallback until the actual profile avatar loads.
+    const avatar = authorProfileContent.querySelector('.author-avatar');
+    if (profile.avatarUrl && avatar) {
+      const portrait = new Image();
+      portrait.alt = '';
+      portrait.decoding = 'async';
+      portrait.addEventListener('load', () => avatar.replaceChildren(portrait), { once: true });
+      portrait.src = profile.avatarUrl;
+    }
+
     const grid = authorProfileContent.querySelector('#authorBotsGrid');
     if (!profile.topBots.length) {
       grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--sage); font-size:13px;">No public characters yet.</div>`;
