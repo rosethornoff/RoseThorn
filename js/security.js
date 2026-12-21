@@ -429,6 +429,20 @@
     return true;
   }
 
+  const loadedBioFonts=new Set(['serif','sans-serif','monospace','cursive','fantasy','system-ui','ui-serif','ui-sans-serif','ui-monospace','inherit','initial','unset','arial','helvetica','helvetica neue','georgia','times','times new roman','verdana','tahoma','courier','courier new','trebuchet ms','impact','comic sans ms','segoe ui','-apple-system','blinkmacsystemfont']);
+  function loadBioFonts(val){
+    for(const raw of val.split(',')){
+      const name=raw.trim().replace(/^["']|["']$/g,'').trim();
+      const key=name.toLowerCase();
+      if(!name||loadedBioFonts.has(key)||!/^[a-z0-9 ]{2,40}$/i.test(name))continue;
+      loadedBioFonts.add(key);
+      const link=document.createElement('link');
+      link.rel='stylesheet';
+      link.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(name)+'&display=swap';
+      (document.head||document.documentElement).append(link);
+    }
+  }
+
   // CSS stays live, but only on the sanitized elements of one Bio instance.
   // Never run author scripts, event handlers, arbitrary CSS selectors or at-rules.
   const bioIdent=/^[a-z_-][a-z0-9_-]{0,80}$/i;
@@ -450,6 +464,7 @@
       if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
       if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val))continue;
       out.setProperty(key,fitViewportUnits(key,val),style.getPropertyPriority(key));
+      if(key==='font-family')loadBioFonts(val);
       if(key==='width'&&hasVw(val))out.setProperty('max-width','100%');
     }
     return out.cssText;
@@ -567,6 +582,7 @@
         if(key==='width'&&hasVw(val))hadVwWidth=true;
         if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val)){hadBreakoutMargin=true;continue;}
         node.style.setProperty(key,fitViewportUnits(key,val));
+        if(!source&&key==='font-family')loadBioFonts(val);
       }
       if(hadVwWidth){
         node.style.setProperty('max-width','100%');
