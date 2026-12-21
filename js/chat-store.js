@@ -187,6 +187,7 @@ window.RosethornChats = (() => {
       const parents=new Set(c.messages.map(m=>m.parent_id));
       return c.messages.filter(m=>!parents.has(m.id)).reverse().slice(args.offset,args.offset+40).map(m=>({...m,preview:m.content.slice(0,150)}));
     }
+    if(['turn','reroll','edit'].includes(op)&&args.key&&c.messages.some(m=>m.client_message_id===args.key))return {head:c.head,ids:[]};
     if(args.head!==c.head)throw Error('Reload the chat.');
     const ids=[];
     const append=(role,content,parent_id,persona=c)=>{
@@ -209,11 +210,16 @@ window.RosethornChats = (() => {
     }
     if(op==='edit'){
       c.head=append(target.role,args.text,target.parent_id,target);
+      if(args.key)c.messages.at(-1).client_message_id=args.key;
       if(args.text===target.content)Object.assign(c.messages.at(-1),{memory:target.memory,stats:target.stats});
     }
     if(op==='turn'||op==='reroll'){
       const base=op==='turn'?append('user',args.text,c.head):target.role==='assistant'?target.parent_id:target.id;
-      for(const [i,answer] of args.answers.entries()){ids.push(append('assistant',answer,base));c.messages.at(-1).stats=args.stats?.[i]}
+      if(op==='turn'&&args.key)c.messages.at(-1).client_message_id=args.key;
+      for(const [i,answer] of args.answers.entries()){
+        ids.push(append('assistant',answer,base));c.messages.at(-1).stats=args.stats?.[i];
+        if(op==='reroll'&&i===0&&args.key)c.messages.at(-1).client_message_id=args.key;
+      }
       c.head=ids[0]||base;
     }
     c.updated_at=new Date().toISOString();c.message_count=countMessages(c.messages);
@@ -235,9 +241,9 @@ window.RosethornChats = (() => {
     return {...chat,messages,summary_text:page?.memory??chat.summary_text};
   }
 
-  async function generate(chat,pending,target){
+  async function generate(chat,pending,target,hooks={}){
     const proxy=RosethornProxy;
-    const enabled=await proxy.enabled();
+    const enabled=hooks.enabled??await proxy.enabled();
     if(target&&!enabled)throw Error('Connect and save a proxy first.');
     if(!pending.answers){
       if(enabled){
@@ -247,14 +253,21 @@ window.RosethornChats = (() => {
         if(previous?.role==='assistant'&&!opening)ctx.messages.push(previous);
         if(opening)ctx.summary_text='';
         const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.role==='assistant'?'Continue in character.':previous?.content??pending.content;
-        pending.answers=await proxy.reply(ctx,content);
+        pending.answers=await proxy.reply(ctx,content,false,hooks.onChunk);
       }else pending.answers=[];
     }
     const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers,stats:pending.answers.stats});
+    // Publish the saved response before a choice dialog or another network read.
+    await hooks.onSaved?.(result,pending.answers,target);
     if(result.ids.length>1){
       const index=await proxy.pick(pending.answers);
-      if(index)await history(chat.id,'select',{head:result.head,target:result.ids[index]});
+      if(index>0){
+        const selected=await history(chat.id,'select',{head:result.head,target:result.ids[index]});
+        result.head=selected.head;
+        await hooks.onSaved?.(result,pending.answers,target);
+      }
     }
+    return result;
   }
 
   function moveLocal(id, folderId) {

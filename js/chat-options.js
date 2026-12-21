@@ -883,7 +883,12 @@ let activeColorPop = null;
       return answers.indexOf(chosen);
     },
     reasoningVisible:()=>saved.showReasoning==='on',
-    async reply(chat,content,utility=false){
+    async reply(chat,content,utility=false,onChunk=null){
+      let idleTimer,controller,timedOut=false;
+      const armTimeout=()=>{
+        clearTimeout(idleTimer);
+        idleTimer=setTimeout(()=>{timedOut=true;controller?.abort()},180000);
+      };
       try{
       const notes=[],started=performance.now();let tokens;
       function capture(i,item){
@@ -963,9 +968,14 @@ let activeColorPop = null;
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
       const checked=new URL(p.endpoint);
       if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
-      const submit=()=>fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error'});
+      controller=new AbortController();
+      const submit=()=>{
+        armTimeout();
+        return fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:controller.signal});
+      };
       let response;
       try{response=await submit()}catch{throw Object.assign(Error('Could not reach the provider. Check the network and HTTPS endpoint.'),{providerLevel:'error'})}
+      armTimeout();
       if(response.status===400||response.status===422){
         const info=(await response.clone().json().catch(()=>({})))?.error?.message||'';
         if(/unsupported|not supported|not permitted|unknown parameter/i.test(info)){
@@ -984,10 +994,12 @@ let activeColorPop = null;
       }
       if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
-        let buffer='',finished=false;const alternatives=[];
+        let buffer='',finished=false;const alternatives=[],completed=new Set();
+        const expected=Math.max(1,Number(body.n)||1);
         try{
           while(!finished){
             const {value,done}=await reader.read();
+            if(value)armTimeout();
             buffer+=(value||'')+(done?'\n':'');
             const lines=buffer.split('\n');buffer=lines.pop();
             for(const line of lines){
@@ -1002,12 +1014,16 @@ let activeColorPop = null;
                 capture(choice.index||0,choice.delta);
                  notifyFinish(choice.finish_reason);
                 const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
+                if(choice.finish_reason)completed.add(index);
               }
-              el('sendStatus').textContent=alternatives[0]||'';
+              if(!utility && alternatives[0])onChunk?.(alternatives[0]);
+              // Some compatible endpoints leave the SSE connection open after
+              // delivering every choice. A finish reason marks a complete answer.
+              if(completed.size>=expected)finished=true;
             }
             if(done)break;
           }
-        }finally{await reader.cancel();}
+        }finally{reader.cancel().catch(()=>{});}
         return finish(alternatives);
       }
       const payload=await response.json();
@@ -1020,9 +1036,10 @@ let activeColorPop = null;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));
       }catch(error){
+        if(timedOut)error=Object.assign(Error('The provider stopped responding. Try generating the reply again.'),{providerLevel:'warning'});
         providerNotice(error.providerLevel||'error',error.message||'The provider could not complete this request.');
         throw error;
-      }
+      }finally{clearTimeout(idleTimer);}
     }
   };
 

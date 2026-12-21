@@ -106,7 +106,12 @@ button:disabled { cursor: default; opacity: .66; }
 }
 .composer { padding: 12px clamp(14px, 4vw, 38px) 16px; border-top: none; }
 .mode-note, .send-status { margin: 0 0 8px; font-size: .8rem; color: var(--muted); }
-.send-status:empty { margin: 0; }
+.send-status:empty { display:none; margin:0; }
+.rt-live-message .message-body{white-space:pre-wrap;overflow-wrap:anywhere;min-width:80px}
+.rt-live-label{display:inline-flex;align-items:center;gap:6px;color:var(--muted,#d5c9d0);font-size:11px;line-height:1.4;padding-bottom:3px}
+.rt-live-label::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--pink,#ff5da8);animation:rt-live-pulse 1.3s ease-in-out infinite}
+@keyframes rt-live-pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.rt-live-label::before{animation:none}}
 .composer-row { display: flex; align-items: end; gap: 10px; }
 .composer textarea {
   width: 100%;

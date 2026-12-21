@@ -59,7 +59,40 @@
     }
   }
   let submitting = false;
-  let pending;
+  let pending,replyRetry,liveTurn;
+  let renderVersion=0;
+
+  // In-flight turns live in the conversation, not in the composer/status bar.
+  function liveRow(item){
+    const row=document.createElement('li');
+    const user=item.role==='user';
+    row.className='message'+(user?' user':'')+' rt-live-message';
+    const copy=document.createElement('div');copy.className='turn-copy';
+    const header=document.createElement('div');header.className='turn-head';
+    const face=document.createElement('div');face.className='portrait';
+    portrait(face,user?personaName:characterName,user?(activeChat?.persona_avatar||(isAccount(activeChat)?accountAvatar:'')):characterAvatar);
+    const side=document.createElement('div');side.className='turn-side';side.append(face);
+    const identity=document.createElement('div');identity.className='turn-identity';
+    const author=document.createElement('strong');author.className='message-meta';author.textContent=user?(personaName||'User'):characterName;
+    const label=document.createElement('span');label.className='rt-live-label';identity.append(author,label);
+    const body=document.createElement('div');body.className='message-body';
+    header.append(side,identity);copy.append(header,body);row.append(copy);
+    item.row=row;item.labelNode=label;item.bodyNode=body;
+    return row;
+  }
+  function paintLive(forceScroll=false){
+    const nearBottom=conversation.scrollHeight-conversation.scrollTop-conversation.clientHeight<140;
+    const items=[liveTurn?.user,liveTurn?.bot].filter(Boolean);
+    const rows=items.map(item=>item.row||liveRow(item));
+    for(const row of messages.querySelectorAll('.rt-live-message'))if(!rows.includes(row))row.remove();
+    for(const item of items){
+      item.labelNode.textContent=item.label;
+      item.bodyNode.textContent=item.content;
+      if(item.row.parentNode!==messages)messages.append(item.row);
+    }
+    chatState.hidden=messages.childElementCount>0;
+    if(forceScroll||nearBottom)conversation.scrollTop=conversation.scrollHeight;
+  }
 
   function syncMemory(){
     get('summaryBox').hidden=!activeChat.summary_text;
@@ -74,9 +107,77 @@
     }catch{btn.hidden=true;}
   }
   async function refresh(){
-    activeChat=await store.open(chatId);syncMemory();
+    // A turn only changes the message tree and memory. Avoid waiting on another
+    // full conversation/character/settings load before displaying a saved reply.
+    const page=await store.history(chatId,'read');
+    activeChat={...activeChat,head:page.head,messages:page.messages,summary_text:page.memory??activeChat.summary_text};
+    syncMemory();
     await renderMessages(activeChat.messages);
     syncBranches();
+  }
+
+  async function providerEnabled(){
+    let timer;
+    try{
+      return await Promise.race([
+        RosethornProxy.enabled(),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Could not load the provider settings. Check the connection and try again.')),45000)})
+      ]);
+    }finally{clearTimeout(timer);}
+  }
+
+  async function generateReply(target,knownEnabled){
+    const origin=activeChat.messages.find(m=>m.id===target);
+    if(!origin)throw Error('Message unavailable. Reload the conversation.');
+    const base=origin.role==='user'?origin.id:origin.parent_id;
+    const at=activeChat.messages.findIndex(m=>m.id===base);
+    const prefix=base==null?[]:at>=0?activeChat.messages.slice(0,at+1):null;
+    const previous=activeChat.messages.find(m=>m.role==='assistant'&&m.parent_id===base);
+    const existing=previous?.swipes|| (previous?[previous.id]:[]);
+    const attempt=replyRetry?.target===target&&replyRetry.head===activeChat.head
+      ? replyRetry : {id:store.newId(),target,head:activeChat.head};
+    replyRetry=attempt;
+    let committed=false;
+    liveTurn={bot:{role:'assistant',content:'Waiting for the provider…',label:'Generating reply'}};
+    paintLive(true);
+    const started=Date.now();
+    const updateStatus=()=>{sendStatus.textContent='Generating reply… '+Math.floor((Date.now()-started)/1000)+'s'};
+    updateStatus();const ticker=setInterval(updateStatus,1000);
+    try{
+      if(!(knownEnabled??await providerEnabled()))throw Error('Connect and save a proxy first.');
+      await store.generate(activeChat,attempt,target,{
+        enabled:true,
+        onChunk(text){
+          if(!liveTurn?.bot)return;
+          liveTurn.bot.content=text;
+          paintLive();
+        },
+        async onSaved(result,answers){
+          committed=true;replyRetry=null;clearInterval(ticker);
+          liveTurn=null;
+          const index=result.ids?.indexOf(result.head)??-1;
+          if(prefix&&index>=0){
+            const reply={id:result.head,parent_id:base,role:'assistant',content:answers[index],
+              created_at:new Date().toISOString(),stats:answers.stats?.[index],
+              num:(prefix.at(-1)?.num||prefix.length)+1,swipes:[...new Set([...existing,...result.ids])]};
+            activeChat={...activeChat,head:reply.id,messages:[...prefix,reply]};
+            await renderMessages(activeChat.messages);
+            syncBranches();
+          }else{
+            // A retry can return a previously committed turn without new IDs.
+            await refresh();
+          }
+          paintLive();
+          sendStatus.textContent='Reply received.';
+        }
+      });
+    }catch(error){
+      liveTurn=null;paintLive();
+      if(committed){
+        throw Error('Reply was saved. Use the reply arrows if an alternative could not be selected.');
+      }
+      throw error;
+    }finally{clearInterval(ticker);liveTurn=null;paintLive();}
   }
   ChatTools.attach(()=>activeChat,async text=>{
     const current=activeChat;
@@ -224,7 +325,7 @@
     );
     if(m.role==='user'&&m.id===activeChat.head){
       const gen=button('',async()=>{
-        await store.generate(activeChat,{id:store.newId()},m.id);await refresh();
+        await generateReply(m.id);
       });
       gen.title='Generate reply';gen.setAttribute('aria-label','Generate reply');
       gen.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,3A9,9,0,0,0,6,5.32V3A1,1,0,0,0,4,3V8a1,1,0,0,0,.92,1H10a1,1,0,0,0,0-2H7.11A7,7,0,0,1,19,12a1,1,0,0,0,2,0A9,9,0,0,0,12,3Z"/><path d="M19.08,15H14a1,1,0,0,0,0,2h2.89A7,7,0,0,1,5,12a1,1,0,0,0-2,0,9,9,0,0,0,15,6.68V21a1,1,0,0,0,2,0V16A1,1,0,0,0,19.08,15Z"/></svg>';
@@ -238,7 +339,7 @@
         const b=button(direction<0?'‹':'›',async()=>{
           const next=ids[index+direction];
           if(next)return select(next);
-          await store.generate(activeChat,{id:store.newId()},m.parent_id||m.id);await refresh();
+          await generateReply(m.parent_id||m.id);
         });
         b.title=label;b.setAttribute('aria-label',label);return b;
       };
@@ -250,9 +351,10 @@
   }
   document.addEventListener('chat-display-change',()=>{if(activeChat&&!editingMessage)renderMessages(activeChat.messages)});
   async function renderMessages(history) {
+    const version=++renderVersion;
     get('older').hidden=!history[0]?.parent_id;
-    const displayed=await ChatTools.transform(history,'display');
-    await RosethornProxy.enabled().catch(()=>false);
+    const displayed=await ChatTools.transform(history,'display').catch(()=>history.map(m=>m.content));
+    if(version!==renderVersion)return;
     const fragment = document.createDocumentFragment();
     for (const [i,message] of history.entries()) {
       const content = displayed[i] ?? message.content;
@@ -311,6 +413,7 @@
     chatState.hidden = fragment.childElementCount > 0;
     loadStatus.textContent = 'Send a message to begin.';
     messages.replaceChildren(fragment);
+    paintLive(true);
     conversation.scrollTop = conversation.scrollHeight;
   }
 
@@ -375,28 +478,63 @@
   composer.addEventListener('submit', async event => {
     event.preventDefault();
     const content = draft.value.trim();
-    if (!content || submitting || selecting) return;
-    if (pending?.content !== content) pending = { content, id: store.newId() };
-
-    submitting = true;
-    send.disabled = true;
-    draft.readOnly = true;
-    sendStatus.textContent = 'Sending…';
+    if (!activeChat || !content || submitting || selecting || editingMessage) return;
+    if (pending?.content !== content) pending = {content,id:store.newId(),baseHead:activeChat.head};
+    const request=pending;
+    const retry=Boolean(request.attempted);
+    request.attempted=true;
+    submitting=true;send.disabled=true;draft.readOnly=true;
+    draft.value='';
+    liveTurn={user:{role:'user',label:'Sending…',content}};
+    paintLive(true);
+    sendStatus.textContent='Sending message…';
+    let saved=false;
     try {
-      await store.generate(activeChat,pending);
-      await refresh();
-      draft.value = '';
-      pending = null;
-      sendStatus.textContent = 'Message sent.';
+      // Save the player turn first, with its stable idempotency key.
+      const result=await store.history(chatId,'turn',{head:request.baseHead,key:request.id,text:content,answers:[]});
+      if(!result?.head)throw Error('Could not confirm message delivery.');
+      saved=true;pending=null;
+      liveTurn=null;
+      if(retry){
+        await refresh();
+        const head=activeChat.messages.at(-1);
+        // A lost network response may mean the original request succeeded.
+        // Never resend or generate from a different branch on an ambiguous retry.
+        if(head?.id!==result.head||head.role!=='user'||head.parent_id!==request.baseHead||head.content!==content){
+          sendStatus.textContent='Conversation updated. Check the latest messages.';
+          return;
+        }
+      }else{
+        const previous=activeChat.messages.at(-1);
+        const user={id:result.head,parent_id:request.baseHead,role:'user',content,
+          created_at:new Date().toISOString(),persona_name:activeChat.persona_name||personaName||'User',
+          persona_avatar:activeChat.persona_avatar||(isAccount(activeChat)?accountAvatar:''),
+          num:(previous?.num||activeChat.messages.length)+1};
+        activeChat={...activeChat,head:user.id,messages:[...activeChat.messages,user]};
+        await renderMessages(activeChat.messages);
+        syncBranches();
+      }
+      sendStatus.textContent='Message sent. Checking the provider…';
+      if(await providerEnabled()){
+        await generateReply(activeChat.head,true);
+      }else{
+        sendStatus.textContent='Message sent. Connect a provider to generate a reply.';
+      }
     } catch (error) {
-      sendStatus.textContent = error.proxyMessage||error.message|| (error.status === 401
-        ? 'Your session expired. Sign in again to send this message.'
-        : 'Could not save your message. Check the connection and retry.');
+      liveTurn=null;paintLive();
+      const reason=error.proxyMessage||error.message||'Check the connection and try again.';
+      if(saved){
+        sendStatus.textContent='Message saved. '+reason+' Use Generate reply to retry if needed.';
+      }else{
+        draft.value=content;
+        sendStatus.textContent='Message delivery was not confirmed. '+reason+' Retry sending the same message.';
+      }
     } finally {
-      submitting = false;
-      draft.readOnly = false;
-      send.disabled = !draft.value.trim();
-      draft.focus();
+      liveTurn=null;paintLive();
+      submitting=false;
+      draft.readOnly=false;
+      send.disabled=!draft.value.trim();
+      draft.focus({preventScroll:true});
     }
   });
 
