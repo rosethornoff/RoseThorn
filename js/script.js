@@ -345,7 +345,7 @@ const {setAboutValue,readAbout,readDescription}=(()=>{
   const state={bioHtml:''};
   const [bioVisualEditor,bioHtmlEditor,bioSplit,bioModeToggle,bioEditorModeLabel,bioInlineInput,bioInlineBar,bioLivePreview]=
     ['bioVisualEditor','bioHtmlEditor','bioSplit','bioModeToggle','bioEditorModeLabel','bioInlineInput','bioInlineBar','bioLivePreview'].map(id=>document.getElementById(id));
-  function syncBioPreview(){bioLivePreview.innerHTML=RT.cleanBio(state.bioHtml)}
+  function syncBioPreview(){RTBioPreview.render(state.bioHtml,'<p class="bio-empty-preview">Your description will appear here.</p>')}
 const divider=document.getElementById('bioDivider');
 function setSplit(width){
   const value=Math.round(Math.max(25,Math.min(75,width||50)));
@@ -365,7 +365,7 @@ divider.onkeydown=e=>{
   e.preventDefault();setSplit(+divider.getAttribute('aria-valuenow')+(['ArrowRight','ArrowDown'].includes(e.key)?3:-3));
 };
 bioVisualEditor.addEventListener('input', () => {
-  state.bioHtml = bioVisualEditor.innerHTML;
+  state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
   bioHtmlEditor.value = state.bioHtml;
   syncBioPreview();
 
@@ -475,7 +475,7 @@ document.getElementById('bioInlineApply').addEventListener('click', () => {
         document.execCommand('insertHTML',false,link.outerHTML);
       }else document.execCommand('createLink',false,url);
     }
-    state.bioHtml = bioVisualEditor.innerHTML;
+    state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
     bioHtmlEditor.value = state.bioHtml;
   }
   bioInlineBar.classList.remove('open');
@@ -517,8 +517,9 @@ heightGrip.onkeydown=e=>{
       if(bioMode==='html')bioModeToggle.click();
       bioRange=null;
       bioInlineBar.classList.remove('open');
-      state.bioHtml=RT.cleanBio(value);
-      bioVisualEditor.innerHTML=bioHtmlEditor.value=state.bioHtml;
+      state.bioHtml=RT.bioSource(value);
+      bioHtmlEditor.value=state.bioHtml;
+      bioVisualEditor.innerHTML=RT.cleanBio(state.bioHtml);
       syncBioPreview()
     },
     readAbout:()=>RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML),

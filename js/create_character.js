@@ -1164,15 +1164,10 @@ chatNameInput.addEventListener('input', () => {
 // BIO EDITOR, LIVE RESULT & PERSISTENT COLLAPSE/RESIZE (NO MUSIC PILL IN BIO)
 // =========================================================================
 function syncBioPreview() {
+  RTBioPreview.render(state.bioHtml,'<p class="bio-empty-preview">Start typing in the bio editor to see the final rendered result here...</p>');
   const html = RT.cleanBio(state.bioHtml.trim());
-
-  if (!html) {
-    bioLivePreview.innerHTML = '<p class="bio-empty-preview">Start typing in the bio editor to see the final rendered result here...</p>';
-    previewBioExcerpt.textContent = "Your character's bio excerpt will appear here as you write...";
-  } else {
-    bioLivePreview.innerHTML = html;
-    previewBioExcerpt.innerHTML=html;
-  }
+  if (!html) previewBioExcerpt.textContent = "Your character's bio excerpt will appear here as you write...";
+  else previewBioExcerpt.innerHTML=html;
 }
 
 function applyBioCollapseState(save = true) {
@@ -1234,7 +1229,7 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 
 bioVisualEditor.addEventListener('input', () => {
-  state.bioHtml = bioVisualEditor.innerHTML;
+  state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
   bioHtmlEditor.value = state.bioHtml;
   syncBioPreview();
   saveDraft();
@@ -1353,7 +1348,7 @@ document.getElementById('bioInlineApply').addEventListener('click', async () => 
         document.execCommand('insertHTML',false,link.outerHTML);
       }else document.execCommand('createLink',false,url);
     }
-    state.bioHtml = bioVisualEditor.innerHTML;
+    state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
     bioHtmlEditor.value = state.bioHtml;
   }
   bioInlineBar.classList.remove('open');
@@ -1980,7 +1975,7 @@ async function loadExistingCharacterForEdit() {
   state.name = record.name || '';
   state.chatName = record.chatName || '';
   loadedAvatar=state.avatarDataUrl = record.avatarUrl || record.avatar_url || '';
-  state.bioHtml = record.bioHtml || record.customBio || '';
+  state.bioHtml = RT.bioSource(record.bioHtml || record.customBio || '');
   state.tags = Array.isArray(record.tags) ? [...record.tags] : [];
   state.rating = record.ratingType || record.rating || 'Limitless';
   state.cardBgHex = (record.cardColor || record.card_color || DEFAULT_CARD_BG).toUpperCase();
@@ -2017,7 +2012,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     chatNameInput.focus();showToast('Enter a Chat Name',true);return;
   }
   state.chatName=chatNameInput.value.trim();
-  state.bioHtml=RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML);
+  const safeBioHtml=RT.cleanBio(bioMode==='html'?bioHtmlEditor.value:bioVisualEditor.innerHTML);
   if (!state.personality.trim()) {
     personalityInput.focus();
     showToast('Please describe your character’s Personality', true);
@@ -2054,7 +2049,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     name: state.name.trim(),
     chatName: state.chatName.trim(),
     avatarUrl: state.avatarDataUrl,
-    bioHtml: state.bioHtml,
+    bioHtml: safeBioHtml,
     tags: getOrderedTags(),
     ratingType: state.rating,
     cardColor: state.cardBgHex,
@@ -2142,6 +2137,7 @@ function hydrateUI() {
 
   charNameInput.value = state.name;
   chatNameInput.value = state.chatName;
+  state.bioHtml=RT.bioSource(state.bioHtml);
   bioVisualEditor.innerHTML = RT.cleanBio(state.bioHtml);
   bioHtmlEditor.value = state.bioHtml;
   musicUrlInput.value = state.musicUrl;

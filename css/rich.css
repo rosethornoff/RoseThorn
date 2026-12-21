@@ -534,3 +534,21 @@ body:has(.rt-table-context) .rt-csel-menu.open{z-index:10005}
 .rt-editor-saved-media button img{width:100%;height:64px;object-fit:cover;display:block;border-radius:5px}
 .rt-library .rt-template-favorite[aria-pressed=true]{color:#ffb1d1;background:#a51858}
 .rt-library .rt-template-favorite{min-width:110px}
+
+/* HTML preview inspector: normal preview remains clickable until toggled. */
+#bioSplit .bio-pane-head:has(.rt-bio-inspect-toggle){gap:8px;flex-wrap:wrap}
+.rt-bio-inspect-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;
+  padding:4px 9px;margin-left:auto;border:1px solid var(--line,#ff8fbe38);
+  border-radius:9px;background:rgba(255,255,255,.04);color:var(--text,#f7e6ee);
+  cursor:pointer;font-weight:600;font-size:11px;line-height:1.2;font-family:inherit;text-transform:none;letter-spacing:normal;
+}
+.rt-bio-inspect-toggle svg{width:15px;height:15px;flex-shrink:0}
+.rt-bio-inspect-toggle:hover,.rt-bio-inspect-toggle[aria-pressed="true"]{
+  border-color:#ff8fbe99;color:var(--rose,#ff8fbe);background:#ff2f871a
+}
+.rt-bio-inspect-toggle:focus-visible{outline:2px solid #ff8fbe;outline-offset:2px}
+#bioLivePreview[data-rt-inspect="true"],#bioLivePreview[data-rt-inspect="true"] [data-rt-bio-source-index]{cursor:crosshair!important;pointer-events:auto!important}
+#bioLivePreview[data-rt-inspect="true"] [data-rt-inspect-hover]{outline:1px dashed #ff8fbe!important;outline-offset:1px!important}
+#bioLivePreview[data-rt-inspect="true"] [data-rt-inspect-selected]{outline:2px solid #ff2f87!important;outline-offset:1px!important}
+@media(max-width:700px){.rt-bio-inspect-toggle{min-height:34px}}

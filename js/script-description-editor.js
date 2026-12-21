@@ -6,8 +6,7 @@ window.RTCreateDescriptionEditor=(field)=>{
   const [bioVisualEditor,bioHtmlEditor,bioSplit,bioModeToggle,bioEditorModeLabel,bioInlineInput,bioInlineBar,bioLivePreview]=
     ['bioVisualEditor','bioHtmlEditor','bioSplit','bioModeToggle','bioEditorModeLabel','bioInlineInput','bioInlineBar','bioLivePreview'].map(id=>document.getElementById(id));
   function syncBioPreview(){
-    bioLivePreview.innerHTML=RT.cleanBio(state.bioHtml);
-    if(!state.bioHtml.trim())bioLivePreview.innerHTML='<p class="bio-empty-preview">Your description will appear here.</p>';
+    RTBioPreview.render(state.bioHtml,'<p class="bio-empty-preview">Your description will appear here.</p>');
     field.value=state.bioHtml;
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
@@ -31,7 +30,7 @@ divider.onkeydown=e=>{
 };
 bioVisualEditor.addEventListener('input', () => {
   changed=true;htmlOnly=false;
-  state.bioHtml = bioVisualEditor.innerHTML;
+  state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
   bioHtmlEditor.value = state.bioHtml;
   syncBioPreview();
 
@@ -142,7 +141,7 @@ document.getElementById('bioInlineApply').addEventListener('click', () => {
         document.execCommand('insertHTML',false,link.outerHTML);
       }else document.execCommand('createLink',false,url);
     }
-    state.bioHtml = bioVisualEditor.innerHTML;
+    state.bioHtml = RT.bioSource(bioVisualEditor.innerHTML);
     bioHtmlEditor.value = state.bioHtml;
   }
   changed=true;htmlOnly=bioMode==='html';
@@ -192,20 +191,21 @@ heightGrip.onkeydown=e=>{
       if(bioMode==='html')bioModeToggle.click();
       bioRange=null;bioInlineBar.classList.remove('open');
       const raw=String(value||'');
-      if(/<[a-z][^>]*>/i.test(raw))state.bioHtml=RT.cleanBio(raw);
+      if(/<[a-z][^>]*>/i.test(raw))state.bioHtml=RT.bioSource(raw);
       else {
         const box=document.createElement('div');box.textContent=raw;
         state.bioHtml=box.innerHTML.replace(/\r?\n/g,'<br>');
       }
       original={aboutHtml:/<[a-z][^>]*>/i.test(raw)?raw:state.bioHtml,description:String(description||'')};
       changed=false;htmlOnly=!description&&/<[a-z][^>]*>/i.test(raw);
-      bioVisualEditor.innerHTML=bioHtmlEditor.value=state.bioHtml;
+      bioHtmlEditor.value=state.bioHtml;
+      bioVisualEditor.innerHTML=RT.cleanBio(state.bioHtml);
       syncBioPreview();
     },
     payload(){
       if(!changed)return original;
       const aboutHtml=RT.cleanBio(state.bioHtml),box=document.createElement('div');
-      box.innerHTML=aboutHtml;
+      box.innerHTML=aboutHtml;box.querySelectorAll('style').forEach(node=>node.remove());
       return {aboutHtml,description:htmlOnly?'':(bioVisualEditor.innerText||box.textContent||'').trim().slice(0,500)};
     }
   };

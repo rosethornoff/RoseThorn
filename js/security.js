@@ -360,7 +360,7 @@
     s.textContent='.rt-bio summary::-webkit-details-marker{display:none}@keyframes swipe-out-left{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(-24px)}}@keyframes swipe-out-right{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(24px)}}@keyframes loading{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}@keyframes bounce{0%,100%{transform:translateY(-25%)}50%{transform:none}}@keyframes ping{75%,100%{transform:scale(2);opacity:0}}@keyframes fade-in{from{opacity:0}to{opacity:1}}@keyframes fade-out{from{opacity:1}to{opacity:0}}';
     (document.head||document.documentElement).append(s);
   }
-  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT'.split(' '));
+  const allowedBio=new Set('A IMG P DIV SPAN BR HR B I U S STRIKE STRONG EM SUB SUP SMALL BIG FONT CENTER H1 H2 H3 H4 H5 H6 BLOCKQUOTE CODE PRE UL OL LI TABLE THEAD TBODY TFOOT TR TD TH CAPTION COLGROUP COL FIGURE FIGCAPTION DETAILS SUMMARY SECTION ARTICLE MARK HEADER FOOTER MAIN ASIDE NAV ADDRESS TIME Q DL DT DD ABBR DEL INS KBD SAMP VAR WBR RUBY RT RP BDI BDO LABEL INPUT BUTTON'.split(' '));
   const allowedStyleProps=new Set((
     'position top right bottom left inset inset-block inset-block-start inset-block-end inset-inline inset-inline-start inset-inline-end z-index ' +
     'transform transform-origin transform-style perspective perspective-origin backface-visibility rotate scale translate clip-path opacity filter backdrop-filter -webkit-backdrop-filter mix-blend-mode isolation ' +
@@ -429,39 +429,112 @@
     return true;
   }
 
-  // Read author styles in a detached tree. Only approved declarations survive,
-  // and selectors never run against the surrounding site.
-  function applyBioRules(root){
-    if(typeof CSSStyleSheet==='undefined')return;
-    const sheet=new CSSStyleSheet(),matches=new Map(),rootVars=[];
-    for(const style of root.querySelectorAll('style')){
-      try{sheet.replaceSync(style.textContent)}catch{continue}
-      for(const rule of sheet.cssRules){
-        if(!rule.selectorText||!rule.style||rule.selectorText.length>250)continue;
-        if(/^(?::root|html|body)$/i.test(rule.selectorText.trim())){
-          for(let i=0;i<rule.style.length;i++){
-            const k=rule.style[i];
-            if(k.startsWith('--'))rootVars.push(k+':'+rule.style.getPropertyValue(k));
+  // CSS stays live, but only on the sanitized elements of one Bio instance.
+  // Never run author scripts, event handlers, arbitrary CSS selectors or at-rules.
+  const bioIdent=/^[a-z_-][a-z0-9_-]{0,80}$/i;
+  const bioId=value=>{
+    const v=String(value||'').replace(/^(?:rt-bio-\d+-)+/,'');
+    return /^[a-z][\w-]{0,60}$/i.test(v)?v:'';
+  };
+  const bioClasses=value=>String(value||'').split(/\s+/).filter(v=>bioIdent.test(v)).slice(0,100).join(' ');
+  const bioNames=value=>bioIdent.test(String(value||''))?String(value):'';
+  function safeBioCss(style,rootOnly=false){
+    const out=document.createElement('span').style;
+    for(let i=0;i<style.length;i++){
+      const key=style[i],val=style.getPropertyValue(key).trim(),custom=/^--[a-z0-9_-]{1,60}$/i.test(key);
+      if(rootOnly&&!custom||!custom&&!allowedStyleProps.has(key)&&key!=='content'||!val||/[<>]/.test(val))continue;
+      if(key==='background-image'){if(!isSafeBgImage(val))continue;}
+      else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
+      if(key==='content'&&!/^(?:none|normal|["'][^"'<>]*["'])$/i.test(val))continue;
+      if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(val))continue;
+      if(key==='position'&&!/^(static|relative|absolute)$/.test(val))continue;
+      if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(val))continue;
+      out.setProperty(key,fitViewportUnits(key,val),style.getPropertyPriority(key));
+      if(key==='width'&&hasVw(val))out.setProperty('max-width','100%');
+    }
+    return out.cssText;
+  }
+  function bioSelectorParts(selector){
+    const parts=[];let start=0,depth=0,quote='';
+    for(let i=0;i<selector.length;i++){
+      const ch=selector[i];
+      if(quote){if(ch===quote)quote='';continue;}
+      if(ch==='"'||ch==="'"){quote=ch;continue;}
+      if(ch==='('||ch==='[')depth++;
+      if(ch===')'||ch===']')depth--;
+      if(ch===','&&!depth){parts.push(selector.slice(start,i).trim());start=i+1;}
+    }
+    parts.push(selector.slice(start).trim());return parts;
+  }
+  const bioSimplePseudos=new Set('checked hover active focus focus-within focus-visible target open first-child last-child only-child empty first-of-type last-of-type only-of-type enabled disabled indeterminate'.split(' '));
+  function rewriteBioSelector(selector,bioPrefix){
+    if(!selector||selector.length>500||/[\\{};<>]/.test(selector.replaceAll('>','')))return null;
+    // A small CSS selector grammar; class/id tokens target inert, namespaced Bio data
+    // attributes instead of any of the application's own classes or IDs.
+    const token=/\s+|[>+~,*()]|[#.][-a-z_][\w-]*|\[(?:open|checked|type|id|class|for|name)(?:\s*(?:~=|=)\s*(?:"[-\w ]+"|'[-\w ]+'|[-\w]+))?\s*\]|::(?:before|after|marker)(?![\w-])|:(?:nth-child|nth-last-child|nth-of-type|nth-last-of-type)\(\s*(?:odd|even|[+\-\d n]+)\s*\)|:(?:not|is|where|has)\(|:[a-z-]+|[a-z][\w-]*/iy;
+    let pos=0,out='';
+    while(pos<selector.length){
+      token.lastIndex=pos;const match=token.exec(selector);
+      if(!match)return null;
+      const t=match[0];pos=token.lastIndex;
+      if(t[0]==='.'||t[0]==='#'){
+        if(!bioIdent.test(t.slice(1)))return null;
+        out+=t[0]==='.'?'[data-rt-bio-class~="'+t.slice(1)+'"]':'#'+bioPrefix+t.slice(1);
+      }else if(t[0]==='['){
+        const m=t.match(/^\[(open|checked|type|id|class|for|name)\s*(?:(~=|=)\s*["']?([-\w ]+)["']?)?\s*\]$/i);
+        if(!m)return null;
+        const key=m[1].toLowerCase(),op=m[2],val=m[3]?.trim();
+        if(['open','checked'].includes(key)){if(op)return null;out+='['+key+']';}
+        else if(key==='type'){if(op!=='='||!['radio','checkbox','text','button'].includes(val))return null;out+='[type="'+val+'"]';}
+        else{if(!op||!val||!val.split(' ').every(v=>bioIdent.test(v)))return null;out+='[data-rt-bio-'+key+op+'"'+val+'"]';}
+      }else if(t[0]===':'&&!t.startsWith('::')&&!t.includes('(')){
+        if(!bioSimplePseudos.has(t.slice(1).toLowerCase()))return null;out+=t;
+      }else if(/^[a-z]/i.test(t)){
+        if(!allowedBio.has(t.toUpperCase()))return null;out+=t;
+      }else out+=t;
+    }
+    return out;
+  }
+  function collectBioRules(root,scope,bioPrefix){
+    const plain=[],scoped=[];let count=0;
+    if(typeof CSSStyleSheet==='undefined')return {plain:'',scoped:''};
+    function scan(rules,depth=0){
+      const a=[],b=[];
+      if(depth>4)return [a,b];
+      for(const rule of rules){
+        if(++count>600)break;
+        if(rule.selectorText&&rule.style){
+          for(const selector of bioSelectorParts(rule.selectorText)){
+            const isRoot=/^(?::root|html|body)$/i.test(selector),sel=isRoot?'':rewriteBioSelector(selector,bioPrefix);
+            if(!isRoot&&!sel)continue;
+            const css=safeBioCss(rule.style,isRoot);
+            if(!css)continue;
+            a.push(selector+'{'+css+'}');b.push(scope+(isRoot?'':' '+sel)+'{'+css+'}');
           }
-          continue;
+        }else if(rule.type===4&&rule.cssRules&&!/<\/style/i.test(rule.conditionText)&&/^[\w\s:().,/%+\-<>=]+$/.test(rule.conditionText)){
+          const [innerA,innerB]=scan(rule.cssRules,depth+1);
+          if(innerA.length){a.push('@media '+rule.conditionText+'{'+innerA.join('\n')+'}');b.push('@media '+rule.conditionText+'{'+innerB.join('\n')+'}');}
         }
-        let nodes;
-        try{nodes=root.querySelectorAll(rule.selectorText)}catch{continue}
-        for(const node of nodes)matches.set(node,(matches.get(node)||'')+rule.style.cssText+';');
       }
+      return [a,b];
     }
-    for(const [node,css] of matches)node.style.cssText=css+node.style.cssText;
-    if(rootVars.length){
-      const varCss=rootVars.join(';')+';';
-      for(const el of root.children)if(el.style)el.style.cssText=varCss+el.style.cssText;
+    for(const style of root.querySelectorAll('style')){
+      const sheet=new CSSStyleSheet();
+      try{sheet.replaceSync(style.getAttribute('data-rt-bio-rules')||style.textContent)}catch{continue}
+      const [a,b]=scan(sheet.cssRules);plain.push(...a);scoped.push(...b);
     }
+    return {plain:plain.join('\n'),scoped:scoped.join('\n')};
   }
 
   let bioSeq=0;
-  function cleanBio(raw){
+  function cleanBio(raw,options={}){
+    const source=options.source===true;
     const bioPrefix='rt-bio-'+(++bioSeq)+'-';
+    const scope='[data-rt-bio-scope="'+bioPrefix+'"]';
     const t=document.createElement('template');t.innerHTML=String(raw||'');
-    applyBioRules(t.content);
+    // Re-sanitizing a saved/rendered Bio must not keep the old instance's IDs.
+    for(const host of t.content.querySelectorAll('[data-rt-bio-scope]'))host.replaceWith(...host.childNodes);
+    const rules=collectBioRules(t.content,scope,bioPrefix);
     for(const node of t.content.querySelectorAll('*')){
       const tag=node.tagName;
       if(node.namespaceURI!=='http://www.w3.org/1999/xhtml'||['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT','EMBED','FORM','NOSCRIPT'].includes(tag)){node.remove();continue}
@@ -474,6 +547,15 @@
         css.push([key,node.style.getPropertyValue(key).trim()]);
       }
       for(const k of Object.keys(attrs))node.removeAttribute(k);
+      const classes=bioClasses(attrs['data-rt-bio-class']||attrs.class);
+      if(classes)node.setAttribute(source?'class':'data-rt-bio-class',classes);
+      const id=bioId(attrs['data-rt-bio-id']||attrs.id);
+      if(id){
+        node.id=source?id:bioPrefix+id;
+        if(!source)node.setAttribute('data-rt-bio-id',id);
+      }
+      if(options.inspect===true&&/^\d{1,7}$/.test(attrs['data-rt-bio-source-index']))
+        node.setAttribute('data-rt-bio-source-index',attrs['data-rt-bio-source-index']);
 
       let hadVwWidth=false, hadBreakoutMargin=false;
       for(const [key,val] of css){
@@ -509,25 +591,46 @@
       if(tag==='A'){
         if(/^https?:\/\/[^\s"'<>]+$/i.test(attrs.href)){
           node.href=attrs.href;node.target='_blank';node.rel='noopener noreferrer';
-        }else if(/^#[a-z][\w-]{0,60}$/i.test(attrs.href)){
-          node.setAttribute('href','#'+bioPrefix+attrs.href.slice(1));
+        }else if(String(attrs.href||'').startsWith('#')){
+          const target=bioId(attrs.href.slice(1));
+          if(target)node.setAttribute('href','#'+(source?'':bioPrefix)+target);
         }
       }
       if(tag==='IMG'){
         if(!image(attrs.src)){node.remove();continue}
         node.src=attrs.src;node.alt=attrs.alt||'';node.referrerPolicy='no-referrer';node.loading='lazy';node.decoding='async';
       }
+      if('hidden' in attrs)node.hidden=true;
       if(tag==='DETAILS'&&'open' in attrs)node.open=true;
       if(tag==='INPUT'){
-        if(!attrs.id||!/^[a-z][\w-]{0,60}$/i.test(attrs.id)){node.remove();continue}
-        node.type='text';node.readOnly=true;node.tabIndex=-1;node.setAttribute('inputmode','none');
-        node.id=bioPrefix+attrs.id;
-      }else if(attrs.id&&/^[a-z][\w-]{0,60}$/i.test(attrs.id)){
-        node.id=bioPrefix+attrs.id;
+        const type=String(attrs.type||'').toLowerCase();
+        if(type==='radio'||type==='checkbox'){
+          node.type=type;
+          if('checked' in attrs)node.defaultChecked=true;
+          if('disabled' in attrs)node.disabled=true;
+        }else{
+          if(!id){node.remove();continue;}
+          node.type='text';node.readOnly=true;node.tabIndex=-1;node.setAttribute('inputmode','none');
+        }
       }
-      if(tag==='LABEL'&&attrs.for&&/^[a-z][\w-]{0,60}$/i.test(attrs.for)){
-        node.setAttribute('for',bioPrefix+attrs.for);
-        node.style.cursor='pointer';
+      if(tag==='BUTTON'){
+        node.type='button';
+        if('disabled' in attrs)node.disabled=true;
+      }
+      if(tag==='INPUT'||tag==='DETAILS'){
+        const name=bioNames(attrs['data-rt-bio-name']||String(attrs.name||'').replace(/^(?:rt-bio-\d+-)+/,''));
+        if(name){
+          node.setAttribute('name',source?name:bioPrefix+name);
+          if(!source)node.setAttribute('data-rt-bio-name',name);
+        }
+      }
+      if(tag==='LABEL'){
+        const target=bioId(attrs['data-rt-bio-for']||attrs.for);
+        if(target){
+          node.setAttribute('for',source?target:bioPrefix+target);
+          if(!source)node.setAttribute('data-rt-bio-for',target);
+          node.style.cursor='pointer';
+        }
       }
     }
 
@@ -579,7 +682,27 @@
         node.style.setProperty('min-width',`min(${mw}, 100%)`);
       }
     }
+    if(rules.plain){
+      const style=document.createElement('style');
+      if(source){
+        style.textContent=rules.plain;
+        t.content.prepend(style);
+      }else{
+        const host=document.createElement('div');
+        host.setAttribute('data-rt-bio-scope',bioPrefix);
+        host.style.cssText='position:relative;isolation:isolate;display:flow-root;max-width:100%;overflow:clip';
+        host.append(...t.content.childNodes);
+        style.setAttribute('data-rt-bio-rules',rules.plain);
+        style.textContent=rules.scoped;
+        t.content.append(style,host);
+      }
+    }
     return t.innerHTML;
+  }
+  // Recover readable, unscoped code only for a textarea, never for innerHTML.
+  function bioSource(raw){
+    const value=String(raw||'');
+    return /data-rt-bio-(?:scope|rules|class|id|name|for)\s*=/.test(value)?cleanBio(value,{source:true}):value;
   }
 
   function ask(title,body,accept,cancel='Cancel'){
@@ -599,7 +722,7 @@
   }
   async function checkLink(e){
     const link=e.target.closest?.('a[href]');
-    if(!link||!/^https?:$/.test(link.protocol)||e.button===2)return;
+    if(!link||!/^https?:$/.test(link.protocol)||e.button===2||link.closest('#bioLivePreview[data-rt-inspect="true"]'))return;
     if(link.closest('[contenteditable="true"]')){e.preventDefault();return}
     const dest=link.href;
     if(link.origin===location.origin&&!link.closest('.rt-bio,#bioRichContent,#fsBioContent,#bioLivePreview,#bioVisualEditor,.post-content,.post-body,.rt-post-content'))return;
@@ -620,7 +743,7 @@
       const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16));
       if(.299*r+.587*g+.114*b>255*.58)popup.style.color='#19141b';
     }
-    popup.innerHTML=box.innerHTML;
+    popup.innerHTML=cleanBio(box.innerHTML);
     document.body.append(popup);
     const space=Math.max(rect.top,innerHeight-rect.bottom);
     popup.style.maxHeight=Math.min(innerHeight*.68,Math.max(180,space-16))+'px';
@@ -704,6 +827,7 @@
     const t=document.createElement('template');
     const bioHtml=cleanBio(c.bio_html);
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
+    t.content.querySelectorAll('style').forEach(node=>node.remove());
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.is_core ? x.tags.emoji : null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
@@ -1783,7 +1907,7 @@
       ? db('post_comment_likes','POST',{comment_id:uuid(id)})
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,bioSource,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
     clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
     read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};
