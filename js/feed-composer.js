@@ -66,7 +66,6 @@ function resetPostComposer() {
   pendingPostTags = [];
   renderComposerFlairs();
   clearPendingAttachments();
-  document.getElementById('composer-heading-title').textContent = 'Create a post';
   updatePublishState();
 }
 
