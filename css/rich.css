@@ -594,3 +594,12 @@ body:has(.rt-table-context) .rt-csel-menu.open{z-index:10005}
 .rt-bio-color-picker .rt-bio-lightness input{width:100%;min-width:0;margin:0;background:linear-gradient(90deg,#000,#777,#fff);touch-action:none}
 .rt-bio-color-picker .rt-decide{margin-top:10px;justify-content:flex-end}
 @media(max-width:700px){.rt-bio-element-color{width:34px}.rt-bio-inspect-actions{gap:5px}}
+
+/* Keep the inspector palette out of the preview's hit area. */
+#bioWrapper #bioSplit.rt-bio-color-open,#bioSplit.rt-bio-color-open{grid-template-columns:minmax(0,.82fr) 12px minmax(0,1.18fr) minmax(215px,250px)!important;grid-template-rows:minmax(0,1fr)!important}
+.rt-bio-color-picker.rt-bio-color-dock,.rt-bio-color-picker.rt-bio-color-below{position:relative;inset:auto;z-index:auto;width:auto;min-width:0;box-shadow:none;border-radius:12px}
+.rt-bio-color-picker.rt-bio-color-dock{height:100%;max-height:100%;margin:0 0 0 5px;padding:10px;overflow:auto}
+.rt-bio-color-picker.rt-bio-color-dock .rt-bio-color-wheel{width:min(145px,100%);margin:8px auto}
+.rt-bio-color-picker.rt-bio-color-picker .rt-bio-color-property{margin:6px 0 8px;grid-template-columns:38px minmax(0,1fr)}
+.rt-bio-color-picker.rt-bio-color-below{width:100%;max-height:min(420px,55dvh);margin:5px 0;flex-shrink:0;overflow:auto}
+.rt-bio-color-picker.rt-bio-color-below .rt-bio-color-wheel{width:145px;margin:6px auto}

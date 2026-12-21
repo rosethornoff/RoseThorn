@@ -112,74 +112,159 @@
     }
     return out;
   }
-  function hexColor(value){
-    const ctx=document.createElement('canvas').getContext('2d');
-    ctx.fillStyle='#ff8fbe';ctx.fillStyle=value;
-    const c=ctx.fillStyle;
-    if(/^#[\da-f]{6}$/i.test(c))return c;
-    const m=c.match(/[\d.]+/g);
-    return m?.length>=3?'#'+m.slice(0,3).map(n=>Math.max(0,Math.min(255,Math.round(Number(n)))).toString(16).padStart(2,'0')).join(''):'#ff8fbe';
+  // Colors may be written as names, CSS functions, hex, or come from class
+  // rules/variables. Resolve the visible paint instead of assuming inline CSS.
+  const colorCanvas=document.createElement('canvas');
+  colorCanvas.width=colorCanvas.height=1;
+  const colorContext=colorCanvas.getContext('2d',{willReadFrequently:true});
+  function colorInfo(value){
+    const c=colorContext;
+    c.fillStyle='#ff8fbe';
+    try{c.fillStyle=value;}catch{}
+    const normalized=c.fillStyle;
+    if(/^#[\da-f]{6}$/i.test(normalized))return {hex:normalized,alpha:255};
+    c.clearRect(0,0,1,1);c.fillRect(0,0,1,1);
+    const [r,g,b,a]=c.getImageData(0,0,1,1).data;
+    return {hex:'#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0')).join(''),alpha:a};
   }
+  const hexColor=value=>colorInfo(value).hex;
   function replace(open,start,end,value){return open.slice(0,start)+value+open.slice(end)}
   function tintToken(token,hex){
-    if(/^#[\da-f]{8}$/i.test(token))return hex+token.slice(-2);
-    if(/^#[\da-f]{4}$/i.test(token))return hex+token.at(-1).repeat(2);
-    const alpha=token.match(/(?:rgba|hsla)\([^)]*,\s*([\d.]+%?)\s*\)$/i)||token.match(/\/\s*([\d.]+%?)\s*\)$/);
-    if(alpha){
-      const a=Number.parseFloat(alpha[1])/(alpha[1].endsWith('%')?100:1);
-      return hex+Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0');
+    const {alpha}=colorInfo(token);
+    return alpha===255?hex:hex+alpha.toString(16).padStart(2,'0');
+  }
+  // Scan nested CSS functions, skipping URL fragments, quoted strings, and
+  // var() fallbacks (their actual value is available in computed paint).
+  function colorTokens(value){
+    const out=[],re=/#(?:[a-f\d]{8}|[a-f\d]{6}|[a-f\d]{4}|[a-f\d]{3})\b|[a-z][\w-]*\(?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gi;
+    const excluded=/^(?:inherit|initial|unset|revert|revert-layer|currentcolor)$/i;
+    for(let m;(m=re.exec(value));){
+      let token=m[0],end=re.lastIndex;
+      if(token[0]==='"'||token[0]==="'")continue;
+      if(token.endsWith('(')){
+        let depth=1,quote='';
+        for(let i=end;i<value.length;i++){
+          const ch=value[i];
+          if(quote){if(ch==='\\')i++;else if(ch===quote)quote='';continue;}
+          if(ch==='"'||ch==="'"){quote=ch;continue;}
+          if(ch==='(')depth++;
+          if(ch===')'&&!--depth){end=i+1;break;}
+        }
+        const full=value.slice(m.index,end);
+        if(/^(?:url|var|attr)\(/i.test(token)){re.lastIndex=end;continue;}
+        if(!CSS.supports('color',full))continue; // e.g. linear-gradient: inspect its stops
+        token=full;re.lastIndex=end;
+      }
+      if(excluded.test(token)||!CSS.supports('color',token))continue;
+      out.push({raw:token,start:m.index,end,hex:hexColor(token)});
     }
-    return hex;
+    return out;
+  }
+  function recolor(value,tokens,colors){
+    for(let i=tokens.length-1;i>=0;i--)value=replace(value,tokens[i].start,tokens[i].end,tintToken(tokens[i].raw,colors[i]));
+    return value;
+  }
+  function escapeAttr(value,quote='"'){
+    return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(quote==='"'?/"/g:/'/g,quote==='"'?'&quot;':'&#39;');
+  }
+  // Write an inline override of the *effective* CSS property. Important is
+  // necessary for author-provided rules with important, and the sanitizer
+  // preserves it only for already permitted properties.
+  function writeStyle(open,prop,value){
+    const style=attributes(open).get('style');
+    if(!style){
+      const at=open.search(/\/?\s*>$/);
+      return replace(open,at,at,' style="'+prop+':'+escapeAttr(value)+'!important"');
+    }
+    const decls=declarations(style.value),exact=decls.filter(d=>d.key===prop).at(-1);
+    const quote=style.quoted?open[style.start-1]:'"';
+    const val=escapeAttr(value,quote)+'!important';
+    // Update an existing final declaration rather than accumulating overrides.
+    // Append after any shorthand or later declaration so it wins the cascade.
+    let next;
+    if(exact&&exact===decls.at(-1))next=replace(style.value,exact.start,exact.end,val);
+    else next=style.value+(style.value.trim().endsWith(';')?'':';')+prop+':'+val;
+    if(!style.quoted)next='"'+next.replace(/"/g,'&quot;')+'"';
+    return replace(open,style.start,style.end,next);
+  }
+  function writeProperty(open,prop,hex){
+    const attrName=prop==='background-color'?'bgcolor':prop;
+    const attr=attributes(open).get(attrName);
+    // Keep traditional <font color>, bgcolor and SVG presentation attributes
+    // synchronized as well; the inline declaration handles overriding CSS.
+    if(attr)open=replace(open,attr.start,attr.end,hex);
+    return writeStyle(open,prop,hex);
+  }
+  const isSvg=el=>el.namespaceURI==='http://www.w3.org/2000/svg';
+  function painted(el){
+    const css=getComputedStyle(el);
+    return css.backgroundImage!=='none'||colorInfo(css.backgroundColor).alpha>0;
   }
   function palette(open,element){
     const attrs=attributes(open),style=attrs.get('style'),decls=declarations(style?.value||'');
     const computed=getComputedStyle(element),slots=[];
-    const colorProps=/^(?:--[\w-]+|color|background(?:-color|-image)?|(?:border|outline)(?:-[a-z]+)*(?:-color)?|(?:box|text)-shadow|text-decoration(?:-color)?|fill|stroke|stop-color|-webkit-text-fill-color)$/;
     const label=name=>name.replace(/^--/,'').replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
-    // Individual gradient/shadow/border stops are edited without disturbing
-    // positions, radius, transparency of other stops, or fragment URLs.
+    const prop=(name,title,write=hex=>writeProperty(open,name,hex),value=computed.getPropertyValue(name))=>{
+      slots.push({key:'property:'+name,title,hex:hexColor(value),write});
+    };
+    function visibleColors(name,title,tint=false){
+      const value=computed.getPropertyValue(name);
+      const tokens=colorTokens(value);
+      if(!tokens.length)return;
+      // Rewrite visible colors in a gradient/shadow even if it is declared in
+      // a <style> block or via a CSS custom property. Preserve stops and alpha.
+      if(tint){
+        const base=fromHex(tokens[0].hex);
+        slots.push({key:'tint:'+name,title:title+' · tint all',hex:tokens[0].hex,write:hex=>{
+          const [h,s,l]=fromHex(hex);
+          const colors=tokens.map(t=>{
+            const old=fromHex(t.hex);
+            return hslToHex(h,s,Math.max(0,Math.min(1,l+(old[2]-base[2])*.85)));
+          });
+          return writeStyle(open,name,recolor(value,tokens,colors));
+        }});
+      }
+      tokens.forEach((t,i)=>slots.push({
+        key:'visible:'+name+':'+i,title:title+' · '+(i+1),hex:t.hex,
+        write:hex=>writeStyle(open,name,replace(value,t.start,t.end,tintToken(t.raw,hex)))
+      }));
+    }
+    if(isSvg(element)){
+      if(element.localName==='stop')prop('stop-color','Gradient stop');
+      else{
+        const fill=computed.fill,stroke=computed.stroke;
+        if(stroke&&stroke!=='none'&&fill==='none')prop('stroke','SVG stroke');
+        prop('fill','SVG fill');
+        if(!slots.some(x=>x.key==='property:stroke'))prop('stroke','SVG stroke');
+      }
+    }else{
+      const gradient=/gradient\(/i.test(computed.backgroundImage);
+      if(gradient)visibleColors('background-image','Background gradient',true);
+      const background=()=>prop('background-color','Background (solid)',hex=>writeStyle(writeProperty(open,'background-color',hex),'background-image','none'));
+      const text=()=>prop('color','Text',hex=>{
+        let next=writeProperty(open,'color',hex);
+        if(computed.webkitTextFillColor&&computed.webkitTextFillColor!==computed.color)next=writeStyle(next,'-webkit-text-fill-color',hex);
+        return next;
+      });
+      // Prioritize the layer's visible paint. Text tags still prioritize text.
+      if(!gradient&&painted(element)&&computed.display!=='inline'){background();text();}
+      else{text();background();}
+      prop('border-color','Border',undefined,computed.borderTopColor);
+      if(computed.outlineStyle!=='none')prop('outline-color','Outline');
+      if(computed.textDecorationLine!=='none')prop('text-decoration-color','Text decoration');
+      if(computed.boxShadow!=='none')visibleColors('box-shadow','Box shadow',true);
+      if(computed.textShadow!=='none')visibleColors('text-shadow','Text shadow',true);
+    }
+    // Keep direct HTML/CSS token edits for less common color-bearing values,
+    // such as custom variables. Rendered properties above are more reliable.
+    const colorProps=/^(?:--[\w-]+|color|background(?:-color|-image)?|(?:border|outline)(?:-[a-z]+)*|(?:box|text)-shadow|text-decoration(?:-color)?|fill|stroke|stop-color|-webkit-text-fill-color|filter)$/;
     for(const [number,d] of decls.entries()){
       if(!colorProps.test(d.key))continue;
-      const re=/url\([^)]*\)|#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|(?:rgba?|hsla?)\([^)]*\)/gi;
-      let index=0;
-      for(const token of d.value.matchAll(re)){
-        if(/^url/i.test(token[0]))continue;
-        const from=style.start+d.start+token.index,until=from+token[0].length;
-        slots.push({key:'token:'+number+':'+(++index),title:label(d.key)+' · '+index,hex:hexColor(token[0]),write:hex=>replace(open,from,until,tintToken(token[0],hex))});
-      }
-    }
-    const svg=element.namespaceURI==='http://www.w3.org/2000/svg';
-    const props=svg?[['fill','SVG fill'],['stroke','SVG stroke']]:[['color','Text'],['background','Background (solid)'],['border-color','Border']];
-    if(element.localName==='stop')props.unshift(['stop-color','Gradient stop']);
-    for(const [prop,title] of props){
-      const attr=attrs.get(prop==='background'?'bgcolor':prop);
-      const direct=decls.filter(d=>d.key===prop).at(-1);
-      const val=prop==='background'?computed.backgroundColor:computed.getPropertyValue(prop);
-      const write=hex=>{
-        if(!direct&&attr&&!decls.some(d=>d.key.startsWith(prop+'-'))&&computed.getPropertyValue(prop)!=='none'){
-          return replace(open,attr.start,attr.end,hex);
-        }
-        if(direct&&(prop!=='background'||!/\b(?:url|gradient)\s*\(/i.test(direct.value))){
-          const v=direct.value,leading=v.match(/^\s*/)[0],trailing=v.match(/\s*(?:!important\s*)?$/i)[0];
-          return replace(open,style.start+direct.start,style.start+direct.end,leading+hex+trailing);
-        }
-        // Keep the remaining declarations untouched; append only the requested
-        // override. Quoting an originally unquoted style is not necessary.
-        if(style){
-          const separator=style.value.trim().endsWith(';')?'':';';
-          return replace(open,style.end,style.end,separator+prop+':'+hex);
-        }
-        const at=open.search(/\/?\s*>$/);
-        return replace(open,at,at,' style="'+prop+':'+hex+'"');
-      };
-      slots.push({key:'property:'+prop,title,hex:hexColor(val),write});
-    }
-    // Explicit HTML/SVG color attributes should also be individually editable,
-    // including the stops of an SVG gradient.
-    for(const name of ['color','bgcolor','fill','stroke','stop-color']){
-      const a=attrs.get(name);
-      if(!a||/^url\(/i.test(a.value)||!CSS.supports('color',a.value))continue;
-      slots.push({key:'attribute:'+name,title:label(name)+' (attribute)',hex:hexColor(a.value),write:hex=>replace(open,a.start,a.end,tintToken(a.value,hex))});
+      const tokens=colorTokens(d.value);
+      tokens.forEach((t,i)=>{
+        const from=style.start+d.start+t.start,until=style.start+d.start+t.end;
+        slots.push({key:'token:'+number+':'+(i+1),title:'Source: '+label(d.key)+' · '+(i+1),hex:t.hex,write:hex=>replace(open,from,until,tintToken(t.raw,hex))});
+      });
     }
     return slots;
   }
@@ -213,10 +298,32 @@
     colorButton.innerHTML='<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M256,0C114.842,0,0,114.84,0,256s114.842,256,256,256s256-114.84,256-256S397.158,0,256,0z M458.897,174.829h-182.65 L376.978,74.098C413.516,98.478,442.326,133.558,458.897,174.829z M212.293,41.858c14.128-2.88,28.744-4.394,43.707-4.394 c30.782,0,60.094,6.411,86.685,17.947L212.293,185.802V41.858z M174.829,53.103v182.65L74.098,135.022 C98.478,98.484,133.558,69.674,174.829,53.103z M43.707,307.901c-4.07-16.644-6.244-34.022-6.244-51.901 c0-30.784,6.411-60.094,17.946-86.684l130.393,130.391H43.707V307.901z M53.103,337.171h182.65L135.022,437.902 C98.484,413.522,69.674,378.442,53.103,337.171z M299.707,470.143c-14.128,2.878-28.744,4.394-43.707,4.394 c-30.782-0.001-60.094-6.412-86.685-17.949l130.393-130.391V470.143z M299.707,273.217l-26.49,26.49h-34.434l-26.49-26.49v-34.433 l26.49-26.49h34.434l26.49,26.489V273.217z M337.171,458.897v-182.65l100.732,100.732 C413.522,413.516,378.442,442.326,337.171,458.897z M326.329,212.293h143.813c2.88,14.128,4.394,28.743,4.394,43.707 c0,30.784-6.411,60.094-17.946,86.684L326.329,212.293z"/></svg>';
     tools.append(colorButton,button);head.append(tools);
     let active=false,hovered=null,selected=null,selectedIndex=null,ranges=[],raw='',expectedRaw=null,picker=null;
+    const split=document.getElementById('bioSplit')||preview.parentElement.parentElement;
+    function layoutColorPicker(){
+      if(!picker||!split.isConnected)return;
+      const r=split.getBoundingClientRect();
+      const outside=innerWidth-r.right>=280&&innerWidth>700;
+      const dock=!outside&&innerWidth>700&&r.width>=680&&!!split.querySelector('#bioDivider');
+      split.classList.toggle('rt-bio-color-open',dock);
+      picker.classList.toggle('rt-bio-color-dock',dock);
+      picker.classList.toggle('rt-bio-color-below',!outside&&!dock);
+      if(outside){
+        const parent=colorButton.closest('dialog')||document.body;
+        if(picker.parentElement!==parent)parent.append(picker);
+        picker.style.left=r.right+10+'px';
+        picker.style.top=Math.max(6,Math.min(r.top,innerHeight-picker.offsetHeight-6))+'px';
+      }else{
+        picker.style.removeProperty('left');picker.style.removeProperty('top');
+        if(dock){if(picker.parentElement!==split)split.append(picker);}
+        else if(split.nextElementSibling!==picker)split.after(picker);
+      }
+    }
+    window.addEventListener('resize',layoutColorPicker);
+    window.addEventListener('scroll',()=>{if(picker&&!picker.classList.contains('rt-bio-color-dock')&&!picker.classList.contains('rt-bio-color-below'))layoutColorPicker();},{passive:true});
     const clearHover=()=>{hovered?.removeAttribute('data-rt-inspect-hover');hovered=null;};
     function closePicker(focus=false){
       if(!picker)return;
-      picker.remove();picker=null;colorButton.setAttribute('aria-expanded','false');
+      picker.remove();picker=null;split.classList.remove('rt-bio-color-open');colorButton.setAttribute('aria-expanded','false');
       if(focus&&selected){editor.focus({preventScroll:true});const range=ranges[selectedIndex];if(range)editor.setSelectionRange(range.start,range.end,'forward');}
     }
     const clearSelection=()=>{
@@ -225,7 +332,7 @@
     function restoreSelection(index){
       const element=preview.querySelector('['+marker+'="'+index+'"]');
       if(!element||!ranges[index]){clearSelection();return false;}
-      selected=element;selectedIndex=index;selected.setAttribute('data-rt-inspect-selected','');colorButton.disabled=false;
+      selected?.removeAttribute('data-rt-inspect-selected');selected=element;selectedIndex=index;selected.setAttribute('data-rt-inspect-selected','');colorButton.disabled=false;
       editor.setSelectionRange(ranges[index].start,ranges[index].end,'forward');
       return true;
     }
@@ -241,17 +348,53 @@
       editor.scrollTop=top;editor.scrollLeft=left;
       return raw===next;
     }
+    function layers(element){
+      const entries=[],seen=new Set();
+      const add=(el,suffix='')=>{
+        const attr=el.getAttribute(marker),idx=Number(attr);
+        if(attr===null||!ranges[idx]||seen.has(idx))return;
+        seen.add(idx);
+        const css=getComputedStyle(el),tag=el.localName;
+        const desc=suffix||(isSvg(el)?'SVG '+tag: /gradient\(/i.test(css.backgroundImage)?'gradient background':painted(el)?'background':tag==='td'?'cell':'text / content');
+        entries.push({idx,title:'<'+tag+'> · '+desc});
+      };
+      let auto=Number(element.getAttribute(marker));
+      const structural=/^(?:td|th|tr|tbody|thead|tfoot|table|div|section|article|main|header|footer|aside|li)$/;
+      let foundPaint=painted(element)||!structural.test(element.localName)||isSvg(element);
+      for(let el=element;el&&el!==preview;el=el.parentElement){
+        if(!el.hasAttribute(marker))continue;
+        add(el);
+        if(!foundPaint&&painted(el)){auto=Number(el.getAttribute(marker));foundPaint=true;}
+      }
+      // A click on a frame can select its painted inner panel without re-entering inspection.
+      for(const el of element.querySelectorAll('['+marker+']')){
+        if(entries.length>=22)break;
+        if(!isSvg(el)&&painted(el))add(el,'inner background');
+      }
+      if(isSvg(element)){
+        const css=getComputedStyle(element);
+        for(const value of [css.fill,css.stroke]){
+          const id=/#([^)"'\s]+)/.exec(value)?.[1];
+          if(!id)continue;
+          const gradient=[...preview.querySelectorAll('[id]')].find(el=>el.id===id);
+          if(gradient)for(const stop of gradient.querySelectorAll('stop'))add(stop,'gradient stop '+(stop.getAttribute('offset')||'')+' (shared)');
+        }
+      }
+      return {entries,auto};
+    }
     function openColor(){
       if(picker){closePicker(true);return;}
       if(!selected||!active||editor.value!==raw)return;
       const range=ranges[selectedIndex];
       if(!range)return;
-      const original=raw.slice(range.start,range.openEnd),p=document.createElement('div');
+      const original=raw,initialIndex=selectedIndex,{entries,auto}=layers(selected),p=document.createElement('div');
       p.className='rt-picker rt-bio-color-picker';p.setAttribute('role','dialog');p.setAttribute('aria-label','Element color');
-      p.innerHTML='<h3>Element color</h3><label class="rt-bio-color-property">Color<select aria-label="Color property"></select></label><div class="rt-bio-color-wheel" role="slider" tabindex="0" aria-label="Hue and saturation" aria-valuemin="0" aria-valuemax="359"><i></i></div><label class="rt-bio-lightness">Lightness<input type="range" min="0" max="100" step="1" value="50" aria-label="Lightness"></label><label>HEX <input type="text" maxlength="7" spellcheck="false" aria-label="Hex color"></label><div class="rt-decide"><button type="button" class="cancel">Cancel</button><button type="button" class="ok">Done</button></div>';
+      p.innerHTML='<h3>Element color</h3><label class="rt-bio-color-property">Layer<select aria-label="Element layer"></select></label><label class="rt-bio-color-property">Color<select aria-label="Color property"></select></label><div class="rt-bio-color-wheel" role="slider" tabindex="0" aria-label="Hue and saturation" aria-valuemin="0" aria-valuemax="359"><i></i></div><label class="rt-bio-lightness">Lightness<input type="range" min="0" max="100" step="1" value="50" aria-label="Lightness"></label><label>HEX <input type="text" maxlength="7" spellcheck="false" aria-label="Hex color"></label><div class="rt-decide"><button type="button" class="cancel">Cancel</button><button type="button" class="ok">Done</button></div>';
       (colorButton.closest('dialog')||document.body).append(p);picker=p;colorButton.setAttribute('aria-expanded','true');
-      const menu=p.querySelector('select'),wheel=p.querySelector('.rt-bio-color-wheel'),thumb=wheel.querySelector('i'),light=p.querySelector('[type=range]'),hex=p.querySelector('[type=text]');
-      let slots=palette(original,selected),slot,h=0,s=1,l=.5;
+      const layer=p.querySelector('[aria-label="Element layer"]'),menu=p.querySelector('[aria-label="Color property"]'),wheel=p.querySelector('.rt-bio-color-wheel'),thumb=wheel.querySelector('i'),light=p.querySelector('[type=range]'),hex=p.querySelector('[type=text]');
+      for(const item of entries){const opt=document.createElement('option');opt.value=item.idx;opt.textContent=item.title;layer.append(opt);}
+      layer.value=String(auto);restoreSelection(auto);scrollToSource(editor,ranges[auto].start);
+      let slots=palette(raw.slice(ranges[auto].start,ranges[auto].openEnd),selected),slot,h=0,s=1,l=.5;
       function fillMenu(key){
         menu.replaceChildren();
         for(const item of slots){
@@ -278,6 +421,12 @@
       }
       choose();
       menu.onchange=()=>choose(true);
+      layer.onchange=()=>{
+        if(!restoreSelection(Number(layer.value)))return;
+        scrollToSource(editor,ranges[selectedIndex].start);
+        const r=ranges[selectedIndex];
+        slots=palette(raw.slice(r.start,r.openEnd),selected);fillMenu();choose();
+      };
       const pointer=e=>{
         const r=wheel.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
         h=(Math.atan2(y,x)*180/Math.PI+450)%360;s=Math.min(1,Math.hypot(x,y)/(r.width/2));paint(true);
@@ -293,10 +442,14 @@
       hex.oninput=()=>{if(/^#[a-f\d]{6}$/i.test(hex.value)){[h,s,l]=fromHex(hex.value);paint(true)}};
       hex.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();closePicker(true)}};
       p.querySelector('.ok').onclick=()=>closePicker(true);
-      p.querySelector('.cancel').onclick=()=>{changeOpening(original);closePicker(true)};
-      const r=colorButton.getBoundingClientRect();
-      p.style.left=Math.max(6,Math.min(r.left,innerWidth-p.offsetWidth-8))+'px';
-      p.style.top=Math.max(6,r.bottom+p.offsetHeight+10>innerHeight?r.top-p.offsetHeight-6:r.bottom+6)+'px';
+      p.querySelector('.cancel').onclick=()=>{
+        if(editor.value===raw&&raw!==original){
+          expectedRaw=original;editor.setRangeText(original,0,raw.length,'preserve');
+          editor.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+        restoreSelection(initialIndex);closePicker(true);
+      };
+      layoutColorPicker();
     }
     colorButton.addEventListener('click',openColor);
     document.addEventListener('pointerdown',event=>{

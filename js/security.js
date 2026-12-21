@@ -464,10 +464,27 @@
     const target=bioId(m[1]);
     return target?'url(#'+prefix+target+')':null;
   }
+  // CSSOM exposes empty pending-substitution longhands for background:var(...).
+  // Preserve the validated shorthand instead of silently losing that paint.
+  function bioDeclarations(style){
+    const rows=[];
+    const pending=style.getPropertyValue('background').trim();
+    const hasPending=/\bvar\(/i.test(pending)&&Array.from(style).some(key=>key.startsWith('background-')&&!style.getPropertyValue(key));
+    let inserted=false;
+    for(const key of style){
+      const val=style.getPropertyValue(key).trim();
+      if(hasPending&&!val&&key.startsWith('background-')){
+        if(!inserted){rows.push(['background',pending,style.getPropertyPriority('background')]);inserted=true;}
+        continue;
+      }
+      rows.push([key,val,style.getPropertyPriority(key)]);
+    }
+    return rows;
+  }
   function safeBioCss(style,rootOnly=false,prefix=''){
     const out=document.createElement('span').style;
-    for(let i=0;i<style.length;i++){
-      const key=style[i],val=style.getPropertyValue(key).trim(),custom=/^--[a-z0-9_-]{1,60}$/i.test(key);
+    for(const [key,val,priority] of bioDeclarations(style)){
+      const custom=/^--[a-z0-9_-]{1,60}$/i.test(key);
       if(rootOnly&&!custom||!custom&&!allowedStyleProps.has(key)&&key!=='content'||!val||/[<>]/.test(val))continue;
       let nextVal=val;
       if(key==='background-image'){if(!isSafeBgImage(val))continue;}
@@ -480,7 +497,7 @@
       if(key==='display'&&!/^(inline|block|inline-block|table|inline-table|table-row|table-cell|inline-flex|flex|grid|inline-grid|list-item|flow-root|table-row-group|contents|none)$/.test(nextVal))continue;
       if(key==='position'&&!/^(static|relative|absolute)$/.test(nextVal))continue;
       if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(nextVal))continue;
-      out.setProperty(key,fitViewportUnits(key,nextVal),style.getPropertyPriority(key));
+      out.setProperty(key,fitViewportUnits(key,nextVal),priority);
       if(key==='font-family')loadBioFonts(nextVal);
       if(key==='width'&&hasVw(nextVal))out.setProperty('max-width','100%');
     }
@@ -574,10 +591,9 @@
         if(!allowedSvgTags.has(ltag)){node.remove();continue}
         const attrs=[...node.attributes].map(a=>[a.name,a.value]);
         const css=[];
-        for(let i=0;i<node.style.length;i++){
-          const key=node.style[i];
+        for(const [key,val,priority] of bioDeclarations(node.style)){
           if(!allowedStyleProps.has(key)&&!/^--[a-z0-9_-]{1,60}$/i.test(key))continue;
-          css.push([key,node.style.getPropertyValue(key).trim()]);
+          css.push([key,val,priority]);
         }
         for(const [k] of attrs)node.removeAttribute(k);
         const attrMap=Object.fromEntries(attrs.map(([k,v])=>[k.toLowerCase(),v]));
@@ -616,7 +632,7 @@
           node.setAttribute(origName,val);
           if(!source&&k==='font-family')loadBioFonts(val);
         }
-        for(const [key,val] of css){
+        for(const [key,val,priority] of css){
           if(!val)continue;
           let nextVal=val;
           if(svgUrlRefProps.has(key)&&/^url\s*\(/i.test(val)){
@@ -624,7 +640,7 @@
             if(!ref)continue;
             nextVal=ref;
           }else if(/url\s*\(|image-set|cross-fade|element\(|expression|[\\<>@]/i.test(val))continue;
-          node.style.setProperty(key,fitViewportUnits(key,nextVal));
+          node.style.setProperty(key,fitViewportUnits(key,nextVal),priority);
           if(!source&&key==='font-family')loadBioFonts(nextVal);
         }
         if(ltag==='svg'&&!node.style.getPropertyValue('max-width'))node.style.setProperty('max-width','100%');
@@ -635,11 +651,10 @@
       if(!allowedBio.has(tag)){node.replaceWith(...node.childNodes);continue}
       const attrs=Object.fromEntries([...node.attributes].map(a=>[a.name,a.value]));
       const css=[];
-      for(let i=0;i<node.style.length;i++){
-        const key=node.style[i];
-        if(!allowedStyleProps.has(key)&&!/^--[a-z0-9_-]{1,60}$/i.test(key))continue;
-        css.push([key,node.style.getPropertyValue(key).trim()]);
-      }
+      for(const [key,val,priority] of bioDeclarations(node.style)){
+          if(!allowedStyleProps.has(key)&&!/^--[a-z0-9_-]{1,60}$/i.test(key))continue;
+          css.push([key,val,priority]);
+        }
       for(const k of Object.keys(attrs))node.removeAttribute(k);
       const classes=bioClasses(attrs['data-rt-bio-class']||attrs.class);
       if(classes)node.setAttribute(source?'class':'data-rt-bio-class',classes);
@@ -652,7 +667,7 @@
         node.setAttribute('data-rt-bio-source-index',attrs['data-rt-bio-source-index']);
 
       let hadVwWidth=false, hadBreakoutMargin=false;
-      for(const [key,val] of css){
+      for(const [key,val,priority] of css){
         if(!val)continue;
         let nextVal=val;
         if(key==='background-image'){if(!isSafeBgImage(val))continue;}
@@ -665,7 +680,7 @@
         if(key==='position'&&!/^(static|relative|absolute)$/.test(nextVal))continue;
         if(key==='width'&&hasVw(nextVal))hadVwWidth=true;
         if(/^margin-(?:left|right|inline(?:-start|-end)?)$/.test(key)&&isBreakoutMargin(nextVal)){hadBreakoutMargin=true;continue;}
-        node.style.setProperty(key,fitViewportUnits(key,nextVal));
+        node.style.setProperty(key,fitViewportUnits(key,nextVal),priority);
         if(!source&&key==='font-family')loadBioFonts(nextVal);
       }
       if(hadVwWidth){
