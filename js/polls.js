@@ -393,6 +393,10 @@ function renderPolls() {
   }).join('');
 }
 
+function isOwnNomination(nominee) {
+  return nominee?.isOwn === true;
+}
+
 function openVoteModal(pollId) {
   const poll = polls.find(p => String(p.id) === String(pollId));
   if (!poll) return;
@@ -422,21 +426,25 @@ function openVoteModal(pollId) {
     return;
   }
 
-  submitBtn.disabled = false;
+  if (!nominees.some(n => !isOwnNomination(n) && String(n.id) === String(selectedNomineeId))) {
+    selectedNomineeId = null;
+  }
+  submitBtn.disabled = !selectedNomineeId;
   submitBtn.style.opacity = '';
   submitBtn.style.pointerEvents = '';
 
   const sumVotes = nominees.reduce((s, n) => s + Number(n.votes || 0), 0);
   listEl.innerHTML = nominees.map(n => {
     const pct = sumVotes > 0 ? Math.round((Number(n.votes || 0) / sumVotes) * 100) : 0;
-    const isSel = selectedNomineeId === n.id;
+    const own = isOwnNomination(n);
+    const isSel = !own && String(selectedNomineeId) === String(n.id);
     const avInner = n.avatarUrl
       ? `<img src="${escapeHtml(n.avatarUrl)}" alt="${escapeHtml(n.name)}" />`
       : escapeHtml((n.name || '?').charAt(0).toUpperCase());
     const handleText = n.username ? ` @${escapeHtml(n.username)}` : '';
     return `
-      <label class="nominee-option ${isSel ? 'selected' : ''}" data-nominee-id="${escapeHtml(n.id)}">
-        <input type="radio" name="pollNominee" value="${escapeHtml(n.id)}" ${isSel ? 'checked' : ''} />
+      <label class="nominee-option ${isSel ? 'selected' : ''}${own ? ' own-nomination' : ''}" data-nominee-id="${escapeHtml(n.id)}">
+        <input type="radio" name="pollNominee" value="${escapeHtml(n.id)}" ${isSel ? 'checked' : ''} ${own ? 'disabled' : ''} />
         <span class="standing-av">${avInner}</span>
         <div class="nominee-main">
           <div class="nominee-top">
@@ -447,6 +455,7 @@ function openVoteModal(pollId) {
             <span class="nominee-votes">${pct}% · ${Number(n.votes || 0).toLocaleString()}</span>
           </div>
           <div class="standing-bar-track"><div class="standing-bar-fill" style="width:${Math.max(3, pct)}%;"></div></div>
+          ${own ? '<span class="nominee-own-note">You cannot vote for yourself or your own character.</span>' : ''}
         </div>
       </label>
     `;
@@ -456,8 +465,12 @@ function openVoteModal(pollId) {
 }
 
 document.getElementById('voteNomineesList').addEventListener('change', e => {
-  if (e.target.name !== 'pollNominee') return;
+  if (e.target.name !== 'pollNominee' || e.target.disabled) return;
+  const poll = polls.find(p => String(p.id) === String(activeVotePollId));
+  const nominee = poll?.nominees?.find(n => String(n.id) === String(e.target.value));
+  if (!nominee || isOwnNomination(nominee)) return;
   selectedNomineeId = e.target.value;
+  document.getElementById('submitVoteBtn').disabled = false;
   document.querySelectorAll('#voteNomineesList .nominee-option').forEach(lbl => {
     lbl.classList.toggle('selected', lbl.dataset.nomineeId === selectedNomineeId);
   });
@@ -472,6 +485,10 @@ document.getElementById('submitVoteBtn').addEventListener('click', () => {
   const poll = polls.find(p => String(p.id) === String(activeVotePollId));
   const nominee = poll && (poll.nominees || []).find(n => String(n.id) === String(selectedNomineeId));
   if (!poll || !nominee) return;
+  if (isOwnNomination(nominee)) {
+    window.showToast('You cannot vote for yourself or your own character.');
+    return;
+  }
 
   const handlePart = nominee.username ? ` (@${escapeHtml(nominee.username)})` : '';
   document.getElementById('confirmVoteText').innerHTML =
@@ -490,6 +507,12 @@ document.getElementById('finalConfirmVoteBtn').addEventListener('click', async (
   if (!activeVotePollId || !selectedNomineeId) return;
   const poll = polls.find(p => String(p.id) === String(activeVotePollId));
   if (!poll) return;
+  const nominee = poll.nominees?.find(n => String(n.id) === String(selectedNomineeId));
+  if (!nominee || isOwnNomination(nominee)) {
+    closeModal('confirmVoteModal');
+    window.showToast('You cannot vote for yourself or your own character.');
+    return;
+  }
 
   const button = document.getElementById('finalConfirmVoteBtn');
   button.disabled = true;

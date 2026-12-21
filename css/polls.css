@@ -617,6 +617,11 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 0 0 1px rgba(255, 47, 135, .3);
 }
 .nominee-option input { accent-color: var(--pink); width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+.nominee-option.own-nomination, .nominee-option.own-nomination input { cursor: not-allowed; }
+.nominee-option.own-nomination:hover { border-color: var(--line); background: rgba(8, 15, 13, .62); }
+.nominee-option.own-nomination input { opacity: .5; }
+.nominee-own-note { font-size: 11px; color: var(--sage); line-height: 1.4; overflow-wrap: anywhere; }
+#submitVoteBtn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .nominee-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .nominee-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .nominee-name { font-size: 14px; font-weight: 700; color: #fff; }
