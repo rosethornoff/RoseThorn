@@ -27,8 +27,23 @@ window.RosethornChats = (() => {
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, '0')).join('');
 
+  // Root assistant swipes are variants of a single opening, not separate turns.
+  function countMessages(messages) {
+    let count=0,opening=false;
+    for(const message of messages){
+      if(message.role==='assistant'&&message.parent_id===null){
+        if(opening)continue;
+        opening=true;
+      }
+      count++;
+    }
+    return count;
+  }
+
   function localChats() {
-    return JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+    const rows=JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+    return rows.map(chat=>Array.isArray(chat.messages)
+      ? {...chat,message_count:countMessages(chat.messages)} : chat);
   }
 
   function saveLocal(chat, id = chat.id) {
@@ -124,7 +139,7 @@ window.RosethornChats = (() => {
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
       character_is_draft: character.isLocalDraft,
       ...personaFields(persona),
-      created_at:now,updated_at:now,last_message:content,message_count:messages.length,
+      created_at:now,updated_at:now,last_message:content,message_count:countMessages(messages),
       greeting_index:openings[chosen]?.index||0,opening_options:openings,head,messages
     };
     return saveLocal(chat).id;
@@ -201,7 +216,7 @@ window.RosethornChats = (() => {
       for(const [i,answer] of args.answers.entries()){ids.push(append('assistant',answer,base));c.messages.at(-1).stats=args.stats?.[i]}
       c.head=ids[0]||base;
     }
-    c.updated_at=new Date().toISOString();c.message_count=c.messages.length;
+    c.updated_at=new Date().toISOString();c.message_count=countMessages(c.messages);
     c.last_message=c.messages.find(m=>m.id===c.head)?.content;
     saveLocal(c);return {head:c.head,ids};
   }
@@ -270,7 +285,7 @@ window.RosethornChats = (() => {
         head=messages[chosen]?.id||null;
       }
       return saveLocal({...c,id:'local:'+newId(),title,messages,head,summary_text:'',
-        created_at:now,updated_at:now,last_message:messages.find(m=>m.id===head)?.content||'',message_count:messages.length}).id;
+        created_at:now,updated_at:now,last_message:messages.find(m=>m.id===head)?.content||'',message_count:countMessages(messages)}).id;
     },
     deleteLocal: id => saveLocal(null, id),
     clearLocalFolder: folderId => localChats().filter(chat => chat.folder_id === folderId)

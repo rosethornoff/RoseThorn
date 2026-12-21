@@ -529,7 +529,7 @@
     historyTask(async()=>{
       sessions=localSession?store.localChats().filter(c=>c.id===chatId||(
         activeChat.character_id&&c.character_id===activeChat.character_id)).map(c=>({
-          id:c.id,title:c.title,updated_at:c.updated_at,n:c.messages.length,active_message:c.head,
+          id:c.id,title:c.title,updated_at:c.updated_at,n:c.message_count,active_message:c.head,
           preview:(c.messages.find(m=>m.id===c.head)||c.messages.at(-1))?.content,
           bytes:new Blob(c.messages.map(m=>m.content)).size
         })).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)):await RT.characterChats(chatId);
