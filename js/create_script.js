@@ -70,6 +70,14 @@ const state = {
   savedScriptColors: []
 };
 
+let draftReady=false,draftSaved=false;
+const draftStore=RTDrafts.for('rt-script-create-v1:'+RT.owner()+':'+(state.editingId||'new'),()=>window.showToast('Draft storage unavailable. Save your script before leaving.'));
+function saveDraft(){
+  if(!draftReady||draftSaved)return;
+  draftStore.save({title:titleInput.value,aboutHtml:descInput.value,description:descriptionEditor.draft().description,htmlOnly:descriptionEditor.draft().htmlOnly,
+    depth:depthInput.value,type:state.type,template:state.template,themeHex:state.themeHex,thumbnailDataUrl:state.thumbnailDataUrl});
+}
+window.addEventListener('pagehide',saveDraft);
 const titleInput = document.getElementById('scriptTitle');
 const titleCount = document.getElementById('titleCount');
 const descInput = document.getElementById('scriptDesc');
@@ -199,6 +207,7 @@ function applyThemeColor(exactHexOverride = null) {
   liveScriptPreview.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.44)`);
 
   renderSavedColorSlots();
+  saveDraft();
 }
 
 function setThemeFromHex(hex) {
@@ -371,6 +380,7 @@ function syncPreviewAndSubmit() {
   }
   submitBtn.disabled = !t.trim()||!RTEditorMedia.bioWithinLimits(descInput.value);
   descCount.classList.toggle('is-over-limit',!RTEditorMedia.bioWithinLimits(descInput.value));
+  saveDraft();
 }
 
 titleInput.addEventListener('input', syncPreviewAndSubmit);
@@ -409,6 +419,7 @@ function setThumbnail(dataUrl) {
     thumbActions.classList.remove('visible');
     thumbFileInput.value = '';
   }
+  saveDraft();
 }
 
 thumbFileInput.addEventListener('change', e => {
@@ -442,6 +453,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDocs();
 // Submit form
 document.getElementById('createScriptForm').addEventListener('submit', async e => {
   e.preventDefault();
+  if(!draftReady||draftSaved)return;
   const title = titleInput.value.trim();
   if (!title) return;
   if(!RTEditorMedia.bioWithinLimits(descInput.value)){window.showToast('Description exceeds 120,000 HTML characters or 10 MB including embedded images.');return;}
@@ -476,6 +488,8 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
   const targetId=await RT.saveItem('script',state.editingId,payload);
   delete sourceForm.dataset.syncing;
   if(!targetId){submitBtn.disabled=false;return}
+  draftSaved=true;
+  await draftStore.clear();
   window.showToast(state.editingId?'Script updated!':'Script created!');
   setTimeout(() => {
     window.location.href = targetId ? `script_editor.html?id=${encodeURIComponent(targetId)}` : 'scripts.html';
@@ -484,6 +498,9 @@ document.getElementById('createScriptForm').addEventListener('submit', async e =
 
 // Hydrate edit mode if ?id=... is provided
 async function initPage() {
+  const form=document.getElementById('createScriptForm');
+  form.inert=true;
+  submitBtn.disabled=true;
   drawColorWheel();
   setThemeFromHex(DEFAULT_THEME_HEX);
   await loadScriptFavoriteColors();
@@ -515,7 +532,21 @@ async function initPage() {
     }
   }
 
+  const restored=await draftStore.read();
+  if(restored){
+    titleInput.value=restored.title||'';
+    descriptionEditor.restore(restored);
+    depthInput.value=restored.depth||3;
+    state.type=restored.type==='advanced'?'advanced':'lorebook';
+    state.template=ADVANCED_TEMPLATES[restored.template]?restored.template:'basic';
+    templateSelect.value=state.template;
+    setThemeFromHex(restored.themeHex||DEFAULT_THEME_HEX);
+    setThumbnail(restored.thumbnailDataUrl||'');
+    window.showToast('Draft restored');
+  }
+  syncTypeUI();
   syncPreviewAndSubmit();
+  draftReady=true;
+  form.inert=false;
 }
-
 initPage();

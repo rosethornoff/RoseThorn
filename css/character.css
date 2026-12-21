@@ -2331,3 +2331,30 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 #shareBotBtn svg{display:block;flex:none;vertical-align:middle}
 
 .rt-linked-staff{display:flex;align-items:center;justify-content:center;min-height:36px;margin-top:6px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--book-theme),transparent 30%);border-radius:8px;color:#ffe1ed;text-decoration:none;background:#ffffff0b;font-size:12px;font-weight:600}.rt-linked-staff:hover{background:#ffffff19}@media(max-width:600px){.rt-linked-staff{min-height:44px}}
+
+/* Keep both composer actions on one baseline, including when a GIF is selected. */
+#commentForm .composer-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
+#commentForm .composer-footer .rt-gif-picker{margin:0;min-width:0;justify-content:flex-end}
+#commentForm .composer-footer .rt-gif-picker>div{order:3}
+#commentForm .composer-footer .rt-gif-picker>button:last-child{order:-1}
+#commentForm .composer-footer .rt-gif-picker>button:first-child,
+#commentForm .composer-footer>button[type=submit]{min-height:40px;margin:0}
+#commentForm .composer-footer .rt-gif-picker img{width:48px}
+.banner-pos-control>span:first-child{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.banner-pos-control input[type=range]{height:32px;margin:0;touch-action:none;background:transparent}
+.banner-pos-control input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--pink) var(--pos-pct,35%),rgba(247,214,230,.22) var(--pos-pct,35%))}
+.banner-pos-control input[type=range]::-webkit-slider-thumb{margin-top:-4px}
+.soundtrack-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--sage)}
+.soundtrack-footer a{color:var(--blush);text-decoration:underline;text-underline-offset:2px}
+.soundtrack-footer span:empty{display:none}
+#soundtrackEmbedBox iframe{display:block;width:100%;border:0;border-radius:10px}
+@media(max-width:700px){
+ #bannerCreatorTools{left:10px;right:10px;top:10px;max-width:none;gap:5px;z-index:10}
+ .banner-tool-btn{height:38px;padding-inline:10px}
+ .banner-pos-control.visible{flex:1 0 100%;height:42px;padding:0 12px}
+ .banner-pos-control input[type=range]{flex:1;min-width:0;width:auto;height:38px}
+ .banner-creator-tools:has(.banner-pos-control.visible)~.banner-foreground{padding-top:120px}
+ /* On tall mobile heroes a landscape cover has no vertical overflow.
+    A slight zoom makes the vertical focal point adjustable there too. */
+ .banner-custom-img.visible{transform:scale(1.16);transform-origin:center var(--banner-focus,35%)}
+}

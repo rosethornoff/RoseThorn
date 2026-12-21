@@ -150,9 +150,18 @@ function persistLocal() {
 }
 
 let saveDelay, editRevision=0, saving=null, creatingId=null;
+const pendingDrafts=new Set(),draftStores=new Map();
+function entryDraft(id){
+  if(!draftStores.has(id))draftStores.set(id,RTDrafts.for('rt-script-content-v1:'+RT.owner()+':'+id,()=>window.showToast('Local draft storage unavailable. Press Save before leaving.')));
+  return draftStores.get(id);
+}
 function setUnsaved(flag) {
   hasUnsaved = flag;
-  if(flag)editRevision++;
+  if(flag&&currentScript){
+    editRevision++;
+    pendingDrafts.add(currentScript.id);
+    entryDraft(currentScript.id).save({code:currentScript.code,entries:currentScript.entries});
+  }
   clearTimeout(saveDelay);
   if(flag && currentScript)saveDelay=setTimeout(()=>publishCurrentScript(null,true),1800);
   unsavedDot.classList.toggle('visible', flag);
@@ -863,7 +872,7 @@ function selectScript(id) {
     return;
   }
   currentScript = found;
-  setUnsaved(false);
+  setUnsaved(pendingDrafts.has(found.id));
 
   const url = new URL(window.location.href);
   url.searchParams.set('id', found.id);
@@ -1289,7 +1298,7 @@ async function publishCurrentScript(makePublic = null, automatic=false) {
     if(!await saving||currentScript!==book)return false;
     if(makePublic===null&&!hasUnsaved)return true;
   }
-  const version=editRevision;
+  const version=editRevision, draftId=book.id;
   const fresh=!/^[a-f0-9-]{36}$/i.test(book.id);
   const changes={entries:book.entries,code:book.code};
   if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth,isPublic:false});
@@ -1316,7 +1325,7 @@ async function publishCurrentScript(makePublic = null, automatic=false) {
   persistLocal();
   if(book===currentScript){
     if(fresh){const url=new URL(location.href);url.searchParams.set('id',id);window.history.replaceState({},'',url)}
-    if(version===editRevision)setUnsaved(false);
+    if(version===editRevision){pendingDrafts.delete(draftId);entryDraft(draftId).clear();setUnsaved(false);}
     else if(!saving){clearTimeout(saveDelay);saveDelay=setTimeout(()=>publishCurrentScript(null,true),600)}
     syncEditorPublishButtons();renderSidebar();
   }
@@ -1379,6 +1388,7 @@ sidebarList.addEventListener('click', async e => {
     if(saving && !await saving)return;
     if(!scripts.some(x=>x.id===id))return;
     if(/^[a-f0-9-]{36}$/i.test(id)&&!await RT.saveItem('script',id,{},'delete'))return;
+    pendingDrafts.delete(id);entryDraft(id).clear();
     scripts = scripts.filter(s=>s.id!==id);
     persistLocal();
     if(currentScript?.id===id){setUnsaved(false);if(!scripts.length)currentScript=null}
@@ -1431,12 +1441,14 @@ async function initEditor() {
       const data = await res.json();
       const list = Array.isArray(data) ? data : (data.scripts || data.data || []);
       if (Array.isArray(list)) {
-        scripts = list.map((s, i) => normalizeScript(s, i));
+        const localNew=scripts.filter(s=>s.id.startsWith('scr_'));
+        scripts = [...list.map((s, i) => normalizeScript(s, i)),...localNew];
         persistLocal();
       }
     }
   } catch {}
 
+  await Promise.all(scripts.map(async book=>{const restored=await entryDraft(book.id).read();if(restored){book.code=typeof restored.code==='string'?restored.code:book.code;book.entries=Array.isArray(restored.entries)?restored.entries.map((e,i)=>normalizeLorebookEntry(e,i)):book.entries;pendingDrafts.add(book.id)}}));
   const targetId = new URLSearchParams(window.location.search).get('id');
   if (scripts.length) {
     if(targetId&&!scripts.some(s=>s.id===targetId))window.showToast('Script unavailable. Showing your first script.');

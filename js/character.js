@@ -105,7 +105,7 @@ let isMusicMuted = false;
 let isMusicLoop = false;
 let musicVolume = 65;
 let lastNonZeroVol = 65;
-let scWidget = null;
+let scWidget = null, scFrame=null, soundtrackTimer;
 
 // Author ownership check (strictly gates Author Studio, banner controls & comment deletion)
 function isCurrentUserAuthor() {
@@ -198,6 +198,7 @@ function renderBanner() {
     bannerCustomImg.referrerPolicy='no-referrer';
     bannerCustomImg.src = BOT_DATA.bannerUrl;
     bannerCustomImg.style.objectPosition = `center ${BOT_DATA.bannerPositionY ?? 35}%`;
+    bannerCustomImg.style.setProperty('--banner-focus',`${BOT_DATA.bannerPositionY ?? 35}%`);
     bannerCustomImg.classList.add('visible');
     defaultBannerSvg.style.opacity = '0';
     const toggleFocusBtn = document.getElementById('toggleBannerFocusBtn');
@@ -439,45 +440,62 @@ function renderGreetings() {
 // CONDITIONAL SOUNDTRACK & LOREBOOK RENDERING
 // =========================================================================
 function renderSoundtrack() {
-  const card = document.getElementById('soundtrackCard');
-  const st = BOT_DATA.soundtrack;
-
-  if (!st || !st.url || !st.url.trim()) {
-    card.classList.add('hidden');
-    document.getElementById('soundtrackEmbedBox').innerHTML = '';
-    scWidget = null;
-    return;
+  const card=document.getElementById('soundtrackCard');
+  const box=document.getElementById('soundtrackEmbedBox');
+  const status=document.getElementById('soundtrackStatus');
+  const link=document.getElementById('soundtrackExternal');
+  const st=BOT_DATA.soundtrack;
+  clearTimeout(soundtrackTimer);
+  scWidget=null;scFrame=null;isMusicPlaying=false;
+  box.replaceChildren();card.classList.add('hidden');
+  let url;
+  try{url=new URL((st?.url||'').trim())}catch{return}
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.port)return;
+  url.protocol='https:';url.hash='';
+  // Accept normal shared URLs, Spotify embed URLs, and SoundCloud shortened links.
+  if(url.hostname==='w.soundcloud.com'&&url.pathname.startsWith('/player')){
+    try{url=new URL(url.searchParams.get('url'))}catch{return}
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.port)return;
+    url.protocol='https:';
   }
-
-  const url = st.url.trim();
-  let iframeHtml = '';
-  let platformLabel = '';
-  let isSoundCloud = false;
-
-  const spotifyMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode)\/([a-zA-Z0-9]+)/i);
-  if (spotifyMatch) {
-    const type = spotifyMatch[1].toLowerCase();
-    const id = spotifyMatch[2];
-    const height = type === 'playlist' || type === 'album' ? 180 : 152;
-    platformLabel = 'Spotify';
-    iframeHtml = `<iframe id="soundtrackIframe" src="https://open.spotify.com/embed/${type}/${id}?utm_source=generator&theme=0" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" style="width:100%; display:block; border:none;" loading="lazy"></iframe>`;
-  } else if (/^https?:\/\/(www\.|m\.)?soundcloud\.com\/[^/\s]+/i.test(url)) {
-    isSoundCloud = true;
-    platformLabel = 'SoundCloud';
-    const encoded = encodeURIComponent(url);
-    iframeHtml = `<iframe id="soundtrackIframe" height="120" scrolling="no" allow="autoplay" title="Character soundtrack" style="width:100%; display:block; border:none;" src="https://w.soundcloud.com/player/?url=${encoded}&color=%23FF2F87&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe>`;
-  } else {
-    card.classList.add('hidden');
-    return;
-  }
-
+  const frame=document.createElement('iframe');
+  frame.id='soundtrackIframe';frame.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  frame.title='Character soundtrack';frame.referrerPolicy='no-referrer';
+  let platformLabel;
+  const spotify=url.hostname==='open.spotify.com'&&url.pathname.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|playlist|album|episode)\/([a-z0-9]+)\/?$/i);
+  if(spotify){
+    platformLabel='Spotify';
+    const path=spotify[1].toLowerCase()+'/'+spotify[2];
+    url=new URL('https://open.spotify.com/'+path);
+    frame.height=/^(playlist|album)\//.test(path)?'352':'152';
+    frame.src='https://open.spotify.com/embed/'+path+'?theme=0';
+  } else if(['soundcloud.com','www.soundcloud.com','m.soundcloud.com','on.soundcloud.com','api.soundcloud.com'].includes(url.hostname)){
+    const parts=url.pathname.split('/').filter(Boolean);
+    if(!parts.length||(url.hostname!=='on.soundcloud.com'&&parts.length<2))return;
+    if(['www.soundcloud.com','m.soundcloud.com'].includes(url.hostname))url.hostname='soundcloud.com';
+    const secret=url.searchParams.get('secret_token');url.search='';
+    if(secret)url.searchParams.set('secret_token',secret);
+    platformLabel='SoundCloud';
+    frame.height=parts.includes('sets')||parts.includes('playlists')?'298':'166';
+    frame.scrolling='no';
+    const opts=new URLSearchParams({url:url.href,color:'#ff2f87',auto_play:'false',visual:'false',hide_related:'true',show_comments:'false',show_user:'true',show_reposts:'false',show_teaser:'false'});
+    frame.src='https://w.soundcloud.com/player/?'+opts;
+  }else return;
+  const isSoundCloud=platformLabel==='SoundCloud';
   card.classList.remove('hidden');
-  document.getElementById('soundtrackTitle').textContent = st.title || `${platformLabel} Soundtrack`;
-  document.getElementById('soundtrackPlatformBadge').textContent = platformLabel;
-  document.getElementById('soundtrackControls').style.display = isSoundCloud ? 'flex' : 'none';
-  document.getElementById('soundtrackEmbedBox').innerHTML = iframeHtml;
-
-  if (isSoundCloud && window.SC && window.SC.Widget) {
+  document.getElementById('soundtrackTitle').textContent=st.title||platformLabel+' Soundtrack';
+  document.getElementById('soundtrackPlatformBadge').textContent=platformLabel;
+  document.getElementById('soundtrackControls').style.display=isSoundCloud?'flex':'none';
+  document.getElementById('musicPlayBtn').textContent='▶';
+  link.href=url.href;link.textContent='Open '+platformLabel+' ↗';
+  status.textContent=isSoundCloud?'Loading player…':'Volume is controlled in Spotify.';
+  if(isSoundCloud){
+    frame.addEventListener('load',initSoundCloudWidget);
+    soundtrackTimer=setTimeout(()=>{if(status.textContent==='Loading player…')status.textContent='If playback is unavailable, open SoundCloud.';},10000);
+  }
+  box.append(frame);
+  if(isSoundCloud){
+    updateVolume(st.volume!=null&&Number.isFinite(Number(st.volume))?Number(st.volume):65);
     initSoundCloudWidget();
   }
 }
@@ -942,11 +960,21 @@ function renderPersonas() {
 // =========================================================================
 function initSoundCloudWidget() {
   const iframe = document.getElementById('soundtrackIframe');
-  if (!iframe || !window.SC || !window.SC.Widget) return;
+  if (!iframe || !iframe.src.startsWith('https://w.soundcloud.com/') || !window.SC?.Widget || scFrame===iframe) return;
   try {
     scWidget = window.SC.Widget(iframe);
-    scWidget.bind(window.SC.Widget.Events.READY, () => {
-      scWidget.setVolume(isMusicMuted ? 0 : musicVolume);
+    scFrame=iframe;
+    const widget=scWidget;
+    const ready=()=>{
+      if(scFrame!==iframe)return;
+      clearTimeout(soundtrackTimer);
+      document.getElementById('soundtrackStatus').textContent='';
+      widget.setVolume(isMusicMuted?0:musicVolume);
+    };
+    widget.bind(window.SC.Widget.Events.READY,ready);
+    widget.bind(window.SC.Widget.Events.ERROR,()=>{
+      if(scFrame!==iframe)return;
+      document.getElementById('soundtrackStatus').textContent='Track unavailable here. Open SoundCloud.';
     });
     scWidget.bind(window.SC.Widget.Events.PLAY, () => {
       isMusicPlaying = true;
@@ -970,7 +998,7 @@ function initSoundCloudWidget() {
 
 function sendScCmd(method, value) {
   const iframe = document.getElementById('soundtrackIframe');
-  if (!iframe || !iframe.contentWindow) return;
+  if (!iframe || !iframe.contentWindow || !iframe.src.startsWith('https://w.soundcloud.com/')) return;
   try {
     const msg = value !== undefined ? { method, value } : { method };
     iframe.contentWindow.postMessage(JSON.stringify(msg), 'https://w.soundcloud.com');
@@ -1172,6 +1200,7 @@ document.getElementById('toggleBannerFocusBtn')?.addEventListener('click', () =>
 bannerPosSlider.addEventListener('input', () => {
   BOT_DATA.bannerPositionY = Number(bannerPosSlider.value);
   bannerCustomImg.style.objectPosition = `center ${BOT_DATA.bannerPositionY}%`;
+  bannerCustomImg.style.setProperty('--banner-focus',`${BOT_DATA.bannerPositionY}%`);
   syncBannerSliderVisual();
   markBannerDirty(true);
 });
@@ -1367,6 +1396,7 @@ document.getElementById('confirmDeleteCommentBtn').addEventListener('click', asy
 
 // Comments submit (1 top-level comment per user; extra thoughts can be added as replies)
 const reviewGif=commentGif(document.getElementById('commentForm'),document.querySelector('#commentForm .composer-footer'),showToast);
+document.querySelector('#commentForm .composer-footer').prepend(reviewGif.box);
 document.getElementById('commentForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (hasUserAlreadyCommented()) {

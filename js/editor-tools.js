@@ -427,10 +427,14 @@ async function crop(file){
   };
   paint();
   return await new Promise(resolve=>{
-    let result=null;
-    d.onclose=()=>{d.remove();resolve(result)};
-    one('.cancel',d).onclick=()=>d.close();
-    one('.skip',d).onclick=()=>{result=file;d.close()};
+    let settled=false;
+    const finish=result=>{if(settled)return;settled=true;if(d.open)d.close();d.remove();resolve(result);};
+    d.onclose=()=>finish(null);
+    d.oncancel=e=>{e.preventDefault();finish(null)};
+    one('.cancel',d).onclick=()=>finish(null);
+    const keep=one('.skip',d);
+    if(file.size>5242880){keep.disabled=true;one('p',d).textContent='This image exceeds 5 MB. Crop it to fit the limit. Cropping an animation saves a still image.';}
+    keep.onclick=()=>{if(file.size<=5242880)finish(file)};
     one('.ok',d).onclick=()=>{
       const out=document.createElement('canvas'),s=Math.min(1,2048/Math.max(w,h));
       out.width=Math.max(1,Math.round(w*s));out.height=Math.max(1,Math.round(h*s));
@@ -438,16 +442,109 @@ async function crop(file){
       c.drawImage(img,x*img.width-w/2,y*img.height-h/2,w,h,0,0,out.width,out.height);
       out.toBlob(blob=>{
         if(!blob||blob.size>5242880){one('p',d).textContent='Crop exceeds 5 MB. Select a smaller area or keep the original.';return}
-        result=new File([blob],file.name.replace(/\.[^.]*$/,'')+'.webp',{type:blob.type});
-        result.cardSource=file;d.close();
+        if(settled)return;
+        const result=new File([blob],String(file.name||'image').replace(/\.[^.]*$/,'')+'.webp',{type:blob.type});
+        result.cardSource=file;finish(result);
       },'image/webp',.94);
     };
   });
  }finally{URL.revokeObjectURL(url)}
 }
-const replay=new WeakSet();
+window.RTImageCrop=crop;
+const replay=new WeakSet(),uploadBusy=new WeakSet();
+const richUploadSelector='#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor,.rt-editor-media-dialog,.rt-gif-picker,#commentEmojiPicker';
+function uploadActive(input){
+ const scope=input.dataset.rtImageScope?one(input.dataset.rtImageScope):document.body;
+ const zone=input.dataset.rtImageZone?one(input.dataset.rtImageZone):input.parentElement;
+ return Boolean(input.isConnected&&scope&&zone&&scope.contains(input)&&zone.getClientRects().length);
+}
+function clipboardFile(data){
+ const image=f=>f&&/^image\//i.test(f.type);
+ return [...(data?.files||[])].find(image)||[...(data?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).find(image);
+}
+function uploadInputFor(event,drop=false){
+ const target=event.target,focus=document.activeElement;
+ if(target.closest?.(richUploadSelector)||(!drop&&focus?.closest?.(richUploadSelector))||target.closest?.('.rt-image-paste'))return null;
+ const inputs=[...document.querySelectorAll('input[data-rt-image-input]')].filter(uploadActive);
+ const modal=target.closest?.('dialog[open],.modal-backdrop.open')||focus?.closest?.('dialog[open],.modal-backdrop.open')||one('dialog[open],.modal-backdrop.open');
+ const eligible=inputs.filter(input=>!modal||modal.contains(input));
+ const direct=eligible.find(input=>{
+   const zone=one(input.dataset.rtImageZone);
+   return zone&&(zone.contains(target)||(!drop&&zone.contains(focus)))||
+      target.closest?.('[data-rt-image-paste]')?.dataset.rtImagePaste===input.id;
+ });
+ if(direct||drop)return direct||null;
+ // Route only to the visible field in the current form.
+ const scoped=eligible.filter(input=>{
+   const scope=one(input.dataset.rtImageScope);
+   return scope&&(modal?modal.contains(input):scope.contains(target)||scope.contains(focus));
+ });
+ return scoped.length===1?scoped[0]:null;
+}
+function uploadNotice(message){
+ if(typeof window.showToast==='function')window.showToast(message);
+ else window.RT?.ask?.('Image upload',message,'OK');
+}
+async function applyUpload(input,file){
+ if(!file||!uploadActive(input)||uploadBusy.has(input))return;
+ input.value='';
+ if(!/^image\/(?:png|jpeg|webp|gif|bmp|x-ms-bmp|avif|heic|heif|tiff)$/i.test(file.type)||file.size>30*1024*1024){
+   uploadNotice('Choose a supported image under 30 MB. The cropped image must be under 5 MB.');return;
+ }
+ uploadBusy.add(input);
+ try{
+   const result=await crop(file);
+   if(!result||!uploadActive(input))return;
+   const dt=new DataTransfer();dt.items.add(result);input.files=dt.files;
+   const event=new Event('change',{bubbles:true});replay.add(event);input.dispatchEvent(event);input.value='';
+ }catch{uploadNotice('Could not open this image. Choose a browser-supported image.');}
+ finally{uploadBusy.delete(input)}
+}
+function openPasteDialog(input){
+ if(!uploadActive(input)||uploadBusy.has(input))return;
+ const d=modal('rt-image-paste','<h3>Paste image</h3><p>Copy an image, then paste here using Ctrl+V or your device’s Paste action.</p><textarea rows="3" aria-label="Paste image from clipboard" placeholder="Paste image here…"></textarea><p class="rt-paste-status" role="status"></p><div class="rt-decide"><button type="button" class="cancel">Cancel</button><button type="button" class="ok">Choose file</button></div>');
+ d.dataset.input=input.id;d.onclose=()=>d.remove();
+ one('.cancel',d).onclick=()=>d.close();
+ one('.ok',d).onclick=()=>{d.close();input.click()};
+ one('textarea',d).focus();
+}
+document.addEventListener('click',async e=>{
+ const button=e.target.closest?.('[data-rt-image-paste]');
+ if(!button)return;
+ e.preventDefault();
+ const input=document.getElementById(button.dataset.rtImagePaste);
+ if(!input||!uploadActive(input)||uploadBusy.has(input))return;
+ button.disabled=true;
+ try{
+   if(navigator.clipboard?.read){
+     const items=await navigator.clipboard.read();
+     for(const item of items){
+       const type=item.types.find(t=>t.startsWith('image/'));
+       if(type){const blob=await item.getType(type);await applyUpload(input,new File([blob],'Clipboard image.'+type.split('/')[1],{type}));return;}
+     }
+   }
+ }catch{}
+ finally{button.disabled=false}
+ openPasteDialog(input);
+});
+window.addEventListener('dragover',e=>{
+ if(uploadInputFor(e,true)&&[...(e.dataTransfer?.types||[])].includes('Files'))e.preventDefault();
+},true);
 for(const name of ['change','drop','paste'])window.addEventListener(name,async e=>{
- if(replay.has(e)||e.target.id==='jsonCard'||e.target.id==='commentGifFile'||e.target.closest?.('[data-rt-editor-file],.rt-editor-media-dialog,.rt-gif-picker,#commentEmojiPicker')||((name==='paste'||name==='drop')&&(e.target.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor')||document.activeElement?.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor'))))return;
+ if(replay.has(e))return;
+ const manual=e.target.closest?.('.rt-image-paste');
+ if(name==='paste'&&manual){
+   e.preventDefault();e.stopImmediatePropagation();
+   const input=document.getElementById(manual.dataset.input),file=clipboardFile(e.clipboardData);
+   if(!file){one('.rt-paste-status',manual).textContent='Clipboard does not contain an image. Copy the image itself.';return;}
+   manual.close();if(input)await applyUpload(input,file);return;
+ }
+ const bound=name==='change'&&e.target.matches?.('input[data-rt-image-input]')?e.target:name!=='change'?uploadInputFor(e,name==='drop'):null;
+ if(bound){
+   const image=name==='change'?e.target.files?.[0]:clipboardFile(name==='paste'?e.clipboardData:e.dataTransfer);
+   if(image){e.preventDefault();e.stopImmediatePropagation();await applyUpload(bound,image);return;}
+ }
+ if(e.target.id==='jsonCard'||e.target.id==='commentGifFile'||e.target.closest?.('[data-rt-editor-file],.rt-editor-media-dialog,.rt-gif-picker,#commentEmojiPicker')||((name==='paste'||name==='drop')&&(e.target.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor')||document.activeElement?.closest?.('#bioVisualEditor,#bioHtmlEditor,#postEditor,.inline-rich-editor'))))return;
  const el=e.target,files=[...(el.files||e.clipboardData?.files||e.dataTransfer?.files||[])];
  const eligible=f=>f.type.startsWith('image/')&&f.type!=='image/gif'&&f.size<=5242880;
  if(!files.some(eligible)||files.some(f=>f.type.startsWith('image/')&&f.size>5242880))return;

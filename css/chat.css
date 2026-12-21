@@ -1039,3 +1039,10 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 .message-body:not(.rt-regex-body)>.rt-chat-paragraph:empty{min-height:1em}
 
 #blocks .rt-block-duplicate{display:inline-flex;align-items:center;justify-content:center;flex:none}#blocks .rt-block-duplicate svg{display:block;width:17px;height:17px;pointer-events:none}
+
+/* Keep the mobile title close to the chat navigation. */
+@media (max-width:600px){
+ .chat-header{padding:2px 10px 4px;gap:0;min-height:0}
+ #characterName{font-size:clamp(1rem,4.1vw,1.3rem);line-height:1.15;padding:2px 7px}
+ .chat-header h1{line-height:1.15}
+}

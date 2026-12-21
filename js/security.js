@@ -1786,6 +1786,8 @@
   window.RT={saveItem:writeLibrary,libraryReady,
     characterTag(name,emoji){
       const label=String(name).replace(/^#+/,'');
+      if(/^malepov$/i.test(label))return '🚹 '+label;
+      if(/^fempov$/i.test(label))return '🚺 '+label;
       return emoji && !/^🏷️?$/.test(emoji) ? emoji+' '+label : '#'+label;
     },
     async resolveImage(value){

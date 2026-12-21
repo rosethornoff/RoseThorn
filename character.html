@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — Character profile, bio, definition, soundtrack, and community reviews." />
   <title>Rosethorn — Character</title>
-  <link rel="stylesheet" href="css/character.css?v=dec20-media-favorites-mod1">
+  <link rel="stylesheet" href="css/character.css?v=dec21-mobile-music1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec20-fixes1">
   <script defer src="js/site-layout.js?v=frost20"></script>
   <link rel="stylesheet" href="css/header-menu.css?v=dec21-notif-height1">
@@ -88,9 +88,9 @@
 
     <!-- Author-only Banner Controls -->
     <div class="banner-creator-tools" id="bannerCreatorTools">
-      <button type="button" class="banner-tool-btn" id="toggleBannerFocusBtn" aria-expanded="false">↕ Focus</button>
+      <button type="button" class="banner-tool-btn" id="toggleBannerFocusBtn" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g><path d="M12,24c-0.3,0-0.5-0.1-0.7-0.3l-3-3c-0.4-0.4-0.4-1,0-1.4s1-0.4,1.4,0l3,3c0.4,0.4,0.4,1,0,1.4C12.5,23.9,12.3,24,12,24z"/><path d="M12,24c-0.3,0-0.5-0.1-0.7-0.3c-0.4-0.4-0.4-1,0-1.4l3-3c0.4-0.4,1-0.4,1.4,0s0.4,1,0,1.4l-3,3C12.5,23.9,12.3,24,12,24z"/><path d="M15,5c-0.3,0-0.5-0.1-0.7-0.3l-3-3c-0.4-0.4-0.4-1,0-1.4s1-0.4,1.4,0l3,3c0.4,0.4,0.4,1,0,1.4C15.5,4.9,15.3,5,15,5z"/><path d="M9,5C8.7,5,8.5,4.9,8.3,4.7c-0.4-0.4-0.4-1,0-1.4l3-3C11.7,0,12.3,0,12.7,0.3c0.4,0.4,0.4,1,0,1.4l-3,3C9.5,4.9,9.3,5,9,5z"/><path d="M12,24c-0.6,0-1-0.4-1-1V1c0-0.6,0.4-1,1-1s1,0.4,1,1v22C13,23.6,12.6,24,12,24z"/></g></svg> Focus</button>
       <div class="banner-pos-control" id="bannerPosControl">
-        <span>↕ Focus</span>
+        <span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g><path d="M12,24c-0.3,0-0.5-0.1-0.7-0.3l-3-3c-0.4-0.4-0.4-1,0-1.4s1-0.4,1.4,0l3,3c0.4,0.4,0.4,1,0,1.4C12.5,23.9,12.3,24,12,24z"/><path d="M12,24c-0.3,0-0.5-0.1-0.7-0.3c-0.4-0.4-0.4-1,0-1.4l3-3c0.4-0.4,1-0.4,1.4,0s0.4,1,0,1.4l-3,3C12.5,23.9,12.3,24,12,24z"/><path d="M15,5c-0.3,0-0.5-0.1-0.7-0.3l-3-3c-0.4-0.4-0.4-1,0-1.4s1-0.4,1.4,0l3,3c0.4,0.4,0.4,1,0,1.4C15.5,4.9,15.3,5,15,5z"/><path d="M9,5C8.7,5,8.5,4.9,8.3,4.7c-0.4-0.4-0.4-1,0-1.4l3-3C11.7,0,12.3,0,12.7,0.3c0.4,0.4,0.4,1,0,1.4l-3,3C9.5,4.9,9.3,5,9,5z"/><path d="M12,24c-0.6,0-1-0.4-1-1V1c0-0.6,0.4-1,1-1s1,0.4,1,1v22C13,23.6,12.6,24,12,24z"/></g></svg> Focus</span>
         <input type="range" id="bannerPosSlider" min="0" max="100" value="35" aria-label="Banner vertical position" />
         <span class="banner-pos-pct" id="bannerPosPct">35%</span>
       </div>
@@ -325,6 +325,7 @@
           </div>
 
           <div id="soundtrackEmbedBox"></div>
+          <div class="soundtrack-footer"><span id="soundtrackStatus" role="status"></span><a id="soundtrackExternal" target="_blank" rel="noopener noreferrer"></a></div>
         </div>
 
         <!-- Linked Lorebook Card (Rendered ONLY if author linked a lorebook) -->
@@ -644,13 +645,13 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=dec21-live-bio1"></script>
+  <script src="js/security.js?v=dec21-pov1"></script>
   <script src="js/chat-store.js?v=dec21-opening-count1"></script>
   <script src="js/header-menu.js?v=dec20-ui2"></script>
   <!-- SoundCloud Widget API for live Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async></script>
 
-  <script src="js/character.js?v=dec20-media-favorites-mod1"></script>
+  <script src="js/character.js?v=dec21-mobile-music1"></script>
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>

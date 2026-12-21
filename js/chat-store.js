@@ -238,7 +238,8 @@ window.RosethornChats = (() => {
       size+=prev.messages.reduce((n,m)=>n+m.content.length,0);
       messages=prev.messages.concat(messages);
     }
-    return {...chat,messages,summary_text:page?.memory??chat.summary_text};
+    const substitute=text=>String(text??'').replace(/\{\{\s*user\s*\}\}/gi,()=>chat.persona_name||chat.persona?.name||'You');
+    return {...chat,messages:messages.map(m=>({...m,content:substitute(m.content)})),summary_text:page?.memory??chat.summary_text};
   }
 
   async function generate(chat,pending,target,hooks={}){

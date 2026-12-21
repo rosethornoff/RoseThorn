@@ -202,6 +202,14 @@ heightGrip.onkeydown=e=>{
       bioVisualEditor.innerHTML=RT.cleanBio(state.bioHtml);
       syncBioPreview();
     },
+    draft(){
+      return {description:htmlOnly?'':(bioVisualEditor.innerText||'').trim().slice(0,500),htmlOnly};
+    },
+    restore(draft){
+      this.set(draft.aboutHtml||'',draft.description||'');
+      changed=true;
+      htmlOnly=!!draft.htmlOnly;
+    },
     payload(){
       if(!changed)return original;
       const aboutHtml=RT.cleanBio(state.bioHtml),box=document.createElement('div');

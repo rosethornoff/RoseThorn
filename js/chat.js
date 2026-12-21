@@ -50,6 +50,7 @@
   });
   const account=fetch('/api/auth/me').then(r=>r.json()).then(data=>accountAvatar=data.user?.avatarUrl||'').catch(()=>'');
   let personaName;
+  const personaText=value=>String(value??'').replace(/\{\{\s*user\s*\}\}/gi,()=>personaName||'You');
   let activeChat, characterAvatar;
   function portrait(node, name, url) {
     node.replaceChildren();const letter=document.createElement('span');letter.textContent=(name||'?').slice(0,1);node.append(letter);
@@ -87,7 +88,7 @@
     for(const row of messages.querySelectorAll('.rt-live-message'))if(!rows.includes(row))row.remove();
     for(const item of items){
       item.labelNode.textContent=item.label;
-      item.bodyNode.textContent=item.content;
+      item.bodyNode.textContent=personaText(item.content);
       if(item.row.parentNode!==messages)messages.append(item.row);
     }
     chatState.hidden=messages.childElementCount>0;
@@ -385,6 +386,11 @@
             .replace(/\n/g,'<br>')+'</p>'
         ).join('');
       }
+      // Replace macros after formatting/sanitizing: names are plain text, never HTML.
+      const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{
+        acceptNode:node=>node.parentElement?.closest('style,script')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT
+      });
+      while(walker.nextNode())walker.currentNode.nodeValue=personaText(walker.currentNode.nodeValue);
       const face=document.createElement('div'); face.className='portrait';
       portrait(face,author.textContent,user ? message.persona_avatar : characterAvatar);
       const side=document.createElement('div');side.className='turn-side';side.append(face);
@@ -599,6 +605,7 @@
         personaName=patch.persona_name;
         portrait(get('personaPick'),personaName,patch.persona_avatar);
         dialog.close();
+        await renderMessages(activeChat.messages);
       }catch{notice.textContent='Could not switch persona. Please try again.'}
       finally{submitting=false;apply.disabled=cancel.disabled=false}
     };

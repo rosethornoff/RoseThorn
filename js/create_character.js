@@ -80,6 +80,8 @@ let bioMode = 'visual'; // 'visual' | 'html'
 let msgMode = 'write';  // 'write' | 'preview'
 let inlineBarAction = null;
 let isRestoring = true;
+let draftReady=false, draftSaved=false;
+const draftStore=RTDrafts.for(STORAGE_KEY,()=>{document.getElementById('autosaveText').textContent='Draft storage is full or unavailable. Save your character before leaving.';});
 
 // Audio / Embed Playback State
 let isMusicPlaying = false;
@@ -1379,10 +1381,10 @@ function parseMusicEmbed(url) {
   }
 
   // SoundCloud: track or playlist (/sets/)
-  if (/^https?:\/\/(www\.|m\.)?soundcloud\.com\/[^/\s]+/i.test(trimmed)) {
+  if (/^https?:\/\/(?:(?:www\.|m\.|on\.)?soundcloud\.com|api\.soundcloud\.com)\/[^/\s]+/i.test(trimmed)) {
     const isPlaylist = /\/sets\//i.test(trimmed);
     const kindLabel = isPlaylist ? 'Playlist' : 'Track';
-    const height = isPlaylist ? 220 : 140;
+    const height = isPlaylist ? 298 : 166;
     const encoded = encodeURIComponent(trimmed);
     return {
       platform: 'soundcloud',
@@ -1850,12 +1852,12 @@ function applySavedLayoutToState(layout) {
 // LOCALSTORAGE AUTO-SAVE & RESTORE
 // =========================================================================
 function saveDraft() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (_) {}
+  if(!draftReady||draftSaved||isRestoring)return;
+  draftStore.save(state);
 }
+window.addEventListener('pagehide',saveDraft);
 
-function loadDraft() {
+async function loadDraft() {
   try {
     if (editingDraftId && !editingCharId) {
       const drafts = JSON.parse(localStorage.getItem(('rosethorn_character_drafts_v1:' + window.RT.owner())) || '[]');
@@ -1883,13 +1885,11 @@ function loadDraft() {
         document.getElementById('autosaveText').textContent = `Editing draft "${found.name || 'Untitled'}".`;
         applySavedLayoutToState(loadEditorLayout());
         if (found.editorLayout) applySavedLayoutToState(found.editorLayout);
-        return;
       }
     }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw && !editingCharId) {
-      const parsed = JSON.parse(raw);
-      state = { ...getDefaultState(), ...parsed };
+    const parsed = await draftStore.read();
+    if (parsed) {
+      state = { ...getDefaultState(), ...state, ...parsed };
       if (!Array.isArray(state.firstMessages) || !state.firstMessages.length) {
         state.firstMessages = [''];
       }
@@ -1904,7 +1904,7 @@ function loadDraft() {
 }
 
 document.getElementById('clearDraftBtn').addEventListener('click', () => {
-  localStorage.removeItem(STORAGE_KEY);
+  draftStore.clear();
   const preservedLayout = getEditorLayoutPayload();
   state = getDefaultState();
   applySavedLayoutToState(preservedLayout);
@@ -1968,7 +1968,7 @@ async function loadExistingCharacterForEdit() {
     } catch (_) {}
   }
 
-  if (!record){showToast('Unable to load this character. Reload to retry.',true);return;}
+  if (!record){showToast('Unable to load this character. Reload to retry.',true);return false;}
   document.getElementById('createCharBtn').disabled=false;
   existingRecordStatus = record.status || (record.isPublic === false ? 'private' : 'published');
   existingRecordIsPublic = Boolean(record.isPublic ?? record.settings?.isPublic ?? (existingRecordStatus === 'published'));
@@ -1999,10 +1999,11 @@ async function loadExistingCharacterForEdit() {
     applySavedLayoutToState(record.editorLayout);
   }
 
-  hydrateUI();
+  return true;
 }
 
 document.getElementById('createCharBtn').addEventListener('click', async () => {
+  if(!draftReady||draftSaved)return;
   if (!state.name.trim()) {
     charNameInput.focus();
     showToast('Please enter a Character Name', true);
@@ -2089,7 +2090,8 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     const saved = await res.json();
     const savedId = saved.id || saved.character?.id || editingCharId;
     saveEditorLayout(savedId);
-    localStorage.removeItem(STORAGE_KEY);
+    draftSaved=true;
+    await draftStore.clear();
     showToast(isEdit ? `"${payload.name}" saved!` : `"${payload.name}" saved to Private!`);
     window.location.href='character.html?id='+encodeURIComponent(savedId);
   } catch (err) {
@@ -2176,18 +2178,27 @@ function hydrateUI() {
   applyCardColor(false, state.cardBgHex);
   updateTokenCounts();
 
-  setTimeout(() => { isRestoring = false; }, 100);
+  isRestoring = false;
 }
 
 loadFavoriteColorsLocal();
 loadSiteTagsLocal();
-if(!editingCharId)loadDraft();
-else document.getElementById('createCharBtn').disabled=true;
-hydrateUI();
+(async()=>{
+  const btn=document.getElementById('createCharBtn');
+  btn.disabled=true;
+  const form=document.querySelector('.editor-main');
+  if(form)form.inert=true;
+  try{
+    if(editingCharId&&!await loadExistingCharacterForEdit())return;
+    await loadDraft();
+    hydrateUI();
+    draftReady=true;
+    btn.disabled=false;
+  }finally{if(form)form.inert=false;}
+})();
 loadFavoriteColorsFromDB();
 loadSiteTagsFromDB();
 loadCurrentUserFromDB();
-loadExistingCharacterForEdit();
 
 
 const bioFullButton=document.getElementById('expandBioEditor');

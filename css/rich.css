@@ -87,6 +87,11 @@
 .rt-tools .ok,.rt-picker .ok{background:#e72477;color:white}
 .rt-tools h3{margin:0 0 12px;font-size:18px}
 .rt-crop{width:min(440px,94vw);max-height:92dvh;overflow:auto}
+.rt-image-paste{width:min(400px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+.rt-image-paste textarea{display:block;width:100%;min-height:80px;box-sizing:border-box;resize:vertical;border-radius:10px;border:1px solid #ff8db94d;padding:10px;background:#0b1913;color:#f8e9f1;font:inherit}
+.rt-image-paste .rt-paste-status:empty{display:none}
+.rt-tools button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.rt-image-paste textarea{font-size:16px}.rt-image-paste button,.rt-crop .rt-decide button,.rt-crop .rt-ratios button{min-height:40px}}
 .rt-crop canvas{touch-action:none;cursor:grab;display:block;margin:auto;width:auto;height:auto;max-width:100%;max-height:44dvh;border-radius:10px;box-shadow:0 0 0 1px #ff8fbf66}
 .rt-ratios,.rt-decide,.rt-tools label,.rt-picker label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 .rt-tools input[type=range]{accent-color:#ff438d;flex:1}
