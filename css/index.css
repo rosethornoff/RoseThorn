@@ -1226,9 +1226,9 @@ body:has(#loginModal.open) .site-header{filter:blur(7px);pointer-events:none}
 #loginModal .modal{max-width:100%;min-width:0}
 }
 
-/* Character notifications: contain the full card image and wrap the message below. */
-#notifList .notif-character{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px 10px;padding:12px 14px;height:auto!important;min-height:0;flex:0 0 auto;align-items:start;box-sizing:border-box}
-#notifList .notif-character .notif-item-icon{grid-column:1/-1;grid-row:1;width:100%!important;height:auto!important;min-width:0;max-width:none;aspect-ratio:16/8;border-radius:12px;display:block!important;overflow:hidden;background:#10251c}
-#notifList .notif-character .notif-item-icon>.rt-notice-picture{display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;object-fit:cover!important;object-position:center 30%;border-radius:0}
-#notifList .notif-character .notif-item-body{grid-column:1;grid-row:2;min-width:0;display:block;white-space:normal;overflow-wrap:anywhere}
-#notifList .notif-character .notif-unread-dot{grid-column:2;grid-row:2}
+/* Character portraits stretch vertically beside the message, never into a banner. */
+#notifList .notif-character{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-rows:minmax(0,auto);gap:0 10px;padding:0 14px;height:auto!important;min-height:84px;flex:0 0 auto;align-items:center;box-sizing:border-box}
+#notifList .notif-character .notif-item-icon{grid-column:1;grid-row:1;position:relative;align-self:stretch;justify-self:stretch;width:100%!important;height:auto!important;min-width:0;min-height:0;max-width:none;aspect-ratio:auto;border-radius:10px;display:block!important;overflow:hidden;background:#10251c}
+#notifList .notif-character .notif-item-icon>.rt-notice-picture{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;aspect-ratio:auto;object-fit:cover!important;object-position:center 30%;border-radius:0}
+#notifList .notif-character .notif-item-body{grid-column:2;grid-row:1;min-width:0;display:block;padding:12px 0;white-space:normal;overflow-wrap:anywhere}
+#notifList .notif-character .notif-unread-dot{grid-column:3;grid-row:1;align-self:center;margin-top:0}
