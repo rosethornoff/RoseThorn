@@ -1,0 +1,49 @@
+/* The same rose-pink circular close control for all popup types. */
+button.rt-close-control, #allChats button.historyIcon.rt-close-control {
+  --rt-close-size: 36px;
+  box-sizing: border-box !important;
+  width: var(--rt-close-size) !important;
+  height: var(--rt-close-size) !important;
+  min-width: var(--rt-close-size) !important;
+  min-height: var(--rt-close-size) !important;
+  max-width: var(--rt-close-size) !important;
+  max-height: var(--rt-close-size) !important;
+  flex: 0 0 var(--rt-close-size) !important;
+  padding: 0 !important;
+  border: 2px solid #661040 !important;
+  border-radius: 50% !important;
+  background: #b40e74 !important;
+  color: #560629 !important;
+  box-shadow: 0 2px 6px rgba(53, 3, 32, .42) !important;
+  display: inline-flex;
+  align-items: center !important;
+  justify-content: center !important;
+  vertical-align: middle;
+  overflow: hidden;
+  line-height: 1 !important;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+button.rt-close-control[hidden] { display: none !important; }
+button.rt-close-control > svg.rt-close-icon {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
+  transform: scale(1.52);
+  pointer-events: none;
+  color: inherit !important;
+  fill: none !important;
+  stroke: none !important;
+}
+button.rt-close-control > svg.rt-close-icon path { fill: currentColor !important; stroke: none !important; pointer-events: none; }
+button.rt-close-control:hover, #allChats button.historyIcon.rt-close-control:hover { background: #cb1989 !important; color: #560629 !important; border-color: #7a1250 !important; }
+button.rt-close-control:active, #allChats button.historyIcon.rt-close-control:active { background: #9c0a61 !important; }
+button.rt-close-control:focus-visible { outline: 2px solid #ff9acb !important; outline-offset: 3px !important; }
+button.rt-close-control:disabled { opacity: .5; cursor: default; }
+@media (pointer: coarse) { button.rt-close-control { --rt-close-size: 40px; } }
+@media (prefers-reduced-motion: reduce) { button.rt-close-control { transition: none; } }

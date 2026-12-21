@@ -760,3 +760,13 @@ body.rt-polls .nominee-option {
 html body [data-ui="modal-width"] { width:min(440px,100%); }
 #confirmVoteText { line-height:1.6; }
 #finalConfirmVoteBtn { width:auto; padding:0 22px; }
+
+/* Match the footer to the polls page's own pink-toned surfaces. */
+body.rt-polls > footer.rt-footer {
+  background: linear-gradient(135deg, #261221, #170912);
+  border-top-color: rgba(255,168,209,.23);
+  color: #eed2e2;
+}
+body.rt-polls > footer.rt-footer :is(a,button):hover { color: #ff8fbe; }
+body.rt-polls .footer-dialog { background: #220e1b; border-color: rgba(255,143,190,.4); }
+body.rt-polls .footer-dialog-content a { background: #2a1221; }

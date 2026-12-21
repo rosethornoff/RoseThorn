@@ -98,3 +98,62 @@
    }
  })
 })();
+
+// Shared close control for native dialogs, custom overlays, and dynamically built popups.
+(()=>{
+  const style=document.createElement('link');
+  style.rel='stylesheet';
+  style.href=new URL('css/modal-close.css?v=dec21-close1',new URL('./',location.href)).href;
+  document.head.append(style);
+  const namespace='http://www.w3.org/2000/svg';
+  const pathData='M6.99486 7.00636C6.60433 7.39689 6.60433 8.03005 6.99486 8.42058L10.58 12.0057L6.99486 15.5909C6.60433 15.9814 6.60433 16.6146 6.99486 17.0051C7.38538 17.3956 8.01855 17.3956 8.40907 17.0051L11.9942 13.4199L15.5794 17.0051C15.9699 17.3956 16.6031 17.3956 16.9936 17.0051C17.3841 16.6146 17.3841 15.9814 16.9936 15.5909L13.4084 12.0057L16.9936 8.42059C17.3841 8.03007 17.3841 7.3969 16.9936 7.00638C16.603 6.61585 15.9699 6.61585 15.5794 7.00638L11.9942 10.5915L8.40907 7.00636C8.01855 6.61584 7.38538 6.61584 6.99486 7.00636Z';
+  const popup='dialog,[role="dialog"],.modal,.modal-backdrop,.rt-modal,.rt-modal-backdrop,.rt-table-context,.rt-popover';
+  const heads='header,.modal-head,.modal-header,.rt-modal-header,.rt-modal-head';
+  const rich='[contenteditable="true"],.rt-bio,.post-body,.rt-post-content';
+  const glyph=/^(?:[×✕✖⨉╳☓xX]|(?:close|dismiss)\s*[×✕✖⨉╳☓xX]|[×✕✖⨉╳☓xX]\s*(?:close|dismiss))$/i;
+  function decorate(button){
+    if(!button?.matches('button')||button.closest(rich))return;
+    if(button.classList.contains('rt-close-control')&&button.querySelector(':scope > .rt-close-icon'))return;
+    const label=(button.getAttribute('aria-label')||'').trim();
+    const title=(button.getAttribute('title')||'').trim();
+    const text=button.textContent.trim();
+    const metadata=[label,title,button.id,button.getAttribute('class')||'',...Object.keys(button.dataset)].join(' ');
+    // A cross on a delete/remove chip is not a window-close control.
+    if(/(?:remove|delete|clear[-_ ]?image|unassign)/i.test(metadata)&&!(/^(close|dismiss)\b/i.test(label)||/^(close|dismiss)\b/i.test(title)))return;
+    const named=button.matches('.modal-close,.rt-modal-close,.rt-editor-media-close,.rt-scfg-close,.emoji-picker-close,[data-close-modal],[data-close-dialog],[data-close-author],[data-close]')||
+      /^(?:close|dismiss)\b/i.test(label)||/^(?:close|dismiss)\b/i.test(title)||
+      /^(?:close|dismiss)|(?:close|dismiss)$/i.test(button.id)||
+      /(?:^|[-_\s])(?:close|dismiss)(?:[-_\s]|$)/i.test(button.className)||
+      /^discard preview$/i.test(label);
+    const insideHeader=button.closest(popup)&&button.closest(heads);
+    const fullscreenExit=button.id==='closeCardFullscreenBtn'&&/^[×✕✖]\s*Exit Fullscreen$/i.test(text);
+    const iconOnly=fullscreenExit||glyph.test(text)||(!text&&!!button.querySelector('svg'))||
+      (!!button.querySelector('svg')&&/^(close|dismiss)$/i.test(text));
+    if(!iconOnly||(!named&&!insideHeader))return;
+    const svg=document.createElementNS(namespace,'svg');
+    svg.setAttribute('class','rt-close-icon');svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.setAttribute('fill','none');
+    const path=document.createElementNS(namespace,'path');path.setAttribute('d',pathData);path.setAttribute('fill','currentColor');svg.append(path);
+    if(!label)button.setAttribute('aria-label',fullscreenExit?'Exit fullscreen':/^(?:close|dismiss)\b/i.test(title)?title:'Close');
+    if(fullscreenExit&&!title)button.title='Exit fullscreen';
+    button.classList.add('rt-close-control');button.replaceChildren(svg);
+  }
+  function scan(node){
+    if(node.nodeType!==1)return;
+    if(node.matches('button'))decorate(node);
+    else node.querySelectorAll('button').forEach(decorate);
+  }
+  function start(){
+    scan(document.body);
+    // Keep existing button elements, event handlers, placement and keyboard behavior intact.
+    new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==='attributes'){if(record.target.matches('button'))decorate(record.target);continue}
+        const target=record.target.nodeType===1?record.target:record.target.parentElement;
+        if(target?.closest('button'))decorate(target.closest('button'));
+        for(const node of record.addedNodes)scan(node);
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title','id']});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
