@@ -2358,3 +2358,10 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
     A slight zoom makes the vertical focal point adjustable there too. */
  .banner-custom-img.visible{transform:scale(1.16);transform-origin:center var(--banner-focus,35%)}
 }
+
+/* Keep Markdown heading levels visually distinct without changing their text. */
+#defPersonalityBody .persona-heading[data-level="1"]{width:100%}
+#defPersonalityBody .persona-heading[data-level="2"]{width:86%}
+#defPersonalityBody .persona-heading[data-level="quote"]{width:72%}
+#defPersonalityBody .persona-heading[data-level="3"]{width:64%}
+@media(max-width:480px){#defPersonalityBody .persona-heading[data-level="2"]{width:88%}#defPersonalityBody .persona-heading[data-level="quote"]{width:76%}#defPersonalityBody .persona-heading[data-level="3"]{width:68%}}

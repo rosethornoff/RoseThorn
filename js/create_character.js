@@ -1746,9 +1746,7 @@ document.getElementById('msgDeleteBtn').addEventListener('click', () => {
 // TOKEN COUNTERS
 // =========================================================================
 function estimateTokens(str) {
-  const s = (str || '').trim();
-  if (!s) return 0;
-  return Math.max(1, Math.round(s.length / 4));
+  return RT.estimateCharacterTokens(str);
 }
 
 function updateTokenCounts() {
@@ -1765,8 +1763,8 @@ function updateTokenCounts() {
   document.getElementById('scenarioTokens').textContent = `~${sTok} tokens`;
   document.getElementById('firstMsgTokens').textContent = `~${mTok} tokens`;
   document.getElementById('exampleTokens').textContent = `~${eTok} tokens`;
-  document.getElementById('totalTokenSummary').textContent = `Total: ${total} tokens · Permanent: ${permanent} tokens`;
-  previewTokens.textContent = total > 0 ? `${total} tokens` : 'Hidden tokens';
+  document.getElementById('totalTokenSummary').textContent = `Total: ~${total} tokens · Permanent: ~${permanent} tokens`;
+  previewTokens.textContent = total > 0 ? `~${total} tokens` : 'Hidden tokens';
 }
 
 personalityInput.addEventListener('input', () => {
@@ -2042,7 +2040,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
   const totalTokensEst =
     estimateTokens(state.personality) +
     estimateTokens(state.scenario) +
-    estimateTokens(state.firstMessages[0] || '') +
+    estimateTokens(state.firstMessages.find(m => m.trim()) || '') +
     estimateTokens(state.exampleDialogs);
 
   const isEdit = Boolean(editingCharId);

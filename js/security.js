@@ -1179,7 +1179,7 @@
     }
     if(path==='/notifications'){
       if(!uid)return [];
-      const [list,preferences]=await Promise.all([db('notifications?order=created_at.desc&limit=100'),db('rt_preferences?select=prefs').catch(()=>[])]);
+      const [list,preferences]=await Promise.all([db('notifications?user_id=eq.'+uuid(uid)+'&order=created_at.desc&limit=100'),db('rt_preferences?select=prefs').catch(()=>[])]);
       const reveal=preferences[0]?.prefs?.['show-followers']===true;
       for(const n of list){
         if(n.kind==='follows'&&!reveal)n.payload={message:'Someone followed you.'};
@@ -1890,6 +1890,19 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
 
   window.RT={saveItem:writeLibrary,libraryReady,
+    // A model-independent estimate; count original prompt text, never rendered HTML.
+    estimateCharacterTokens(value){
+      const text=String(value??'').replace(/\r\n?/g,'\n').trim();
+      return text ? Math.max(1,Math.round(text.length/4)) : 0;
+    },
+    notificationDeleteButton(onClick){
+      const button=document.createElement('button');
+      button.type='button';button.className='rt-notif-delete';
+      button.title='Delete notification';button.setAttribute('aria-label','Delete notification');
+      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
+      button.addEventListener('click',event=>{event.stopPropagation();onClick()});
+      return button;
+    },
     characterTag(name,emoji){
       const label=String(name).replace(/^#+/,'');
       if(/^malepov$/i.test(label))return '🚹 '+label;
@@ -2043,9 +2056,29 @@
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     watchPublications,resetFormatting,cleanBio,bioSource,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
-    markAll:()=>db('notifications?read_at=is.null','PATCH',{read_at:new Date().toISOString()}),
-    clear:()=>db('notifications?user_id=eq.'+uuid(session.id),'DELETE'),
-    read:id=>db('notifications?id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()})};
+    markAll:async()=>{
+      await ready;if(!session||preview)fail(403);
+      return db('notifications?user_id=eq.'+uuid(session.id)+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});
+    },
+    clear:async()=>{
+      await ready;if(!session||preview)fail(403);
+      const filter='notifications?user_id=eq.'+uuid(session.id)+'&select=id';
+      const deleted=await db(filter,'DELETE');
+      // RLS can deny a delete without returning an HTTP error.
+      if(!deleted?.length&&(await db(filter+'&limit=1')).length)fail(403);
+      return deleted;
+    },
+    deleteNotification:async id=>{
+      await ready;if(!session||preview)fail(403);
+      const filter='notifications?user_id=eq.'+uuid(session.id)+'&id=eq.'+uuid(id)+'&select=id';
+      const deleted=await db(filter,'DELETE');
+      if(!deleted?.length&&(await db(filter)).length)fail(403);
+      return deleted;
+    },
+    read:async id=>{
+      await ready;if(!session||preview)fail(403);
+      return db('notifications?user_id=eq.'+uuid(session.id)+'&id=eq.'+uuid(id),'PATCH',{read_at:new Date().toISOString()});
+    }};
   addEventListener('DOMContentLoaded',async()=>{
     if(preview){
       document.body.inert=true;

@@ -875,3 +875,6 @@ html body [data-ui="modal-width"] { width:min(440px,100%); }
 .lb-entry-summary .lb-cat-pill{white-space:normal;overflow-wrap:anywhere}
 
 .lb-warn-badge{overflow-wrap:anywhere;max-width:100%;height:auto;line-height:1.35;white-space:normal}
+
+.lb-tags .lb-org-tag-label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:normal;word-spacing:normal;text-align:left;line-height:1.35}
+.lb-tags .lb-org-tag-label svg{width:15px;height:15px;flex:0 0 15px;display:block;color:var(--accent)}

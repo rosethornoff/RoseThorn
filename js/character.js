@@ -135,20 +135,13 @@ function stripHtml(html = '') {
   return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
 }
 
-// Actual token counter computed from written text (matches DB / create_character.html logic)
-function estimateTokens(htmlOrText) {
-  const plain = stripHtml(htmlOrText);
-  if (!plain) return 0;
-  return Math.max(1, Math.round(plain.length / 4));
-}
-
+// Use the original definition and the currently selected opening, just like the editor.
 function computeDefinitionTokens(def) {
-  const dbCounts = def.tokenCounts || {};
-  const scenario = typeof dbCounts.scenario === 'number' ? dbCounts.scenario : estimateTokens(def.scenario);
-  const personality = typeof dbCounts.personality === 'number' ? dbCounts.personality : estimateTokens(def.personality);
-  const activeGreetingText = (def.greetings && def.greetings[activeGreetingIdx]) || '';
-  const greetings = typeof dbCounts.greetings === 'number' ? dbCounts.greetings : estimateTokens(activeGreetingText);
-  const examples = typeof dbCounts.examples === 'number' ? dbCounts.examples : estimateTokens(def.examples);
+  const count = RT.estimateCharacterTokens;
+  const scenario = count(def.scenario);
+  const personality = count(def.personality);
+  const greetings = count(def.greetings?.[activeGreetingIdx]);
+  const examples = count(def.examples);
   const permanent = scenario + personality;
   const total = permanent + greetings + examples;
   return { scenario, personality, greetings, examples, permanent, total };
@@ -363,14 +356,16 @@ function renderPersonality(source) {
       view.append(document.createElement('hr'));
       return;
     }
-    const heading = /^(?:#{1,3}\s+|>(?!>)\s*)(.+)$/.exec(value);
+    const heading = /^(#{1,3}\s+|>(?!>)\s*)(.+)$/.exec(value);
     const quote = /^(>{2,3})\s+(.+)$/.exec(value);
     if (heading) {
       const title = document.createElement('div');
+      const marker = heading[1].trim();
       title.className = 'persona-heading';
+      title.dataset.level = marker === '>' ? 'quote' : String(marker.length);
       title.setAttribute('role','heading');
-      title.setAttribute('aria-level','3');
-      inline(title,heading[1]); view.append(title);
+      title.setAttribute('aria-level', marker === '>' ? '4' : String(marker.length + 1));
+      inline(title,heading[2]); view.append(title);
     } else if (quote) {
       let parent = view;
       for (let i=0;i<quote[1].length;i++) {
@@ -411,11 +406,11 @@ function renderPersonality(source) {
 function updateDefinitionTokenUI() {
   const counts = computeDefinitionTokens(BOT_DATA.definition);
   document.getElementById('defTotalHeading').textContent =
-    `${counts.total.toLocaleString()} total tokens · ${counts.permanent.toLocaleString()} permanent`;
-  document.getElementById('defScenarioTokens').textContent = `${counts.scenario.toLocaleString()} tokens`;
-  document.getElementById('defPersonalityTokens').textContent = `${counts.personality.toLocaleString()} tokens`;
-  document.getElementById('defGreetingsTokens').textContent = `${counts.greetings.toLocaleString()} tokens`;
-  document.getElementById('defExamplesTokens').textContent = `${counts.examples.toLocaleString()} tokens`;
+    `~${counts.total.toLocaleString()} total tokens · ~${counts.permanent.toLocaleString()} permanent`;
+  document.getElementById('defScenarioTokens').textContent = `~${counts.scenario.toLocaleString()} tokens`;
+  document.getElementById('defPersonalityTokens').textContent = `~${counts.personality.toLocaleString()} tokens`;
+  document.getElementById('defGreetingsTokens').textContent = `~${counts.greetings.toLocaleString()} tokens`;
+  document.getElementById('defExamplesTokens').textContent = `~${counts.examples.toLocaleString()} tokens`;
 }
 
 function renderGreetings() {

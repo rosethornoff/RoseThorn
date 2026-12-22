@@ -471,10 +471,10 @@ function createCardElement(char, options = {}) {
     if (isLightColor(appliedColor)) article.classList.add('is-light-card');
   }
 
-  const initial = (char.name || '?').trim().charAt(0).toUpperCase();
+  // Keep the portrait area empty until the deferred image arrives.
   const coverContent = char.avatarUrl
-    ? `<img src="${escapeHtml(char.avatarUrl)}" alt="${escapeHtml(char.name)}" loading="lazy" />`
-    : `<div class="portrait-symbol">${escapeHtml(initial)}</div>`;
+    ? `<img src="${escapeHtml(char.avatarUrl)}" alt="${escapeHtml(char.name)}" loading="lazy" decoding="async" />`
+    : '<div class="portrait-symbol" aria-hidden="true"></div>';
 
   const tagsHtml = (char.tags || []).slice(0, 6).map(tag => {
     const clean = tag.replace(/^#/, '');
@@ -755,10 +755,8 @@ function renderSpotlight(list) {
   if (featured.avatarUrl) {
     spotAvatar.innerHTML = `<img src="${escapeHtml(featured.avatarUrl)}" alt="${escapeHtml(featured.name)}" />`;
   } else {
-    if (featured.name) spotAvatar.textContent = featured.name.charAt(0).toUpperCase(); else spotAvatar.innerHTML = ROSE_BUD_SVG;
-  }
-  if(!featured.avatarUrl){
-    const placeholder=document.createElement('span');placeholder.textContent=spotAvatar.textContent;
+    const placeholder=document.createElement('span');
+    placeholder.setAttribute('aria-hidden','true');
     spotAvatar.replaceChildren(placeholder);RT.cover(featured,placeholder);
   }
   document.getElementById('spotName').textContent = featured.name;
@@ -1071,6 +1069,37 @@ const profileAuthActionLabel = document.getElementById('profileAuthActionLabel')
 
 let notifFilter = 'all';
 let notifications = [];
+    let notificationBusy = false;
+    let notificationRevision = 0;
+    function setNotificationStatus(message){
+      const el=document.getElementById('notifStatus');
+      if(el)el.textContent=message;
+    }
+    async function mutateInbox(action,item){
+      if(notificationBusy)return;
+      notificationBusy=true;notificationRevision++;
+      setNotificationStatus(action==='mark'?'Marking as read…':'Deleting…');
+      renderNotifications();
+      try{
+        if(action==='clear'){
+          await RT.clear();
+          notifications=[];
+        }else if(action==='delete'){
+          await RT.deleteNotification(item.id);
+          notifications=notifications.filter(n=>n.id!==item.id);
+        }else{
+          await RT.markAll();
+          notifications.forEach(n=>{n.unread=false});
+        }
+        setNotificationStatus('Activity updates');
+      }catch(error){
+        setNotificationStatus(action==='mark'?'Could not mark as read. Try again.':'Could not delete. Try again.');
+      }finally{
+        notificationBusy=false;notificationRevision++;
+        renderNotifications();
+        refreshInbox();
+      }
+    }
 
 async function fetchNotificationsFromDB() {
   if (!DB_CONFIG.notificationsUrl || !currentUser) return [];
@@ -1079,12 +1108,12 @@ async function fetchNotificationsFromDB() {
       headers: DB_CONFIG.headers,
       credentials: 'include'
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const data = await res.json();
     return Array.isArray(data) ? data : (data.notifications || data.data || []);
   } catch (err) {
     console.info('Notifications DB endpoint not connected yet:', err);
-    return [];
+    return null;
   }
 }
 
@@ -1107,7 +1136,12 @@ function renderNotifications() {
     ? notifications.filter(n => n.unread)
     : notifications;
 
-  notifList.innerHTML = '';
+  const scrollTop=notifList.scrollTop;
+      for(const id of ['clearNotifsBtn','markAllReadBtn']){
+        const action=document.getElementById(id);
+        if(action)action.disabled=notificationBusy||!notifications.length;
+      }
+      notifList.innerHTML = '';
   if (!visible.length) {
     notifList.innerHTML = `<div class="notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
     return;
@@ -1142,13 +1176,26 @@ function renderNotifications() {
         openAuthorProfile(item.targetAuthor);
       }
     });
-    notifList.appendChild(btn);
-  });
+    const row=document.createElement('div');
+        row.className='rt-notif-row';
+        row.appendChild(btn);
+        if(item.id){
+          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',item));
+          remove.disabled=notificationBusy;
+          row.appendChild(remove);
+        }
+        notifList.appendChild(row);
+      });
+      notifList.scrollTop=scrollTop;
 }
 
 async function refreshInbox(){
-  if(!currentUser||document.hidden)return;
-  notifications=await fetchNotificationsFromDB();renderNotifications();
+  if(!currentUser||document.hidden||notificationBusy)return;
+  const revision=notificationRevision,owner=RT.owner();
+  const data=await fetchNotificationsFromDB();
+  if(data&&revision===notificationRevision&&!notificationBusy&&RT.owner()===owner){
+    notifications=data;renderNotifications();
+  }
 }
 setInterval(refreshInbox,30000);
 notifBtn.addEventListener('click', event => {
@@ -1185,19 +1232,8 @@ document.querySelectorAll('[data-notif-filter]').forEach(btn => {
   });
 });
 
-document.getElementById('markAllReadBtn').addEventListener('click', () => {
-  RT.markAll().catch(()=>{});
-      notifications.forEach(n => { n.unread = false; });
-  renderNotifications();
-  showToast('All notifications marked as read');
-});
-
-document.getElementById('clearNotifsBtn').addEventListener('click', () => {
-  RT.clear().catch(()=>{});
-        notifications = [];
-        renderNotifications();
-  showToast('Notifications cleared');
-});
+document.getElementById('markAllReadBtn').addEventListener('click',()=>mutateInbox('mark'));
+    document.getElementById('clearNotifsBtn').addEventListener('click',()=>mutateInbox('clear'));
 
 document.getElementById('profileMenuUserHeader').addEventListener('click', () => {
   closeHeaderPopovers();

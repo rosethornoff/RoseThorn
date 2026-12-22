@@ -47,7 +47,7 @@
         </div>
         <div class="rt-notif-list" id="rtNotifList"></div>
         <div class="rt-notif-foot">
-          <span style="color:#8BA79A;">Activity updates</span>
+          <span id="rtNotifStatus" role="status" style="color:#8BA79A;">Activity updates</span>
           <button type="button" class="rt-notif-text-btn" id="rtClearNotifsBtn" style="color:#FF8FBE;">Clear all</button>
         </div>
       </div>
@@ -151,6 +151,37 @@
 
 
     let notifications = [];
+    let notificationBusy = false;
+    let notificationRevision = 0;
+    function setNotificationStatus(message){
+      const el=document.getElementById('rtNotifStatus');
+      if(el)el.textContent=message;
+    }
+    async function mutateInbox(action,item){
+      if(notificationBusy)return;
+      notificationBusy=true;notificationRevision++;
+      setNotificationStatus(action==='mark'?'Marking as read…':'Deleting…');
+      renderNotifications();
+      try{
+        if(action==='clear'){
+          await RT.clear();
+          notifications=[];
+        }else if(action==='delete'){
+          await RT.deleteNotification(item.id);
+          notifications=notifications.filter(n=>n.id!==item.id);
+        }else{
+          await RT.markAll();
+          notifications.forEach(n=>{n.unread=false});
+        }
+        setNotificationStatus('Activity updates');
+      }catch(error){
+        setNotificationStatus(action==='mark'?'Could not mark as read. Try again.':'Could not delete. Try again.');
+      }finally{
+        notificationBusy=false;notificationRevision++;
+        renderNotifications();
+        refreshInbox();
+      }
+    }
     let notifFilter = 'all';
     let user = null;
 
@@ -185,6 +216,11 @@
         ? notifications.filter(n => n.unread)
         : notifications;
 
+      const scrollTop=listEl.scrollTop;
+      for(const id of ['rtClearNotifsBtn','rtMarkAllReadBtn']){
+        const action=document.getElementById(id);
+        if(action)action.disabled=notificationBusy||!notifications.length;
+      }
       listEl.innerHTML = '';
       if (!visible.length) {
         listEl.innerHTML = `<div class="rt-notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
@@ -218,8 +254,17 @@
             window.location.href = `profile.html?user=${encodeURIComponent(item.targetAuthor)}`;
           }
         });
-        listEl.appendChild(btn);
+        const row=document.createElement('div');
+        row.className='rt-notif-row';
+        row.appendChild(btn);
+        if(item.id){
+          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',item));
+          remove.disabled=notificationBusy;
+          row.appendChild(remove);
+        }
+        listEl.appendChild(row);
       });
+      listEl.scrollTop=scrollTop;
     }
 
     if (notifMount) {
@@ -249,19 +294,8 @@
         });
       });
 
-      document.getElementById('rtMarkAllReadBtn').addEventListener('click', () => {
-        RT.markAll().catch(()=>{});
-      notifications.forEach(n => { n.unread = false; });
-        renderNotifications();
-        if (typeof window.showToast === 'function') window.showToast('All notifications marked as read');
-      });
-
-      document.getElementById('rtClearNotifsBtn').addEventListener('click', () => {
-        RT.clear().catch(()=>{});
-        notifications = [];
-        renderNotifications();
-        if (typeof window.showToast === 'function') window.showToast('Notifications cleared');
-      });
+      document.getElementById('rtMarkAllReadBtn').addEventListener('click',()=>mutateInbox('mark'));
+    document.getElementById('rtClearNotifsBtn').addEventListener('click',()=>mutateInbox('clear'));
     }
 
     // ---- Profile Dropdown Menu ----
@@ -357,11 +391,13 @@
     }
 
     async function refreshInbox(){
-      if(!notifMount||document.hidden||RT.owner()==="guest")return;
+      if(!notifMount||document.hidden||RT.owner()==="guest"||notificationBusy)return;
+      const revision=notificationRevision,owner=RT.owner();
       try {
         const nRes = await fetch(API.endpoints.notifications(), { headers: API.headers, credentials: 'include' });
         if (nRes.ok) {
           const nData = await nRes.json();
+          if(revision!==notificationRevision||notificationBusy||RT.owner()!==owner)return;
           notifications = Array.isArray(nData) ? nData : (nData.notifications || nData.data || []);
           renderNotifications();
         }

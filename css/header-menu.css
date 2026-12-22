@@ -200,3 +200,14 @@
 #rtNotifList .rt-notif-character .rt-notif-item-icon>.rt-notice-picture{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;aspect-ratio:auto;object-fit:cover!important;object-position:center 30%;border-radius:0}
 #rtNotifList .rt-notif-character .rt-notif-item-body{grid-column:2;grid-row:1;min-width:0;display:block;padding:12px 0;white-space:normal;overflow-wrap:anywhere}
 #rtNotifList .rt-notif-character .rt-notif-unread-dot{grid-column:3;grid-row:1;align-self:center;margin-top:0}
+
+/* Notification actions are siblings, so deleting never opens the notification. */
+#rtNotifList .rt-notif-row{position:relative;flex:0 0 auto;min-width:0;border-bottom:1px solid rgba(247,214,230,.07)}
+#rtNotifList .rt-notif-row:last-child{border-bottom:0}
+#rtNotifList .rt-notif-row .rt-notif-item{border-bottom:0;min-height:75px;padding-right:42px;align-items:center}
+#rtNotifList .rt-notif-row .rt-notif-character{padding-right:42px;min-height:84px}
+#rtNotifList .rt-notif-row .rt-notif-unread-dot{position:absolute;right:17px;top:50%;margin:0;transform:translateY(-50%);pointer-events:none}
+#rtNotifList .rt-notif-delete{position:absolute;top:4px;right:7px;z-index:2;width:27px;height:27px;padding:4px;border:0;border-radius:7px;color:#ff8fbe;background:transparent;display:grid;place-items:center;cursor:pointer}
+#rtNotifList .rt-notif-delete svg{width:15px;height:15px;display:block}
+#rtNotifList .rt-notif-delete:hover,#rtNotifList .rt-notif-delete:focus-visible{background:rgba(255,47,135,.16);color:#ffc3df}
+#rtNotifList .rt-notif-delete:disabled{opacity:.45;cursor:wait}

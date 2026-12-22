@@ -306,15 +306,30 @@ function updateLorebookChecksAndStats() {
 
 const loreTags = ["👤 Character","📍 Location","🎒 Item","📜 Lore","⚡ Event","🏛️ Faction","💞 Relationships","📖 Backstory","🔒 Secret","🌍 World","✨ Magic","⚙️ Technology","🎭 Culture","🏺 History","⭐ Important"];
 const legacyTags = new Map(['👤 Персонаж','📍 Локация','🎒 Предмет','📜 Лор','⚡ Событие','🏛️ Фракция','💞 Отношения','📖 Предыстория','🔒 Секрет','🌍 Мир','✨ Магия','⚙️ Технология','🎭 Культура','🏺 История','⭐ Важное'].map((tag,i)=>[tag,loreTags[i]]));
+function normalizeOrgTag(value) {
+  const tag = value.trim();
+  const normalized = legacyTags.get(tag) || tag;
+  if (/^(?:📍|\uFFFD+|[\uFFFD\s]+)?\s*(?:Location|Локация)$/iu.test(normalized)) return loreTags[1];
+  if (/^(?:🏛\uFE0F?|[\uFFFD\s]+)?\s*(?:Fact\s*ion|Фракция)$/iu.test(normalized)) return loreTags[5];
+  return normalized;
+}
 function entryTags(ent) {
-  return String(ent.tag || '').split(' | ').map(x=>legacyTags.get(x.trim()) || x.trim()).filter(Boolean);
+  return [...new Set(String(ent.tag || '').split(' | ').map(normalizeOrgTag).filter(Boolean))];
+}
+function orgTagText(tag) {
+  return tag === loreTags[1] ? 'Location' : tag === loreTags[5] ? 'Faction' : tag;
+}
+function orgTagLabel(tag) {
+  const icon = tag === loreTags[1] ? '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>' :
+    tag === loreTags[5] ? '<path d="m3 8 9-5 9 5M3 9h18M5 19h14M3 22h18M7 10v8m5-8v8m5-8v8"/>' : '';
+  return '<span class="lb-org-tag-label">'+(icon?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>':'')+escapeHtml(orgTagText(tag))+'</span>';
 }
 function tagPicker(ent) {
   const selected = entryTags(ent);
   const options = [...new Set([...loreTags,...selected])];
   return `<details class="lb-tags">
-    <summary><span>${escapeHtml(selected.join(' · ') || 'Choose tags…')}</span></summary>
-    <div class="lb-tag-options">${options.map(tag=>`<label><input type="checkbox" data-org-tag value="${escapeHtml(tag)}" ${selected.includes(tag)?'checked':''}>${escapeHtml(tag)}</label>`).join('')}</div>
+    <summary><span>${escapeHtml(selected.map(orgTagText).join(' · ') || 'Choose tags…')}</span></summary>
+    <div class="lb-tag-options">${options.map(tag=>`<label><input type="checkbox" data-org-tag value="${escapeHtml(tag)}" ${selected.includes(tag)?'checked':''}>${orgTagLabel(tag)}</label>`).join('')}</div>
   </details>`;
 }
 
@@ -324,7 +339,7 @@ function syncTagFilterOptions() {
   const tags = [...new Set((currentScript.entries || []).flatMap(entryTags))];
   const prev = lbTagFilterVal;
   select.innerHTML = `<option value="all">Filter by tag: All</option>` +
-    tags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    tags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(orgTagText(t))}</option>`).join('');
   if (tags.includes(prev)) {
     select.value = prev;
   } else {
@@ -391,7 +406,7 @@ function renderLorebookEditor() {
             <div class="lb-grid-card" data-card-open-entry="${escapeHtml(ent.id)}">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <span style="font-size:11.5px; color:var(--sage); font-family:monospace;">#${originalIndex + 1}</span>
-                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).map(orgTagText).join(" · "))}</span>` : ''}
                 ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
               </div>
               <div style="font-weight:720; color:#fff; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(kwText)}</div>
@@ -438,7 +453,7 @@ function renderLorebookEditor() {
 
               <div class="lb-entry-summary">
                 ${kwDisplay}
-                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
+                ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).map(orgTagText).join(" · "))}</span>` : ''}
                 ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
                 ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
               </div>
@@ -683,13 +698,13 @@ lbEntriesMount.addEventListener('change', e => {
     const picker = e.target.closest('.lb-tags');
     const selected = [...picker.querySelectorAll('input:checked')].map(input=>input.value);
     ent.tag = selected.join(' | ');
-    picker.querySelector('summary span').textContent = selected.join(' · ') || 'Choose tags…';
+    picker.querySelector('summary span').textContent = selected.map(orgTagText).join(' · ') || 'Choose tags…';
     const header = item.querySelector('.lb-entry-summary');
     header.querySelector('.lb-cat-pill')?.remove();
     if (selected.length) {
       const pill = document.createElement('span');
       pill.className = 'lb-cat-pill';
-      pill.textContent = selected.join(' · ');
+      pill.textContent = selected.map(orgTagText).join(' · ');
       header.querySelector('.lb-kw-preview').after(pill);
     }
     syncTagFilterOptions();
@@ -754,7 +769,7 @@ lbEntriesMount.addEventListener('input', e => {
       const warns = evaluateEntryWarnings(ent, currentScript.entries);
       header.innerHTML = `
         <span class="lb-kw-preview">${escapeHtml(ent.title.trim() || `Entry #${idx+1}`)}</span>
-        ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).join(" · "))}</span>` : ''}
+        ${ent.tag ? `<span class="lb-cat-pill">${escapeHtml(entryTags(ent).map(orgTagText).join(" · "))}</span>` : ''}
         ${ent.constant ? `<span class="lb-const-pill">Constant</span>` : ''}
         ${warns.length ? `<span class="lb-warn-badge" title="${escapeHtml(warns.join('\n'))}" style="white-space:normal">⚠ ${escapeHtml(warns.join(' • '))}</span>` : ''}
       `;
