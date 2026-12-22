@@ -2261,7 +2261,7 @@ html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; ga
 #defPersonalityBody {overflow-wrap:anywhere}
 #defPersonalityBody .persona-heading {
   width:100%;max-width:100%;box-sizing:border-box;
-  background:linear-gradient(90deg,transparent 0%,rgba(255,47,135,.075) 18%,rgba(255,47,135,.13) 58%,rgba(255,47,135,.13) 100%);
+  background:linear-gradient(90deg,rgba(255,47,135,.025) 0px,rgba(255,47,135,.13) 18px);
   border:0;border-radius:0 24px 24px 0;color:#ff94c2;
   margin:.85em 0 .45em;padding:.35em 1.4em .35em 1.2em;
   font-weight:750;letter-spacing:.045em;text-transform:uppercase;
