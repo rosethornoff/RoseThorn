@@ -2261,7 +2261,7 @@ html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; ga
 #defPersonalityBody {overflow-wrap:anywhere}
 #defPersonalityBody .persona-heading {
   width:100%;max-width:100%;box-sizing:border-box;
-  background:linear-gradient(90deg,transparent,rgba(255,47,135,.18) min(28px,32%));
+  background:linear-gradient(90deg,transparent 0%,rgba(255,47,135,.075) 18%,rgba(255,47,135,.13) 58%,rgba(255,47,135,.13) 100%);
   border:0;border-radius:0 24px 24px 0;color:#ff94c2;
   margin:.85em 0 .45em;padding:.35em 1.4em .35em 1.2em;
   font-weight:750;letter-spacing:.045em;text-transform:uppercase;
@@ -2360,8 +2360,8 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 }
 
 /* Keep Markdown heading levels visually distinct without changing their text. */
-#defPersonalityBody .persona-heading[data-level="1"]{width:100%}
-#defPersonalityBody .persona-heading[data-level="2"]{width:86%}
-#defPersonalityBody .persona-heading[data-level="quote"]{width:72%}
+#defPersonalityBody .persona-heading[data-level="quote"]{width:100%}
+#defPersonalityBody .persona-heading[data-level="1"]{width:86%}
+#defPersonalityBody .persona-heading[data-level="2"]{width:72%}
 #defPersonalityBody .persona-heading[data-level="3"]{width:64%}
-@media(max-width:480px){#defPersonalityBody .persona-heading[data-level="2"]{width:88%}#defPersonalityBody .persona-heading[data-level="quote"]{width:76%}#defPersonalityBody .persona-heading[data-level="3"]{width:68%}}
+@media(max-width:480px){#defPersonalityBody .persona-heading[data-level="1"]{width:88%}#defPersonalityBody .persona-heading[data-level="2"]{width:76%}#defPersonalityBody .persona-heading[data-level="3"]{width:68%}}

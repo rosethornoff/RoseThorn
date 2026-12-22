@@ -877,4 +877,6 @@ html body [data-ui="modal-width"] { width:min(440px,100%); }
 .lb-warn-badge{overflow-wrap:anywhere;max-width:100%;height:auto;line-height:1.35;white-space:normal}
 
 .lb-tags .lb-org-tag-label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:normal;word-spacing:normal;text-align:left;line-height:1.35}
-.lb-tags .lb-org-tag-label svg{width:15px;height:15px;flex:0 0 15px;display:block;color:var(--accent)}
+.lb-tags .lb-org-tag-label svg{width:15px;height:15px;flex:0 0 15px;display:block}
+.lb-tags .lb-org-tag-label svg[data-org-icon="location"]{color:#ef4444}
+.lb-tags .lb-org-tag-label svg[data-org-icon="faction"]{color:#9ca3af}

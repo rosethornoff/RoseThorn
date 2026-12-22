@@ -322,7 +322,7 @@ function orgTagText(tag) {
 function orgTagLabel(tag) {
   const icon = tag === loreTags[1] ? '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>' :
     tag === loreTags[5] ? '<path d="m3 8 9-5 9 5M3 9h18M5 19h14M3 22h18M7 10v8m5-8v8m5-8v8"/>' : '';
-  return '<span class="lb-org-tag-label">'+(icon?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>':'')+escapeHtml(orgTagText(tag))+'</span>';
+  return '<span class="lb-org-tag-label">'+(icon?'<svg data-org-icon="'+(tag===loreTags[1]?'location':'faction')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>':'')+escapeHtml(orgTagText(tag))+'</span>';
 }
 function tagPicker(ent) {
   const selected = entryTags(ent);
