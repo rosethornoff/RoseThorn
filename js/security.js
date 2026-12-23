@@ -31,7 +31,7 @@
   }
   // KV adapter: the application still receives the identical data URI format it used before.
   const mediaOrigin='https://media.rosethornoff.workers.dev';
-  const mediaWritesEnabled=false; // Enable only after the existing migrated media passes the live check.
+  const mediaWritesEnabled=true; // KV uploads fall back to the original database path on failure.
   const mediaTimeout=ms=>window.AbortSignal?.timeout?AbortSignal.timeout(ms):undefined;
   const mediaRefPattern=()=>/https:\/\/media\.rosethornoff\.workers\.dev\/ref\/[a-f0-9]{64}\.(?:jpg|png|gif|webp)\?proof=[a-f0-9]{64}/g;
   const embeddedPattern=()=>/data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+/gi;
