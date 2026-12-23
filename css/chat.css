@@ -1046,3 +1046,25 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
  #characterName{font-size:clamp(1rem,4.1vw,1.3rem);line-height:1.15;padding:2px 7px}
  .chat-header h1{line-height:1.15}
 }
+
+/* Prompt library and accessible help */
+#optionsDialog .rt-prompt-library{margin:12px 0 16px;padding:12px;border:1px solid var(--edge);border-radius:12px;background:#ffffff05}
+#optionsDialog .rt-prompt-library>label{margin:0 0 6px;font-weight:600}
+#optionsDialog .rt-prompt-library-row{display:flex;align-items:center;gap:8px}
+#optionsDialog .rt-prompt-library-row select{flex:1;min-width:0;width:100%}
+#optionsDialog .rt-prompt-library-row button{white-space:nowrap;color:#ffafd2;border-color:#ff8fbe55}
+#optionsDialog .rt-prompt-library-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#optionsDialog .rt-prompt-library-actions button{font-size:.82rem;padding:5px 9px}
+#optionsDialog .rt-prompt-heading{display:flex;align-items:center;gap:7px;margin:12px 0 6px}
+#optionsDialog .rt-prompt-heading label{margin:0;display:block}
+#optionsDialog .rt-prompt-help{position:relative;display:inline-flex;flex:0 0 auto}
+#optionsDialog .rt-prompt-help-button{width:20px;height:20px;min-width:20px;display:grid;place-items:center;padding:0!important;border-radius:50%!important;font:600 12px/1 system-ui!important;color:#ffb5d5;border:1px solid #ff8fbe70;background:#ff8fbe16;cursor:help}
+#optionsDialog .rt-prompt-tooltip{display:none;position:absolute;z-index:60;top:calc(100% + 7px);right:-70px;width:min(270px,75vw);padding:10px 12px;border:1px solid #ff8fbe60;border-radius:10px;background:#172820;color:#f8e6ee;font-size:12px;line-height:1.55;box-shadow:0 8px 26px #0008;white-space:normal;pointer-events:none}
+#optionsDialog .rt-prompt-help:hover .rt-prompt-tooltip,#optionsDialog .rt-prompt-help:focus-within .rt-prompt-tooltip,#optionsDialog .rt-prompt-help-button[aria-expanded=true]+.rt-prompt-tooltip{display:block}
+#optionsDialog .rt-prompt-editor{position:relative}
+#optionsDialog .rt-prompt-editor textarea{display:block;width:100%;box-sizing:border-box;min-height:100px;resize:vertical;padding-right:25px;line-height:1.5}
+#optionsDialog .rt-prompt-editor #systemPrompt{min-height:150px}
+#optionsDialog .rt-prompt-resize{position:absolute;top:2px;right:2px;width:21px;height:21px;cursor:nesw-resize;touch-action:none;border-radius:0 7px 0 5px}
+#optionsDialog .rt-prompt-resize:after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-top:2px solid #ff8fbe9c;border-right:2px solid #ff8fbe9c;border-radius:1px}
+#optionsDialog .rt-prompt-resize:hover,#optionsDialog .rt-prompt-resize.is-dragging{background:#ff8fbe25}
+#optionsDialog .rt-prompt-count{display:block;text-align:right;font-size:11px;color:var(--muted);margin:4px 0 10px}

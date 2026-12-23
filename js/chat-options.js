@@ -2,7 +2,7 @@
   const el = id => document.getElementById(id);
   const defaults = {
     provider:'Custom connection',projectId:'',region:'global',modelIds:[],proxyEnabled:false, endpoint:'', apiKey:'', modelName:'', mode:'preset', library:[], selected:'',
-    systemPrompt:'', temperature:1, maxTokens:'',
+    systemPrompt:'', proxyPrompt:'', promptSets:[], selectedPrompt:'', temperature:1, maxTokens:'',
     canvasColor:'#1a0a12', canvasColors:['#1a0a12'], canvasDir:'135deg',
     characterColor:'#14251e', characterColors:['#14251e'], characterDir:'135deg',
     userColor:'#382734', userColors:['#382734'], userDir:'135deg',
@@ -339,7 +339,7 @@
       row.append(handle,name,duplicate,remove,pencil,check);list.append(row);
     });
   }
-  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','manualModel','proxyPrompt'];
+  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','manualModel'];
   let discovery;
   for(const name of ChatProviders.names)el('provider').add(new Option(name,name));
   function modelList(ids,selected){
@@ -405,6 +405,83 @@
     Object.assign(profile,{modelIds:editing.modelIds,proxyEnabled:editing.proxyEnabled});editing.profiles.push(profile);editing.profileId=profile.id;profileList();
   };
   el('removeProfile').onclick=async()=>{if(!editing.profileId||!await RT.ask('Remove connection?','The saved connection profile will be removed.','Remove'))return;editing.profiles=editing.profiles.filter(p=>p.id!==editing.profileId);editing.profileId='';profileList();};
+  // Named prompt collections belong to the account options, not the connection profile.
+  const promptKeys=['systemPrompt','proxyPrompt','prefill','banned'];
+  const promptValues=source=>Object.fromEntries(promptKeys.map(k=>[k,String(source?.[k]??'')]));
+  const promptId=()=>window.RosethornChats.newId();
+  function ensurePromptSets(data){
+    if(!Array.isArray(data.promptSets)||!data.promptSets.length){
+      const initial={id:promptId(),name:'Default',...promptValues(data)};
+      data.promptSets=[initial];data.selectedPrompt=initial.id;
+      // Preserve connection-specific instructions from older versions as independent prompts.
+      const seen=new Set([initial.proxyPrompt]);
+      for(const profile of data.profiles||[]){
+        const legacy=String(profile.proxyPrompt??'');
+        if(!legacy||seen.has(legacy))continue;
+        seen.add(legacy);
+        data.promptSets.push({...initial,id:promptId(),name:String(profile.name||'Imported connection')+' (prompt)',proxyPrompt:legacy});
+      }
+    }
+    if(!data.promptSets.some(p=>p.id===data.selectedPrompt))data.selectedPrompt=data.promptSets[0].id;
+  }
+  const activePrompt=()=>editing.promptSets.find(p=>p.id===editing.selectedPrompt);
+  function promptCounts(){
+    for(const k of ['systemPrompt','proxyPrompt'])el(k+'Count').textContent=el(k).value.length.toLocaleString('en-US')+' / 40,000';
+  }
+  function rememberPrompt(){
+    const p=activePrompt();
+    if(p)for(const k of promptKeys)p[k]=el(k).value;
+    for(const k of promptKeys)editing[k]=el(k).value;
+  }
+  function loadPrompt(){
+    const p=activePrompt();
+    for(const k of promptKeys)el(k).value=editing[k]=String(p?.[k]??'');
+    el('promptChoice').replaceChildren(...editing.promptSets.map(item=>new Option(item.name,item.id)));
+    el('promptChoice').value=editing.selectedPrompt;
+    el('deletePrompt').disabled=editing.promptSets.length<=1;
+    promptCounts();
+  }
+  el('promptChoice').onchange=e=>{const next=e.target.value;rememberPrompt();editing.selectedPrompt=next;loadPrompt();};
+  for(const k of promptKeys)el(k).addEventListener('input',()=>{if(editing){rememberPrompt();promptCounts();}});
+  el('newPrompt').onclick=async()=>{
+    const draft=editing,name=await promptName('New prompt name');
+    if(!name||editing!==draft||!dialog.open)return;
+    rememberPrompt();const p={id:promptId(),name,...promptValues({})};
+    editing.promptSets.push(p);editing.selectedPrompt=p.id;loadPrompt();el('systemPrompt').focus();
+  };
+  el('renamePrompt').onclick=async()=>{
+    const draft=editing,p=activePrompt(),name=await promptName('Rename saved prompt');
+    if(!name||editing!==draft||!dialog.open||!editing.promptSets.includes(p))return;
+    rememberPrompt();p.name=name;loadPrompt();
+  };
+  el('duplicatePrompt').onclick=async()=>{
+    const draft=editing,p=activePrompt(),name=await promptName('Copy prompt as');
+    if(!name||editing!==draft||!dialog.open||!editing.promptSets.includes(p))return;
+    rememberPrompt();const copy={...p,id:promptId(),name};
+    editing.promptSets.push(copy);editing.selectedPrompt=copy.id;loadPrompt();
+  };
+  el('deletePrompt').onclick=async()=>{
+    const draft=editing,p=activePrompt();
+    if(editing.promptSets.length<=1||!await RT.ask('Delete saved prompt?','Only this prompt collection will be removed. Your connections are unchanged.','Delete'))return;
+    if(editing!==draft||!dialog.open||editing.promptSets.length<=1)return;
+    const index=editing.promptSets.indexOf(p);if(index<0)return;
+    editing.promptSets.splice(index,1);
+    editing.selectedPrompt=editing.promptSets[Math.min(index,editing.promptSets.length-1)].id;loadPrompt();
+  };
+  dialog.querySelectorAll('.rt-prompt-help-button').forEach(button=>{
+    button.addEventListener('click',()=>button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded')!=='true')));
+    button.addEventListener('blur',()=>button.setAttribute('aria-expanded','false'));
+    button.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();button.setAttribute('aria-expanded','false');button.blur();}});
+  });
+  dialog.querySelectorAll('[data-resize-prompt]').forEach(handle=>{
+    handle.addEventListener('pointerdown',e=>{
+      if(e.button!==0)return;e.preventDefault();
+      const field=el(handle.dataset.resizePrompt),start=e.clientY,height=field.getBoundingClientRect().height;
+      handle.setPointerCapture(e.pointerId);handle.classList.add('is-dragging');
+      handle.onpointermove=event=>{field.style.height=Math.round(Math.max(100,Math.min(900,height+start-event.clientY)))+'px';};
+      handle.onlostpointercapture=()=>{handle.onpointermove=null;handle.classList.remove('is-dragging');};
+    });
+  });
   function choices() {
     el('presetChoice').replaceChildren(new Option('None',''),...editing.library.map(p => new Option(p.name,p.id)));
     el('presetChoice').value=editing.selected;
@@ -723,7 +800,9 @@ let activeColorPop = null;
       if(dialog.open)return;
       section=which; dialog.dataset.side=which==='appearance'?'right':'left';
       editing=structuredClone(saved);
+      ensurePromptSets(editing);
       for(const key of fields) if(el(key)) el(key).value=editing[key]??'';
+      loadPrompt();
       GRAD_GROUPS.forEach(renderGradientControl);
       syncWallpaperSliders();
       syncTextPreview();
@@ -819,6 +898,10 @@ let activeColorPop = null;
     savingOptions=true;previewSave.disabled=true;previewSave.textContent='Saving…';
     try {
       if(section==="settings" && editing.mode==="preset")remember();
+      if(section==='settings'){
+        rememberPrompt();
+        if(editing.mode==='prompt'&&['systemPrompt','proxyPrompt'].some(k=>editing[k].length>40000))throw Error('Each prompt field allows up to 40,000 characters.');
+      }
       for(const key of fields) if(el(key)) editing[key]=el(key).value;
       for(const key of connectionFields)editing[key]=el(key).value;
       if(section==='settings'&&editing.manualModel.trim()){

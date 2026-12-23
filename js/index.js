@@ -190,7 +190,7 @@ function renderHomeCoreDrawer() {
   drawer.innerHTML = coreList.map(t => {
     const key = String(t.name).toLowerCase();
     const active = selectedHomeTags.has(key);
-    const label = t.emoji ? `${escapeHtml(t.emoji)} ${escapeHtml(t.name)}` : `#${escapeHtml(t.name)}`;
+    const label = RosethornTagVisual.label(t.name,t.emoji);
     return `<button type="button" class="home-core-pill ${active ? 'active' : ''}" data-home-core-tag="${escapeHtml(key)}">${label}</button>`;
   }).join('');
 }
@@ -199,7 +199,7 @@ function renderHomeSelectedTags() {
   const wrap = document.getElementById('homeSelectedTags');
   if (!wrap) return;
   wrap.innerHTML = Array.from(selectedHomeTags.entries()).map(([key, info]) => {
-    const label = info.emoji ? `${escapeHtml(info.emoji)} ${escapeHtml(info.name)}` : `#${escapeHtml(info.name)}`;
+    const label = RosethornTagVisual.label(info.name,info.emoji);
     return `<span class="home-selected-chip"><span>${label}</span><button type="button" data-remove-home-tag="${escapeHtml(key)}" aria-label="Remove ${escapeHtml(info.name)}">×</button></span>`;
   }).join('');
   renderHomeCoreDrawer();
@@ -233,7 +233,7 @@ function renderHomeTagDropdown(query) {
     dd.innerHTML = `<div class="home-tag-opt-empty">No matching tags found on the site.</div>`;
   } else {
     dd.innerHTML = allEntries.map(([key, v]) => {
-      const label = v.emoji ? `${escapeHtml(v.emoji)} ${escapeHtml(v.name)}` : `#${escapeHtml(v.name)}`;
+      const label = RosethornTagVisual.label(v.name,v.emoji);
       const meta = v.count !== null ? `<span class="home-tag-opt-meta">${escapeHtml(v.count)}</span>` : '';
       return `<button type="button" class="home-tag-opt" role="option" data-pick-home-tag="${escapeHtml(key)}"><span>${label}</span>${meta}</button>`;
     }).join('');
@@ -479,7 +479,7 @@ function createCardElement(char, options = {}) {
   const tagsHtml = (char.tags || []).slice(0, 6).map(tag => {
     const clean = tag.replace(/^#/, '');
     const isEvent = Boolean(EVENT_TAG_THEMES[clean.toLowerCase()]);
-    return `<span class="tag ${isEvent ? 'event-tag' : ''}">${escapeHtml(RT.characterTag(clean,char.emojis?.[tag]))}</span>`;
+    return `<span class="tag ${isEvent ? 'event-tag' : ''}">${RosethornTagVisual.label(clean,char.emojis?.[tag])}</span>`;
   }).join('');
 
   article.innerHTML = `
@@ -670,15 +670,26 @@ async function openAuthorProfile(author) {
   }
 }
 
-let activeHeroSide = 0;
+let activeHeroSide = 0, heroTurn = 0;
 
 function setHeroSide(sideIndex) {
-  const normalized = ((Number(sideIndex) % 3) + 3) % 3;
-  activeHeroSide = normalized;
-  const stage = document.getElementById('heroFlipStage');
-  if (stage) {
-    stage.setAttribute('data-side', String(normalized));
-  }
+  const stage=document.getElementById('heroFlipStage');
+  if(!stage)return;
+  const faces=[...stage.querySelectorAll('.hero-face')],count=faces.length;
+  if(!count)return;
+  const normalized=((Number(sideIndex)%count)+count)%count;
+  let delta=(normalized-activeHeroSide+count)%count;
+  if(delta>count/2)delta-=count;
+  heroTurn+=delta*180;
+  stage.dataset.previous=String(activeHeroSide);
+  activeHeroSide=normalized;
+  stage.dataset.side=String(normalized);
+  stage.style.setProperty('--hero-turn',heroTurn+'deg');
+  faces.forEach((face,i)=>{
+    const active=i===normalized;
+    face.toggleAttribute('inert',!active);
+    face.setAttribute('aria-hidden',String(!active));
+  });
   document.querySelectorAll('#heroDots .hero-dot').forEach(dot => {
     const isCurrent = Number(dot.dataset.heroSide) === normalized;
     dot.classList.toggle('is-active', isCurrent);
@@ -687,6 +698,7 @@ function setHeroSide(sideIndex) {
 }
 
 (function initHeroFlipCard() {
+  setHeroSide(0);
   const stage = document.getElementById('heroFlipStage');
   if (stage) {
     stage.addEventListener('click', e => {
@@ -695,7 +707,7 @@ function setHeroSide(sideIndex) {
       setHeroSide(activeHeroSide + 1);
     });
     stage.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      if (e.target===stage && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         setHeroSide(activeHeroSide + 1);
       }
@@ -773,7 +785,7 @@ function renderSpotlight(list) {
     for (const tag of tags) {
       const chip = document.createElement('span');
       chip.className = 'tag';
-      chip.textContent = RT.characterTag(tag, featured.emojis?.[tag] || siteDbTagsIndex.get(tag.toLowerCase())?.emoji);
+      chip.innerHTML = RosethornTagVisual.label(tag, featured.emojis?.[tag] || siteDbTagsIndex.get(tag.toLowerCase())?.emoji);
       row.append(chip);
     }
     desc.append(row);

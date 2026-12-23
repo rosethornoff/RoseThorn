@@ -279,7 +279,7 @@ function renderCharacters() {
       ? `<img src="${escapeHtml(c.avatarUrl)}" alt="${escapeHtml(c.name)}" loading="lazy" />`
       : `<span class="char-card-monogram">${escapeHtml(initial)}</span>`;
 
-    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">${escapeHtml(c.emojis?.[t]||"🏷️")} ${escapeHtml(t.replace(/^#/, ''))}</span>`).join('');
+    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">${RosethornTagVisual.pov(t)?RosethornTagVisual.label(t,c.emojis?.[t]):`${escapeHtml(c.emojis?.[t]||"🏷️")} ${escapeHtml(t.replace(/^#/,''))}`} </span>`).join('');
 
     card.innerHTML = `
       <div class="char-card-top">

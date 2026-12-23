@@ -106,7 +106,7 @@ function renderPopularTags(tags = []) {
   function draw(expanded){
   const shown=expanded?normalized:normalized.slice(0,4);
   target.innerHTML = shown.map(tag => {
-    const name = escapeHTML(RT.characterTag(tag.name || tag.tag,tag.emoji));
+    const name = RosethornTagVisual.label(tag.name || tag.tag,tag.emoji);
     const count = Number(tag.usageCount ?? tag.count ?? 0);
     return `<span class="tag-chip" title="Used by ${compactNumber(count)} of this creator’s characters">${name}<small>${compactNumber(count)}</small></span>`;
   }).join('');
@@ -395,6 +395,7 @@ function getSiteCoreFilterTags() {
   return source.map(t => ({
     id: String(t.name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     label: t.emoji ? `${t.emoji} ${t.name}` : String(t.name),
+    name:t.name,emoji:t.emoji,
     match: [String(t.name).toLowerCase(), ...(Array.isArray(t.aliases) ? t.aliases.map(a => String(a).toLowerCase()) : [])]
   }));
 }
@@ -423,7 +424,7 @@ function renderProfileFilterTags() {
   const allTags = getSiteCoreFilterTags();
   const visibleTags = profileTagsExpanded ? allTags : allTags.slice(0, 4);
   grid.innerHTML = visibleTags.map(t =>
-    `<button type="button" class="pf-tag-btn" data-pf-tag="${escapeHTML(t.id)}" data-selected="${selectedProfileTagIds.has(t.id)}">${escapeHTML(t.label)}</button>`
+    `<button type="button" class="pf-tag-btn" data-pf-tag="${escapeHTML(t.id)}" data-selected="${selectedProfileTagIds.has(t.id)}">${RosethornTagVisual.label(t.name,t.emoji)}</button>`
   ).join('');
   updateProfileFilterBadge();
 }
@@ -557,7 +558,7 @@ function renderCharacters(characters, isFiltered = false,page=1) {
   grid.innerHTML = characters.map((character, index) => {
     const image = safeUrl(character.imageUrl);
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
-    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${escapeHTML(RT.characterTag(tag,character.emojis?.[tag]))}</span>`).join('')}</div></div></article>`;
+    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${RosethornTagVisual.label(tag,character.emojis?.[tag])}</span>`).join('')}</div></div></article>`;
   }).join('');
   Array.from(grid.children).forEach((el,i)=>{
     const c=characters[i];

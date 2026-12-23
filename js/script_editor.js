@@ -163,7 +163,7 @@ function setUnsaved(flag) {
     entryDraft(currentScript.id).save({code:currentScript.code,entries:currentScript.entries});
   }
   clearTimeout(saveDelay);
-  if(flag && currentScript)saveDelay=setTimeout(()=>publishCurrentScript(null,true),1800);
+  if(flag && currentScript)saveDelay=setTimeout(()=>saveCurrentScript(null,true),1800);
   unsavedDot.classList.toggle('visible', flag);
 }
 
@@ -244,7 +244,7 @@ codeEditor.addEventListener('keydown', e => {
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
-    publishCurrentScript();
+    saveCurrentScript();
   }
 });
 
@@ -924,7 +924,7 @@ function selectScript(id) {
   }
 
   testMessages = [];
-  syncEditorPublishButtons();
+  syncEditorVisibilityButtons();
   renderSidebar();
   renderRightPanel();
 }
@@ -1205,7 +1205,7 @@ async function saveAssignedCharactersToDb(chars) {
   const book=currentScript;
   if(!book||book.readOnly)return false;
   // A new local draft is saved privately; association never publishes it.
-  if(!/^[a-f0-9-]{36}$/i.test(book.id)&&!await publishCurrentScript(null,true))return false;
+  if(!/^[a-f0-9-]{36}$/i.test(book.id)&&!await saveCurrentScript(null,true))return false;
   if(saving&&!await saving)return false;
   if(book!==currentScript)return false;
   if(!await RT.saveItem('script',book.id,{characterIds:chars.map(c=>c.id)},'assign')||book!==currentScript)return false;
@@ -1215,7 +1215,7 @@ async function saveAssignedCharactersToDb(chars) {
     if(res.ok&&book===currentScript){
       const data=await res.json(),saved=data.script||data;
       if(typeof saved.isPublic==='boolean')book.isPublic=saved.isPublic;
-      syncEditorPublishButtons();
+      syncEditorVisibilityButtons();
     }
   }catch{}
   return book===currentScript;
@@ -1242,7 +1242,7 @@ document.getElementById('historyBtn').addEventListener('click', () => {
   const mount = document.getElementById('historyList');
   const versions = currentScript?.versions || [];
   if (!versions.length) {
-    mount.innerHTML = `<div style="padding:18px; text-align:center; color:var(--sage); font-size:13.5px;">No saved snapshots yet. Click <strong>Publish</strong> to record a version.</div>`;
+    mount.innerHTML = `<div style="padding:18px; text-align:center; color:var(--sage); font-size:13.5px;">No saved snapshots yet. Click <strong>Save</strong> to record a version.</div>`;
   } else {
     mount.innerHTML = versions.map((v, idx) => `
       <div class="history-item">
@@ -1276,7 +1276,7 @@ document.getElementById('historyList').addEventListener('click', e => {
 });
 
 document.getElementById('scriptPageBtn').addEventListener('click', async () => {
-  if (!currentScript || ((hasUnsaved||!currentScript.id.includes('-')) && !await publishCurrentScript())) return;
+  if (!currentScript || ((hasUnsaved||!currentScript.id.includes('-')) && !await saveCurrentScript())) return;
   persistLocal();
   window.location.href = `script.html?id=${encodeURIComponent(currentScript.id)}`;
 });
@@ -1284,7 +1284,7 @@ document.getElementById('scriptPageBtn').addEventListener('click', async () => {
 configureBtn.addEventListener('click', async e => {
   if (!currentScript || !window.RosethornScriptConfigModal) return;
   e.preventDefault();
-  if((hasUnsaved||!currentScript.id.includes('-'))&&!await publishCurrentScript())return;
+  if((hasUnsaved||!currentScript.id.includes('-'))&&!await saveCurrentScript())return;
   const book = currentScript;
   window.RosethornScriptConfigModal.open(book, async patch => {
     if (book.readOnly || currentScript !== book) return;
@@ -1297,28 +1297,28 @@ configureBtn.addEventListener('click', async e => {
 });
 
 // ================= PUBLISH / COPY / SIDEBAR ACTIONS =================
-function syncEditorPublishButtons() {
-  const lbl = document.getElementById('editorPublishLabel');
+function syncEditorVisibilityButtons() {
   const unpubBtn = document.getElementById('unpublishBtn');
   const isPub = Boolean(currentScript?.isPublic);
-  if (lbl) lbl.textContent = isPub ? 'Publish Updates' : 'Publish';
   if (unpubBtn) unpubBtn.style.display = isPub ? 'inline-flex' : 'none';
 }
 
-async function publishCurrentScript(makePublic = null, automatic=false) {
+async function saveCurrentScript(makePublic = null, automatic=false) {
   const book=currentScript;
   if(!book||book.readOnly)return false;
   clearTimeout(saveDelay);
   if(saving && !automatic){
     if(!await saving||currentScript!==book)return false;
-    if(makePublic===null&&!hasUnsaved)return true;
+    // A manual save must still be able to record a snapshot after an autosave.
   }
   const version=editRevision, draftId=book.id;
   const fresh=!/^[a-f0-9-]{36}$/i.test(book.id);
   const changes={entries:book.entries,code:book.code};
   if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth,isPublic:false});
-  if(makePublic!==null){
-    changes.isPublic=!!makePublic;
+  if(makePublic===false)changes.isPublic=false;
+  // Manual Save records a distinct snapshot without changing access.
+  const prior=book.versions[0];
+  if(!automatic&&(!prior||prior.code!==book.code||JSON.stringify(prior.entries)!==JSON.stringify(book.entries))){
     changes.versions=[{savedAt:new Date().toISOString(),code:book.code,entries:book.entries.map(e=>({...e}))},...book.versions].slice(0,20);
   }
   const btn=document.getElementById('cloudSave');
@@ -1335,51 +1335,36 @@ async function publishCurrentScript(makePublic = null, automatic=false) {
   if(!id)return false;
   book.id=id;
   if(fresh&&makePublic===null)book.isPublic=false;
-  if(makePublic!==null){book.isPublic=!!makePublic;book.versions=changes.versions}
+  if(makePublic===false)book.isPublic=false;
+  if(changes.versions)book.versions=changes.versions;
   book.updatedAt=new Date().toISOString();
   persistLocal();
   if(book===currentScript){
     if(fresh){const url=new URL(location.href);url.searchParams.set('id',id);window.history.replaceState({},'',url)}
     if(version===editRevision){pendingDrafts.delete(draftId);entryDraft(draftId).clear();setUnsaved(false);}
-    else if(!saving){clearTimeout(saveDelay);saveDelay=setTimeout(()=>publishCurrentScript(null,true),600)}
-    syncEditorPublishButtons();renderSidebar();
+    else if(!saving){clearTimeout(saveDelay);saveDelay=setTimeout(()=>saveCurrentScript(null,true),600)}
+    syncEditorVisibilityButtons();renderSidebar();
   }
-  if(!automatic)window.showToast(makePublic===true?'Published!':makePublic===false?'Hidden (Private)':'Saved to your account');
+  if(!automatic)window.showToast(makePublic===false?'Hidden (Private)':'Saved to your account');
   return true;
 }
-document.getElementById('cloudSave').onclick=()=>publishCurrentScript();
+document.getElementById('cloudSave').onclick=()=>saveCurrentScript();
 window.addEventListener('beforeunload',event=>{
   if(hasUnsaved){event.preventDefault();event.returnValue=''}
 });
 
-let pendingEditorPubAction = null;
-function openEditorPublishConfirm(action) {
-  if (!currentScript) return;
-  pendingEditorPubAction = action;
-  const kind = currentScript.type === 'advanced' ? 'Script' : 'Lorebook';
-  const titleEl = document.getElementById('sePubConfirmTitle');
-  const textEl = document.getElementById('sePubConfirmText');
-  const submitEl = document.getElementById('sePubConfirmSubmit');
-  if (action === 'unpublish') {
-    titleEl.textContent = `Hide ${kind} (Make Private)?`;
-    textEl.innerHTML = `Are you sure you want to hide <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>? It will become Private and no longer visible to other users.`;
-    submitEl.textContent = 'Yes, Make Private';
-  } else {
-    titleEl.textContent = currentScript.isPublic ? `Publish ${kind} Updates?` : `Publish ${kind}?`;
-    textEl.innerHTML = `Are you sure you want to save and publish <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>?`;
-    submitEl.textContent = 'Confirm Publish';
-  }
+function openEditorHideConfirm() {
+  if(!currentScript?.isPublic)return;
+  const kind=currentScript.type==='advanced'?'Script':'Lorebook';
+  document.getElementById('sePubConfirmTitle').textContent=`Hide ${kind} (Make Private)?`;
+  document.getElementById('sePubConfirmText').textContent=`Make "${currentScript.title}" private? It will no longer be visible to other users.`;
+  document.getElementById('sePubConfirmSubmit').textContent='Yes, Make Private';
   openModal('publishConfirmModal');
 }
-
-document.getElementById('publishBtn').addEventListener('click', () => openEditorPublishConfirm('publish'));
-document.getElementById('unpublishBtn')?.addEventListener('click', () => openEditorPublishConfirm('unpublish'));
-document.getElementById('sePubConfirmSubmit').addEventListener('click', () => {
-  const act = pendingEditorPubAction;
-  pendingEditorPubAction = null;
+document.getElementById('unpublishBtn')?.addEventListener('click',openEditorHideConfirm);
+document.getElementById('sePubConfirmSubmit').addEventListener('click',()=>{
   closeModal('publishConfirmModal');
-  if (act === 'publish') publishCurrentScript(true);
-  else if (act === 'unpublish') publishCurrentScript(false);
+  if(currentScript?.isPublic)saveCurrentScript(false);
 });
 
 document.getElementById('copyCodeBtn').addEventListener('click', async () => {
@@ -1416,7 +1401,7 @@ sidebarList.addEventListener('click', async e => {
     return;
   }
   const card = e.target.closest('[data-select-script]');
-  if (card && (!hasUnsaved || await publishCurrentScript())) selectScript(card.dataset.selectScript);
+  if (card && (!hasUnsaved || await saveCurrentScript())) selectScript(card.dataset.selectScript);
 });
 
 // ================= RESIZABLE RIGHT PANE =================

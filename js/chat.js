@@ -96,8 +96,6 @@
   }
 
   function syncMemory(){
-    get('summaryBox').hidden=!activeChat.summary_text;
-    get('summaryText').textContent=activeChat.summary_text||'';
   }
   async function syncBranches(){
     const btn=get('branches');
@@ -450,8 +448,6 @@
       get('characterName').disabled=false;
       characterAvatar=chat.character_avatar || chat.characterAvatar || character.avatar || character.avatar_url || character.avatarUrl;
       portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar || (isAccount(chat) ? accountAvatar : ''));
-      get('summaryBox').hidden=!chat.summary_text;
-      get('summaryText').textContent=chat.summary_text||'';
       composer.hidden = false;
       await renderMessages(chat.messages);
       syncBranches();
@@ -775,11 +771,10 @@
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{
-      const chat=action==='summary'?null:await store.context(activeChat);
-      const task={improve:'Edit the following player draft. Preserve its voice and intent. Return only the revised draft.',write:'Draft the next message as the player persona. Return only the draft.',summary:'Summarize the conversation so far, preserving important events and relationships.'}[action];
-      const result=action==='summary'?await ChatTools.summary():await window.RosethornProxy.reply(chat,action==='improve'?task+'\n'+draft.value:task,action);
-      if(action==='summary'){await ChatTools.saveMemory(result);get('summaryText').textContent=result;get('summaryBox').hidden=false;get('summaryBox').open=true;}
-      else draft.value=result;
+      const chat=await store.context(activeChat);
+      const task={improve:'Edit the following player draft. Preserve its voice and intent. Return only the revised draft.',write:'Draft the next message as the player persona. Return only the draft.'}[action];
+      if(!task)return;
+      draft.value=await window.RosethornProxy.reply(chat,action==='improve'?task+'\n'+draft.value:task,action);
       sendStatus.textContent='';
     }catch{sendStatus.textContent='Could not complete the action. Check the proxy connection.';}
     finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim();draft.focus();}

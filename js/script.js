@@ -254,11 +254,7 @@ function renderPage() {
   document.getElementById('editScriptLink').href = `script_editor.html?id=${encodeURIComponent(s.id)}`;
   document.getElementById('configureLink').href = `create_script.html?id=${encodeURIComponent(s.id)}`;
 
-  const publishBtn = document.getElementById('publishBtn');
-  const publishBtnLabel = document.getElementById('publishBtnLabel');
   const unpublishBtn = document.getElementById('unpublishBtn');
-  publishBtn.classList.toggle('is-live', Boolean(s.isPublic) && !hasUnsaved);
-  publishBtnLabel.textContent = s.isPublic ? (hasUnsaved ? 'Publish Updates' : 'Published') : 'Publish';
   if (unpublishBtn) unpublishBtn.style.display = s.isPublic ? 'inline-flex' : 'none';
 
   // Cover
@@ -543,7 +539,7 @@ document.getElementById('applyAboutBtn').addEventListener('click', () => {
   setUnsaved(true);
   closeAboutEditor();
   renderPage();
-  window.showToast('Description updated — click Save or Publish to persist');
+  window.showToast('Description updated — click Save to persist');
 });
 
 // ================= SAVE & PUBLISH =================
@@ -555,9 +551,9 @@ async function saveScript(makePublic = null) {
   const book = currentScript;
   if (!book || book.readOnly) return;
   const changes={description:book.description,aboutHtml:book.aboutHtml};
-  if(makePublic!==null){changes.isPublic=!!makePublic;changes.publishNow=!!makePublic;}
+  if(makePublic===false)changes.isPublic=false;
   if(!await RT.saveItem('script',book.id,changes)||currentScript!==book)return;
-  if (makePublic !== null) currentScript.isPublic = makePublic;
+  if (makePublic === false) currentScript.isPublic = false;
   currentScript.updatedAt = new Date().toISOString();
 
   const idx = scripts.findIndex(x => String(x.id) === String(currentScript.id));
@@ -568,57 +564,30 @@ async function saveScript(makePublic = null) {
   renderPage();
 
   window.showToast(
-    makePublic === true ? 'Published!' : (makePublic === false ? 'Hidden (Private)' : 'Saved changes')
+    makePublic === false ? 'Hidden (Private)' : 'Saved changes'
   );
 }
 
-let pendingPublishAction = null;
 const pubConfirmModal = document.getElementById('publishConfirmModal');
-function openPublishConfirm(action) {
-  if (!currentScript) return;
-  pendingPublishAction = action;
-  const kind = currentScript.type === 'advanced' ? 'Script' : 'Lorebook';
-  const titleEl = document.getElementById('publishConfirmTitle');
-  const textEl = document.getElementById('publishConfirmText');
-  const submitEl = document.getElementById('submitPublishConfirmBtn');
-  if (action === 'unpublish') {
-    titleEl.textContent = `Hide ${kind} (Make Private)?`;
-    textEl.innerHTML = `Are you sure you want to hide <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>? It will become Private and no longer visible to other users.`;
-    submitEl.className = 'bar-btn unpublish';
-    submitEl.textContent = 'Yes, Make Private';
-  } else {
-    titleEl.textContent = currentScript.isPublic ? `Publish ${kind} Updates?` : `Publish ${kind}?`;
-    textEl.innerHTML = `Are you sure you want to publish <strong style="color:#fff;">${escapeHtml(currentScript.title)}</strong>? It will be publicly visible on Rosethorn.`;
-    submitEl.className = 'bar-btn publish';
-    submitEl.textContent = 'Confirm Publish';
-  }
+function openHideConfirm(){
+  if(!currentScript?.isPublic)return;
+  const kind=currentScript.type==='advanced'?'Script':'Lorebook';
+  document.getElementById('publishConfirmTitle').textContent=`Hide ${kind} (Make Private)?`;
+  document.getElementById('publishConfirmText').textContent=`Make "${currentScript.title}" private? It will no longer be publicly visible.`;
+  const submitEl=document.getElementById('submitPublishConfirmBtn');
+  submitEl.className='bar-btn unpublish';submitEl.textContent='Yes, Make Private';
   pubConfirmModal.classList.add('open');
 }
-function closePublishConfirm() {
-  pendingPublishAction = null;
-  pubConfirmModal.classList.remove('open');
-}
-document.getElementById('closePublishConfirmBtn').addEventListener('click', closePublishConfirm);
-document.getElementById('cancelPublishConfirmBtn').addEventListener('click', closePublishConfirm);
-pubConfirmModal.addEventListener('click', e => { if (e.target === pubConfirmModal) closePublishConfirm(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && pubConfirmModal.classList.contains('open')) closePublishConfirm(); });
-document.getElementById('submitPublishConfirmBtn').addEventListener('click', () => {
-  const act = pendingPublishAction;
-  closePublishConfirm();
-  if (act === 'publish') saveScript(true);
-  else if (act === 'unpublish') saveScript(false);
+function closeHideConfirm(){pubConfirmModal.classList.remove('open');}
+document.getElementById('closePublishConfirmBtn').addEventListener('click',closeHideConfirm);
+document.getElementById('cancelPublishConfirmBtn').addEventListener('click',closeHideConfirm);
+pubConfirmModal.addEventListener('click',e=>{if(e.target===pubConfirmModal)closeHideConfirm()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pubConfirmModal.classList.contains('open'))closeHideConfirm()});
+document.getElementById('submitPublishConfirmBtn').addEventListener('click',()=>{
+  closeHideConfirm();if(currentScript?.isPublic)saveScript(false);
 });
-
-document.getElementById('savePrivateBtn').addEventListener('click', () => saveScript(null));
-document.getElementById('publishBtn').addEventListener('click', () => {
-  if (!currentScript) return;
-  if (currentScript.isPublic && !hasUnsaved) openPublishConfirm('unpublish');
-  else openPublishConfirm('publish');
-});
-document.getElementById('unpublishBtn')?.addEventListener('click', () => {
-  if (!currentScript) return;
-  openPublishConfirm('unpublish');
-});
+document.getElementById('savePrivateBtn').addEventListener('click',()=>saveScript());
+document.getElementById('unpublishBtn')?.addEventListener('click',openHideConfirm);
 
 // ================= CONFIGURE MODAL =================
 document.getElementById('configureLink')?.addEventListener('click', e => {

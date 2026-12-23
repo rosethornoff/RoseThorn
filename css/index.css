@@ -405,25 +405,11 @@ h1 em { display: block; margin-top: 8px; color: var(--pink); font-family: Georgi
   border-radius: 34px;
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
 }
-/* Subtle hover tilt hint so users immediately see the card can be flipped */
-.hero-art:hover .hero-flip-stage[data-side="0"] {
-  transform: rotateY(9deg) rotateX(2.5deg) translateY(-3px);
-}
-.hero-art:hover .hero-flip-stage[data-side="1"] {
-  transform: rotateY(171deg) rotateX(2.5deg) translateY(-3px);
-}
-.hero-art:hover .hero-flip-stage[data-side="2"] {
-  transform: rotateY(351deg) rotateX(2.5deg) translateY(-3px);
-}
-/* Active 3-sided rotation states */
-.hero-flip-stage[data-side="0"] {
-  transform: rotateY(0deg);
-}
-.hero-flip-stage[data-side="1"] {
-  transform: rotateY(180deg);
-}
-.hero-flip-stage[data-side="2"] {
-  transform: rotateY(360deg);
+/* A continuous 180-degree flip, with a tilt on hover. */
+.hero-flip-stage{transform:rotateY(var(--hero-turn,0deg))}
+@media(hover:hover) and (pointer:fine){
+  .hero-art:hover .hero-flip-stage{transform:rotateY(calc(var(--hero-turn,0deg) + 9deg)) rotateX(2.5deg) translateY(-3px)}
+  .hero-art:hover .hero-flip-stage:is([data-side="1"],[data-side="3"]){transform:rotateY(calc(var(--hero-turn,0deg) - 9deg)) rotateX(2.5deg) translateY(-3px)}
 }
 
 .hero-face {
@@ -459,33 +445,20 @@ h1 em { display: block; margin-top: 8px; color: var(--pink); font-family: Georgi
   background: linear-gradient(180deg, rgba(8,15,13,.12) 0%, rgba(8,15,13,.25) 55%, rgba(8,15,13,.68) 100%);
   pointer-events: none;
 }
-/* Position the 3 faces evenly around 360deg so only the active face is front-facing */
-.hero-face--1 {
-  transform: rotateY(0deg) translateZ(1px);
-}
-.hero-face--2 {
-  transform: rotateY(180deg) translateZ(1px);
-}
-.hero-face--3 {
-  transform: rotateY(360deg) translateZ(1px);
-}
+/* Only the current and outgoing face are rendered, even when faces share an orientation. */
+.hero-face--1,.hero-face--3{transform:rotateY(0deg) translateZ(1px)}
+.hero-face--2,.hero-face--4{transform:rotateY(180deg) translateZ(1px)}
+.hero-flip-stage .hero-face{visibility:hidden;z-index:1;pointer-events:none}
+.hero-flip-stage[data-previous="0"] .hero-face--1,
+.hero-flip-stage[data-previous="1"] .hero-face--2,
+.hero-flip-stage[data-previous="2"] .hero-face--3,
+.hero-flip-stage[data-previous="3"] .hero-face--4{visibility:visible}
 .hero-flip-stage[data-side="0"] .hero-face--1,
 .hero-flip-stage[data-side="1"] .hero-face--2,
-.hero-flip-stage[data-side="2"] .hero-face--3 {
-  z-index: 2;
-  pointer-events: auto;
-}
-.hero-flip-stage[data-side="0"] .hero-face--2,
-.hero-flip-stage[data-side="0"] .hero-face--3,
-.hero-flip-stage[data-side="1"] .hero-face--1,
-.hero-flip-stage[data-side="1"] .hero-face--3,
-.hero-flip-stage[data-side="2"] .hero-face--1,
-.hero-flip-stage[data-side="2"] .hero-face--2 {
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* 3 dots indicator in bottom-left corner */
+.hero-flip-stage[data-side="2"] .hero-face--3,
+.hero-flip-stage[data-side="3"] .hero-face--4{visibility:visible;z-index:2;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.hero-flip-stage{transition:none!important}}
+/* Four dots indicator */
 .hero-dots {
   position: absolute;
   left: 22px;

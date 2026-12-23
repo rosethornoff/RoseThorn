@@ -276,7 +276,7 @@ function renderHeroTags() {
     const isEvent = Boolean(EVENT_TAG_THEMES[key]);
     const isAccent = ['smut', 'dead dove', 'angst'].includes(key);
     span.className = `hero-tag ${isEvent ? 'tag-event' : isAccent ? 'tag-accent' : ''}`;
-    span.textContent = RT.characterTag(clean,BOT_DATA.emojis?.[rawTag]);
+    span.innerHTML = RosethornTagVisual.label(clean,BOT_DATA.emojis?.[rawTag]);
     row.appendChild(span);
   });
 

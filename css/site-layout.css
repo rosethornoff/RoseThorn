@@ -928,3 +928,6 @@ input[type="file"]:not([hidden])::-webkit-file-upload-button:hover {
 
 /* Keep keyboard focus, remove the browser’s native blue touch flash. */
 @media (hover:none), (pointer:coarse){html,body,button,a,input,select,textarea,[role="button"],label{-webkit-tap-highlight-color:transparent}}
+
+/* A consistent baseline and size for the gender POV symbols on every platform. */
+.rt-pov-tag-icon{width:1em!important;height:1em!important;display:inline-block;vertical-align:-.125em;flex:none;align-self:center;overflow:visible}

@@ -12,7 +12,7 @@
   <meta name="description" content="Rosethorn — Script & Lorebook Page: overview, rich description, stats, and source viewer." />
   <title>Script Page — Rosethorn</title>
   <link rel="stylesheet" href="css/script.css?v=dec20-media-favorites-mod1">
-  <link rel="stylesheet" href="css/site-layout.css?v=dec20-fixes1">
+  <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/header-menu.css?v=dec22-notif-tokens1">
   <link rel="stylesheet" href="css/script-configure.css">
   <script src="js/common.js"></script>
@@ -67,13 +67,9 @@
           <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
           <span>Configure</span>
         </a>
-        <button type="button" class="bar-btn" id="savePrivateBtn" title="Save private changes">
+        <button type="button" class="bar-btn" id="savePrivateBtn" title="Save changes without changing visibility">
           <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg>
           <span>Save</span>
-        </button>
-        <button type="button" class="bar-btn publish" id="publishBtn" title="Publish changes">
-          <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" width="14" height="14"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path></svg>
-          <span id="publishBtnLabel">Publish</span>
         </button>
         <button type="button" class="bar-btn unpublish" id="unpublishBtn" title="Hide (Make Private)">
           <svg width="13" height="13" viewBox="0 0 56 56" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M 28 3.2969 C 20.5 3.2969 14.5 9.2969 14.5 16.7969 L 14.5 24.9063 L 7.246 24.9063 C 4.1288 24.9063 2.6757 26.3828 2.6757 29.7344 L 2.6757 47.875 C 2.6757 51.2266 4.1288 52.7031 7.246 52.7031 L 48.754 52.7031 C 51.8712 52.7031 53.3243 51.2266 53.3243 47.875 L 53.3243 29.7344 C 53.3243 26.3828 51.8712 24.9063 48.754 24.9063 L 41.5 24.9063 L 41.5 16.7969 C 41.5 9.2969 35.5 3.2969 28 3.2969 Z M 18.5 16.7969 C 18.5 11.5078 22.7109 7.2969 28 7.2969 C 33.2891 7.2969 37.5 11.5078 37.5 16.7969 L 37.5 24.9063 L 18.5 24.9063 Z M 28 33 C 30.2091 33 32 34.7909 32 37 C 32 38.4805 31.1968 39.7734 30 40.4648 L 30 45 C 30 46.1046 29.1046 47 28 47 C 26.8954 47 26 46.1046 26 45 L 26 40.4648 C 24.8032 39.7734 24 38.4805 24 37 C 24 34.7909 25.7909 33 28 33 Z"/></svg>
@@ -264,7 +260,7 @@
   <div class="modal-backdrop" id="publishConfirmModal" role="dialog" aria-modal="true" aria-labelledby="publishConfirmTitle">
     <div class="modal">
       <div class="modal-head">
-        <h3 id="publishConfirmTitle">Publish Lorebook?</h3>
+        <h3 id="publishConfirmTitle">Hide Lorebook?</h3>
         <button type="button" class="modal-close" id="closePublishConfirmBtn" aria-label="Close">×</button>
       </div>
       <p id="publishConfirmText"></p>
@@ -282,7 +278,7 @@
   <script src="js/bio-preview.js?v=dec21-color-layers2"></script>
   <script src="js/header-menu.js?v=dec22-notif-tokens1"></script>
   <script type="application/json" data-member-src="js/script-configure.js?v=dec20-svg-private5"></script>
-  <script type="application/json" data-public-script data-member-src="js/script.js?v=dec21-bio-inspect1"></script>
+  <script type="application/json" data-public-script data-member-src="js/script.js?v=dec23-prompt-pov1"></script>
 
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">

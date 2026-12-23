@@ -555,7 +555,7 @@ function syncFullscreenCard() {
   if (state.tags.length === 0) {
     fsTags.innerHTML = '';
   } else {
-    fsTags.innerHTML = getOrderedTags().map(t => `<span class="preview-tag">${escapeHtml(formatTagDisplay(t))}</span>`).join('');
+    fsTags.innerHTML = getOrderedTags().map(t => `<span class="preview-tag">${formatTagMarkup(t)}</span>`).join('');
   }
 
   // Strictly Bio content only — no music pill inside Bio
@@ -686,6 +686,8 @@ function formatTagDisplay(tag) {
   return `#${tag}`;
 }
 
+function formatTagMarkup(tag){const core=findCoreTag(tag);return RosethornTagVisual.label(core?.name||tag,core?.emoji);}
+
 function openTagsDropdown() {
   tagsControlWrap.classList.add('is-open');
   tagInput.setAttribute('aria-expanded', 'true');
@@ -724,7 +726,7 @@ function renderTagsDropdown() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `tags-option-btn ${isSelected ? 'selected' : ''}`;
-      btn.textContent = `${item.emoji} ${item.name}`;
+      btn.innerHTML = RosethornTagVisual.label(item.name,item.emoji);
       btn.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
@@ -814,7 +816,7 @@ function renderTags() {
     const isCore = getCoreTagIndex(tag) !== -1;
     const pill = document.createElement('span');
     pill.className = `tag-pill ${isCore ? 'is-core' : ''}`;
-    pill.innerHTML = `${escapeHtml(formatTagDisplay(tag))} <button type="button" aria-label="Remove ${escapeHtml(tag)}">×</button>`;
+    pill.innerHTML = `${formatTagMarkup(tag)} <button type="button" aria-label="Remove ${escapeHtml(tag)}">×</button>`;
     pill.querySelector('button').addEventListener('click', e => {
       e.stopPropagation();
       state.tags = state.tags.filter(t => t !== tag);
@@ -833,7 +835,7 @@ function renderTags() {
   if (state.tags.length === 0) {
     previewTags.innerHTML = '';
   } else {
-    previewTags.innerHTML = state.tags.slice(0, 6).map(t => `<span class="preview-tag">${escapeHtml(formatTagDisplay(t))}</span>`).join('') +
+    previewTags.innerHTML = state.tags.slice(0, 6).map(t => `<span class="preview-tag">${formatTagMarkup(t)}</span>`).join('') +
       (state.tags.length > 6 ? `<span class="preview-tag">+${state.tags.length - 6}</span>` : '');
   }
 }

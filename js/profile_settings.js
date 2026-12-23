@@ -324,7 +324,7 @@
 
       const tagsHtml = creator.coreTags.length > 0
         ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.map((tag,i) => {
-            const emojiPart = tag.emoji ? `<span>${escapeHtml(tag.emoji)}</span>` : '';
+            const emojiPart = RosethornTagVisual.pov(tag.name)||(tag.emoji ? `<span>${escapeHtml(tag.emoji)}</span>` : '');
             return `<span class="creator-core-tag"${i>=4?' data-extra-tag hidden':''}>${emojiPart}<span>${escapeHtml(tag.name)} ${tag.usageCount||''}</span></span>`;
           }).join('')}${creator.coreTags.length>4?`<button type="button" class="creator-more-tags" data-more-creator-tags aria-label="Show more tags" aria-expanded="false"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>`
         : '';
@@ -710,7 +710,7 @@
         : `<div class="tag-suggest-empty">No more tags available in menu.</div>`;
     } else {
       menu.innerHTML = matches.map(t => {
-        const label = t.emoji ? `${escapeHtml(t.emoji)} ${escapeHtml(t.name)}` : `#${escapeHtml(t.name)}`;
+        const label = RosethornTagVisual.label(t.name,t.emoji);
         const meta = t.isCore ? 'Core' : (t.count !== null ? `${t.count}` : 'Site');
         return `
           <button type="button" class="tag-suggest-item" role="option" data-pick-tag="${escapeHtml(t.name)}">
@@ -866,10 +866,10 @@
       } else {
         tWrap.innerHTML = state.blockedTags.map(tag => {
           const info = CORE_TAG_LOOKUP.get(tag.toLowerCase());
-          const prefix = info && info.emoji ? `${escapeHtml(info.emoji)} ` : '#';
+          const label = RosethornTagVisual.label(tag,info?.emoji);
           return `
             <span class="blocked-tag-chip">
-              <span>${prefix}${escapeHtml(tag)}</span>
+              <span>${label}</span>
               <button type="button" aria-label="Remove blocked tag ${escapeHtml(tag)}" data-remove-btag="${escapeHtml(tag)}">&times;</button>
             </span>`;
         }).join('');
