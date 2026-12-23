@@ -29,7 +29,74 @@
     else localStorage.setItem(store,'null');
     localStorage.removeItem('rosethorn_user');
   }
+  // KV adapter: the application still receives the identical data URI format it used before.
+  const mediaOrigin='https://media.rosethornoff.workers.dev';
+  const mediaWritesEnabled=false; // Enable only after the existing migrated media passes the live check.
+  const mediaTimeout=ms=>window.AbortSignal?.timeout?AbortSignal.timeout(ms):undefined;
+  const mediaRefPattern=()=>/https:\/\/media\.rosethornoff\.workers\.dev\/ref\/[a-f0-9]{64}\.(?:jpg|png|gif|webp)\?proof=[a-f0-9]{64}/g;
+  const embeddedPattern=()=>/data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+/gi;
+  const mediaCache=new Map(), uploadCache=new Map(), mediaPending=new Map();let mediaCacheBytes=0;
+  function rememberMedia(ref,src,owner){const key=owner+'\n'+ref;if(mediaCache.has(key))mediaCacheBytes-=mediaCache.get(key).length;mediaCache.set(key,src);mediaCacheBytes+=src.length;while(mediaCacheBytes>32*1024*1024&&mediaCache.size>1){const oldest=mediaCache.keys().next().value;mediaCacheBytes-=mediaCache.get(oldest).length;mediaCache.delete(oldest);}}
+  const currentMediaOwner=()=>session?.id||'guest';
+  function mediaHeaders(access,type='application/json'){return {...(access?{Authorization:'Bearer '+access}:{}),'Content-Type':type};}
+  function walkMedia(value,fn){if(typeof value==='string')return fn(value);if(Array.isArray(value))return value.map(v=>walkMedia(v,fn));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,walkMedia(v,fn)]));return value;}
+  async function limitedMap(items,concurrency,fn){let cursor=0;await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{while(cursor<items.length)await fn(items[cursor++])}));}
+  function blobDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});}
+  async function hydrateMedia(value,access){
+    const owner=currentMediaOwner(),refs=new Set();walkMedia(value,s=>{for(const m of s.matchAll(mediaRefPattern()))refs.add(m[0]);return s;});if(!refs.size)return value;
+    const resolved=new Map();for(const ref of refs){const src=mediaCache.get(owner+'\n'+ref);if(src)resolved.set(ref,src);}
+    const pending=[...refs].filter(ref=>!mediaCache.has(owner+'\n'+ref));
+    const groups=[];for(let i=0;i<pending.length;i+=40)groups.push(pending.slice(i,i+40));
+    await limitedMap(groups,2,async group=>{
+      const missing=group.filter(ref=>!mediaCache.has(owner+'\n'+ref));if(!missing.length)return;
+      try{
+        const q=await send(mediaOrigin+'/resolve',{method:'POST',headers:mediaHeaders(access),body:JSON.stringify({refs:missing}),credentials:'omit',redirect:'error',signal:mediaTimeout(12000)});
+        if(q.ok){const {urls}=await q.json();await limitedMap(missing,4,async ref=>{
+          const url=urls?.[ref];if(typeof url!=='string'||!url.startsWith(mediaOrigin+'/media/'))return;
+          const key=owner+'\n'+ref;if(mediaPending.has(key)){await mediaPending.get(key);return;}
+          const request=(async()=>{try{const r=await send(url,{credentials:'omit',redirect:'error',signal:mediaTimeout(15000)});if(!r.ok)return;const b=await r.blob();if(!/^image\/(?:jpeg|png|gif|webp)$/.test(b.type)||b.size>5*1024*1024)return;const src=await blobDataUrl(b);if(currentMediaOwner()===owner)rememberMedia(ref,src,owner);}catch{}})();mediaPending.set(key,request);try{await request}finally{mediaPending.delete(key)}
+        });}
+      }catch{}
+      for(const ref of missing){const src=mediaCache.get(owner+'\n'+ref);if(src)resolved.set(ref,src);}
+      const fallback=missing.filter(ref=>!resolved.has(ref));if(!fallback.length||currentMediaOwner()!==owner)return;
+      for(let i=0;i<fallback.length;i+=10)try{
+        const batch=fallback.slice(i,i+10);
+        const headers={apikey,...(access?{Authorization:'Bearer '+access}:{})};
+        const r=await send(base+'/rest/v1/rt_media_archive?select=marker,src&marker=in.'+encodeURIComponent('('+batch.map(s=>'"'+s+'"').join(',')+')'),{headers,credentials:'omit',redirect:'error',cache:'no-store',signal:mediaTimeout(18000)});
+        if(r.ok)for(const row of await r.json()){if(batch.includes(row.marker)&&typeof row.src==='string'&&/^data:image\/(jpeg|png|gif|webp);base64,/i.test(row.src)&&currentMediaOwner()===owner){rememberMedia(row.marker,row.src,owner);resolved.set(row.marker,row.src);}}
+      }catch{}
+    });
+    if(currentMediaOwner()!==owner)return value;
+    return walkMedia(value,s=>s.replace(mediaRefPattern(),ref=>resolved.get(ref)||mediaCache.get(owner+'\n'+ref)||ref));
+  }
+  const mediaFields={characters:['avatar_url','avatar_display','banner_url','bio_html'],profiles:['avatar_url','avatar_display','customization','bio'],chats:['persona_avatar','character_avatar'],personas:['avatar_url'],posts:['content','attachments'],character_comments:['gif_url'],post_comments:['gif_url'],rt_saved_gifs:['src'],scripts:['thumbnail_url','cover_url','about_html','description']};
+  async function uploadMedia(src,access,owner){
+    if(!access||currentMediaOwner()!==owner)return src;
+    try{
+      // Uploads and data reads both fall back to the existing Supabase behavior.
+      for(const [key,val] of mediaCache)if(key.startsWith(owner+'\n')&&val===src)return key.slice(owner.length+1);
+      const m=src.match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+/=]+)$/i);if(!m||m[2].length>6990530)return src;
+      const raw=atob(m[2]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      const key=owner+'\n'+digest+'.'+m[1],cached=uploadCache.get(key);if(cached)return cached;
+      const r=await send(mediaOrigin+'/upload',{method:'POST',headers:mediaHeaders(access,m[1].toLowerCase()),body:bytes,credentials:'omit',redirect:'error',signal:mediaTimeout(22000)});if(!r.ok)return src;
+      const {ref}=await r.json();if(typeof ref!=='string'||!new RegExp('^'+mediaRefPattern().source+'$').test(ref)||currentMediaOwner()!==owner)return src;
+      uploadCache.set(key,ref);while(uploadCache.size>200)uploadCache.delete(uploadCache.keys().next().value);rememberMedia(ref,src,owner);return ref;
+    }catch{return src;}
+  }
+  async function offloadMediaBody(path,body,access){
+    if(!body||!access||!path.startsWith('/rest/v1/'))return body;
+    const endpoint=path.slice('/rest/v1/'.length).split('?')[0];const owner=currentMediaOwner();
+    async function transform(value){if(typeof value==='string'){const matches=[...new Set(value.match(embeddedPattern())||[])];if(!matches.length)return value;const replacements=new Map();await limitedMap(matches,2,async s=>replacements.set(s,await uploadMedia(s,access,owner)));return value.replace(embeddedPattern(),m=>replacements.get(m)||m);}
+      if(Array.isArray(value))return Promise.all(value.map(transform));if(value&&typeof value==='object')return Object.fromEntries(await Promise.all(Object.entries(value).map(async([k,v])=>[k,await transform(v)])));return value;}
+    async function fields(row,names){if(!row||typeof row!=='object')return row;const out={...row};for(const k of names)if(Object.prototype.hasOwnProperty.call(out,k))out[k]=await transform(out[k]);return out;}
+    if(mediaFields[endpoint])return Array.isArray(body)?Promise.all(body.map(row=>fields(row,mediaFields[endpoint]))):fields(body,mediaFields[endpoint]);
+    if(endpoint==='rpc/rt_save_character'||endpoint==='rpc/rt_save_character_with_lorebooks')return {...body,doc:await fields(body.doc,['avatarUrl','bioHtml'])};
+    if(endpoint==='rpc/rt_save_library')return {...body,payload:await fields(body.payload,body.kind==='persona'?['avatar']:['thumbnailUrl','aboutHtml','description'])};
+    return body;
+  }
+
   async function call(path,method='GET',body,token){
+    if(mediaWritesEnabled&&method!=='GET'&&body)body=await offloadMediaBody(path,body,token);
     const headers={apikey,'Content-Type':'application/json'};
     if(token)headers.Authorization='Bearer '+token;
     if(path.startsWith('/rest/')&&method!=='GET')headers.Prefer='return=representation';
@@ -43,7 +110,8 @@
       fail(response.status);
     }
     const raw=await response.text();
-    return raw?JSON.parse(raw):null;
+    const parsed=raw?JSON.parse(raw):null;
+    return path.startsWith('/rest/v1/')&&raw.includes(mediaOrigin+'/ref/')?hydrateMedia(parsed,token):parsed;
   }
   const auth=(path,body)=>call('/auth/v1/'+path,'POST',body);
   async function renew(force=false){
