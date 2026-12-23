@@ -1316,6 +1316,8 @@ async function saveCurrentScript(makePublic = null, automatic=false) {
   const changes={entries:book.entries,code:book.code};
   if(fresh)Object.assign(changes,{title:book.title,type:book.type,themeColor:book.themeColor,depth:book.depth,isPublic:false});
   if(makePublic===false)changes.isPublic=false;
+  // Refresh only an already-public shared version. The database ignores this flag for private books.
+  if(!automatic&&makePublic!==false)changes.publishNow=true;
   // Manual Save records a distinct snapshot without changing access.
   const prior=book.versions[0];
   if(!automatic&&(!prior||prior.code!==book.code||JSON.stringify(prior.entries)!==JSON.stringify(book.entries))){
