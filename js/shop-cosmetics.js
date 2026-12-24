@@ -5,7 +5,7 @@ if(window.RTCosmetics)return;
 const validUrl=v=>typeof v==='string'&&(/^https:\/\/[^\s"'<>]+$/i.test(v)||v.startsWith('blob:'+location.origin+'/'))?v:'';
 const cssSafe=raw=>{
  const s=String(raw||'').trim();
- if(s.length>30000||/[\\<>]/.test(s)||/(?:url\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('Use local HTML/CSS only: no external URLs, global selectors, scripts or fixed positioning.');
+ if(s.length>30000||/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('Use local HTML/CSS only: no external URLs, global selectors, scripts or fixed positioning.');
  // CSS is parsed and applied in a shadow root. No user-controlled stylesheet HTML.
  return s;
 };
@@ -44,7 +44,7 @@ function clearName(target){
 function makeLayer(target,key){
  let host=[...target.children].find(n=>n.dataset.rtShopLayer===key);
  if(!host){
-  host=document.createElement('span');host.dataset.rtShopLayer=key;host.setAttribute('aria-hidden','true');
+  host=document.createElement('span');host.dataset.rtShopLayer=key;host.setAttribute('aria-hidden','true');host.inert=true;
   Object.assign(host.style,{position:'absolute',inset:'0',display:'block',pointerEvents:'none',overflow:'hidden',contain:'layout paint style',borderRadius:'inherit',zIndex:key==='notifications'?'-1':'3'});
   if(getComputedStyle(target).position==='static')target.style.position='relative';
   if(key==='notifications')target.style.isolation='isolate';
@@ -77,8 +77,8 @@ function decorateName(target,row){
  if(!text.trim())return;
  // Preserve the actual link/button and accessible identity; only its text is presented in a shadow root.
  const host=document.createElement('span');host.className='rt-shop-name-host';host.style.cssText='display:inline-block;position:relative;max-width:100%;contain:layout paint style;vertical-align:baseline;pointer-events:none;';
- host.setAttribute('aria-label',text);
- const original=document.createElement('span');original.hidden=true;original.textContent=text;target.replaceChildren(original,host);names.set(target,{host,text,signature});
+ host.setAttribute('aria-hidden','true');host.inert=true;
+ const original=document.createElement('span');original.style.cssText='position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;';original.textContent=text;target.replaceChildren(original,host);names.set(target,{host,text,signature});
  renderCode(host,row,'nameplates',text);
 }
 function overlay(target,row,kind){
