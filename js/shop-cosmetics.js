@@ -3,14 +3,23 @@
 'use strict';
 if(window.RTCosmetics)return;
 const validUrl=v=>typeof v==='string'&&(/^https:\/\/[^\s"'<>]+$/i.test(v)||v.startsWith('blob:'+location.origin+'/'))?v:'';
-const cssSafe=raw=>{
- const s=String(raw||'').trim();
+const cssSafe=(raw,kind)=>{
+ let s=String(raw||'').trim();
+ // A profile effect already lives on a fixed viewport-sized, clipped background.
+ // Convert the supplied fixed layers to absolute so the very same CSS can run
+ // in the smaller live preview without escaping its isolated container.
+ if(kind==='effects'){
+  s=s.replace(/position(?:\s|\/\*[\s\S]*?\*\/)*:(?:\s|\/\*[\s\S]*?\*\/)*fixed\b/gi,'position:absolute');
+  // Viewport-size decorations should measure the actual background stage,
+  // not the browser viewport when viewed inside the management panel.
+  s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
+ }
  if(s.length>30000||/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('Use local HTML/CSS only: no external URLs, global selectors, scripts or fixed positioning.');
  // CSS is parsed and applied in a shadow root. No user-controlled stylesheet HTML.
  return s;
 };
 const allowed=new Set(['DIV','SPAN','B','I','STRONG','EM','SMALL','BR','U','S','MARK']);
-function htmlNodes(raw,strict=false){
+function htmlNodes(raw,strict=false,kind){
  const t=document.createElement('template');t.innerHTML=String(raw||'').slice(0,20000);
  const out=document.createDocumentFragment();let count=0;
  function copy(n,dest,depth){
@@ -21,8 +30,9 @@ function htmlNodes(raw,strict=false){
   const el=document.createElement(n.tagName.toLowerCase());
   for(const a of n.attributes){
    if(a.name==='class')el.className=a.value.slice(0,400);
-   else if(a.name==='style')el.style.cssText=cssSafe(a.value);
-   else if(strict)throw Error('Only class and style attributes are allowed in cosmetic HTML.');
+   else if(a.name==='style')el.style.cssText=cssSafe(a.value,kind);
+   else if(a.name==='aria-hidden'&&/^(true|false)$/i.test(a.value))el.setAttribute('aria-hidden',a.value.toLowerCase());
+   else if(strict)throw Error('Only class, style and aria-hidden attributes are allowed in cosmetic HTML.');
   }
   for(const child of n.childNodes)copy(child,el,depth+1);
   dest.append(el);
@@ -31,8 +41,8 @@ function htmlNodes(raw,strict=false){
  return out;
 }
 function validate(row){
- cssSafe(row.style_css);
- htmlNodes(row.style_html,true);
+ cssSafe(row.style_css,row.category);
+ htmlNodes(row.style_html,true,row.category);
  return true;
 }
 const names=new WeakMap();
@@ -48,6 +58,7 @@ function makeLayer(target,key){
   Object.assign(host.style,{position:'absolute',inset:'0',display:'block',pointerEvents:'none',overflow:'hidden',contain:'layout paint style',borderRadius:'inherit',zIndex:key==='notifications'?'-1':'3'});
   if(getComputedStyle(target).position==='static')target.style.position='relative';
   if(key==='notifications')target.style.isolation='isolate';
+  if(key==='effects')host.style.containerType='size';
   target.append(host);
  }
  return host;
@@ -58,13 +69,13 @@ function renderCode(host,row,kind,content=''){
  const style=document.createElement('style');
  const selector=kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':'.rt-profile-effect';
  let css='';
- try{css=cssSafe(row.style_css);}catch{}
+ try{css=cssSafe(row.style_css,kind);}catch{}
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
  // Style is applied only to the decorative target/shadow contents, not page DOM.
  style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;}':selector+'{position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;}')+'\n'+css+'\n*{pointer-events:none!important;}';
  const inner=document.createElement('span');inner.className=selector.slice(1);
  if(content)inner.append(document.createTextNode(content));
- try{inner.append(htmlNodes(row.style_html));}catch{}
+ try{inner.append(htmlNodes(row.style_html,false,kind));}catch{}
  root.append(style,inner);
 }
 function decorateName(target,row){

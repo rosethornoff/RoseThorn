@@ -989,9 +989,9 @@ function renderBundlePreview(){
  if(bundleForm.hidden||!window.RTCosmetics)return;
  const parts=currentParts();
  let warning='';
- for(const p of parts)if(p.style_html||p.style_css)try{RTCosmetics.validate(p);}catch(e){warning=e.message;break;}
+ for(const p of parts)if(p.style_html||p.style_css)try{RTCosmetics.validate(p);}catch(e){warning=(SHOP_CATEGORIES.find(category=>category.id===p.category)?.label||p.category)+': '+e.message;break;}
  getField('bundlePreviewWarning').textContent=warning;
- const contexts=[['bundleAvatarPreview','avatar-shapes'],['bundleProfilePreview','profile-card'],['bundleNotificationPreview','notifications'],['bundlePostPreview','post']];
+ const contexts=[['bundleAvatarPreview','avatar-shapes'],['bundleProfilePreview','profile-card'],['bundleEffectPreview','effect-only'],['bundleNotificationPreview','notifications'],['bundlePostPreview','post']];
  for(const [id,context] of contexts)RTCosmetics.renderPreview(getField(id),parts,bundlePreviewProfile,context);
  const cover=currentBundle().image_url;
  const img=getField('bundleCoverPreview');

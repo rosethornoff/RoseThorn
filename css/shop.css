@@ -1209,3 +1209,7 @@ body.rt-shop-page {
 .rt-cos-face.round,
 .rt-preview-stage [data-cosmetic-target="avatar"][data-avatar-shape="round"],
 .rt-hover-avatar[data-avatar-shape="round"]{--rt-avatar-frame-inset:-8%;}
+
+/* A dedicated full-width background stage lets animated effects remain visible
+   even when the profile card in the combined preview covers part of it. */
+#bundleEffectPreview .rt-cos-effect-sample{min-height:160px;aspect-ratio:16/9;}
