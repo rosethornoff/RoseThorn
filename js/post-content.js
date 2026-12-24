@@ -153,7 +153,7 @@ function decoratePostGifs(content,id){
 window.RosethornPostTags = (() => {
   const CORE = [
     { id: 'anons', label: 'Anons', tone: 'anons' },
-    { id: 'shield-post', label: 'Shield post', tone: 'shield' },
+    { id: 'shield-post', label: 'Shield_post', tone: 'shield' },
     { id: 'spoiler', label: 'Spoiler', tone: 'spoiler' },
     { id: 'series', label: 'Series', tone: 'series' },
     { id: 'collab', label: 'Collab', tone: 'collab' },
@@ -165,7 +165,7 @@ window.RosethornPostTags = (() => {
   const MAX_PER_POST = 8;
 
   function normalize(raw) {
-    const clean = String(raw ?? '').trim().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 28).trim();
+    const clean = String(raw ?? '').trim().replace(/^#+/, '').replace(/\s+/g, '_').slice(0, 28).trim();
     if (!clean) return '';
     const hit = CORE_BY_KEY.get(clean.toLowerCase());
     if (hit) return hit.label;
@@ -192,12 +192,12 @@ window.RosethornPostTags = (() => {
   }
 
   function toneOf(tag) {
-    const hit = CORE_BY_KEY.get(String(tag ?? '').trim().toLowerCase());
+    const hit = CORE_BY_KEY.get(normalize(tag).toLowerCase());
     return hit ? hit.tone : 'custom';
   }
 
   function isCore(tag) {
-    return CORE_BY_KEY.has(String(tag ?? '').trim().toLowerCase());
+    return CORE_BY_KEY.has(normalize(tag).toLowerCase());
   }
 
   function matchesCoreFilter(post, filterId) {
@@ -210,3 +210,4 @@ window.RosethornPostTags = (() => {
 
   return { CORE, MAX_PER_POST, normalize, extract, toneOf, isCore, matchesCoreFilter };
 })();
+

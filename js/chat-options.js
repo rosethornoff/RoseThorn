@@ -339,13 +339,39 @@
       row.append(handle,name,duplicate,remove,pencil,check);list.append(row);
     });
   }
-  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName','manualModel'];
+  const connectionFields=['provider','projectId','region','endpoint','apiKey','modelName'];
   let discovery;
   for(const name of ChatProviders.names)el('provider').add(new Option(name,name));
-  function modelList(ids,selected){
-    el('modelName').replaceChildren(new Option('Select model',''),...[...new Set([...ids,selected].filter(Boolean))].map(id=>new Option(id,id)));
-    el('modelName').value=selected||'';
+  const modelInput=el('modelName'),modelResults=el('modelResults');
+  let visibleModels=[],modelIndex=-1;
+  function closeModels(){modelResults.hidden=true;modelInput.setAttribute('aria-expanded','false');modelInput.removeAttribute('aria-activedescendant')}
+  function showModels(all=false){
+    const q=all?'':modelInput.value.trim().toLowerCase();
+    visibleModels=[...new Set(editing.modelIds||[])].filter(id=>id.toLowerCase().includes(q)||q.split(/[ /_-]+/).every(t=>id.toLowerCase().includes(t)));
+    modelResults.replaceChildren();modelIndex=-1;
+    for(const [i,id] of visibleModels.entries()){
+      const button=document.createElement('button');button.type='button';button.id='rt-model-'+i;button.setAttribute('role','option');button.setAttribute('aria-selected',String(id===modelInput.value));button.textContent=id;
+      button.onpointerdown=e=>e.preventDefault();button.onclick=()=>chooseModel(id);modelResults.append(button);
+    }
+    if(!visibleModels.length){const empty=document.createElement('p');empty.textContent='No matching model. Enter the exact model ID to use it.';modelResults.append(empty)}
+    modelResults.hidden=false;modelInput.setAttribute('aria-expanded','true');
   }
+  function chooseModel(id){modelInput.value=id;editing.proxyEnabled=!!id;closeModels();connectionUI()}
+  function modelList(ids,selected){editing.modelIds=ids||[];modelInput.value=selected||'';closeModels()}
+  modelInput.oninput=()=>{editing.proxyEnabled=!!modelInput.value.trim();showModels();connectionUI()};
+  modelInput.onfocus=()=>showModels(true);
+  el('modelToggle').onclick=()=>modelResults.hidden?showModels(true):closeModels();
+  modelInput.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeModels();return}
+    if(e.key==='Enter'){e.preventDefault();chooseModel(visibleModels[modelIndex]||modelInput.value.trim());return}
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();
+    if(modelResults.hidden)showModels(true);
+    if(!visibleModels.length)return;
+    modelIndex=(modelIndex+(e.key==='ArrowDown'?1:-1)+visibleModels.length)%visibleModels.length;
+    const button=modelResults.children[modelIndex];modelInput.setAttribute('aria-activedescendant',button.id);
+    for(const [i,b] of [...modelResults.children].entries())b.setAttribute('aria-selected',String(i===modelIndex));button.scrollIntoView({block:'nearest'});
+  };
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('.rt-model-picker'))closeModels()});
   function connectionUI(){
     const vertex=el('provider').value==='Google Vertex AI';
     el('vertexFields').hidden=!vertex;
@@ -365,18 +391,16 @@
   el('provider').onchange=()=>{el('apiKey').value='';editing.profileId='';profileList();updateEndpoint();};
   el('projectId').oninput=el('region').oninput=updateEndpoint;
   el('endpoint').oninput=()=>{el('apiKey').value='';invalidate();};el('apiKey').oninput=invalidate;
-  el('modelName').onchange=()=>{el('manualModel').value='';editing.proxyEnabled=!!el('modelName').value;connectionUI()};
-  el('manualModel').oninput=()=>{editing.proxyEnabled=!!(el('manualModel').value.trim()||el('modelName').value);connectionUI()};
-  el('disconnectProvider').onclick=()=>{el('manualModel').value='';el('apiKey').value='';invalidate()};
+  el('disconnectProvider').onclick=()=>{el('apiKey').value='';invalidate()};
   el('connectProvider').onclick=async()=>{
-    invalidate();
+    const previous=modelInput.value.trim();invalidate();
     discovery=new AbortController();const request=discovery;
     el('connectProvider').disabled=true;el('connectionStatus').textContent='Connecting…';
     try{
       const ids=await ChatProviders.list(Object.fromEntries(connectionFields.map(k=>[k,el(k).value])),request.signal);
       if(request.signal.aborted)return;
       editing.modelIds=ids;editing.proxyEnabled=true;
-      modelList(ids,ids.includes(saved.modelName)?saved.modelName:ids[0]);
+      modelList(ids,previous||ids[0]);
       el('connectionStatus').textContent='Connected · '+ids.length+' models';
     }catch(error){if(!request.signal.aborted)el('connectionStatus').textContent=error.message==='Failed to fetch'?'Connection failed. Check the URL, network and browser access (CORS).':error.message;}
     finally{if(!request.signal.aborted){el('connectProvider').disabled=false;connectionUI();}}
@@ -385,7 +409,7 @@
     discovery?.abort();el('connectProvider').disabled=false;
     for(const k of connectionFields)if(k!=='modelName')el(k).value=p[k]||(k==='provider'?'Custom connection':k==='region'?'global':'');
     editing.proxyEnabled=!!p.proxyEnabled;editing.modelIds=p.modelIds||[];
-    modelList(editing.modelIds,p.modelName);el('manualModel').value=p.manualModel||'';connectionUI();
+    modelList(editing.modelIds,p.manualModel||p.modelName);connectionUI();
     el('connectionStatus').textContent=editing.proxyEnabled?'Saved connection':'Connect to load models.';
   }
   function profileList(){
@@ -406,6 +430,7 @@
   };
   el('removeProfile').onclick=async()=>{if(!editing.profileId||!await RT.ask('Remove connection?','The saved connection profile will be removed.','Remove'))return;editing.profiles=editing.profiles.filter(p=>p.id!==editing.profileId);editing.profileId='';profileList();};
   // Named prompt collections belong to the account options, not the connection profile.
+  const PROMPT_LIMIT=40000, PROMPT_SLOTS=6;
   const promptKeys=['systemPrompt','proxyPrompt','prefill','banned'];
   const promptValues=source=>Object.fromEntries(promptKeys.map(k=>[k,String(source?.[k]??'')]));
   const promptId=()=>window.RosethornChats.newId();
@@ -439,13 +464,43 @@
     el('promptChoice').replaceChildren(...editing.promptSets.map(item=>new Option(item.name,item.id)));
     el('promptChoice').value=editing.selectedPrompt;
     el('deletePrompt').disabled=editing.promptSets.length<=1;
+    for(const id of ['newPrompt','duplicatePrompt']){el(id).disabled=editing.promptSets.length>=PROMPT_SLOTS;el(id).title=el(id).disabled?'Maximum 6 saved prompts':'';}
+    el('promptSlots').textContent=editing.promptSets.length+' / '+PROMPT_SLOTS;
     promptCounts();
   }
   el('promptChoice').onchange=e=>{const next=e.target.value;rememberPrompt();editing.selectedPrompt=next;loadPrompt();};
   for(const k of promptKeys)el(k).addEventListener('input',()=>{if(editing){rememberPrompt();promptCounts();}});
+  for(const k of ['systemPrompt','proxyPrompt']){
+    const field=el(k);field.maxLength=PROMPT_LIMIT;
+    field.addEventListener('paste',event=>{
+      const text=event.clipboardData?.getData('text/plain');if(!text)return;
+      // Do not let mobile browsers truncate native paste at an old field limit.
+      event.preventDefault();
+      const start=field.selectionStart,end=field.selectionEnd;
+      const available=Math.max(0,PROMPT_LIMIT-field.value.length+end-start);
+      field.setRangeText(text.slice(0,available),start,end,'end');
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      if(text.length>available)el('optionStatus').textContent='Prompt limited to 40,000 characters.';
+    });
+  }
+  for(const field of ['systemPrompt','proxyPrompt']){
+    const file=el(field+'File');dialog.querySelector('[data-import-prompt="'+field+'"]').onclick=()=>file.click();
+    file.onchange=async()=>{
+      const f=file.files[0],slot=activePrompt(),current=editing;file.value='';if(!f)return;
+      try{
+        if(f.size>200000)throw Error('Choose a text file with up to 40,000 characters.');
+        const value=await f.text();if(value.length>PROMPT_LIMIT)throw Error('Text exceeds 40,000 characters.');
+        if(editing!==current||activePrompt()!==slot||!dialog.open)return;
+        if(el(field).value&&!await RT.ask('Replace this prompt?','Importing text replaces only the selected prompt field.','Import'))return;
+        if(editing!==current||activePrompt()!==slot||!dialog.open)return;
+        el(field).value=value;rememberPrompt();promptCounts();
+      }catch(error){el('optionStatus').textContent=error.message||'Could not import the text file.';}
+    };
+  }
   el('newPrompt').onclick=async()=>{
+    if(editing.promptSets.length>=PROMPT_SLOTS)return;
     const draft=editing,name=await promptName('New prompt name');
-    if(!name||editing!==draft||!dialog.open)return;
+    if(!name||editing!==draft||!dialog.open||editing.promptSets.length>=PROMPT_SLOTS)return;
     rememberPrompt();const p={id:promptId(),name,...promptValues({})};
     editing.promptSets.push(p);editing.selectedPrompt=p.id;loadPrompt();el('systemPrompt').focus();
   };
@@ -455,8 +510,10 @@
     rememberPrompt();p.name=name;loadPrompt();
   };
   el('duplicatePrompt').onclick=async()=>{
+    if(editing.promptSets.length>=PROMPT_SLOTS)return;
     const draft=editing,p=activePrompt(),name=await promptName('Copy prompt as');
     if(!name||editing!==draft||!dialog.open||!editing.promptSets.includes(p))return;
+    if(editing.promptSets.length>=PROMPT_SLOTS)return;
     rememberPrompt();const copy={...p,id:promptId(),name};
     editing.promptSets.push(copy);editing.selectedPrompt=copy.id;loadPrompt();
   };
@@ -900,14 +957,12 @@ let activeColorPop = null;
       if(section==="settings" && editing.mode==="preset")remember();
       if(section==='settings'){
         rememberPrompt();
-        if(editing.mode==='prompt'&&['systemPrompt','proxyPrompt'].some(k=>editing[k].length>40000))throw Error('Each prompt field allows up to 40,000 characters.');
+        if(editing.promptSets.some(p=>promptKeys.some(k=>String(p[k]||'').length>PROMPT_LIMIT)))throw Error('Each prompt field allows up to 40,000 characters.');
       }
       for(const key of fields) if(el(key)) editing[key]=el(key).value;
       for(const key of connectionFields)editing[key]=el(key).value;
-      if(section==='settings'&&editing.manualModel.trim()){
-        editing.proxyEnabled=true;
-        editing.modelName=editing.manualModel.trim();
-      }
+      delete editing.manualModel;
+      editing.modelName=editing.modelName.trim();
       if(section==='settings' && editing.proxyEnabled) {
         editing.apiKey=editing.apiKey.trim();
         editing.endpoint=editing.endpoint.trim().replace(/\/+$/,'').replace(/\/models$/,'');
@@ -920,7 +975,7 @@ let activeColorPop = null;
         if(!bias||Array.isArray(bias)||typeof bias!=='object'||Object.entries(bias).some(([k,v])=>!/^\d+$/.test(k)||!Number.isFinite(v)||Math.abs(v)>100))throw Error('Use numeric token IDs and biases from -100 to 100.');
       }
       const profile=editing.profiles?.find(p=>p.id===editing.profileId);
-      if(profile){for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
+      if(profile){delete profile.manualModel;for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
       if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
       await upload(editing);localOnly=false;
       saved=structuredClone(editing);apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
@@ -999,16 +1054,20 @@ let activeColorPop = null;
       const expand=text=>String(text||'').replace(/\{\{char\}\}/gi,()=>character).replace(/\{\{user\}\}/gi,()=>chat.persona_name||'User');
       const enabled=(preset?.blocks||[]).filter(b=>b.enabled && (!b.trigger||b.trigger===(utility||'reply')));
       const depthBlocks=p.mode==='preset'?enabled.filter(b=>b.position==='depth' && b.identifier!=='chatHistory'):[];
-      const instructions=p.mode==='prompt'?(p.systemPrompt?[{role:'system',content:p.systemPrompt}]:[]):
+      let instructions=p.mode==='prompt'?(p.systemPrompt?[{role:'system',content:p.systemPrompt}]:[]):
         enabled.filter(b=>!depthBlocks.includes(b)).map(block=>block.marker && block.identifier==='chatHistory'?{role:'history',content:''}:{role:block.role,content:expand(block.content||markerText[block.identifier])}).filter(m=>m.content||m.role==='history');
+      if(utility==='improve'||utility==='write'){
+        instructions=enabled.filter(b=>b.trigger===utility&&!b.marker).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
+        depthBlocks.length=0;
+      }
       const system = utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
       const intro=[{role:'system',content:system},...instructions];
       const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
       if(persona)intro.push({role:'system',content:'Player persona: '+persona});
       if(chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
-      if(p.mode==='prompt' && p.proxyPrompt)intro.push({role:'system',content:p.proxyPrompt});
-      if(p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
-      const history=chat.messages.map(m=>({role:m.role,content:m.content??m.text}));
+      if(!utility && p.mode==='prompt' && p.proxyPrompt)intro.push({role:'system',content:p.proxyPrompt});
+      if(!utility && p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
+      const history=(chat.messages||[]).map(m=>({role:m.role,content:String(m.content??m.text??'')}));
       const tail=[{role:'user',content}];
       const processed=await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
       history.forEach((m,i)=>m.content=processed[i]);
@@ -1017,7 +1076,7 @@ let activeColorPop = null;
       const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(b.content||markerText[b.identifier])})).filter(m=>m.content);
       if(history.length){
         const cost=m=>Math.ceil(m.content.length/3)+4;
-        let remaining=(Number(p.context)||16384)-Number(p.maxTokens||0)-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
+        let remaining=(Number(p.context)||16384)-(utility?Math.min(Number(p.maxTokens)||2048,4096):Number(p.maxTokens||0))-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
         if(remaining<0)throw Error('Increase context budget.');
         let i=history.length;
         while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
@@ -1032,7 +1091,7 @@ let activeColorPop = null;
       if(!hasHistoryMarker)messages.push(...history);
       messages.push(...tail);
       const body={model:p.modelName,messages,temperature:Number(p.temperature)};
-      if(p.maxTokens)body.max_tokens=Number(p.maxTokens);
+      if(p.maxTokens)body.max_tokens=utility?Math.min(Number(p.maxTokens),4096):Number(p.maxTokens);
       for(const k of Object.keys(tuning))if(!['context','alternatives'].includes(k) && p[k]!==undefined && p[k]!=='' && !(k==='seed'&&Number(p[k])===-1))body[k]=Number(p[k]);
       for(const k of ['verbosity','reasoning_effort'])if(p[k])body[k]=p[k];
       if(p.mergeSystem==='on'){
@@ -1045,7 +1104,7 @@ let activeColorPop = null;
       }
       if(p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
       if(!utility && Number(p.alternatives)>1)body.n=Number(p.alternatives);
-      if(p.delivery==='stream')body.stream=true;
+      if(p.delivery==='stream'&&!utility)body.stream=true;
       const headers={'Content-Type':'application/json'};
       if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
@@ -1192,3 +1251,4 @@ let activeColorPop = null;
     });
   })();
 })();
+

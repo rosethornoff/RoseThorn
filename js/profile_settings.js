@@ -662,7 +662,7 @@
     const clean = String(raw || '').trim().replace(/^#/, '');
     if (!clean) return '';
     const aliasHit = CORE_TAG_LOOKUP.get(clean.toLowerCase());
-    return aliasHit ? aliasHit.name : clean;
+    return aliasHit ? aliasHit.name : RosethornTagVisual.normalize(clean);
   }
 
   async function persistBlockedTags() {
@@ -1275,3 +1275,4 @@
   loadBlocks();
   loadSecurityData();
 })();
+

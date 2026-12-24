@@ -16,6 +16,7 @@ function saveEditorSelection() {
 }
 function restoreEditorSelection() {
   const selection = window.getSelection();
+  editor.focus({ preventScroll: true });
   if (savedSelection && editor.contains(savedSelection.commonAncestorContainer)) {
     selection.removeAllRanges();
     selection.addRange(savedSelection);
@@ -71,6 +72,7 @@ function resetPostComposer() {
 
 function postCommand(root,command,value){
   if(window.RosethornPostImages?.applyFormat(root,command))return;
+  if(window.RTEditorAlignment?.apply(root,command))return;
   if(!/^insert(Ordered|Unordered)List$/.test(command))return document.execCommand(command,false,value);
   const runs=[];
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -346,3 +348,4 @@ async function loadComposer(){
 }
 loadComposer();
 })();
+

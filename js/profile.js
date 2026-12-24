@@ -898,7 +898,7 @@ function renderCommentItem(comment) {
         ${canDelete ? `<button type="button" class="pc-act-btn danger" data-pc-delete-comment="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
       </div>
       ${repliesHtml ? `<div class="pc-replies">${repliesHtml}</div>` : ''}
-      ${canInteract ? `<form class="pc-reply-form" data-pc-reply-form="${escapeHTML(cid)}"><input type="text" name="reply" maxlength="600" placeholder="Write a reply…" required /><button class="btn btn-primary" type="submit">Reply</button></form>` : ''}
+      ${canInteract ? `<form class="pc-reply-form" data-pc-reply-form="${escapeHTML(cid)}"><input type="text" name="reply" maxlength="600" placeholder="Write a reply…" /><button class="btn btn-primary" type="submit">Reply</button></form>` : ''}
     </div>
   </div>`;
 }
@@ -983,6 +983,7 @@ function saveEditorSelection() {
 }
 function restoreEditorSelection() {
   const selection = window.getSelection();
+  editor.focus({ preventScroll: true });
   if (savedSelection && editor.contains(savedSelection.commonAncestorContainer)) {
     selection.removeAllRanges();
     selection.addRange(savedSelection);
@@ -1101,12 +1102,10 @@ function saveInlineSelection(inlineEditor) {
 function restoreInlineSelection(inlineEditor) {
   const selection = window.getSelection();
   const range = inlineSavedRanges.get(inlineEditor);
+  inlineEditor.focus({ preventScroll: true });
   if (range && inlineEditor.contains(range.commonAncestorContainer)) {
     selection.removeAllRanges(); selection.addRange(range);
-  } else {
-    inlineEditor.focus();
   }
-  inlineEditor.focus({ preventScroll: true });
 }
 function renderEditAttachments(card,attachments){
   const area=card.querySelector('[data-edit-attachments]');
@@ -1185,6 +1184,7 @@ function cancelInlineEdit(postCard) {
 // Chromium can drop the parent span when it turns blocks into list items.
 function postCommand(root,command,value){
   if(window.RosethornPostImages?.applyFormat(root,command))return;
+  if(window.RTEditorAlignment?.apply(root,command))return;
   if(!/^insert(Ordered|Unordered)List$/.test(command))return document.execCommand(command,false,value);
   const runs=[];
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -2935,6 +2935,7 @@ postsFeed.addEventListener('click', async event => {
     const rf = postCard?.querySelector(`[data-pc-reply-form="${CSS.escape(cid)}"]`);
     if (rf) {
       rf.classList.add('open');
+      if(!rf._replyGif)rf._replyGif=commentGif(rf,rf.querySelector('[type=submit]'),showToast);
       rf.dataset.replyTo = replyTo;
       const inp = rf.querySelector('input[name="reply"]');
       if (inp) {
@@ -3078,7 +3079,8 @@ document.getElementById('postsFeed').addEventListener('submit', async event => {
     const cid = replyForm.dataset.pcReplyForm;
     const inp = replyForm.querySelector('input[name="reply"]');
     const text = inp?.value.trim() || '';
-    if (!text) return;
+    const gif=replyForm._replyGif;const gifUrl=gif?.value||'';
+    if(gif?.busy||(!text&&!gifUrl)||replyForm.dataset.sending)return;
     const post = (currentProfile?.posts || []).find(p => String(p.id) === String(postId));
     const comment = post && (post.comments || []).find(c => String(c.id) === String(cid));
     if (!comment) return;
@@ -3088,23 +3090,22 @@ document.getElementById('postsFeed').addEventListener('submit', async event => {
       authorName: currentProfile?.displayName || currentProfile?.username || 'Member',
       authorStatus: currentProfile?.accountStatus || 'user',
       replyTo: replyForm.dataset.replyTo || '',
-      text,
+      text,gifUrl,
       isOwn: true,
       reactions: {},
       createdAt: new Date().toISOString()
     };
     if (!currentProfile?.isDemo) {
+      replyForm.dataset.sending='1';replyForm.querySelector('[type=submit]').disabled=true;
       try {
         const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, {
           method: 'POST', credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ text, parentCommentId: cid, replyTo: replyObj.replyTo })
+          body: JSON.stringify({ text, gifUrl, parentCommentId: cid, replyTo: replyObj.replyTo })
         });
-        if (res.ok) {
-          const saved = await res.json();
-          Object.assign(replyObj, saved.comment || saved);
-        }
-      } catch (_) {}
+        if(!res.ok)throw Error('Reply could not be saved');
+        const saved=await res.json();Object.assign(replyObj,saved.comment||saved);
+      } catch(error){showToast(error.message||'Could not post reply');return;}finally{delete replyForm.dataset.sending;replyForm.querySelector('[type=submit]').disabled=false;}
     }
     comment.replies.push(replyObj);
     rerenderPostCommentsList(postCard, post);
@@ -3467,3 +3468,4 @@ grantButton.onclick=async()=>{
     };
   }catch{awardStatus.textContent='Unable to load medals.'}
 };
+

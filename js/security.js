@@ -319,6 +319,8 @@
   const columns='id,username,display_name,avatar_url:avatar_display,pronouns,bio,account_status,verified,created_at,theme,customization';
   const image=s=>/^(https:\/\/[^\s"'<>]+|data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+)$/i.test(s)?s:'';
   const maxBytes=5*1024*1024;
+  const tagName=t=>String(t||'').trim().replace(/^#+/,'').trim().replace(/\s+/gu,'_');
+  const tagKey=t=>tagName(t).toLowerCase();
   function checkImageSize(src){
     if(typeof src!=='string'||!/^data:image\//i.test(src))return;
     const length=src.length-src.indexOf(',')-1;
@@ -1218,7 +1220,7 @@
     if(path==='/me/blocked-tags'){
       if(!uid)fail(401);
       const key='rosethorn_blocked_tags:'+uid;
-      const normalizeTags=items=>Array.isArray(items)?[...new Set(items.filter(t=>typeof t==='string').map(t=>t.replace(/^#+/,'').trim()).filter(Boolean))].slice(0,500):[];
+      const normalizeTags=items=>Array.isArray(items)?[...new Set(items.filter(t=>typeof t==='string').map(tagName).filter(Boolean))].slice(0,500):[];
       const local=()=>{try{return normalizeTags(JSON.parse(localStorage.getItem(key)??localStorage.getItem('rosethorn_blocked_tags')??'[]'))}catch{return []}};
       const row=(await db('user_settings?select=account&user_id=eq.'+uuid(uid)))[0];
       const account=row?.account||{};
@@ -1262,7 +1264,7 @@
         return new Map(rows.map(row=>[row[key],image(row.avatar_display)]));
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
-      return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,
+      return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
         avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
@@ -1425,7 +1427,7 @@
             const root=nodes.get(e.root),parent=nodes.get(e.parent||e.root);
             if(!root||!parent)continue;
             if(e.kind==='reply'){
-              const reply={id:e.id,authorId:portraits.get(e.author)?.id,avatar:image(portraits.get(e.author)?.avatar_display),author:e.author,isCreator:e.creator,replyTo:e.parent?parent.author:'',text:e.body,time:new Date(e.created).toLocaleString(),reactions:{},likes:0};
+              const reply={id:e.id,authorId:portraits.get(e.author)?.id,avatar:image(portraits.get(e.author)?.avatar_display),author:e.author,isCreator:e.creator,replyTo:e.parent?parent.author:'',text:e.body,gifUrl:image(e.gifUrl),time:new Date(e.created).toLocaleString(),reactions:{},likes:0};
               nodes.set(e.id,reply);root.replies.push(reply);
             }else if(e.kind==='pin')root.pinned=true;
             else{
@@ -1452,6 +1454,7 @@
       if(method==='POST'){
         const content=String(b.text||'').trim(),gif=image(b.gifUrl)||null;
         if((!content&&!gif)||content.length>1000)fail(400);
+        checkImageSize(gif);
         saved=first(await db('post_comments','POST',{post_id:id,content:content||'\u200b',gif_url:gif,parent_id:b.parentCommentId?uuid(b.parentCommentId):null}));
       }
       const rows=await allRows(target+'&select=*,profiles!post_comments_user_id_fkey(username,display_name,account_status,avatar_display),post_comment_pins(comment_id),post_comment_likes(user_id),rt_reactions(user_id,emoji)&order=created_at,id');
@@ -1497,7 +1500,7 @@
       }
       for(const src of String(b.contentHtml||'').matchAll(/data:image\/[^"'< >]+/gi))checkImageSize(src[0]);
       const tags=JSON.parse(b.postTags||'[]');
-      if(Array.isArray(tags)&&tags.length)attachments.push({kind:'tags',values:tags});
+      if(Array.isArray(tags)&&tags.length)attachments.push({kind:'tags',values:[...new Set(tags.map(tagName).filter(Boolean))]});
       for(const file of b.files||[]){
         if(file.size>5242880)fail(413);
         const url=image(await prepareImage(file,1600));
@@ -1581,7 +1584,7 @@
       const cards=includeScheduled?await upcoming(rows):rows;
       let blocked=new Set();
       if(!mine&&uid){
-        const normal=t=>String(t||'').replace(/^#+/,'').trim().toLowerCase();
+        const normal=tagKey;
         try{
           const {tags}=await route('/me/blocked-tags','GET',{},new URLSearchParams());
           blocked=new Set(tags.map(normal));
@@ -1589,7 +1592,7 @@
           try{blocked=new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+uid)??localStorage.getItem('rosethorn_blocked_tags')??'[]').map(normal))}catch{}
         }
       }
-      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!c.tags.some(t=>blocked.has(String(t).replace(/^#+/,'').trim().toLowerCase()))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!c.tags.some(t=>blocked.has(tagKey(t)))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
     if(match||path==='/characters'){
@@ -2100,10 +2103,13 @@
       return {entries:d?.entries??s.entries??[],code:d?.code??s.code??''};
     },
     followers:()=>rpc('rt_my_followers'),
-    thread:(cid,action,item,value_text)=>rpc('rt_thread',{cid,action,item,value_text}),
+    thread:async(cid,action,item,value_text)=>{
+      if(action==='reply_media'){const data=JSON.parse(value_text);checkImageSize(data.gifUrl);const access=await token();data.gifUrl=await uploadMedia(data.gifUrl,access,currentMediaOwner());value_text=JSON.stringify(data)}
+      return rpc('rt_thread',{cid,action,item,value_text});
+    },
     gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',
     gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
-    saveGif:src=>db('rt_saved_gifs?select=key','POST',{src}),
+    saveGif:async src=>{checkImageSize(src);if(!image(src))fail(400);const rows=await db('rt_saved_gifs?select=key&limit=30');if(rows.length>=30)throw Error('Maximum 30 saved GIFs. Remove one before saving another.');return db('rt_saved_gifs?select=key','POST',{src});},
     forgetGif:key=>db('rt_saved_gifs?key=eq.'+encodeURIComponent(key),'DELETE'),
     reviewPostGifs:async id=>{
       const row=(await db('posts?select=attachments,content&id=eq.'+uuid(id)))[0];if(!row)return [];
@@ -2189,3 +2195,4 @@ if(Routes.path.endsWith('/index.html')){
   const home=new URL(location.href);home.pathname=home.pathname.slice(0,-10);
   history.replaceState(history.state,'',home);
 }
+

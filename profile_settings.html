@@ -17,8 +17,8 @@
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/rich.css?v=petals19">
-  <script defer src="js/editor-tools.js?v=library40"></script>
+  <link rel="stylesheet" href="css/rich.css?v=dec24-repair2">
+  <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
   <script src="js/gif-playback.js?v=bloom11"></script>
 </head>
 <body>
@@ -314,7 +314,7 @@
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">Notification Settings</h2>
-                <p class="panel-desc">Choose which events send you email, push, or in-app notifications.</p>
+                <p class="panel-desc">Choose which events appear in your in-app notifications.</p>
               </div>
             </div>
 
@@ -327,10 +327,6 @@
                   <label class="notif-row" for="new-review-to-creator">
                     <p class="notif-row-label">New comment on your character</p>
                     <span class="switch"><input id="new-review-to-creator" type="checkbox" data-notif="new-review-to-creator" checked /><span class="switch-slider"></span></span>
-                  </label>
-                  <label class="notif-row" for="new-comment-to-creator">
-                    <p class="notif-row-label">Reply to your comment</p>
-                    <span class="switch"><input id="new-comment-to-creator" type="checkbox" data-notif="new-comment-to-creator" checked /><span class="switch-slider"></span></span>
                   </label>
                   <label class="notif-row" for="review-pinned">
                     <p class="notif-row-label">Comment pinned</p>
@@ -374,7 +370,7 @@
                     <span class="switch"><input id="character-updated" type="checkbox" data-notif="character-updated" checked /><span class="switch-slider"></span></span>
                   </label>
                   <label class="notif-row" for="character-scheduled-countdown">
-                    <p class="notif-row-label">Countdown to scheduled release</p>
+                    <p class="notif-row-label">Countdown started and character released</p>
                     <span class="switch"><input id="character-scheduled-countdown" type="checkbox" data-notif="character-scheduled-countdown" checked /><span class="switch-slider"></span></span>
                   </label>
                   <label class="notif-row" for="new-follower">
@@ -389,25 +385,7 @@
 
               <!-- Scripts -->
               <div>
-                <h3 class="notif-group-title">Scripts</h3>
-                <div class="notif-group-list">
-                  <label class="notif-row" for="script-commented">
-                    <p class="notif-row-label">New comment on your script</p>
-                    <span class="switch"><input id="script-commented" type="checkbox" data-notif="script-commented" checked /><span class="switch-slider"></span></span>
-                  </label>
-                  <label class="notif-row" for="script-comment-replied">
-                    <p class="notif-row-label">Reply to your script comment</p>
-                    <span class="switch"><input id="script-comment-replied" type="checkbox" data-notif="script-comment-replied" checked /><span class="switch-slider"></span></span>
-                  </label>
-                  <label class="notif-row" for="script-comment-liked">
-                    <p class="notif-row-label">Script comment liked</p>
-                    <span class="switch"><input id="script-comment-liked" type="checkbox" data-notif="script-comment-liked" checked /><span class="switch-slider"></span></span>
-                  </label>
-                  <label class="notif-row" for="script-reply-liked">
-                    <p class="notif-row-label">Script reply liked</p>
-                    <span class="switch"><input id="script-reply-liked" type="checkbox" data-notif="script-reply-liked" checked /><span class="switch-slider"></span></span>
-                  </label>
-                </div>
+                <h3 class="notif-group-title">Scripts</h3><p class="panel-desc">Script comments and their notifications are not available yet.</p>
               </div>
 
               <!-- Other -->
@@ -643,11 +621,12 @@
   <div class="toast" id="rtToast" role="status" aria-live="polite"></div>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=dec23-kv1"></script>
-  <script src="js/core-tags.js?v=dec23-prompt-pov1"></script>
-  <script src="js/header-menu.js?v=dec22-notif-tokens1"></script>
+  <script src="js/security.js?v=dec24-repair2"></script>
+  <script src="js/core-tags.js?v=dec24-repair2"></script>
+  <script src="js/header-menu.js?v=dec24-repair2"></script>
   <script src="js/site-layout.js?v=petals19"></script>
-  <script type="application/json" data-member-src="js/profile_settings.js?v=dec23-prompt-pov1"></script>
+  <script type="application/json" data-member-src="js/profile_settings.js?v=dec24-repair2"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
 </body>
 </html>
+

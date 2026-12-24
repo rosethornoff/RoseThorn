@@ -657,27 +657,27 @@ async function loadSiteTagsFromDB() {
 }
 
 function findCoreTag(rawName) {
-  const lower = String(rawName || '').trim().replace(/^#+/, '').toLowerCase();
+  const lower = RosethornTagVisual.key(rawName);
   return CORE_TAGS.find(t =>
-    t.name.toLowerCase() === lower || (t.aliases && t.aliases.includes(lower))
+    RosethornTagVisual.key(t.name) === lower || (t.aliases && t.aliases.some(a=>RosethornTagVisual.key(a)===lower))
   ) || null;
 }
 
 function findExistingSiteTag(rawName) {
-  const lower = String(rawName || '').trim().replace(/^#+/, '').toLowerCase();
-  return siteCustomTags.find(t => t.name.toLowerCase() === lower) || null;
+  const lower = RosethornTagVisual.key(rawName);
+  return siteCustomTags.find(t => RosethornTagVisual.key(t.name) === lower) || null;
 }
 
 function getCoreTagIndex(tagName) {
-  const lower = String(tagName || '').trim().replace(/^#+/, '').toLowerCase();
+  const lower = RosethornTagVisual.key(tagName);
   return CORE_TAGS.findIndex(t =>
-    t.name.toLowerCase() === lower || (t.aliases && t.aliases.includes(lower))
+    RosethornTagVisual.key(t.name) === lower || (t.aliases && t.aliases.some(a=>RosethornTagVisual.key(a)===lower))
   );
 }
 
 function getOrderedTags() {
   state.tags=[...new Set(state.tags.map(t=>/^#?music(ofthorns)?$/i.test(t)?'MusicOfThorns':t))];
-  return state.tags.map(tag=>findCoreTag(tag)?.name||tag);
+  return [...new Map(state.tags.map(tag=>{const name=findCoreTag(tag)?.name||RosethornTagVisual.normalize(tag);return [RosethornTagVisual.key(name),name]})).values()];
 }
 
 function formatTagDisplay(tag) {
@@ -700,15 +700,15 @@ function closeTagsDropdown() {
 }
 
 function renderTagsDropdown() {
-  const query = tagInput.value.trim().replace(/^#+/, '').toLowerCase();
+  const query = RosethornTagVisual.key(tagInput.value);
   const matchCore = item =>
     !query ||
-    item.name.toLowerCase().includes(query) ||
-    (item.aliases && item.aliases.some(a => a.includes(query)));
+    RosethornTagVisual.key(item.name).includes(query) ||
+    (item.aliases && item.aliases.some(a => RosethornTagVisual.key(a).includes(query)));
 
   const matchedCore = CORE_TAGS.filter(matchCore);
   const matchedSite = siteCustomTags.filter(item =>
-    query && item.name.toLowerCase().includes(query)
+    query && RosethornTagVisual.key(item.name).includes(query)
   );
 
   tagsDropdownContent.innerHTML = '';
@@ -801,9 +801,9 @@ function renderTagsDropdown() {
 function sanitizeTagName(raw) {
   return String(raw || '')
     .replace(/^#+/, '')
-    .replace(/[^\p{L}0-9\s-]/gu, '')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\p{L}\p{M}0-9\s_-]/gu, '')
     .trim()
+    .replace(/\s+/g, '_')
     .slice(0, 26);
 }
 
@@ -883,7 +883,8 @@ tagsBox.addEventListener('click', e => {
 });
 
 tagInput.addEventListener('focus', openTagsDropdown);
-tagInput.addEventListener('input', () => {
+tagInput.addEventListener('input', ev => {
+  if(!ev.isComposing&&/\s/.test(tagInput.value)){const at=tagInput.selectionStart,old=tagInput.value;tagInput.value=old.replace(/\s+/g,'_');const next=old.slice(0,at).replace(/\s+/g,'_').length;tagInput.setSelectionRange(next,next);}
   if (!tagsControlWrap.classList.contains('is-open')) openTagsDropdown();
   else renderTagsDropdown();
 });
@@ -2231,3 +2232,4 @@ heightGrip.onpointermove=e=>{
 heightGrip.onkeydown=e=>{
   if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();bioSplit.style.height=Math.max(260,bioSplit.offsetHeight+(e.key==='ArrowDown'?35:-35))+'px'}
 };
+

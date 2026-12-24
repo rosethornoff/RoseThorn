@@ -60,12 +60,22 @@
     }
     const src=await RT.prepareImage(file,1600);if(!validImage(src))throw Error('Unsupported image.');return src;
   }
-  async function fromURL(value){
+  async function fromURL(value,gif=false){
     const raw=String(value||'').trim();
     const embedded=raw.match(/\[img\](https:\/\/[^\s\[]+)\[\/img\]/i)||raw.match(/<img\b[^>]*?\bsrc=["'](https:\/\/[^"'<>\s]+)["']/i);
     const src=embedded?embedded[1].replaceAll('&amp;','&'):raw;
     if(!validImage(src))throw Error('Enter a valid HTTPS image URL.');
-    try{return await RT.resolveImage(src)}catch{throw Error('Could not load the image. Use a direct image link.')}
+    let resolved;try{resolved=await RT.resolveImage(src)}catch{throw Error('Could not load the image. Use a direct image link.')}
+    if(/^data:image\/gif;base64,/i.test(resolved)&&resolved.length>6990530)throw Error('GIF must be 5 MB or smaller.');
+    // For newly entered GIF URLs verify bytes before attaching; no CORS bypass.
+    if((gif||/\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(resolved))&&/^https:\/\//i.test(resolved)){
+      let response;try{response=await fetch(resolved,{credentials:'omit',signal:AbortSignal.timeout?.(15000)})}catch{throw Error('Cannot verify GIF size from this link. Upload the GIF file (up to 5 MB) instead.')}
+      if(!response.ok)throw Error('Could not verify GIF size. Upload the file instead.');
+      const len=Number(response.headers.get('content-length'));if(len>5242880){response.body?.cancel();throw Error('GIF must be 5 MB or smaller.')}
+      const reader=response.body?.getReader();let size=0;if(!reader)throw Error('Cannot verify GIF size.');
+      try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>5242880)throw Error('GIF must be 5 MB or smaller.')}}finally{reader.cancel().catch(()=>{})}
+    }
+    return resolved;
   }
   function picture(src,f,gif=false){
     const img=document.createElement('img');img.src=src;img.alt=gif||/^data:image\/gif;|\.gif(?:[?#]|$)|[?&]format=gif\b/i.test(src)?'GIF':'';
@@ -104,7 +114,7 @@
         chosen=await window.RTImageCrop(chosen);
         if(!chosen)throw Error('Crop cancelled. Choose an image or close this window.');
       }
-      const src=chosen?await prepare(chosen,gif):await fromURL(d.querySelector('[data-media-url]').value);
+      const src=chosen?await prepare(chosen,gif):await fromURL(d.querySelector('[data-media-url]').value,gif);
       if(!d.open)return;d.close();await apply?.(src);
     });
     const input=d.querySelector('[data-rt-editor-file]'),url=d.querySelector('[data-media-url]'),preview=d.querySelector('.rt-editor-media-preview'),pic=preview.firstElementChild;

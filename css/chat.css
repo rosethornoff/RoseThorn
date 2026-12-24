@@ -1068,3 +1068,17 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 #optionsDialog .rt-prompt-resize:after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-top:2px solid #ff8fbe9c;border-right:2px solid #ff8fbe9c;border-radius:1px}
 #optionsDialog .rt-prompt-resize:hover,#optionsDialog .rt-prompt-resize.is-dragging{background:#ff8fbe25}
 #optionsDialog .rt-prompt-count{display:block;text-align:right;font-size:11px;color:var(--muted);margin:4px 0 10px}
+
+
+/* Searchable model ID field; the provider list remains optional. */
+.rt-model-picker{position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:4px}
+.rt-model-picker input{min-width:0;width:100%;box-sizing:border-box}
+#modelToggle{padding:0;min-width:0}
+#modelResults{grid-column:1/-1;max-height:250px;overflow:auto;overscroll-behavior:contain;background:#25131d;border:1px solid #ff8fbe44;border-radius:12px;padding:4px;min-width:0}
+#modelResults[hidden]{display:none}
+#modelResults button{display:block;width:100%;border:0;background:transparent;text-align:left;overflow-wrap:anywhere;padding:10px;color:inherit}
+#modelResults button[aria-selected=true],#modelResults button:hover{background:#ff2f8733}
+#modelResults p{margin:8px;font-size:12px}
+#promptSlots{font-size:12px;opacity:.72;font-weight:400;margin-left:6px}
+.rt-prompt-import { display:flex;justify-content:flex-end;margin:2px 0 8px; }
+.rt-prompt-import button {font:inherit;font-size:.8rem;padding:4px 9px;border-radius:8px;}

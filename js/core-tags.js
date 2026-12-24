@@ -34,16 +34,20 @@ window.ROSETHORN_CORE_TAGS = [
 /* POV symbols as vector artwork; independent of iOS emoji/font fallback. */
 window.RosethornTagVisual=(()=>{
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const normalize=value=>String(value??'').trim().replace(/^#+/,'').trim().replace(/\s+/gu,'_');
+  const key=value=>normalize(value).toLowerCase();
+  const href=value=>'./?tag='+encodeURIComponent(normalize(value));
   function pov(name){
     const key=String(name??'').trim().replace(/^#+/,'').toLowerCase();
     const shape=key==='malepov'?'<circle cx="10" cy="14" r="6"/><path d="m14.25 9.75 6-6M15 3.75h5.25V9"/>':key==='fempov'?'<circle cx="12" cy="8" r="5.75"/><path d="M12 14v8M8.25 18.5h7.5"/>':'';
     return shape?'<svg class="rt-pov-tag-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+shape+'</svg>':'';
   }
   function label(name,emoji){
-    const clean=String(name??'').replace(/^#+/,'');
+    const clean=normalize(name);
     const icon=pov(clean);
     if(icon)return icon+' '+escape(clean);
     return emoji&&!/^🏷️?$/.test(emoji)?escape(emoji)+' '+escape(clean):'#'+escape(clean);
   }
-  return {pov,label};
+  return {pov,label,normalize,key,href};
 })();
+

@@ -241,6 +241,7 @@
         `;
         btn.addEventListener('click', async () => {
           if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.pollId){location.href='polls.html';return;}
           if(item.postId&&item.targetAuthor){
             location.href='profile.html?user='+encodeURIComponent(item.targetAuthor)+'#post-'+encodeURIComponent(item.postId);
             return;
@@ -423,3 +424,4 @@
     initSharedHeader();
   }
 })();
+

@@ -13,23 +13,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Crimson+Text:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@500;700&family=Jura:wght@400;600;700&family=Lexend:wght@400;600&family=Monoton&family=Poppins:ital,wght@0,400;0,600;1,400&family=Press+Start+2P&family=Rock+Salt&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/chat.css?v=dec23-prompt-pov2">
+  <link rel="stylesheet" href="css/chat.css?v=dec24-repair2">
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=dec23-kv1"></script>
+  <script defer src="js/security.js?v=dec24-repair2"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=dec21-persona-mobile1"></script>
-  <script type="application/json" data-member-src="js/chat-providers.js"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=dec23-prompt-pov1"></script>
+  <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=dec24-repair2"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=sync45"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec23-prompt-pov1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec24-repair2"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/rich.css?v=dec20-media-favorites-mod1">
-  <script defer src="js/editor-tools.js?v=dec20-media-favorites-mod1"></script>
+  <link rel="stylesheet" href="css/rich.css?v=dec24-repair2">
+  <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
   <script src="js/gif-playback.js?v=dec20-media-favorites-mod1"></script>
 </head>
 <body>
@@ -156,8 +156,7 @@
         <label>Chat completions endpoint<input id="endpoint" type="url" placeholder="https://your-proxy.example/v1/chat/completions"></label>
         <label><span id="credentialLabel">API key</span><input id="apiKey" type="password" autocomplete="off"></label>
         <div class="connection-actions"><button type="button" id="connectProvider">Connect</button><button type="button" id="disconnectProvider">Disconnect</button></div>
-        <p id="connectionStatus" role="status"></p><label>Model<select id="modelName"></select></label>
-        <label>Manual model ID<input id="manualModel" placeholder="provider/model or leave blank" autocomplete="off" spellcheck="false"></label>
+        <p id="connectionStatus" role="status"></p><label for="modelName">Model</label><div class="rt-model-picker"><input id="modelName" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="modelResults" placeholder="Search or enter model ID" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" id="modelToggle" aria-label="Show models">⌄</button><div id="modelResults" role="listbox" hidden></div></div>
         <small>Manual ID overrides the list. Save to connect without model discovery.</small>
         <small>Messages and enabled instructions are sent directly to this endpoint. Saving syncs your settings and encrypted API keys to this account across devices. Clear it and save to forget it. Use only a trusted HTTPS endpoint.</small>
       </fieldset>
@@ -166,14 +165,14 @@
         <label>Active preset<select id="presetChoice"></select></label><div class="preset-actions"><button type="button" id="newPreset">New preset</button><button type="button" id="exportPreset">Export</button><button type="button" id="addBlock">Add instruction</button><button type="button" id="deletePreset">Delete preset</button></div><input id="blockSearch" placeholder="Find instruction" aria-label="Find instruction"><div id="blocks"></div></div>
         <section id="promptPanel" hidden>
           <div class="rt-prompt-library">
-            <label for="promptChoice">Saved prompts</label>
+            <label for="promptChoice">Saved prompts <small id="promptSlots">1 / 6</small></label>
             <div class="rt-prompt-library-row"><select id="promptChoice" aria-label="Saved prompts"></select><button type="button" id="newPrompt">+ New</button></div>
             <div class="rt-prompt-library-actions"><button type="button" id="renamePrompt">Rename</button><button type="button" id="duplicatePrompt">Duplicate</button><button type="button" id="deletePrompt">Delete</button></div>
           </div>
           <div class="rt-prompt-heading"><label for="systemPrompt">Custom system prompt</label><span class="rt-prompt-help"><button type="button" class="rt-prompt-help-button" aria-label="About Custom system prompt" aria-describedby="systemPromptHelp" aria-expanded="false">?</button><span class="rt-prompt-tooltip" id="systemPromptHelp" role="tooltip">The main system instruction sent near the beginning of each model request. Use it for roleplay rules, writing style, and character behavior. Both prompt fields use the same system role.</span></span></div>
-          <div class="rt-prompt-editor"><textarea id="systemPrompt" rows="8" maxlength="40000"></textarea><div class="rt-prompt-resize" data-dir="tr" data-resize-prompt="systemPrompt" title="Drag to resize" aria-hidden="true"></div></div><output class="rt-prompt-count" id="systemPromptCount" for="systemPrompt">0 / 40,000</output>
+          <div class="rt-prompt-editor"><textarea id="systemPrompt" rows="8" maxlength="40000"></textarea><div class="rt-prompt-resize" data-dir="tr" data-resize-prompt="systemPrompt" title="Drag to resize" aria-hidden="true"></div></div><output class="rt-prompt-count" id="systemPromptCount" for="systemPrompt">0 / 40,000</output><div class="rt-prompt-import"><button type="button" data-import-prompt="systemPrompt">Import .txt</button><input type="file" accept=".txt,text/plain" hidden id="systemPromptFile"></div>
         </section>
-        <div id="promptExtra" hidden><div class="rt-prompt-heading"><label for="proxyPrompt">Proxy instructions</label><span class="rt-prompt-help"><button type="button" class="rt-prompt-help-button" aria-label="About Proxy instructions" aria-describedby="proxyPromptHelp" aria-expanded="false">?</button><span class="rt-prompt-tooltip" id="proxyPromptHelp" role="tooltip">Optional additional system instructions, sent after the player persona and conversation summary, before the chat history. They do not automatically override the main system prompt.</span></span></div><div class="rt-prompt-editor"><textarea id="proxyPrompt" rows="3" maxlength="40000"></textarea><div class="rt-prompt-resize" data-dir="tr" data-resize-prompt="proxyPrompt" title="Drag to resize" aria-hidden="true"></div></div><output class="rt-prompt-count" id="proxyPromptCount" for="proxyPrompt">0 / 40,000</output><label>Assistant prefill<input id="prefill"></label><label>Words to avoid (comma separated)<input id="banned"></label></div>
+        <div id="promptExtra" hidden><div class="rt-prompt-heading"><label for="proxyPrompt">Proxy instructions</label><span class="rt-prompt-help"><button type="button" class="rt-prompt-help-button" aria-label="About Proxy instructions" aria-describedby="proxyPromptHelp" aria-expanded="false">?</button><span class="rt-prompt-tooltip" id="proxyPromptHelp" role="tooltip">Optional additional system instructions, sent after the player persona and conversation summary, before the chat history. They do not automatically override the main system prompt.</span></span></div><div class="rt-prompt-editor"><textarea id="proxyPrompt" rows="3" maxlength="40000"></textarea><div class="rt-prompt-resize" data-dir="tr" data-resize-prompt="proxyPrompt" title="Drag to resize" aria-hidden="true"></div></div><output class="rt-prompt-count" id="proxyPromptCount" for="proxyPrompt">0 / 40,000</output><div class="rt-prompt-import"><button type="button" data-import-prompt="proxyPrompt">Import .txt</button><input type="file" accept=".txt,text/plain" hidden id="proxyPromptFile"></div><label>Assistant prefill<input id="prefill" maxlength="40000"></label><label>Words to avoid (comma separated)<input id="banned" maxlength="40000"></label></div>
         <label>Response delivery<select id="delivery"><option value="">Complete response</option><option value="stream">Stream text</option></select></label>
         <label>Merge adjacent system messages<select id="mergeSystem"><option value="">Off</option><option value="on">On</option></select></label>
         <label>Logit bias (token ID to bias, JSON)<textarea id="logitBias" rows="2" placeholder='{"123": -5}'></textarea></label>
@@ -378,3 +377,4 @@
   <script defer src="js/access.js?v=public-bio1"></script>
 </body>
 </html>
+

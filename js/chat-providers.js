@@ -27,8 +27,8 @@
       const response=await fetch(address,{headers,signal,credentials:'omit',redirect:'error'});
       if(!response.ok)throw Error('Model list returned HTTP '+response.status+'. Check credentials and access.');
       const data=await response.json();
-      for(const item of data.data||data.publisherModels||data.models||[]){
-        let id=item.id||item.name;
+      for(const item of (Array.isArray(data)?data:data.data||data.publisherModels||data.models||data.results||[])){
+        let id=typeof item==='string'?item:item.id||item.model_id||item.model||item.name;
         if(!id)continue;
         if(vertex){id=id.split('/').pop().split('@')[0];if(!id.startsWith('gemini-'))continue;id='google/'+id;}
         if(p.provider==='Google AI Studio')id=id.replace(/^models\//,'');
@@ -36,6 +36,7 @@
       }
       if(data.nextPageToken)address.searchParams.set('pageToken',data.nextPageToken);
       else if(claude&&data.has_more&&data.last_id)address.searchParams.set('after_id',data.last_id);
+      else if(data.has_more&&(data.last_id||data.data?.at(-1)?.id))address.searchParams.set('after',data.last_id||data.data.at(-1).id);
       else break;
     }
     if(!ids.size)throw Error('The provider returned no models.');
@@ -43,3 +44,4 @@
   }
   window.ChatProviders={names:Object.keys(bases),endpoint,list};
 })();
+

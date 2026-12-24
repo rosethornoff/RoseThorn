@@ -2404,3 +2404,14 @@ html body [data-ui="music-volume-group-min-width"] { min-width:155px; }
 #bioSplit{grid-template-columns:var(--left,50%) 12px minmax(0,1fr)}
 @media(max-width:700px){#bioSplit{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#bioDivider{display:none}}
 
+
+
+@media(max-width:850px){
+  .creator-layout{grid-template-columns:minmax(0,1fr)!important;max-width:100%;min-width:0}
+  .creator-layout>*{min-width:0;max-width:100%}
+  .creator-layout :is(.preview-panel,.editor-panel,.preview-card,.bio-wrapper,.bio-split,.bio-pane,.preview-bio-excerpt,#bioVisualEditor,#bioHtmlEditor,#bioLivePreview){min-width:0!important;max-width:100%;box-sizing:border-box}
+  .preview-panel{grid-template-columns:minmax(0,1fr)!important}
+  .preview-bio-excerpt,#bioVisualEditor,#bioLivePreview{contain:inline-size;overflow-x:auto;overflow-wrap:anywhere}
+  #bioWrapper,#bioSplit{min-width:0!important;max-width:100%}
+  #bioSplit{grid-template-columns:minmax(0,1fr)!important}
+}

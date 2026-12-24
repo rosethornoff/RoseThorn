@@ -603,3 +603,15 @@ body:has(.rt-table-context) .rt-csel-menu.open{z-index:10005}
 .rt-bio-color-picker.rt-bio-color-picker .rt-bio-color-property{margin:6px 0 8px;grid-template-columns:38px minmax(0,1fr)}
 .rt-bio-color-picker.rt-bio-color-below{width:100%;max-height:min(420px,55dvh);margin:5px 0;flex-shrink:0;overflow:auto}
 .rt-bio-color-picker.rt-bio-color-below .rt-bio-color-wheel{width:145px;margin:6px auto}
+
+
+/* User markup may contain fixed-width tables, long code, transforms, or flex tracks.
+   Keep the horizontal scroll local to the rich-content boundary, not the viewport. */
+@media(max-width:850px){
+ :is(.rt-bio,#bioRichContent,#bioLivePreview,#fsBioContent,#bioVisualEditor,.preview-bio-excerpt,.rt-post-content,.post-body,.inline-rich-editor,#postEditor){
+   min-width:0!important;max-width:100%;contain:inline-size;overflow-wrap:anywhere;box-sizing:border-box;
+ }
+ :is(#bioVisualEditor,#bioLivePreview,.preview-bio-excerpt,.post-body,.rt-post-content,#postEditor,.inline-rich-editor){overflow-x:auto}
+ :is(.rt-bio,#bioVisualEditor,#bioLivePreview,.preview-bio-excerpt,.post-body,.rt-post-content) :is(img,svg,video){max-width:100%!important}
+ :is(.rt-bio,#bioVisualEditor,#bioLivePreview,.preview-bio-excerpt,.post-body,.rt-post-content) pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+}

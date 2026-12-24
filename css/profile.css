@@ -1644,3 +1644,12 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 #revokeAward[hidden]{display:none!important}
 .rt-revoke-award{display:inline-flex;align-self:flex-start;margin-top:8px;color:#ff9eba;border-color:#ff739d60;min-height:32px;font-size:12px;background:#ff407c0d}
 .rt-revoke-award:hover{background:#ff407c24;border-color:#ff8fbe}
+
+
+.pc-reply-form.open{flex-wrap:wrap;min-width:0}
+.pc-reply-form input{min-width:0;flex:1 1 120px}
+.pc-reply-form .rt-gif-picker{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;align-items:center}
+.pc-reply-form .rt-gif-picker [hidden]{display:none!important}
+.pc-reply-form .rt-gif-picker button{border:1px solid #ffffff30;color:inherit;background:#ffffff0b;padding:6px;border-radius:10px;cursor:pointer}
+.pc-reply-form .rt-gif-picker img{width:64px;max-width:100%;height:auto}
+.pc-reply-form .rt-gif-grid{display:flex;flex-wrap:wrap;max-height:180px;overflow:auto;gap:4px}

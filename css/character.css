@@ -2365,3 +2365,6 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 #defPersonalityBody .persona-heading[data-level="2"]{width:72%}
 #defPersonalityBody .persona-heading[data-level="3"]{width:64%}
 @media(max-width:480px){#defPersonalityBody .persona-heading[data-level="1"]{width:88%}#defPersonalityBody .persona-heading[data-level="2"]{width:76%}#defPersonalityBody .persona-heading[data-level="3"]{width:68%}}
+
+
+.hero-tag[href]{text-decoration:none;color:inherit;cursor:pointer}.hero-tag[href]:hover,.hero-tag[href]:focus-visible{border-color:var(--rose,#ff8fbe);color:var(--rose,#ff8fbe)}

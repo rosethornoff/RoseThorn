@@ -26,13 +26,20 @@ document.addEventListener('dblclick',e=>{
 });
 const editors='#bioVisualEditor,#postEditor,.inline-rich-editor';
 let saved;
-function reflectSelection(owner){
+const ALIGN={justifyLeft:'left',justifyCenter:'center',justifyRight:'right',justifyFull:'justify'};
+function alignment(owner,range){
+ if(!range||!owner.contains(range.startContainer))return null;
+ const n=range.startContainer,element=n.nodeType===1?n:n.parentElement;
+ const computed=getComputedStyle(element||owner),value=computed.textAlign;
+ return value==='start'?(computed.direction==='rtl'?'right':'left'):value==='end'?(computed.direction==='rtl'?'left':'right'):value.replace(/^-webkit-/,'');
+}
+function reflectSelection(owner,range=saved?.owner===owner?saved.range:null){
  const area=owner.closest('[data-inline-editor]')||one(owner.id==='bioVisualEditor'?'#bioToolbar':'#postComposer');
  if(!area)return;
  for(const b of area.querySelectorAll('[data-cmd],[data-format],[data-inline-format]')){
    const cmd=b.dataset.cmd||b.dataset.format||b.dataset.inlineFormat;
    if(/^justify/.test(cmd)&&window.RosethornPostImages?.isSelected(owner))continue;
-   b.setAttribute('aria-pressed',String(document.queryCommandState(cmd)));
+   b.setAttribute('aria-pressed',String(ALIGN[cmd]?alignment(owner,range)===ALIGN[cmd]:document.queryCommandState(cmd)));
  }
  const select=one('#bioFont,.post-font',area);
  if(!select)return;
@@ -51,6 +58,22 @@ function remember(){
  if(owner){saved={owner,range:range.cloneRange()};reflectSelection(owner)}
 }
 document.addEventListener('selectionchange',remember);
+window.RTEditorAlignment={refresh:owner=>{remember();reflectSelection(owner)},apply(owner,command){
+ if(!ALIGN[command])return false;
+ const sel=getSelection(),range=sel?.rangeCount?sel.getRangeAt(0).cloneRange():null;
+ if(!range||!owner.contains(range.commonAncestorContainer))return false;
+ document.execCommand(command,false,null);
+ // Native selection state on mobile Chromium/Yandex is inconsistent. Read
+ // the real DOM alignment instead of queryCommandState; apply a fallback
+ // to the current paragraph when the browser did not honor the command.
+ const live=sel.rangeCount?sel.getRangeAt(0):range;
+ if(alignment(owner,live)!==ALIGN[command]){
+   const n=live.startContainer,e=n.nodeType===1?n:n.parentElement;
+   const block=e?.closest('p,div,li,blockquote,h1,h2,h3,h4,td,th');
+   if(block&&block!==owner&&owner.contains(block))block.style.textAlign=ALIGN[command];
+ }
+ owner.dispatchEvent(new Event('input',{bubbles:true}));remember();reflectSelection(owner);return true;
+}};
 function field(btn){return btn.closest('[data-inline-editor]')?.querySelector('.inline-rich-editor')||one(btn.closest('#bioToolbar')?'#bioVisualEditor':'#postEditor')}
 function apply(target,selection,prop,value){
  if(!target||!selection||selection.owner!==target||!target.contains(selection.range.commonAncestorContainer))return;
@@ -621,3 +644,4 @@ document.addEventListener('dblclick',async e=>{
    }
  }).observe(document.body,{childList:true,subtree:true});
 })();
+

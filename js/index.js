@@ -130,19 +130,21 @@ let activePeriod = '24h';
 let activeSort = 'messages_desc';
 
 let favoriteIds = new Set(JSON.parse(localStorage.getItem(('rosethorn_favorites:' + RT.owner())) || '[]'));
-let selectedHomeTags = new Map(); // lowerKey -> { name, emoji }
+let selectedHomeTags = new Map();
+const linkedTag=new URLSearchParams(location.search).get('tag');
+if(linkedTag){const name=RosethornTagVisual.normalize(linkedTag);if(name)selectedHomeTags.set(RosethornTagVisual.key(name),{name,emoji:'',aliases:[]});activePeriod='all';} // lowerKey -> { name, emoji }
 let siteDbTagsIndex = new Map();  // lowerKey -> { name, emoji, isCore, count }
 
 function initHomeCoreTagsIndex() {
   const coreList = Array.isArray(window.ROSETHORN_CORE_TAGS) ? window.ROSETHORN_CORE_TAGS : [];
   coreList.forEach(t => {
     if (!t || !t.name) return;
-    const key = String(t.name).toLowerCase();
+    const key = RosethornTagVisual.key(t.name);
     siteDbTagsIndex.set(key, {
       name: t.name,
       emoji: t.emoji || '',
       isCore: true,
-      aliases: Array.isArray(t.aliases) ? t.aliases.map(a => String(a).toLowerCase()) : [],
+      aliases: Array.isArray(t.aliases) ? t.aliases.map(a => RosethornTagVisual.key(a)) : [],
       count: null
     });
   });
@@ -154,7 +156,7 @@ function mergeDbTagsIntoIndex(list) {
     const raw = typeof item === 'string' ? item : (item && (item.name || item.tag || item.slug));
     const clean = String(raw || '').trim().replace(/^#+/, '');
     if (!clean) return;
-    const key = clean.toLowerCase();
+    const key = RosethornTagVisual.key(clean);
     const existing = siteDbTagsIndex.get(key);
     const count = typeof item === 'object' && item ? (item.count ?? item.usageCount ?? item.characterCount ?? null) : null;
     if (existing) {
@@ -188,7 +190,7 @@ function renderHomeCoreDrawer() {
   if (!drawer) return;
   const coreList = Array.isArray(window.ROSETHORN_CORE_TAGS) ? window.ROSETHORN_CORE_TAGS : [];
   drawer.innerHTML = coreList.map(t => {
-    const key = String(t.name).toLowerCase();
+    const key = RosethornTagVisual.key(t.name);
     const active = selectedHomeTags.has(key);
     const label = RosethornTagVisual.label(t.name,t.emoji);
     return `<button type="button" class="home-core-pill ${active ? 'active' : ''}" data-home-core-tag="${escapeHtml(key)}">${label}</button>`;
@@ -206,20 +208,20 @@ function renderHomeSelectedTags() {
 }
 
 function toggleHomeTag(key) {
-  const normalized = String(key || '').trim().toLowerCase();
+  const normalized = RosethornTagVisual.key(key);
   if (!normalized) return;
   const entry = siteDbTagsIndex.get(normalized);
   if (!entry) return; // Strictly existing site/core tags only — never create new tags
   if (selectedHomeTags.has(normalized)) selectedHomeTags.delete(normalized);
   else selectedHomeTags.set(normalized, { name: entry.name, emoji: entry.emoji, aliases: entry.aliases || [] });
   renderHomeSelectedTags();
-  renderFeed();
+  updateFeedLink();renderFeed();
 }
 
 function renderHomeTagDropdown(query) {
   const dd = document.getElementById('homeTagDropdown');
   if (!dd) return;
-  const q = String(query || '').trim().replace(/^#+/, '').toLowerCase();
+  const q = RosethornTagVisual.key(query);
   const allEntries = Array.from(siteDbTagsIndex.entries())
     .filter(([k]) => !selectedHomeTags.has(k))
     .filter(([k, v]) => !q || k.includes(q) || (v.aliases || []).some(a => a.includes(q)))
@@ -479,9 +481,12 @@ function createCardElement(char, options = {}) {
   const tagsHtml = (char.tags || []).slice(0, 6).map(tag => {
     const clean = tag.replace(/^#/, '');
     const isEvent = Boolean(EVENT_TAG_THEMES[clean.toLowerCase()]);
-    return `<span class="tag ${isEvent ? 'event-tag' : ''}">${RosethornTagVisual.label(clean,char.emojis?.[tag])}</span>`;
+    return `<span role="link" tabindex="0" data-tag-link="${escapeHtml(RosethornTagVisual.href(tag))}" class="tag ${isEvent ? 'event-tag' : ''}">${RosethornTagVisual.label(clean,char.emojis?.[tag])}</span>`;
   }).join('');
 
+  article.addEventListener('click',e=>{const link=e.target.closest('[data-tag-link]');if(link){e.stopImmediatePropagation();location.assign(link.dataset.tagLink)}});
+  article.addEventListener('keydown',e=>{const link=e.target.closest('[data-tag-link]');if(link&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();location.assign(link.dataset.tagLink)}});
+  article.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.tagLink){e.stopImmediatePropagation();location.assign(e.target.dataset.tagLink)}});
   article.innerHTML = `
     <div class="bot-cover">
       <span class="msg-badge" title="Total messages">${RT.messageIcon} ${formatCount(char.messagesCount)}</span>
@@ -807,6 +812,7 @@ function renderFeed() {
   sectionKicker.textContent = cfg.kicker;
   botsHeading.textContent = cfg.title[activePeriod] || cfg.title.all;
   sectionSub.textContent = cfg.sub;
+  if(selectedHomeTags.size){botsHeading.textContent='Characters · '+[...selectedHomeTags.values()].map(t=>RosethornTagVisual.normalize(t.name)).join(' + ');sectionSub.textContent='Characters matching the selected tags.';}
 
   let list = characters.filter(char => {
     if(char.status==='scheduled'&&!['trending','new'].includes(activeTab))return false;
@@ -815,14 +821,14 @@ function renderFeed() {
       if (!Routes.matches([haystack,char.authorDisplayName],query)) return false;
     }
     if (selectedHomeTags.size) {
-      const charTagsLower = new Set((char.tags || []).map(t => String(t || '').replace(/^#+/, '').trim().toLowerCase()));
+      const charTagsLower = new Set((char.tags || []).map(RosethornTagVisual.key));
       for (const [tagKey, info] of selectedHomeTags.entries()) {
         const matchesTag = charTagsLower.has(tagKey) || (info.aliases || []).some(a => charTagsLower.has(a));
         if (!matchesTag) return false;
       }
     }
     if (activeTab === 'trending' || activeTab === 'popular') {
-      return !!query || matchesTimeframe(char.publishedAt, activePeriod);
+      return !!selectedHomeTags.size || !!query || matchesTimeframe(char.publishedAt, activePeriod);
     }
     if (activeTab === 'following') {
       return followedAuthors.has(window.RosethornFollowing.normalize(char.author));
@@ -872,6 +878,7 @@ function updateFeedLink(){
   const query=searchInput.value.trim();
   const u=new URL(location.href);
   if(query)u.searchParams.set('q',query);else u.searchParams.delete('q');
+  if(selectedHomeTags.size===1)u.searchParams.set('tag',RosethornTagVisual.normalize([...selectedHomeTags.values()][0].name));else u.searchParams.delete('tag');
   if(activeTab==='trending')u.searchParams.delete('tab');else u.searchParams.set('tab',activeTab);
   if(activePeriod&&activePeriod!==TAB_CONFIG[activeTab].defaultPeriod)u.searchParams.set('period',activePeriod);
   else u.searchParams.delete('period');
@@ -907,6 +914,7 @@ async function loadCharacters() {
     errorState.style.display='none';
     for(const c of characters)if(typeof c.liked==='boolean')c.liked?favoriteIds.add(c.id):favoriteIds.delete(c.id);
     characters.forEach(c => { if (Array.isArray(c.tags)) mergeDbTagsIntoIndex(c.tags); });
+    if(linkedTag){for(const [key,info] of selectedHomeTags)if(siteDbTagsIndex.has(key))selectedHomeTags.set(key,siteDbTagsIndex.get(key));renderHomeSelectedTags();}
     renderSpotlight(characters);
     updateCounters();
     renderSubTabs();
@@ -1010,7 +1018,7 @@ if (homeSelectedTagsEl) {
     if (!btn) return;
     selectedHomeTags.delete(btn.dataset.removeHomeTag);
     renderHomeSelectedTags();
-    renderFeed();
+    updateFeedLink();renderFeed();
   });
 }
 
@@ -1173,6 +1181,7 @@ function renderNotifications() {
     `;
     btn.addEventListener('click', async () => {
           if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.pollId){location.href='polls.html';return;}
           if(item.postId&&item.targetAuthor){
             location.href='profile.html?user='+encodeURIComponent(item.targetAuthor)+'#post-'+encodeURIComponent(item.postId);
             return;

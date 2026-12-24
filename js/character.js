@@ -272,7 +272,7 @@ function renderHeroTags() {
   allTags.slice(0, limit).forEach(rawTag => {
     const clean = String(rawTag).replace(/^#/, '');
     const key = clean.toLowerCase();
-    const span = document.createElement('span');
+    const span = document.createElement('a');span.href=RosethornTagVisual.href(rawTag);
     const isEvent = Boolean(EVENT_TAG_THEMES[key]);
     const isAccent = ['smut', 'dead dove', 'angst'].includes(key);
     span.className = `hero-tag ${isEvent ? 'tag-event' : isAccent ? 'tag-accent' : ''}`;
@@ -724,7 +724,7 @@ function renderComments() {
           ${r.isCreator ? '<span class="pin-tag">Creator</span>' : ''}
           <span class="comment-time">${escapeHtml(r.time)}</span>
         </div>
-        <p class="comment-text" style="margin:0;">${replyToHtml}${escapeHtml(r.text)}</p>
+        <p class="comment-text" style="margin:0;">${replyToHtml}${escapeHtml(r.text)}</p>${r.gifUrl?`<img loading="lazy" alt="GIF / sticker" src="${escapeHtml(r.gifUrl)}" style="max-width:100%;height:auto">`:''}
         <div class="reply-actions">
           <div class="comment-react-wrap">
             ${rPills}
@@ -788,7 +788,7 @@ function renderComments() {
       </div>
       ${repliesHtml ? `<div class="comment-replies">${repliesHtml}</div>` : ''}
       <form class="reply-form" data-reply-form="${c.id}">
-        <input type="text" placeholder="Write a reply..." required maxlength="300" />
+        <input type="text" placeholder="Write a reply..." maxlength="300" />
         <button type="submit" class="btn btn-primary" style="min-height:36px; padding:0 14px; font-size:12px;">Reply</button>
       </form>
     `;
@@ -867,13 +867,15 @@ function renderComments() {
       });
     });
 
-    li.querySelector(`[data-reply-form="${c.id}"]`).addEventListener('submit', e => {
+    const replyForm=li.querySelector(`[data-reply-form="${c.id}"]`);
+    const replyGif=commentGif(replyForm,replyForm.querySelector('[type=submit]'),showToast);
+    replyForm.addEventListener('submit', e => {
       e.preventDefault();
       const rf = e.currentTarget;
       const inp = rf.querySelector('input');
       const txt = inp.value.trim();
-      if (!txt) return;
-      saveAction('reply',rf.dataset.replyId||c.id,txt).then(ok=>{if(ok)showToast('Reply posted')});
+      if(replyGif.busy||(!txt&&!replyGif.value))return;
+      saveAction(replyGif.value?'reply_media':'reply',rf.dataset.replyId||c.id,replyGif.value?JSON.stringify({text:txt,gifUrl:replyGif.value}):txt).then(ok=>{if(ok)showToast('Reply posted')});
     });
 
     const pinBtn = li.querySelector(`[data-pin-id="${c.id}"]`);
@@ -2221,3 +2223,4 @@ window.addEventListener('load', () => {
     initSoundCloudWidget();
   }
 });
+

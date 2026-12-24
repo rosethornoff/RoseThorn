@@ -21,7 +21,7 @@ window.commentGif = function(form, mount, notify){
     grid.textContent='Loading…';
     try{
       const rows=await RT.gifs();
-      grid.textContent=rows.length?'':'No saved GIFs';
+      grid.textContent=rows.length?'':'No saved GIFs · up to 30 saved, 5 MB each';
       for(const row of rows){
         if(!/^(https:\/\/|data:image\/gif;base64,)/i.test(row.src))continue;
         const b=document.createElement('button'),pic=new Image();

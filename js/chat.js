@@ -762,7 +762,7 @@
   };
 
   get('toolsMenu').onclick=async event=>{
-    const action=event.target.dataset.action;if(!action||submitting)return;
+    const action=event.target.closest('[data-action]')?.dataset.action;if(!action||submitting)return;
     get('toolsMenu').hidePopover();
     if(action==='new-chat')return newSession();
     if(action==='all-chats')return showSessions();
@@ -771,12 +771,15 @@
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{
+      const before=draft.value;
       const chat=await store.context(activeChat);
       const task={improve:'Edit the following player draft. Preserve its voice and intent. Return only the revised draft.',write:'Draft the next message as the player persona. Return only the draft.'}[action];
       if(!task)return;
-      draft.value=await window.RosethornProxy.reply(chat,action==='improve'?task+'\n'+draft.value:task,action);
+      const answer=await window.RosethornProxy.reply(chat,action==='improve'?task+'\n\n'+before:task,action);
+      if(typeof answer!=='string'||!answer.trim())throw Error('The provider returned no draft.');
+      draft.value=answer;draft.dispatchEvent(new Event('input',{bubbles:true}));
       sendStatus.textContent='';
-    }catch{sendStatus.textContent='Could not complete the action. Check the proxy connection.';}
+    }catch(error){sendStatus.textContent=error?.message||'Could not complete the action. Check the proxy connection.';}
     finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim();draft.focus();}
   };
   get('characterName').onclick=async()=>{
@@ -816,3 +819,4 @@
   retryLoad.addEventListener('click', load);
   load();
 })();
+
