@@ -1360,6 +1360,7 @@
         chat.character_name=c?.chat_name?.trim()||c?.name||chat.character_name;
         chat.soundtrack=c?.soundtrack??null;
         chat.character_context=c?.character_definitions||{};
+        chat.character_context_hidden=!c||!c.character_definitions||(Array.isArray(c.character_definitions)&&!c.character_definitions.length);
         chat.character_bio=cleanBio(c?.bio_html);
       }
       return {chat,messages};
@@ -1961,6 +1962,11 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
 
   window.RT={saveItem:writeLibrary,libraryReady,
+    async protectedChatReply(payload,signal){
+      await ready;if(preview||!session)fail(403);
+      const access=await token();if(!access)fail(401);
+      return send(base+'/functions/v1/protected-chat',{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit',redirect:'error',cache:'no-store',signal});
+    },
     // A model-independent estimate; count original prompt text, never rendered HTML.
     estimateCharacterTokens(value){
       const text=String(value??'').replace(/\r\n?/g,'\n').trim();

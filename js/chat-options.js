@@ -1050,7 +1050,9 @@ let activeColorPop = null;
       const preset=p.library.find(item=>item.id===p.selected);
       const character=chat.character_name||chat.character?.name||'Character';
       const rawContext=chat.character_context;
-      const definition={...(chat.character?.definition||{}),...(Array.isArray(rawContext)?rawContext[0]:rawContext)};
+      const availableDefinition={...(chat.character?.definition||{}),...(Array.isArray(rawContext)?rawContext[0]:rawContext)};
+      const protectedContext=!utility&&!!chat.character_id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chat.id||'')&&(chat.character_context_hidden===true||(!Object.keys(availableDefinition).length&&chat.character_context_hidden!==false));
+      const definition=protectedContext?{}:availableDefinition;
       const characterFields=[
         ['Character personality',definition.personality],
         ['Scenario',definition.scenario],
@@ -1071,7 +1073,7 @@ let activeColorPop = null;
         if(typeof chat.world_info_before==='string'&&chat.world_info_before.trim())instructions.push({role:'system',content:'World information:\n'+expand(chat.world_info_before)});
         if(typeof chat.world_info_after==='string'&&chat.world_info_after.trim())instructions.push({role:'system',content:'Additional world information:\n'+expand(chat.world_info_after)});
       }
-      if(!utility&&!characterFields.some(([,value])=>typeof value==='string'&&value.trim())&&chat.character_id){
+      if(!utility&&!protectedContext&&!characterFields.some(([,value])=>typeof value==='string'&&value.trim())&&chat.character_id){
         providerNotice('warning','The character definition is unavailable for this chat. The provider will receive only accessible context.');
       }
       if(utility==='improve'||utility==='write'){
@@ -1100,6 +1102,7 @@ let activeColorPop = null;
         while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
         history.splice(0,i);
       }
+      const historyRows=new Set(history);
       const turns=history.length;
       for(const item of injections.slice().reverse().sort((a,b)=>a.depth-b.depth)){
         history.splice(Math.max(0,turns-item.depth),0,{role:item.role,content:item.content});
@@ -1112,7 +1115,8 @@ let activeColorPop = null;
       if(p.maxTokens)body.max_tokens=utility?Math.min(Number(p.maxTokens),4096):Number(p.maxTokens);
       for(const k of Object.keys(tuning))if(!['context','alternatives'].includes(k) && p[k]!==undefined && p[k]!=='' && !(k==='seed'&&Number(p[k])===-1))body[k]=Number(p[k]);
       for(const k of ['verbosity','reasoning_effort'])if(p[k])body[k]=p[k];
-      if(p.mergeSystem==='on'){
+      const historyIndices=protectedContext?messages.flatMap((m,i)=>historyRows.has(m)?[i]:[]):[];
+      if(p.mergeSystem==='on'&&!protectedContext){
         const merged=[];
         for(const m of body.messages){
           if(m.role==='system'&&merged.at(-1)?.role==='system')merged.at(-1).content+='\n\n'+m.content;
@@ -1120,9 +1124,9 @@ let activeColorPop = null;
         }
         body.messages=merged;
       }
-      if(p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
+      if(!protectedContext&&p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
       if(!utility && Number(p.alternatives)>1)body.n=Number(p.alternatives);
-      if(p.delivery==='stream'&&!utility)body.stream=true;
+      if(p.delivery==='stream'&&!utility&&!protectedContext)body.stream=true;
       const headers={'Content-Type':'application/json'};
       if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
@@ -1131,6 +1135,7 @@ let activeColorPop = null;
       controller=new AbortController();
       const submit=()=>{
         armTimeout();
+        if(protectedContext)return RT.protectedChatReply({chatId:chat.id,endpoint:checked.href,providerKey:p.apiKey||'',request:body,contextBudget:Number(p.context)||16384,historyIndices,mergeSystem:p.mergeSystem==='on'},controller.signal);
         return fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:controller.signal});
       };
       let response;

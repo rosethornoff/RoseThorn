@@ -17,10 +17,10 @@
   <link rel="stylesheet" href="css/chat-music.css">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=dec24-repair2"></script>
+  <script defer src="js/security.js?v=dec24-protected-chat1"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=dec21-persona-mobile1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=dec24-character-context1"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=dec24-protected-chat1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=sync45"></script>
@@ -158,7 +158,7 @@
         <div class="connection-actions"><button type="button" id="connectProvider">Connect</button><button type="button" id="disconnectProvider">Disconnect</button></div>
         <p id="connectionStatus" role="status"></p><label for="modelName">Model</label><div class="rt-model-picker"><input id="modelName" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="modelResults" placeholder="Search or enter model ID" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" id="modelToggle" aria-label="Show models">⌄</button><div id="modelResults" role="listbox" hidden></div></div>
         <small>Manual ID overrides the list. Save to connect without model discovery.</small>
-        <small>Messages and enabled instructions are sent directly to this endpoint. Saving syncs your settings and encrypted API keys to this account across devices. Clear it and save to forget it. Use only a trusted HTTPS endpoint.</small>
+        <small>Messages and instructions for visible definitions are sent directly to this endpoint. Hidden character definitions are added on the RoseThorn server, using your configured API key for that request only. Hidden characters support trusted provider endpoints and return completed replies. Providers may retain request data. Use only trusted HTTPS endpoints.</small>
       </fieldset>
       <section id="instructions"><div class="tabs"><button id="presetTab" type="button">Presets</button><button id="promptTab" type="button">Prompt</button></div>
         <div id="presets"><label>Import preset (.json)<input id="presetFile" type="file" accept=".json,application/json"></label>
