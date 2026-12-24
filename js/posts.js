@@ -114,6 +114,7 @@ async function openDiscussion(url,update,isOwner){
   const list=d.querySelector('section'),toggle=d.lastChild,status=list.previousElementSibling;
   const template=form.cloneNode(true), drafts=new Map();
   let rows=[],expanded=false,busy=false,activePicker;
+  const expandedReplies=new Set();
   function closePicker(){
     if(!activePicker)return;
     const {trigger,picker}=activePicker;
@@ -161,7 +162,7 @@ async function openDiscussion(url,update,isOwner){
         try{
           await change(async()=>{
             await postRequest(url,{text:prefix+text,gifUrl:gif.value,parentCommentId:root.id});
-            drafts.delete(item.id);box.remove();expanded=true;
+            drafts.delete(item.id);box.remove();expanded=true;expandedReplies.add(String(root.id));
           });
         }finally{send.disabled=false}
       };
@@ -228,7 +229,8 @@ async function openDiscussion(url,update,isOwner){
   function paint(){
     closePicker();
     list.replaceChildren();
-    for(const {item,reply,root} of expanded?rows:rows.slice(0,7)){
+    const roots=rows.filter(row=>!row.reply),visibleRoots=new Set((expanded?roots:roots.slice(0,7)).map(row=>String(row.item.id)));
+    for(const {item,reply,root} of rows.filter(row=>visibleRoots.has(String(row.root.id))&&(!row.reply||expandedReplies.has(String(row.root.id))))){
       const el=document.createElement('article');
       const link=document.createElement('a');
       link.href='profile.html?user='+encodeURIComponent(item.authorHandle||item.authorId);
@@ -247,10 +249,16 @@ async function openDiscussion(url,update,isOwner){
       if(item.pinned)link.append(' · 📌 Pinned');
       if(reply)el.className='feed-reply';
       controls(el,item,root);
+      if(!reply&&root.replies?.length){
+        const toggleThread=document.createElement('button');toggleThread.type='button';toggleThread.className='rt-thread-toggle';
+        const key=String(root.id),open=expandedReplies.has(key),count=root.replies.length;
+        toggleThread.textContent=(open?'Hide ':'Show ')+count+(count===1?' reply':' replies');toggleThread.setAttribute('aria-expanded',String(open));
+        toggleThread.onclick=()=>{if(open)expandedReplies.delete(key);else expandedReplies.add(key);paint();};el.append(toggleThread);
+      }
       list.append(el);
     }
-    toggle.hidden=rows.length<=7;
-    toggle.textContent=expanded?'Show fewer':'Show '+(rows.length-7)+' more';
+    toggle.hidden=roots.length<=7;
+    toggle.textContent=expanded?'Show fewer':'Show '+(roots.length-7)+' more';
     status.textContent=rows.length?'':'No comments yet.';
     update(rows.length);
   }

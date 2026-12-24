@@ -1249,3 +1249,6 @@ body:has(#loginModal.open) .site-header{filter:blur(7px);pointer-events:none}
 #notifList .rt-notif-delete svg{width:15px;height:15px;display:block}
 #notifList .rt-notif-delete:hover,#notifList .rt-notif-delete:focus-visible{background:rgba(255,47,135,.16);color:#ffc3df}
 #notifList .rt-notif-delete:disabled{opacity:.45;cursor:wait}
+
+.rt-notification-name{color:#f18cb9!important;font-weight:600;}
+.rt-notification-comment{display:block;margin-top:3px;color:#e3c2d0;font-size:12px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;}

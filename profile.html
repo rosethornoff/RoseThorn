@@ -11,10 +11,10 @@
   <meta name="theme-color" content="#080F0D" />
   <meta name="description" content="Rosethorn — creator profile, automatically aggregated character tags, event medals and rich community posts." />
   <title>Your Profile — Rosethorn</title>
-  <link rel="stylesheet" href="css/profile.css?v=dec24-bundles1">
+  <link rel="stylesheet" href="css/profile.css?v=dec25-staffshop1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <script defer src="js/site-layout.js?v=frost20"></script>
-  <link rel="stylesheet" href="css/header-menu.css?v=dec24-notifavatars1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec25-staffshop1">
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
@@ -76,6 +76,7 @@
           </div>
           <div class="profile-actions-mini">
             <button type="button" class="btn btn-outline" id="grantAward" hidden>Give award</button>
+            <button type="button" class="btn btn-outline" id="manageProfileCosmetics" hidden>Shop management</button>
               <button type="button" class="btn btn-outline" id="revokeAward" hidden>Revoke award</button>
             <button class="btn btn-primary edit-profile-btn" id="editProfileButton" type="button" hidden>✎ Edit profile</button>
             <button class="btn btn-outline customize-btn" id="customizeStyleButton" type="button" hidden>🎨 Customize</button>
@@ -490,6 +491,23 @@
   </div>
 
   <!-- Steam-style Badges & Event Medals Showcase Modal -->
+  <dialog id="profileShopStaffDialog" class="profile-shop-staff" aria-labelledby="profileShopStaffTitle">
+    <div class="modal-head"><h3 id="profileShopStaffTitle">Shop management</h3><button class="modal-close" type="button" aria-label="Close" id="closeProfileShopStaff">×</button></div>
+    <div class="profile-shop-staff-body">
+      <p class="profile-shop-recipient" id="profileShopRecipient"></p>
+      <section class="profile-shop-staff-balance"><span>Thorns balance</span><strong id="profileShopStaffBalance">—</strong></section>
+      <form id="profileShopCreditForm" class="profile-shop-staff-form">
+        <label for="profileShopCreditAmount">Add Thorns</label>
+        <div class="profile-shop-staff-line"><input id="profileShopCreditAmount" type="number" min="1" max="1000000000" step="1" inputmode="numeric" placeholder="Amount" required><button type="submit" class="btn btn-primary">Credit</button></div>
+      </form>
+      <form id="profileShopGiveForm" class="profile-shop-staff-form">
+        <label for="profileShopGiftProduct">Give product for free</label>
+        <div class="profile-shop-staff-line"><select id="profileShopGiftProduct" required><option value="">Select a product</option></select><button type="submit" class="btn btn-primary">Give gift</button></div>
+      </form>
+      <section><h4>Owned cosmetics</h4><div id="profileShopOwnedList" class="profile-shop-owned-list"></div></section>
+      <p id="profileShopStaffStatus" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
   <dialog id="awardDialog" aria-labelledby="awardTitle">
     <div class="modal-head"><h3 id="awardTitle">Give award</h3><button class="modal-close" type="button" aria-label="Close" id="closeAward">×</button></div>
     <p id="awardRecipient"></p>
@@ -553,10 +571,10 @@
   <script src="js/core-tags.js?v=dec24-repair2"></script>
   <script src="js/post-content.js?v=dec24-repair2"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=dec24-svgframes1"></script>
-  <script src="js/header-menu.js?v=dec24-bundles1"></script>
+  <script src="js/security.js?v=dec25-staffshop1"></script>
+  <script src="js/header-menu.js?v=dec25-staffshop1"></script>
   <script src="js/chrome.js?v=clear3"></script>
-  <script src="js/profile.js?v=dec24-bundles1"></script>
+  <script src="js/profile.js?v=dec25-staffshop1"></script>
   <script defer src="js/post-tables.js?v=dec20-media-favorites-mod1"></script>
   <script defer src="js/post-images.js?v=dec20-merge-links1"></script>
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">

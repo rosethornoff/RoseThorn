@@ -42,3 +42,9 @@ dialog.feed-dialog{margin:auto;box-sizing:border-box;width:min(580px,94vw);max-h
 .reply-form.open input,.pc-reply-form.open input{min-width:0;flex:1 1 120px}
 .reply-form .rt-gif-picker,.pc-reply-form .rt-gif-picker{flex:0 1 auto;min-width:0;max-width:100%;margin:0}
 .reply-form .rt-gif-picker:has(>div:not([hidden])),.pc-reply-form .rt-gif-picker:has(>div:not([hidden])){flex-basis:100%}
+
+.comment-replies[hidden],.pc-replies[hidden]{display:none!important;}
+.rt-thread-toggle,.feed-dialog .rt-thread-toggle{display:inline-flex;align-items:center;gap:6px;margin:9px 0 2px;padding:7px 12px;border-radius:999px;border:1px solid #e58bb34a;background:#14291f;color:#efa0c1;font-size:12px;font-weight:600;cursor:pointer;}
+.rt-thread-toggle::before{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 2px 3px 0;}
+.rt-thread-toggle[aria-expanded=true]::before{transform:rotate(225deg);margin:3px 2px 0 0;}
+.rt-thread-toggle:hover{border-color:#e58bb3;}

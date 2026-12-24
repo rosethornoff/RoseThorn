@@ -855,6 +855,7 @@ function postCommentAvatar(item, name) {
   return commentLink(item,picture,'comment-avatar rt-round');
 }
 
+const expandedProfileReplyThreads=new Set();
 function renderCommentItem(comment) {
   if (!comment.id) comment.id = `comment-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
   if (!Array.isArray(comment.replies)) comment.replies = [];
@@ -900,7 +901,7 @@ function renderCommentItem(comment) {
         ${currentProfile?.isOwner ? `<button type="button" class="pc-act-btn" data-pc-pin="${escapeHTML(cid)}">${comment.pinned?'Unpin':'Pin'}</button>` : ''}
         ${canDelete ? `<button type="button" class="pc-act-btn danger" data-pc-delete-comment="${escapeHTML(cid)}">${PC_SVG_TRASH}<span>Delete</span></button>` : ''}
       </div>
-      ${repliesHtml ? `<div class="pc-replies">${repliesHtml}</div>` : ''}
+      ${repliesHtml ? `<button type="button" class="pc-act-btn rt-thread-toggle" data-pc-thread-toggle="${escapeHTML(cid)}" aria-expanded="${expandedProfileReplyThreads.has(cid)}" aria-controls="pc-thread-${escapeHTML(cid)}">${expandedProfileReplyThreads.has(cid)?'Hide':'Show'} ${comment.replies.length} ${comment.replies.length===1?'reply':'replies'}</button><div class="pc-replies" id="pc-thread-${escapeHTML(cid)}" ${expandedProfileReplyThreads.has(cid)?'':'hidden'}>${repliesHtml}</div>` : ''}
       ${canInteract ? `<form class="pc-reply-form" data-pc-reply-form="${escapeHTML(cid)}"><input type="text" name="reply" maxlength="600" placeholder="Write a reply…" /><button class="btn btn-primary" type="submit">Reply</button></form>` : ''}
     </div>
   </div>`;
@@ -2940,6 +2941,16 @@ postsFeed.addEventListener('click', async event => {
     finally { pin.disabled = false; }
     return;
   }
+  const threadToggle=event.target.closest('[data-pc-thread-toggle]');
+  if(threadToggle){
+    const id=threadToggle.dataset.pcThreadToggle,thread=document.getElementById('pc-thread-'+id);
+    if(!thread)return;
+    const open=thread.hidden;thread.hidden=!open;
+    if(open)expandedProfileReplyThreads.add(id);else expandedProfileReplyThreads.delete(id);
+    threadToggle.setAttribute('aria-expanded',String(open));
+    const count=thread.querySelectorAll('.pc-reply-item').length;threadToggle.textContent=(open?'Hide ':'Show ')+count+(count===1?' reply':' replies');
+    return;
+  }
   // 1. Reaction popup trigger
   const reactTrigger = event.target.closest('[data-pc-react-trigger]');
   if (reactTrigger) {
@@ -3164,6 +3175,7 @@ document.getElementById('postsFeed').addEventListener('submit', async event => {
       } catch(error){showToast(error.message||'Could not post reply');return;}finally{delete replyForm.dataset.sending;replyForm.querySelector('[type=submit]').disabled=false;}
     }
     comment.replies.push(replyObj);
+    expandedProfileReplyThreads.add(String(cid));
     rerenderPostCommentsList(postCard, post);
     showToast('Reply posted.');
     return;
@@ -3525,3 +3537,91 @@ grantButton.onclick=async()=>{
   }catch{awardStatus.textContent='Unable to load medals.'}
 };
 
+
+// Shop moderation is scoped to the currently opened profile. Every operation is
+// separately authorized and performed atomically on the server.
+(()=>{
+ const el=id=>document.getElementById(id);
+ const button=el('manageProfileCosmetics'),dialog=el('profileShopStaffDialog');
+ if(!button||!dialog)return;
+ const status=el('profileShopStaffStatus'),ownedList=el('profileShopOwnedList'),select=el('profileShopGiftProduct'),balance=el('profileShopStaffBalance');
+ const creditForm=el('profileShopCreditForm'),giftForm=el('profileShopGiveForm'),amount=el('profileShopCreditAmount');
+ const categories={avatars:'Avatar Decorations',cards:'Profile Card Frames',effects:'Profile Effects',nameplates:'Nameplates',notifications:'Notification Cards',bundles:'Bundles'};
+ let allowed=false,target=null,busy=false,loaded=false,request=0,catalog=[],owned=[];
+ const validProfile=p=>p&&!p.isDemo&&/^[a-f0-9-]{36}$/i.test(p.id||'');
+ function updateButton(){button.hidden=!allowed||!validProfile(currentProfile);}
+ RT.isAdmin().then(ok=>{allowed=!!ok;updateButton();}).catch(()=>{});
+ document.addEventListener('rt-profile-render',()=>{updateButton();if(dialog.open&&target?.id!==currentProfile?.id)dialog.close();});
+ function setBusy(value){
+  busy=value;
+  dialog.querySelectorAll('input,select,button').forEach(node=>{node.disabled=value||(!loaded&&node.id!=='closeProfileShopStaff');});
+  el('closeProfileShopStaff').disabled=value;
+ }
+ function simpleValid(p){
+  if(p.category==='avatars')return !!(p.avatar_square_url&&p.avatar_round_url);
+  if(p.category==='cards')return !!(p.asset_url||p.style_html?.trim()||p.style_css?.trim());
+  return !!(p.style_html?.trim()||p.style_css?.trim());
+ }
+ function eligible(p){
+  if(p.archived_at||p.bundle_active===false)return false;
+  if(p.category!=='bundles')return simpleValid(p);
+  const parts=catalog.filter(x=>x.bundle_id===p.id&&x.bundle_active!==false&&!x.archived_at);
+  return !!parts.length&&parts.every(simpleValid);
+ }
+ function render(){
+  const ids=new Set(owned.map(p=>p.id));
+  const previous=select.value;
+  select.replaceChildren(new Option('Select a product',''));
+  for(const p of catalog.filter(p=>eligible(p)&&!ids.has(p.id)))select.add(new Option(p.name+' · '+(categories[p.category]||p.category),p.id));
+  if([...select.options].some(o=>o.value===previous))select.value=previous;
+  ownedList.replaceChildren();
+  if(!owned.length){const p=document.createElement('p');p.textContent='No cosmetics owned.';ownedList.append(p);return;}
+  for(const item of owned){
+   const row=document.createElement('div');row.className='profile-shop-owned-item';
+   const image=safeUrl(item.image_url||item.avatar_square_url||item.asset_url||'');
+   if(image){const pic=new Image();pic.src=image;pic.alt='';pic.referrerPolicy='no-referrer';row.append(pic);}
+   const info=document.createElement('div');const title=document.createElement('strong');title.textContent=item.name;
+   const details=document.createElement('small');details.textContent=(categories[item.category]||item.category)+(item.equipped?' · Equipped':'')+(item.archived_at?' · Removed from shop':'');
+   info.append(title,details);row.append(info);
+   const revoke=document.createElement('button');revoke.type='button';revoke.className='btn btn-outline profile-shop-revoke';revoke.textContent='Revoke';
+   revoke.onclick=()=>mutate('revoke',item);row.append(revoke);ownedList.append(row);
+  }
+ }
+ async function refresh(){
+  const id=target?.id,token=++request;
+  const [data,products]=await Promise.all([RT.shopStaffUser(id),RT.shopCatalog(true)]);
+  if(token!==request||target?.id!==id||!dialog.open)return;
+  owned=data.items||[];catalog=products;balance.textContent=Number(data.balance||0).toLocaleString('en-US')+' Thorns';
+  loaded=true;render();
+ }
+ async function mutate(action,item){
+  if(busy||!loaded||!target||currentProfile?.id!==target.id)return;
+  const user=target.id,handle='@'+target.username;
+  const confirmText=action==='credit'?'Add '+Number(item).toLocaleString('en-US')+' Thorns to '+handle+'?':action==='gift'?'Give '+item.name+' to '+handle+' for free?':('Revoke '+item.name+' from '+handle+'?'+(item.category==='bundles'?' This also removes every component in the bundle.':item.bundle_id?' This also removes the incomplete bundle entitlement; other components are kept.':'')+' No Thorns are refunded.');
+  if(!window.confirm(confirmText))return;
+  setBusy(true);status.textContent='Saving…';
+  let saved=false;
+  try{
+   if(action==='credit'){await RT.shopStaffCredit(user,item);amount.value='';}
+   else if(action==='gift'){await RT.shopAcquire(item.id,user);select.value='';}
+   else await RT.shopStaffRevoke(user,item.id);
+   saved=true;
+   window.dispatchEvent(new Event('rt-avatar-frame-changed'));window.dispatchEvent(new Event('rt-shop-equipped-changed'));
+   await refresh();
+   status.textContent=action==='credit'?'Thorns credited.':action==='gift'?'Gift granted. No Thorns were spent.':'Cosmetic revoked.';
+  }catch{status.textContent=saved?'Saved, but the refreshed list could not be loaded. Reopen this window to check.':'Could not complete the action. Check moderator access and try again.';if(saved)loaded=false;}
+  finally{setBusy(false);}
+ }
+ button.onclick=async()=>{
+  if(!allowed||!validProfile(currentProfile)||busy)return;
+  target={id:currentProfile.id,username:currentProfile.username};loaded=false;catalog=[];owned=[];
+  el('profileShopRecipient').textContent='@'+target.username;balance.textContent='—';amount.value='';ownedList.replaceChildren();select.replaceChildren(new Option('Select a product',''));
+  dialog.showModal();setBusy(true);status.textContent='Loading…';
+  try{await refresh();status.textContent='';}catch{status.textContent='Unable to load the wallet and cosmetics.';}finally{setBusy(false);}
+ };
+ creditForm.addEventListener('submit',e=>{e.preventDefault();const n=amount.valueAsNumber;if(Number.isSafeInteger(n)&&n>=1&&n<=1000000000)mutate('credit',n);});
+ giftForm.addEventListener('submit',e=>{e.preventDefault();const item=catalog.find(p=>p.id===select.value);if(item&&eligible(item))mutate('gift',item);});
+ el('closeProfileShopStaff').onclick=()=>{if(!busy)dialog.close();};
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{request++;target=null;loaded=false;});
+})();

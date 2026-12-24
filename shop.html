@@ -10,19 +10,19 @@
   <title>Rosethorn • Shop</title>
   <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
-  <link rel="stylesheet" href="css/index.css?v=dec24-tag-touch1">
-  <link rel="stylesheet" href="css/header-menu.css?v=dec24-notifavatars1">
+  <link rel="stylesheet" href="css/index.css?v=dec25-staffshop1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec25-staffshop1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-svgframes1">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-staffshop1">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec24-svgframes1"></script>
-  <script defer src="js/header-menu.js?v=dec24-bundles1"></script>
+  <script defer src="js/security.js?v=dec25-staffshop1"></script>
+  <script defer src="js/header-menu.js?v=dec25-staffshop1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec24-svgframes1"></script>
-  <script defer src="js/shop.js?v=dec24-svgframes1"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-staffshop1"></script>
+  <script defer src="js/shop.js?v=dec25-staffshop1"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -33,7 +33,6 @@
       </a>
       <nav class="nav-links" id="navLinks" aria-label="Main navigation">
         <a class="nav-link hide-mobile" href="./">Home</a>
-        <a class="nav-link" href="create_character.html">Create Character</a>
         <a class="nav-link" href="feed.html">Feed</a>
         <a class="nav-link" href="polls.html">Polls</a>
       </nav>
@@ -193,14 +192,15 @@
   </dialog>
   <dialog class="rt-dialog rt-manage-dialog" id="manageShopDialog" aria-labelledby="manageShopTitle">
     <header class="rt-dialog-head">
-      <div><h2 id="manageShopTitle">Manage bundles</h2></div>
+      <div><h2 id="manageShopTitle">Manage products</h2></div>
       <button class="rt-icon-btn" type="button" id="closeManageShopBtn" aria-label="Close product manager">✕</button>
     </header>
     <div class="rt-dialog-body">
       <div class="rt-manage-layout">
         <aside class="rt-manage-sidebar">
           <button type="button" class="rt-btn rt-btn-primary" id="newProductBtn">+ Add bundle</button>
-          <button type="button" class="rt-btn rt-btn-ghost" id="grantBundleBtn">Grant bundle</button>
+          <button type="button" class="rt-btn rt-btn-ghost" id="newSingleProductBtn">+ Add product</button>
+          <button type="button" class="rt-btn rt-btn-ghost" id="grantBundleBtn">Give product</button>
           <div class="rt-manage-list" id="manageProductList" aria-label="Catalog products"></div>
         </aside>
         <form class="rt-product-form rt-bundle-editor" id="bundleForm" novalidate>
@@ -209,7 +209,7 @@
               <h3 id="bundleFormTitle">New bundle</h3>
               <div class="rt-product-fields"><div><label for="bundleName">Bundle name</label><input id="bundleName" maxlength="100" placeholder="Bundle name"></div><div><label for="bundlePrice">Bundle price (Thorns)</label><input id="bundlePrice" type="number" min="0" max="100000000" step="1" value="0"></div></div>
               <label for="bundleDescription">Description (optional)</label><textarea id="bundleDescription" rows="2" maxlength="1500"></textarea>
-              <div class="rt-bundle-file-row"><label for="bundleCoverUrl">Bundle cover (optional)</label><input id="bundleCoverUrl" data-bundle-url="cover" type="url" maxlength="2048" placeholder="https://…"><input type="file" id="bundleCoverFile" data-bundle-file="cover" accept="image/png,image/jpeg,image/webp,image/gif"><img id="bundleCoverPreview" class="rt-bundle-cover-preview" alt="Bundle cover" hidden></div>
+              <div class="rt-presentation-field"><input id="bundleCoverUrl" type="hidden" data-bundle-url="cover"><img id="bundleCoverPreview" class="rt-presentation-thumb" alt="" hidden><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="bundleCoverUrl">Presentation image</button></div>
               <div id="bundleParts"></div>
 
             </div>
@@ -226,12 +226,12 @@
             </aside>
           </div>
               <div class="rt-product-options"><label><input id="bundleFeatured" type="checkbox"> Featured</label><label><input id="bundlePublished" type="checkbox" checked> Visible to everyone</label></div>
-              <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary">Save bundle</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelBundleBtn">Cancel</button></div>
+              <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary">Save bundle</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelBundleBtn">Cancel</button><button type="button" class="rt-btn rt-btn-ghost rt-danger" id="deleteBundleBtn" hidden>Delete bundle</button></div>
               <p class="rt-card-desc" id="bundleStatus" role="status" aria-live="polite"></p>
         </form>
         <form class="rt-product-form" id="grantBundleForm" hidden>
-          <h3>Grant bundle</h3>
-          <label for="grantBundleSelect">Bundle</label><select id="grantBundleSelect"></select>
+          <h3>Give product</h3>
+          <label for="grantBundleSelect">Product or bundle</label><select id="grantBundleSelect"></select>
           <label for="grantUserSearch">Recipient</label><input id="grantUserSearch" type="search" placeholder="Search username">
           <div id="grantUserSelected" class="rt-gift-user" hidden></div><div id="grantUserResults" class="rt-gift-results"></div>
           <div class="rt-product-form-actions"><button class="rt-btn rt-btn-primary" type="submit">Grant for free</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelGrantBtn">Cancel</button></div>
@@ -243,16 +243,12 @@
           <input id="productName" required maxlength="100" placeholder="Product name">
           <div class="rt-product-fields">
             <div><label for="productCategory">Category</label><select id="productCategory" required>
-              <option value="avatars">Avatar Decorations</option><option value="cards">Profile Card Frames</option><option value="effects">Profile Effects</option><option value="nameplates">Nameplates</option><option value="notifications">Notification Cards</option><option value="bundles">Bundles</option>
+              <option value="avatars">Avatar Decorations</option><option value="cards">Profile Card Frames</option><option value="effects">Profile Effects</option><option value="nameplates">Nameplates</option><option value="notifications">Notification Cards</option>
             </select></div>
             <div><label for="productPrice">Price (Thorns)</label><input id="productPrice" type="number" min="0" max="100000000" step="1" value="0" required></div>
           </div>
           <label for="productDescription">Description</label><textarea id="productDescription" rows="3" maxlength="1500" placeholder="Describe this cosmetic"></textarea>
-          <label for="productImageUrl">Product image</label>
-          <div class="rt-product-image-row">
-            <div id="productImagePreview" class="rt-product-image-preview" aria-label="Product image preview"></div>
-            <div><input id="productImageUrl" type="url" maxlength="2048" placeholder="https://…"><label class="rt-upload-label" for="productImageFile">Upload PNG, JPG, WebP or GIF</label><input id="productImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
-          </div>
+          <div class="rt-presentation-field"><input id="productImageUrl" type="hidden"><div id="productImagePreview" class="rt-product-image-preview" aria-label="Product image preview"></div><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="productImageUrl">Presentation image</button></div>
           <div class="rt-avatar-pair-fields" id="productAvatarPairFields" hidden>
             <label for="productSquareUrl">Square avatar frame</label><input id="productSquareUrl" type="url" maxlength="2048" placeholder="https://…"><label class="rt-upload-label" for="productSquareFile">Upload square PNG, WebP or GIF</label><input id="productSquareFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
             <p class="rt-card-desc">Used on profile pages, profile preview windows and notifications.</p>
@@ -276,11 +272,21 @@
             <label><input id="productFeatured" type="checkbox"> Featured</label>
             <label><input id="productPublished" type="checkbox" checked> Visible to everyone</label>
           </div>
-          <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary" id="saveProductBtn">Save product</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelProductBtn">Cancel</button></div>
+          <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary" id="saveProductBtn">Save product</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelProductBtn">Cancel</button><button type="button" class="rt-btn rt-btn-ghost rt-danger" id="deleteProductBtn" hidden>Delete product</button></div>
           <p class="rt-card-desc" id="productFormStatus" role="status" aria-live="polite"></p>
         </form>
       </div>
     </div>
+  </dialog>
+  <dialog class="rt-dialog rt-presentation-dialog" id="presentationDialog" aria-labelledby="presentationTitle">
+    <header class="rt-dialog-head"><h2 id="presentationTitle">Presentation image</h2><button class="rt-icon-btn" type="button" id="closePresentation" aria-label="Close">✕</button></header>
+    <form class="rt-dialog-body rt-product-form" id="presentationForm" novalidate>
+      <div class="rt-presentation-preview"><img id="presentationPreview" alt="Product presentation" hidden></div>
+      <label for="presentationUrl">Image URL</label><input type="url" id="presentationUrl" maxlength="2048" placeholder="https://…">
+      <label for="presentationFile">Upload PNG, JPG, WebP or GIF</label><input type="file" id="presentationFile" accept="image/png,image/jpeg,image/webp,image/gif">
+      <p class="rt-card-desc" id="presentationStatus" role="status"></p>
+      <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary">Apply image</button><button type="button" class="rt-btn rt-btn-ghost" id="clearPresentation">Remove image</button></div>
+    </form>
   </dialog>
   <dialog id="walletDialog" class="rt-dialog rt-wallet-dialog" aria-labelledby="walletTitle">
     <div class="rt-dialog-head"><div><span class="rt-eyebrow">Wallet</span><h2 id="walletTitle">Thorns Balance</h2></div><button id="closeWalletBtn" type="button" class="rt-icon-btn" aria-label="Close wallet">✕</button></div>

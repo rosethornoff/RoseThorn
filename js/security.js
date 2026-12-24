@@ -1271,7 +1271,7 @@
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
       return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
-        avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
+        avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,commentExcerpt:typeof n.payload.commentExcerpt==='string'?n.payload.commentExcerpt.slice(0,280):'',time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
       if(!uid)fail(401);
@@ -1990,12 +1990,35 @@
     async shopCatalog(manage=false) {
       await ready;
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
-      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,bundle_id,bundle_active,style_html,style_css,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
+      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,bundle_id,bundle_active,style_html,style_css,created_at,archived_at&archived_at=is.null'+(manage?'':'&published=eq.true&bundle_active=eq.true')+'&order=featured.desc,created_at.desc,id');
     },
     async saveShopBundle(id,bundle,parts) {
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);
       return rpc('rt_shop_save_bundle',{p_id:id,p_bundle:bundle,p_parts:parts});
+    },
+    async shopStaffUser(id) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      return rpc('rt_shop_staff_user',{p_user_id:uuid(id)});
+    },
+    async shopStaffCredit(id,amount) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000)fail(400);
+      return rpc('rt_shop_staff_credit',{p_user_id:uuid(id),p_amount:amount});
+    },
+    async shopStaffRevoke(id,productId) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      if(!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(productId))fail(400);
+      return rpc('rt_shop_staff_revoke',{p_user_id:uuid(id),p_product_id:productId});
+    },
+    async shopStaffArchive(productId) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      if(!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(productId))fail(400);
+      return rpc('rt_shop_staff_archive',{p_product_id:productId});
     },
     async shopWardrobe() {
       await ready;
@@ -2327,5 +2350,5 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec24-svgframes1',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-staffshop1',root).href;document.head.append(cosmetics);}
 })();

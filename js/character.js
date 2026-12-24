@@ -684,6 +684,7 @@ document.addEventListener('click', e => {
   }
 });
 
+const expandedCharacterReplyThreads=new Set();
 function renderComments() {
   const authorAccess = isCurrentUserAuthor();
   const sortMode = document.getElementById('commentSortSelect').value;
@@ -786,13 +787,20 @@ function renderComments() {
           </div>
         </div>
       </div>
-      ${repliesHtml ? `<div class="comment-replies">${repliesHtml}</div>` : ''}
+      ${repliesHtml ? `<button type="button" class="c-act-btn rt-thread-toggle" data-thread-toggle aria-expanded="${expandedCharacterReplyThreads.has(String(c.id))}" aria-controls="char-replies-${escapeHtml(c.id)}">${expandedCharacterReplyThreads.has(String(c.id))?'Hide':'Show'} ${c.replies.length} ${c.replies.length===1?'reply':'replies'}</button><div class="comment-replies" id="char-replies-${escapeHtml(c.id)}" ${expandedCharacterReplyThreads.has(String(c.id))?'':'hidden'}>${repliesHtml}</div>` : ''}
       <form class="reply-form" data-reply-form="${c.id}">
         <input type="text" placeholder="Write a reply..." maxlength="300" />
         <button type="submit" class="btn btn-primary" style="min-height:36px; padding:0 14px; font-size:12px;">Reply</button>
       </form>
     `;
 
+    const threadToggle=li.querySelector('[data-thread-toggle]');
+    if(threadToggle)threadToggle.addEventListener('click',()=>{
+      const thread=li.querySelector('.comment-replies'),open=thread.hidden,id=String(c.id);
+      thread.hidden=!open;if(open)expandedCharacterReplyThreads.add(id);else expandedCharacterReplyThreads.delete(id);
+      threadToggle.setAttribute('aria-expanded',String(open));
+      threadToggle.textContent=(open?'Hide ':'Show ')+c.replies.length+(c.replies.length===1?' reply':' replies');
+    });
     const reactTrigger = li.querySelector(`[data-react-trigger="${c.id}"]`);
     const reactPopup = li.querySelector(`[data-react-popup="${c.id}"]`);
     reactTrigger.addEventListener('click', e => {
@@ -875,6 +883,7 @@ function renderComments() {
       const inp = rf.querySelector('input');
       const txt = inp.value.trim();
       if(replyGif.busy||(!txt&&!replyGif.value))return;
+      expandedCharacterReplyThreads.add(String(c.id));
       saveAction(replyGif.value?'reply_media':'reply',rf.dataset.replyId||c.id,replyGif.value?JSON.stringify({text:txt,gifUrl:replyGif.value}):txt).then(ok=>{if(ok)showToast('Reply posted')});
     });
 

@@ -1191,8 +1191,9 @@ function renderNotifications() {
     btn.innerHTML = `
       <span class="notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
-        <p class="notif-item-text">${item.avatarOwner&&/^@[^\s]+/.test(item.text||'')?'<span data-rt-name-owner="'+escapeHtml(item.avatarOwner)+'">'+escapeHtml((item.text||'').match(/^@[^\s]+/)[0])+'</span>'+escapeHtml((item.text||'').replace(/^@[^\s]+/,'')):escapeHtml(item.text)}</p>
+        <p class="notif-item-text">${/^@[^\s]+/.test(item.text||'')?'<span class="rt-notification-name" data-rt-name-owner="'+escapeHtml((item.text||'').match(/^@[^\s]+/)[0].slice(1))+'">'+escapeHtml((item.text||'').match(/^@[^\s]+/)[0])+'</span>'+escapeHtml((item.text||'').replace(/^@[^\s]+/,'')):escapeHtml(item.text||'')}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>
+            ${item.commentExcerpt?'<span class="rt-notification-comment">'+escapeHtml(item.commentExcerpt)+'</span>':''}
       </span>
       ${item.unread ? '<span class="notif-unread-dot" aria-label="Unread"></span>' : ''}
     `;
