@@ -62,6 +62,13 @@ let tryOnProfileRequest = 0;
 let modalVariantId = null;
 let modalContext = 'profile-card';
 let toastTimer = null;
+let shopConfirmationPending = false;
+async function shopConfirm(title, body, accept) {
+  if (shopConfirmationPending) return false;
+  shopConfirmationPending = true;
+  try { return await RT.ask(title, body, accept); }
+  finally { shopConfirmationPending = false; }
+}
 
 const sectionsEl = document.getElementById('shopSections');
 const chipsEl = document.getElementById('categoryChips');
@@ -692,7 +699,10 @@ document.getElementById('equipOrBuyBtn').addEventListener('click',async()=>{
   if(equipBusy||!modalItem||!wardrobeReady)return;
   const item=modalItem,owned=wardrobe.get(item.id);
   if(!owned&&(!sellable(item)||state.balance<item.price))return;
-  if(!owned&&!window.confirm('Buy '+item.name+' for '+item.price+' Thorns?'))return;
+  if(!owned){
+    if(!await shopConfirm('Confirm purchase','Buy '+item.name+' for '+item.price+' Thorns?','Buy'))return;
+    if(equipBusy||!previewDialog.open||modalItem?.id!==item.id||!wardrobeReady||wardrobe.has(item.id)||!sellable(modalItem)||state.balance<item.price)return;
+  }
   equipBusy=true;syncModalActionButtons();
   try{
     if(owned){
@@ -754,7 +764,8 @@ giftSearch.addEventListener('input', () => {
 giftSend.addEventListener('click',async()=>{
  if(giftBusy||!shopModerator||!giftRecipient||!sellable(giftItem))return;
  const item=giftItem,recipient=giftRecipient;
- if(!window.confirm('Give '+item.name+' to @'+(recipient.handle||recipient.label)+' for free?'))return;
+ if(!await shopConfirm('Give a gift','Give '+item.name+' to @'+(recipient.handle||recipient.label)+' for free?','Give for free'))return;
+ if(giftBusy||!shopModerator||!giftDialog.open||giftRecipient?.id!==recipient.id||giftItem?.id!==item.id||!sellable(giftItem))return;
  giftBusy=true;giftSearch.disabled=true;syncGiftAction();giftStatus.textContent='Giving gift…';
  try{await RT.shopAcquire(item.id,recipient.id);giftDialog.close();showToast('Gift granted. No Thorns were spent.');await refreshAvatarInventory();}
  catch{giftStatus.textContent='Could not give this product. Check moderator access and try again.';}
@@ -1141,9 +1152,11 @@ grantForm.addEventListener('submit',async e=>{
  e.preventDefault();if(productBusy)return;
  const id=getField('grantBundleSelect').value,status=getField('grantStatus');
  if(!id||!grantRecipient){status.textContent='Select a product and a recipient.';return;}
- if(!window.confirm('Give this product to '+(grantRecipient.label||grantRecipient.handle)+' for free?'))return;
+ const recipient=grantRecipient,product=manageProducts.find(p=>p.id===id);
+ if(!await shopConfirm('Give a gift','Give '+(product?.name||'this product')+' to '+(recipient.label||recipient.handle)+' for free?','Give for free'))return;
+ if(productBusy||!manageDialog.open||getField('grantBundleSelect').value!==id||grantRecipient?.id!==recipient.id)return;
  setProductBusy(true);grantForm.querySelectorAll('input,select,button').forEach(el=>el.disabled=true);status.textContent='Giving product…';
- try{await RT.shopAcquire(id,grantRecipient.id);status.textContent='Gift granted. No Thorns were spent.';await refreshAvatarInventory();}
+ try{await RT.shopAcquire(id,recipient.id);status.textContent='Gift granted. No Thorns were spent.';await refreshAvatarInventory();}
  catch{status.textContent='Could not give product. Check moderator access and try again.';}
  finally{grantForm.querySelectorAll('input,select,button').forEach(el=>el.disabled=false);setProductBusy(false);}
 });
@@ -1186,7 +1199,8 @@ presentationForm.addEventListener('submit',async e=>{
 async function archiveSelected(){
  if(productBusy||!editProductId)return;
  const item=manageProducts.find(p=>p.id===editProductId);if(!item)return;
- if(!window.confirm('Delete '+item.name+' from the shop?'+(item.category==='bundles'?' All components will also be removed from sale.':'')+' Existing owners keep their cosmetics.'))return;
+ if(!await shopConfirm('Delete product?','Delete '+item.name+' from the shop?'+(item.category==='bundles'?' All components will also be removed from sale.':'')+' Existing owners keep their cosmetics.','Delete'))return;
+ if(productBusy||!manageDialog.open||editProductId!==item.id)return;
  setProductBusy(true);
  try{await RT.shopStaffArchive(item.id);await reloadManageProducts();await refreshCatalog();await refreshAvatarInventory();setProductBusy(false);editBundle();showToast('Product removed from the shop.');}
  catch{showToast('Could not delete the product.');}finally{setProductBusy(false);}

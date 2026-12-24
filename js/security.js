@@ -305,7 +305,7 @@
       };
     }
   }
-  const ready=callbackFlow().catch(()=>alert('The link could not be used. Open the latest link in the same browser or sign in again.'));
+  const ready=callbackFlow().catch(()=>siteNotice('Link unavailable','The link could not be used. Open the latest link in the same browser or sign in again.'));
   async function logout(){
     if(!await ask('Log out?', 'End your session on this device?', 'Log out'))return;
     localStorage.removeItem('rosethorn_user');
@@ -313,7 +313,7 @@
     const t=await token().catch(()=>session?.access_token);
     if(session)sessionStorage.removeItem('rosethorn_local_chats_v2:'+session.id);
     save(null);
-    if(t)try{await call('/auth/v1/logout?scope=local','POST',{},t);}catch{alert('Local sign-out only. The server could not be reached.');}
+    if(t)try{await call('/auth/v1/logout?scope=local','POST',{},t);}catch{await siteNotice('Connection unavailable','Local sign-out only. The server could not be reached.');}
     location.replace('index.html');
   }
   const columns='id,username,display_name,avatar_url:avatar_display,pronouns,bio,account_status,verified,created_at,theme,customization';
@@ -333,7 +333,7 @@
     event.preventDefault();event.stopImmediatePropagation();
     if(event.target.type==='file')event.target.value='';
     if(typeof showToast==='function')showToast('Maximum image size is 5 MB.',true);
-    else alert('Maximum image size is 5 MB.');
+    else void siteNotice('Image too large','Maximum image size is 5 MB.');
   },true);
   async function prepareImage(file,side=960){
     if(file.size>maxBytes)fail(413);
@@ -892,20 +892,31 @@
     return /data-rt-bio-(?:scope|rules|class|id|name|for)\s*=/.test(value)?cleanBio(value,{source:true}):value;
   }
 
+  let questionSequence=0;
   function ask(title,body,accept,cancel='Cancel'){
     return new Promise(resolve=>{
       const dialog=document.createElement('dialog');dialog.className='rt-question';
-      dialog.innerHTML='<form method="dialog"><h3></h3><p></p><footer><button value="cancel" autofocus></button><button value="yes"></button></footer></form>';
-      dialog.querySelector('h3').textContent=title;dialog.querySelector('p').textContent=body;
-      const buttons=dialog.querySelectorAll('button');buttons[0].textContent=cancel;buttons[1].textContent=accept;
+      dialog.innerHTML='<form method="dialog"><h3></h3><p></p><footer><button type="submit" value="cancel" autofocus></button><button type="submit" value="yes"></button></footer></form>';
+      const heading=dialog.querySelector('h3'),message=dialog.querySelector('p'),suffix=++questionSequence;
+      heading.id='rt-question-title-'+suffix;message.id='rt-question-body-'+suffix;
+      heading.textContent=title;message.textContent=body;
+      dialog.setAttribute('aria-labelledby',heading.id);dialog.setAttribute('aria-describedby',message.id);
+      const buttons=dialog.querySelectorAll('button');buttons[0].textContent=cancel??'';buttons[1].textContent=accept;
+      if(cancel===null){buttons[0].hidden=true;buttons[0].removeAttribute('autofocus');buttons[1].autofocus=true;}
       dialog.onclick=e=>{
         if(e.target!==dialog)return;
         const r=dialog.getBoundingClientRect();
         if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close('cancel');
       };
+      dialog.oncancel=e=>{e.preventDefault();dialog.close('cancel');};
       dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='yes')};
       document.body.append(dialog);dialog.showModal();
     });
+  }
+  function isShopPage(){return document.body?.classList.contains('rt-shop-page');}
+  function siteNotice(title,body){
+    if(isShopPage())return ask(title,body,'OK',null);
+    alert(body);
   }
   async function checkLink(e){
     const link=e.target.closest?.('a[href]');
@@ -1094,7 +1105,8 @@
           btn.disabled=true;
           try{
             const profile=first(await db('profiles?select=username&id=eq.'+uuid(uid)));
-            if(!confirm('Restore “'+label+'” as a private copy for @'+profile.username+'?'))return;
+            const restoreMessage='Restore “'+label+'” as a private copy for @'+profile.username+'?';
+            if(!(isShopPage()?await ask('Restore private copy?',restoreMessage,'Restore'):confirm(restoreMessage)))return;
             if(session?.id!==uid||persisted()?.id!==uid)fail(401);
             if(people){
               const rows=await db('personas?user_id=eq.'+uuid(uid));
