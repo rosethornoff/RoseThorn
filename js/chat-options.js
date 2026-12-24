@@ -1049,13 +1049,31 @@ let activeColorPop = null;
       const p=saved;
       const preset=p.library.find(item=>item.id===p.selected);
       const character=chat.character_name||chat.character?.name||'Character';
-      const definition=chat.character_context||chat.character?.definition||{};
+      const rawContext=chat.character_context;
+      const definition={...(chat.character?.definition||{}),...(Array.isArray(rawContext)?rawContext[0]:rawContext)};
+      const characterFields=[
+        ['Character personality',definition.personality],
+        ['Scenario',definition.scenario],
+        ['Example dialogues',definition.examples]
+      ];
       const markerText={scenario:definition.scenario,charPersonality:definition.personality,charDescription:chat.character?.description,dialogueExamples:definition.examples,personaDescription:chat.persona_description,worldInfoBefore:chat.world_info_before,worldInfoAfter:chat.world_info_after};
       const expand=text=>String(text||'').replace(/\{\{char\}\}/gi,()=>character).replace(/\{\{user\}\}/gi,()=>chat.persona_name||'User');
       const enabled=(preset?.blocks||[]).filter(b=>b.enabled && (!b.trigger||b.trigger===(utility||'reply')));
       const depthBlocks=p.mode==='preset'?enabled.filter(b=>b.position==='depth' && b.identifier!=='chatHistory'):[];
       let instructions=p.mode==='prompt'?(p.systemPrompt?[{role:'system',content:p.systemPrompt}]:[]):
         enabled.filter(b=>!depthBlocks.includes(b)).map(block=>block.marker && block.identifier==='chatHistory'?{role:'history',content:''}:{role:block.role,content:expand(block.content||markerText[block.identifier])}).filter(m=>m.content||m.role==='history');
+      // A custom system prompt supplements the character definition; it must
+      // never replace it. A default connection without a preset needs it too.
+      // Imported presets keep their explicit marker order and enable switches.
+      if(!utility&&(p.mode==='prompt'||!preset)){
+        const available=characterFields.filter(([,value])=>typeof value==='string'&&value.trim());
+        instructions.push(...available.map(([name,value])=>({role:'system',content:name+':\n'+expand(value)})));
+        if(typeof chat.world_info_before==='string'&&chat.world_info_before.trim())instructions.push({role:'system',content:'World information:\n'+expand(chat.world_info_before)});
+        if(typeof chat.world_info_after==='string'&&chat.world_info_after.trim())instructions.push({role:'system',content:'Additional world information:\n'+expand(chat.world_info_after)});
+      }
+      if(!utility&&!characterFields.some(([,value])=>typeof value==='string'&&value.trim())&&chat.character_id){
+        providerNotice('warning','The character definition is unavailable for this chat. The provider will receive only accessible context.');
+      }
       if(utility==='improve'||utility==='write'){
         instructions=enabled.filter(b=>b.trigger===utility&&!b.marker).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
         depthBlocks.length=0;
