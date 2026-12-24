@@ -1213,3 +1213,8 @@ body.rt-shop-page {
 /* A dedicated full-width background stage lets animated effects remain visible
    even when the profile card in the combined preview covers part of it. */
 #bundleEffectPreview .rt-cos-effect-sample{min-height:160px;aspect-ratio:16/9;}
+
+/* One unified code editor per component, with HTML and CSS extracted locally. */
+.rt-bundle-component textarea[data-part-code]{min-height:180px;line-height:1.55;tab-size:2;white-space:pre;overflow:auto;}
+#bundleNameplatePreview{min-height:100px;padding:12px;}
+.rt-cos-live-preview .rt-shop-notification-custom{max-width:100%;}

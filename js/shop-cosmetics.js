@@ -3,47 +3,123 @@
 'use strict';
 if(window.RTCosmetics)return;
 const validUrl=v=>typeof v==='string'&&(/^https:\/\/[^\s"'<>]+$/i.test(v)||v.startsWith('blob:'+location.origin+'/'))?v:'';
-const cssSafe=(raw,kind)=>{
+// Template code is parsed in an inert template, then copied element by element.
+// HTML and CSS never execute directly in the page DOM.
+const loadedFonts=new Set();
+function googleFont(raw){
+ try{
+  const u=new URL(String(raw||'').trim());
+  if(u.origin!=='https://fonts.googleapis.com'||!/^\/css2?$/.test(u.pathname)||u.username||u.password||u.hash||u.href.length>2048||!u.searchParams.get('family'))return '';
+  for(const [key,value] of u.searchParams)if(!['family','display','subset','text','effect'].includes(key)||value.length>500)return '';
+  return u.href;
+ }catch{return '';}
+}
+function loadFont(url){
+ if(!url||loadedFonts.has(url)||loadedFonts.size>=40)return;
+ loadedFonts.add(url);
+ // The supplied Berkshire Swash example uses an OFL font. Serve an unmodified
+ // local copy so the nameplate works even when Google Fonts is unreachable.
+ const families=new URL(url).searchParams.getAll('family');
+ const names=families.flatMap(f=>f.split('|')).map(f=>f.split(':')[0].trim().toLowerCase());
+ if(names.includes('berkshire swash')){
+  const local=new URL('css/shop-fonts.css?v=dec24-berkshire1',new URL('./',location.href)).href;
+  if(![...document.querySelectorAll('link[rel="stylesheet"]')].some(l=>l.href===local)){const link=document.createElement('link');link.rel='stylesheet';link.href=local;document.head.append(link);}
+  if(names.every(n=>n==='berkshire swash'))return;
+ }
+ const found=[...document.querySelectorAll('link[rel="stylesheet"]')].some(l=>l.href===url);
+ if(!found){const link=document.createElement('link');link.rel='stylesheet';link.href=url;link.referrerPolicy='no-referrer';document.head.append(link);}
+}
+function takeImports(input,fonts){
+ return input.replace(/@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)|"([^"]+)"|'([^']+)')\s*;/gi,(full,...matches)=>{
+  const raw=matches.slice(0,5).find(Boolean);const url=googleFont(raw);
+  if(!url)throw Error('Only Google Fonts stylesheets may be imported.');
+  fonts.add(url);return '';
+ });
+}
+function cssSafe(raw,kind,fonts=new Set()){
  let s=String(raw||'').trim();
- // A profile effect already lives on a fixed viewport-sized, clipped background.
- // Convert the supplied fixed layers to absolute so the very same CSS can run
- // in the smaller live preview without escaping its isolated container.
+ if(s.length>30000)throw Error('CSS is too long.');
+ // Permit only a narrowly validated Google Fonts import, never arbitrary stylesheets.
+ s=takeImports(s,fonts);
  if(kind==='effects'){
   s=s.replace(/position(?:\s|\/\*[\s\S]*?\*\/)*:(?:\s|\/\*[\s\S]*?\*\/)*fixed\b/gi,'position:absolute');
-  // Viewport-size decorations should measure the actual background stage,
-  // not the browser viewport when viewed inside the management panel.
   s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  }
- if(s.length>30000||/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('Use local HTML/CSS only: no external URLs, global selectors, scripts or fixed positioning.');
- // CSS is parsed and applied in a shadow root. No user-controlled stylesheet HTML.
+ if(/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
  return s;
-};
-const allowed=new Set(['DIV','SPAN','B','I','STRONG','EM','SMALL','BR','U','S','MARK']);
-function htmlNodes(raw,strict=false,kind){
- const t=document.createElement('template');t.innerHTML=String(raw||'').slice(0,20000);
- const out=document.createDocumentFragment();let count=0;
+}
+function splitCode(input){
+ const raw=String(input||'').trim();
+ if(!raw)return {style_html:'',style_css:''};
+ if(!/<(?:!doctype\b|\/?[a-z][a-z0-9-]*(?:\s|\/?>))/i.test(raw))return /[{}:]|@import\b/.test(raw)?{style_html:'',style_css:raw}:{style_html:raw,style_css:''};
+ const t=document.createElement('template');t.innerHTML=raw;
+ const sheets=[];
+ for(const node of [...t.content.querySelectorAll('style')]){sheets.push(node.textContent);node.remove();}
+ // Plain CSS after/before the closing HTML, as well as an explicit <style> block.
+ for(const node of [...t.content.childNodes]){
+  if(node.nodeType===3&&node.textContent.trim()&&(/[{}]|@import\b/.test(node.textContent)||/^\s*[-\w]+\s*:/.test(node.textContent))){sheets.push(node.textContent.trim());node.remove();}
+ }
+ return {style_html:t.innerHTML.trim(),style_css:sheets.join('\n\n').trim()};
+}
+const allowed=new Set(['DIV','SPAN','SECTION','ARTICLE','HEADER','FOOTER','MAIN','ASIDE','H1','H2','H3','H4','H5','H6','P','B','I','STRONG','EM','SMALL','BR','U','S','MARK','TIME','UL','OL','LI','FIGURE','FIGCAPTION','IMG']);
+const safeAttrs=new Set(['class','id','role','aria-hidden','aria-label','aria-labelledby','aria-describedby','datetime','data-frame','data-slot','data-rt-slot','alt','title']);
+function buildTemplate(row,strict=false){
+ const kind=row.category,raw=String(row.style_html||'');
+ if(raw.length>20000)throw Error('HTML is too long.');
+ const t=document.createElement('template');t.innerHTML=raw;
+ const out=document.createDocumentFragment(),fonts=new Set(),styles=[];
+ let count=0;
  function copy(n,dest,depth){
-  if(++count>300||depth>12)throw Error('HTML is too complex.');
+  if(++count>500||depth>20)throw Error('HTML is too complex.');
   if(n.nodeType===3){dest.append(document.createTextNode(n.textContent));return;}
   if(n.nodeType!==1)return;
-  if(!allowed.has(n.tagName)){if(strict)throw Error('Only decorative HTML elements (div, span, b, i, em, strong, small, br, u, s, mark) are allowed.');return;}
-  const el=document.createElement(n.tagName.toLowerCase());
+  const tag=n.tagName;
+  if(tag==='STYLE'){styles.push(n.textContent);return;}
+  if(tag==='LINK'){
+   const rel=(n.getAttribute('rel')||'').toLowerCase();
+   if(rel==='preconnect'||rel==='dns-prefetch')return;
+   const font=rel==='stylesheet'?googleFont(n.getAttribute('href')):'';
+   if(font){fonts.add(font);return;}
+   if(strict)throw Error('Only Google Fonts stylesheet links are supported.');
+   return;
+  }
+  if(['HTML','HEAD','BODY'].includes(tag)){for(const child of n.childNodes)copy(child,dest,depth+1);return;}
+  if(['META','TITLE'].includes(tag))return;
+  if(!allowed.has(tag)){if(strict)throw Error('Unsupported HTML element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
+  if(tag==='IMG'&&kind!=='notifications'){if(strict)throw Error('Images in code templates are supported as notification avatar/frame slots. Use the image fields for uploaded frames.');return;}
+  const el=document.createElement(tag.toLowerCase());
   for(const a of n.attributes){
-   if(a.name==='class')el.className=a.value.slice(0,400);
-   else if(a.name==='style')el.style.cssText=cssSafe(a.value,kind);
-   else if(a.name==='aria-hidden'&&/^(true|false)$/i.test(a.value))el.setAttribute('aria-hidden',a.value.toLowerCase());
-   else if(strict)throw Error('Only class, style and aria-hidden attributes are allowed in cosmetic HTML.');
+   if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts);continue;}
+   if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name))continue; // Never load the pasted sample image URL.
+   if(safeAttrs.has(a.name)){el.setAttribute(a.name,a.value.slice(0,500));continue;}
+   if(strict)throw Error('Unsupported HTML attribute: '+a.name+'. Scripts and interactive attributes are not allowed.');
   }
   for(const child of n.childNodes)copy(child,el,depth+1);
   dest.append(el);
  }
  for(const n of t.content.childNodes)copy(n,out,0);
- return out;
+ const css=cssSafe([...styles,row.style_css||''].join('\n'),kind,fonts);
+ if(/font-family\s*:[^;{}]*Berkshire\s+Swash/i.test(css))fonts.add('https://fonts.googleapis.com/css2?family=Berkshire+Swash&display=swap');
+ return {fragment:out,css,fonts};
 }
 function validate(row){
- cssSafe(row.style_css,row.category);
- htmlNodes(row.style_html,true,row.category);
+ buildTemplate(row,true);
  return true;
+}
+function safeTemplate(row){
+ try{return buildTemplate(row,false);}catch{return {fragment:document.createDocumentFragment(),css:'',fonts:new Set()};}
+}
+function nameMarkup(fragment,text){
+ const nodes=[...fragment.querySelectorAll('[data-slot="name"],[data-rt-slot="name"],h1,h2,h3,h4,h5,h6,[class*="name"],[class*="nick"]')];
+ const explicit=nodes.find(n=>n.matches('[data-slot="name"],[data-rt-slot="name"]'))||nodes.find(n=>n.textContent.trim()&&!n.children.length);
+ // A pasted heading with a sample nickname is a template, not a second nickname.
+ if(explicit){explicit.textContent=text;return;}
+ const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT);let found=false,node;
+ while(node=walker.nextNode()){if(/\{\{\s*(?:name|username|nickname)\s*\}\}/i.test(node.textContent)){node.textContent=node.textContent.replace(/\{\{\s*(?:name|username|nickname)\s*\}\}/gi,()=>text);found=true;}}
+ if(found)return;
+ const leaves=[...fragment.querySelectorAll('span,strong,b,p,div')].filter(n=>n.textContent.trim()&&!n.children.length);
+ if(leaves.length===1){leaves[0].textContent=text;return;}
+ fragment.prepend(document.createTextNode(text));
 }
 const names=new WeakMap();
 function clearName(target){
@@ -68,14 +144,17 @@ function renderCode(host,row,kind,content=''){
  root.replaceChildren();
  const style=document.createElement('style');
  const selector=kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':'.rt-profile-effect';
- let css='';
- try{css=cssSafe(row.style_css,kind);}catch{}
+ const tpl=safeTemplate({...row,category:kind});for(const font of tpl.fonts)loadFont(font);
+ let css=tpl.css;
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
- // Style is applied only to the decorative target/shadow contents, not page DOM.
- style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;}':selector+'{position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;}')+'\n'+css+'\n*{pointer-events:none!important;}';
+ // Style remains inside this shadow root. Explicit stacking isolates effects
+ // with z-index:-1 from the opaque page background.
+ style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;isolation:isolate;z-index:0;}')+'\n'+css+'\n*{pointer-events:none!important;}';
  const inner=document.createElement('span');inner.className=selector.slice(1);
- if(content)inner.append(document.createTextNode(content));
- try{inner.append(htmlNodes(row.style_html,false,kind));}catch{}
+ if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias)inner.classList.add(alias[1]);}
+ if(kind==='nameplates')nameMarkup(tpl.fragment,content);
+ else if(content)inner.append(document.createTextNode(content));
+ inner.append(tpl.fragment);
  root.append(style,inner);
 }
 function decorateName(target,row){
@@ -113,6 +192,114 @@ function avatar(node,part,shape){
  Object.assign(layer.style,{inset:'var(--rt-avatar-frame-inset, -20%)',overflow:'visible',contain:'layout style',borderRadius:'0',backgroundPosition:'center',backgroundSize:'contain',backgroundRepeat:'no-repeat'});
  layer.style.backgroundImage='url('+JSON.stringify(url)+')';
 }
+
+const notificationHosts=new WeakMap();
+const avatarSource=v=>validUrl(v)||(/^data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+$/i.test(v||'')?v:'');
+let notificationStyleReady=false;
+function notificationStyle(){
+ if(notificationStyleReady)return;notificationStyleReady=true;
+ const style=document.createElement('style');
+ style.textContent='.rt-shop-notification-custom{display:block!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;text-align:left!important;} .rt-shop-notification-custom > :not([data-rt-notification-host]){display:none!important;} .rt-shop-notification-custom > [data-rt-notification-host]{display:block!important;width:100%!important;min-width:0!important;pointer-events:none!important;}';
+ document.head.append(style);
+}
+function removeNotificationTemplate(target){
+ const old=notificationHosts.get(target);
+ old?.observer?.disconnect();old?.host?.remove();notificationHosts.delete(target);
+ target.classList.remove('rt-shop-notification-custom');
+ if(old?.previousLabel!==undefined){if(old.previousLabel===null)target.removeAttribute('aria-label');else target.setAttribute('aria-label',old.previousLabel);}
+}
+function notificationMarkup(tpl,data){
+ // A copied panel normally includes the sample panel heading. The cosmetic is
+ // for one notification card, not for duplicating the Notifications drawer.
+ const found=tpl.fragment.querySelector('.rt-notif-card,[data-rt-slot="notification"],[data-slot="notification"],article,.notification-card')||
+  (tpl.fragment.querySelector('time,img,[data-slot="name"],[data-rt-slot="name"]')?[...tpl.fragment.children].find(n=>n.matches('div,section,article')):null);
+ let card=found;
+ if(!card){
+  card=document.createElement('div');card.className='rt-notif-card';
+  const face=document.createElement('div');face.className='rt-notif-avatar-frame';
+  const img=document.createElement('img');img.className='rt-notif-avatar';face.append(img);
+  const frame=document.createElement('img');frame.className='rt-notif-frame';face.append(frame);
+  const content=document.createElement('div');content.className='rt-notif-content';
+  const name=document.createElement('div');name.className='rt-notif-author';content.append(name);
+  const meta=document.createElement('div');meta.className='rt-notif-meta';
+  const msg=document.createElement('span');msg.className='rt-notif-message';const dot=document.createElement('span');dot.className='rt-notif-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');
+  const time=document.createElement('time');meta.append(msg,dot,time);content.append(meta);card.append(face,content);
+  card.append(tpl.fragment);
+ }
+ card.classList.add('rt-notif-card');
+ const content=card.querySelector('.rt-notif-content,[data-slot="content"],[data-rt-slot="content"]')||card;
+ let name=card.querySelector('[data-slot="name"],[data-rt-slot="name"],.rt-notif-author,.notification-author,.notification-name,[class*="author-name"]');
+ if(!name){name=document.createElement('div');name.className='rt-notif-author';content.prepend(name);}
+ name.textContent=data.name||'Member';
+ if(data.nameplate)decorateName(name,data.nameplate);
+ let meta=card.querySelector('.rt-notif-meta,[data-slot="meta"],[data-rt-slot="meta"]');
+ if(!meta){meta=document.createElement('div');meta.className='rt-notif-meta';content.append(meta);}
+ let msg=card.querySelector('[data-slot="message"],[data-rt-slot="message"],[data-slot="text"],[data-rt-slot="text"],.rt-notif-message,.notification-message,.notification-text');
+ if(!msg)msg=[...meta.querySelectorAll('span')].find(n=>!n.matches('.rt-notif-dot,[aria-hidden="true"]'));
+ if(!msg){msg=document.createElement('span');msg.className='rt-notif-message';meta.prepend(msg);}
+ msg.textContent=data.message||'';
+ let time=card.querySelector('time,[data-slot="time"],[data-rt-slot="time"],.notification-time');
+ if(!time){time=document.createElement('time');meta.append(time);}
+ time.textContent=data.time||'';time.removeAttribute('datetime');
+ let image=card.querySelector('img.rt-notif-avatar,img[data-slot="avatar"],img[data-rt-slot="avatar"]')||[...card.querySelectorAll('img')].find(n=>!/(frame|decoration|overlay)/i.test(n.className));
+ let frame=card.querySelector('img.rt-notif-frame,img[data-slot="frame"],img[data-rt-slot="frame"],img[class*="frame"]');
+ let wrap=card.querySelector('.rt-notif-avatar-frame')||image?.parentElement;
+ if(!wrap||wrap===card){wrap=document.createElement('div');wrap.className='rt-notif-avatar-frame';card.prepend(wrap);if(image)wrap.append(image);}
+ if(!image){image=document.createElement('img');image.className='rt-notif-avatar';wrap.prepend(image);}
+ if(!frame){frame=document.createElement('img');frame.className='rt-notif-frame';wrap.append(frame);}
+ if(frame.parentElement!==wrap)wrap.append(frame);
+ wrap.classList.add('rt-notif-avatar-frame');image.classList.add('rt-notif-avatar');frame.classList.add('rt-notif-frame');
+ image.alt=data.name||'';image.referrerPolicy='no-referrer';image.dataset.rtCosImage='avatar';
+ frame.alt='';frame.referrerPolicy='no-referrer';frame.setAttribute('aria-hidden','true');frame.dataset.rtCosImage='frame';
+ const avatarUrl=avatarSource(data.avatarUrl),frameUrl=validUrl(data.frameUrl);
+ if(avatarUrl)image.src=avatarUrl;else{image.hidden=true;const fallback=document.createElement('span');fallback.className='rt-notif-avatar-fallback';fallback.textContent=(data.name||'M').slice(0,1).toUpperCase();wrap.prepend(fallback);}
+ if(frameUrl)frame.src=frameUrl;else{frame.hidden=true;frame.style.setProperty('display','none','important');}
+ // Any extra sample image was copied without its src, so remove it rather
+ // than accidentally presenting a broken image or a hard-coded identity.
+ for(const img of card.querySelectorAll('img'))if(img!==image&&img!==frame)img.remove();
+ return {card,image,frame,wrap};
+}
+function renderNotificationTemplate(target,row,data){
+ if(!target)return;
+ if(!row||(!row.style_html&&!row.style_css)){removeNotificationTemplate(target);return;}
+ const signature=JSON.stringify([row.id||row.product_id,row.style_html,row.style_css,data.name,data.message,data.time,data.avatarUrl,data.frameUrl,data.nameplate?.id||data.nameplate?.product_id,data.nameplate?.style_html,data.nameplate?.style_css,data.unread]);
+ const old=notificationHosts.get(target);if(old?.signature===signature&&old.host.parentElement===target)return;
+ const tpl=safeTemplate({...row,category:'notifications'});for(const font of tpl.fonts)loadFont(font);
+ const {card,image,frame,wrap}=notificationMarkup(tpl,data);
+ removeNotificationTemplate(target);notificationStyle();
+ // Keep the original notification/button in the light DOM, including its
+ // click handler, original actual text, read status and delete controls.
+ const previousLabel=target.getAttribute('aria-label');
+ if(target.tagName==='BUTTON')target.setAttribute('aria-label',[data.name,data.message,data.time,data.unread?'Unread':''].filter(Boolean).join(' '));
+ target.classList.add('rt-shop-notification-custom');
+ const host=document.createElement('span');host.dataset.rtNotificationHost='true';host.inert=true;host.setAttribute('aria-hidden','true');
+ host.style.cssText='display:block;position:relative;max-width:100%;width:100%;overflow:hidden;isolation:isolate;contain:layout paint style;';
+ target.append(host);const root=host.attachShadow({mode:'open'});
+ const style=document.createElement('style');let css=tpl.css;if(css&&!css.includes('{'))css='.rt-notification{'+css+'}';
+ // Default layout also supports CSS-only products. Classes match the
+ // notification-card template exposed to moderation.
+ style.textContent='.rt-notification{display:block;position:relative;box-sizing:border-box;overflow:hidden;border-radius:12px;color:#eef5f1;font:inherit;background:#13251e;} .rt-notification *, .rt-notification *::before,.rt-notification *::after{box-sizing:border-box;} .rt-notif-card{display:flex;align-items:center;gap:12px;padding:12px;min-width:0;width:100%;background:transparent;} .rt-notif-avatar-frame{position:relative;flex:0 0 56px;width:56px;height:56px;display:grid;place-items:center;} .rt-notif-avatar{width:42px;height:42px;object-fit:cover;display:block;} .rt-notif-avatar-fallback{display:grid;place-items:center;width:42px;height:42px;border-radius:14%;background:#21392f;color:#f6d2e0;font-weight:700;} .rt-notif-frame{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:59px;height:59px;object-fit:contain;pointer-events:none;} .rt-notif-content{min-width:0;display:grid;gap:4px;} .rt-notif-author{font-size:14px;font-weight:700;overflow-wrap:anywhere;} .rt-notif-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:#9cb0a6;overflow-wrap:anywhere;} .rt-notif-dot{font-size:11px;} [hidden]{display:none!important;} \n'+css+'\n img[data-rt-cos-image="avatar"]{border-radius:14%!important;} img[data-rt-cos-image="frame"]{border-radius:0!important;object-fit:contain!important;} *{pointer-events:none!important;} .rt-notif-unread-marker{position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:#ff4d94;}';
+ const inner=document.createElement('div');inner.className='rt-notification';inner.append(card);
+ if(data.unread){const marker=document.createElement('span');marker.className='rt-notif-unread-marker';inner.append(marker);}
+ root.append(style,inner);
+ function fitFrame(){
+  if(frame.hidden||!host.isConnected)return;
+  const rect=image.hidden?wrap.querySelector('.rt-notif-avatar-fallback')?.getBoundingClientRect():image.getBoundingClientRect();
+  if(rect?.width&&rect?.height){
+   for(const [key,value] of Object.entries({inset:'auto',left:'50%',top:'50%',transform:'translate(-50%,-50%)',width:(rect.width*1.4)+'px',height:(rect.height*1.4)+'px'}))frame.style.setProperty(key,value,'important');
+  }
+ }
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(fitFrame):null;observer?.observe(image.hidden?wrap:image);requestAnimationFrame(fitFrame);
+ notificationHosts.set(target,{host,signature,observer,previousLabel});
+}
+function realNotificationData(node,key,record){
+ const text=node.querySelector('.rt-notif-item-text,.notif-item-text')?.textContent?.trim()||'';
+ const time=node.querySelector('.rt-notif-item-time,.notif-item-time')?.textContent?.trim()||'';
+ const leading=text.match(/^@([^\s]+)\s*/);
+ const avatar=node.querySelector('.rt-notice-picture');
+ const frame=node.querySelector('.rt-avatar-frame-layer');
+ return {name:leading?leading[1]:(record.get('notifications')?.username||(!/^[a-f0-9-]{36}$/i.test(key)?key:'Member')),message:leading?text.slice(leading[0].length):text,time,avatarUrl:avatar?.getAttribute('src')||'',frameUrl:frame?.dataset.frameUrl||'',nameplate:record.get('nameplates'),unread:node.classList.contains('is-unread')};
+}
 function renderPreview(el,parts,profile,context){
  el.replaceChildren();
  const rows=new Map((parts||[]).map(r=>[r.category,r]));
@@ -136,7 +323,7 @@ function renderPreview(el,parts,profile,context){
  const card=document.createElement('div');card.className='rt-cos-preview-card'+(context==='notifications'?' rt-cos-preview-notification':'');
  const head=document.createElement('div');head.className='rt-cos-person';
  head.append(face(context==='post'?'round':'square',context==='notifications'),identity(context!=='notifications'));card.append(head);
- if(context==='notifications'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Started following you. · Just now';card.append(note);overlay(card,rows.get('notifications'),'notifications');}
+ if(context==='notifications'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Started following you. · Just now';card.append(note);renderNotificationTemplate(card,rows.get('notifications'),{name,message:'Started following you.',time:'Just now',avatarUrl:profile?.avatarUrl||'',frameUrl:rows.get('avatars')?.avatar_square_url||'',nameplate:rows.get('nameplates'),unread:false});}
  else if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
  else{if(context!=='frame-only'&&profile?.stats){const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats']]){const n=document.createElement('span');n.textContent=(profile.stats[key]??'—')+' '+label;stats.append(n);}card.append(stats);}overlay(card,rows.get('cards'),'cards');}
  if(context==='profile-card'){const page=document.createElement('div');page.className='rt-cos-profile-page';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
@@ -171,7 +358,7 @@ function paintTargets(map){
  for(const [node,{key,kind}] of map){
   const record=cache.get(key)?.rows||new Map();
   if(kind==='profile'){overlay(node,record.get('cards'),'cards');if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
-  else if(kind==='notifications')overlay(node,record.get('notifications'),'notifications');
+  else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'),realNotificationData(node,key,record));
   else if(kind==='nameplates')decorateName(node,record.get('nameplates'));
  }
 }
@@ -200,12 +387,12 @@ function start(){
  new MutationObserver(records=>{
   for(const r of records){
    if(r.type==='attributes'){schedule();return;}
-   if([...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(selector)||n.querySelector(selector)))){schedule();return;}
+   if([...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(selector)||n.matches('.rt-avatar-frame-layer')||n.querySelector(selector)))){schedule();return;}
   }
- }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-rt-avatar-owner','data-rt-profile-owner','data-rt-name-owner','data-rt-notification-owner']});
+ }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-rt-avatar-owner','data-rt-profile-owner','data-rt-name-owner','data-rt-notification-owner','data-frame-url']});
  window.addEventListener('rt-avatar-frame-changed',refresh);window.addEventListener('rt-shop-equipped-changed',refresh);
  window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});setInterval(()=>{if(!document.hidden)schedule();},60000);
 }
-window.RTCosmetics={validate,renderPreview,overlay,decorateName,refresh};
+window.RTCosmetics={validate,splitCode,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

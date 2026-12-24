@@ -1,0 +1,9 @@
+/* Berkshire Swash, by Brian J. Bonislawsky / Astigmatic (SIL OFL 1.1).
+   The unmodified font and its license are in assets/fonts. */
+@font-face {
+  font-family: "Berkshire Swash";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/BerkshireSwash-Regular.ttf") format("truetype");
+}

@@ -953,8 +953,8 @@ const componentDefs=[
  {id:'avatars',label:'Avatar Decorations',files:[['avatar_square_url','Square frame'],['avatar_round_url','Round frame']]},
  {id:'cards',label:'Profile Card Frames',files:[['asset_url','Profile frame']]},
  {id:'effects',label:'Profile Effects',target:'.rt-profile-effect',hint:'Profile page background only.'},
- {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card background.'},
- {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name remains inside this target.'}
+ {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card template. The actual avatar, frame, name, message and time are filled automatically.'},
+ {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name replaces the sample nickname in your code.'}
 ];
 const grantForm=getField('grantBundleForm');
 let bundlePreviewProfile=null,bundlePreviewTimer=0,grantRecipient=null,grantSearchTimer=0,grantVersion=0;
@@ -967,14 +967,14 @@ function componentFields(def,part,checked){
  const id=def.id;
  return '<section class="rt-bundle-component" data-component="'+id+'"><header><label><input type="checkbox" data-component-enabled '+(checked?'checked':'')+'> '+def.label+'</label></header><div class="rt-bundle-component-inputs" '+(!checked?'hidden':'')+'><div class="rt-product-fields"><div><label>Name</label><input data-part-name maxlength="100" placeholder="Item name" value="'+escapeHtml(part?.name||'')+'"></div><div><label>Price (Thorns)</label><input type="number" data-part-price min="0" max="100000000" step="1" value="'+(part?.price??0)+'"></div></div>'+
  (def.files?def.files.map(([key,label])=>fileFields(id+':'+key,label,part?.[key])).join(''):
- '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small><label>HTML</label><textarea data-part-html rows="4" maxlength="20000" spellcheck="false" placeholder="Optional decoration markup">'+escapeHtml(part?.style_html||'')+'</textarea><label>CSS</label><textarea data-part-css rows="5" maxlength="30000" spellcheck="false" placeholder="'+escapeHtml(def.target)+' { … }">'+escapeHtml(part?.style_css||'')+'</textarea>')+'</div></section>';
+ '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small><label>Code (HTML / CSS)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, or both. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
 }
 function currentParts(useLocal=true){
  const rows=[];
  for(const node of bundleForm.querySelectorAll('[data-component]')){
   if(!node.querySelector('[data-component-enabled]').checked)continue;
   const category=node.dataset.component;
-  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,style_html:node.querySelector('[data-part-html]')?.value||'',style_css:node.querySelector('[data-part-css]')?.value||''};
+  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,...RTCosmetics.splitCode(node.querySelector('[data-part-code]')?.value||'')};
   for(const input of node.querySelectorAll('[data-bundle-url]')){
    const key=input.dataset.bundleUrl,field=key.split(':')[1];part[field]=(useLocal&&bundleFiles.get(key)?.url)||input.value.trim();
   }
@@ -991,7 +991,7 @@ function renderBundlePreview(){
  let warning='';
  for(const p of parts)if(p.style_html||p.style_css)try{RTCosmetics.validate(p);}catch(e){warning=(SHOP_CATEGORIES.find(category=>category.id===p.category)?.label||p.category)+': '+e.message;break;}
  getField('bundlePreviewWarning').textContent=warning;
- const contexts=[['bundleAvatarPreview','avatar-shapes'],['bundleProfilePreview','profile-card'],['bundleEffectPreview','effect-only'],['bundleNotificationPreview','notifications'],['bundlePostPreview','post']];
+ const contexts=[['bundleAvatarPreview','avatar-shapes'],['bundleProfilePreview','profile-card'],['bundleEffectPreview','effect-only'],['bundleNotificationPreview','notifications'],['bundleNameplatePreview','nameplate-only'],['bundlePostPreview','post']];
  for(const [id,context] of contexts)RTCosmetics.renderPreview(getField(id),parts,bundlePreviewProfile,context);
  const cover=currentBundle().image_url;
  const img=getField('bundleCoverPreview');
