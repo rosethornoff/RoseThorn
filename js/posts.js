@@ -20,7 +20,7 @@ function renderFeedPost(author, post, authorAvatar) {
   const profileLink = header.appendChild(document.createElement('a'));
   profileLink.href = 'profile.html?user=' + encodeURIComponent(author) + '#postsPanel';
   profileLink.className='rt-feed-author';
-  const face=document.createElement('span');face.className='rt-feed-avatar';face.textContent=String(author||'?').charAt(0).toUpperCase();
+  const face=document.createElement('span');face.className='rt-feed-avatar';face.dataset.rtAvatarOwner=String(author||'');face.dataset.rtAvatarShape='round';face.textContent=String(author||'?').charAt(0).toUpperCase();
   const url=mediaUrl(authorAvatar);
   if(url){
     const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
@@ -232,9 +232,12 @@ async function openDiscussion(url,update,isOwner){
       const el=document.createElement('article');
       const link=document.createElement('a');
       link.href='profile.html?user='+encodeURIComponent(item.authorHandle||item.authorId);
+      const face=document.createElement('span');face.className='rt-frame-comment-avatar';face.dataset.rtAvatarOwner=String(item.authorId||item.authorHandle||'');face.dataset.rtAvatarShape='round';
+      face.textContent=String(item.authorHandle||item.authorName||'?').charAt(0).toUpperCase();
       if(item.authorAvatar){
-        const avatar=new Image();avatar.alt='';avatar.src=item.authorAvatar;link.append(avatar);
+        const avatar=new Image();avatar.alt='';avatar.addEventListener('load',()=>face.replaceChildren(avatar),{once:true});avatar.src=item.authorAvatar;
       }
+      link.append(face);
       link.append((reply?'↳ ':'')+'@'+(item.authorHandle||item.authorName||'Member'));
       const p=document.createElement('p');p.textContent=item.text;
       el.append(link,p);

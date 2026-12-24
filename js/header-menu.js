@@ -232,7 +232,7 @@
         btn.type = 'button';
         btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' rt-notif-character' : ''}`;
         btn.innerHTML = `
-          <span class="rt-notif-item-icon"><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
+          <span class="rt-notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
           <span class="rt-notif-item-body">
             <p class="rt-notif-item-text">${escapeHtml(item.text || '')}</p>
             <span class="rt-notif-item-time">${escapeHtml(item.time || '')}</span>

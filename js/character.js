@@ -719,7 +719,7 @@ function renderComments() {
       return `
       <div class="reply-box" data-reply-id="${escapeHtml(r.id)}">
         <div class="comment-author-row">
-          <a class="rt-round" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">${r.avatar?'<img class="reply-portrait" loading="lazy" src="'+escapeHtml(r.avatar)+'" alt="">':escapeHtml(r.author[0])}</a>
+          <a class="rt-round" data-rt-avatar-owner="${escapeHtml(r.authorId||r.author)}" data-rt-avatar-shape="round" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">${r.avatar?'<img class="reply-portrait" loading="lazy" src="'+escapeHtml(r.avatar)+'" alt="">':escapeHtml(r.author[0])}</a>
           <a class="comment-author ${r.isCreator ? 'is-creator' : ''}" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">@${escapeHtml(r.author)}</a>
           ${r.isCreator ? '<span class="pin-tag">Creator</span>' : ''}
           <span class="comment-time">${escapeHtml(r.time)}</span>
@@ -756,7 +756,7 @@ function renderComments() {
 
     li.innerHTML = `
       <div class="comment-top">
-        <a class="comment-avatar rt-round" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">${c.avatar?'<img loading="lazy" src="'+escapeHtml(c.avatar)+'" alt="">':escapeHtml(c.author[0].toUpperCase())}</a>
+        <a class="comment-avatar rt-round" data-rt-avatar-owner="${escapeHtml(c.authorId||c.author)}" data-rt-avatar-shape="round" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">${c.avatar?'<img loading="lazy" src="'+escapeHtml(c.avatar)+'" alt="">':escapeHtml(c.author[0].toUpperCase())}</a>
         <div class="comment-main">
           <div class="comment-author-row">
             <a class="comment-author ${c.isCreator ? 'is-creator' : ''}" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">@${escapeHtml(c.author)}</a>

@@ -18,7 +18,7 @@ const safeUrl = value => typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.
 const safeAvatar = value => safeUrl(value) || (typeof value === 'string' && /^data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+$/i.test(value) ? value : '');
 const validItemId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,95}$/.test(id);
 function catalogProduct(row) {
-  return {...row,image_url:safeUrl(row.image_url),asset_url:safeUrl(row.asset_url),
+  return {...row,image_url:safeUrl(row.image_url),asset_url:safeUrl(row.asset_url),avatar_square_url:safeUrl(row.avatar_square_url),avatar_round_url:safeUrl(row.avatar_round_url),
     variants:[{id:'default',label:'Default',assetUrl:safeUrl(row.asset_url),cssClass:''}]};
 }
 
@@ -53,6 +53,8 @@ let searchQuery = '';
 let sortMode = 'featured';
 let modalItem = null;
 let modalMode = 'product';
+let avatarInventory = new Map();
+let equipBusy = false;
 let tryOnProfileRequest = 0;
 let modalVariantId = null;
 let modalContext = 'profile-card';
@@ -346,7 +348,7 @@ function renderCard(item) {
     <article class="rt-card rt-shop-product" data-id="${item.id}">
       <button type="button" class="rt-product-open" data-preview="${item.id}" aria-haspopup="dialog" aria-label="Preview ${escapeHtml(item.name)}"></button>
       <div class="rt-card-preview" data-slot="card-preview-${item.id}">
-        ${item.image_url || item.asset_url ? `<img class="rt-card-image" src="${escapeHtml(item.image_url || item.asset_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rt-eyebrow">${escapeHtml(SHOP_CATEGORIES.find(c=>c.id===item.category)?.label || item.category)}</span>`}
+        ${item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url ? `<img class="rt-card-image" src="${escapeHtml(item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rt-eyebrow">${escapeHtml(SHOP_CATEGORIES.find(c=>c.id===item.category)?.label || item.category)}</span>`}
       </div>
       <div class="rt-card-body">
         <h3 class="rt-card-title">${escapeHtml(item.name)}</h3>
@@ -377,8 +379,7 @@ function fillHoverIdentity(preview,profile) {
   const handleNode=preview.querySelector('[data-hover-handle]');
   if(nameNode)nameNode.textContent=name;
   if(handleNode)handleNode.textContent=handle;
-  const avatar=preview.querySelector('[data-hover-avatar]');
-  if(avatar){
+  for(const avatar of preview.querySelectorAll('[data-hover-avatar]')){
     avatar.replaceChildren((name.trim().slice(0,1)||'G').toUpperCase());
     if(safeAvatar(profile?.avatarUrl)) {
       const img=document.createElement('img');img.src=profile.avatarUrl;img.alt='';img.referrerPolicy='no-referrer';
@@ -400,7 +401,7 @@ function hoverMarkup(category) {
   const person='<div class="rt-hover-person">'+avatar+identity+'</div>';
   const stats='<div class="rt-hover-stats" hidden><div><strong data-hover-stat="followers"></strong><span>Followers</span></div><div><strong data-hover-stat="characters"></strong><span>Characters</span></div><div><strong data-hover-stat="chats"></strong><span>Chats</span></div></div>';
   const effect='<div class="rt-hover-effect" data-hover-cosmetic="effects"></div>';
-  if(category==='avatars')return '<div class="rt-hover-avatar-only">'+avatar+'</div>';
+  if(category==='avatars')return '<div class="rt-hover-avatar-pair"><div><div class="rt-hover-avatar rt-hover-avatar-square" data-hover-avatar data-hover-cosmetic="avatars" data-avatar-shape="square"></div><span>Square</span></div><div><div class="rt-hover-avatar" data-hover-avatar data-hover-cosmetic="avatars" data-avatar-shape="round"></div><span>Round</span></div></div>';
   if(category==='nameplates')return '<div class="rt-hover-nameplate-only">'+identity+'</div>';
   if(category==='effects')return '<div class="rt-hover-effect-only" data-hover-cosmetic="effects"><span class="rt-eyebrow">Profile Effects</span></div>';
   if(category==='cards')return '<div class="rt-hover-profile rt-hover-frame-only" data-hover-cosmetic="cards">'+person+'</div>';
@@ -430,12 +431,10 @@ function openHoverPreview(card) {
   preview.dataset.category=item.category;
   preview.innerHTML=hoverMarkup(item.category);
   const overlay=safeUrl(item.variants[0]?.assetUrl);
-  if(overlay) {
-    const cats=item.category==='bundles'?(item.includes||['cards','nameplates']):[item.category];
-    for(const node of preview.querySelectorAll('[data-hover-cosmetic]'))if(cats.includes(node.dataset.hoverCosmetic)){
-      node.classList.add('has-hover-overlay');
-      node.style.setProperty('--mini-overlay','url('+JSON.stringify(overlay)+')');
-    }
+  const cats=item.category==='bundles'?(item.includes||['cards','nameplates']):[item.category];
+  for(const node of preview.querySelectorAll('[data-hover-cosmetic]'))if(cats.includes(node.dataset.hoverCosmetic)){
+    const asset=item.category==='avatars'?(node.dataset.avatarShape==='square'?item.avatar_square_url:item.avatar_round_url):overlay;
+    if(safeUrl(asset)){node.classList.add('has-hover-overlay');node.style.setProperty('--mini-overlay','url('+JSON.stringify(asset)+')');}
   }
   if(item.category==='effects'&&overlay)preview.classList.add('rt-has-effect');
   fillHoverIdentity(preview,hoverProfile);
@@ -496,6 +495,10 @@ function renderSections() {
 }
 
 function applyCosmeticToStage(item, variant) {
+  const shapesTab=document.getElementById('avatarShapesTab');
+  shapesTab.hidden=item?.category!=='avatars';
+  if(shapesTab.hidden&&modalContext==='avatar-shapes')modalContext='profile-card';
+  document.querySelectorAll('.rt-stage-tab').forEach(t=>t.classList.toggle('is-active',t.dataset.context===modalContext));
   previewStage.dataset.context = modalContext;
   previewStage.querySelectorAll('[data-view]').forEach(view => {
     view.hidden = view.dataset.view !== modalContext;
@@ -529,7 +532,8 @@ function applyCosmeticToStage(item, variant) {
 
     previewStage.querySelectorAll(selector).forEach(el => {
       if (variant.cssClass) el.classList.add(variant.cssClass);
-      if (safeUrl(variant.assetUrl)) { el.style.setProperty('--cosmetic-asset', 'url(' + JSON.stringify(variant.assetUrl) + ')'); el.classList.add('has-shop-overlay'); }
+      const asset=item.category==='avatars'?(el.dataset.avatarShape==='square'?item.avatar_square_url:item.avatar_round_url):variant.assetUrl;
+      if (safeUrl(asset)) { el.style.setProperty('--cosmetic-asset', 'url(' + JSON.stringify(asset) + ')'); el.classList.add('has-shop-overlay'); }
     });
   }
 }
@@ -578,7 +582,7 @@ function updateTryOnChoices() {
   select.value=SHOP_CATALOG.some(item=>item.id===previous)?previous:'';
 }
 function openMyTryOn() {
-  modalItem=null;modalVariantId=null;
+  modalItem=null;modalVariantId=null;modalContext='profile-card';
   setPreviewMode('tryon');
   document.getElementById('previewCategory').textContent='Profile preview';
   document.getElementById('previewTitle').textContent='My Try-On';
@@ -593,6 +597,7 @@ document.getElementById('tryOnProduct').addEventListener('change',e=>{
   if(modalMode!=='tryon')return;
   modalItem=SHOP_CATALOG.find(item=>item.id===e.target.value)||null;
   modalVariantId=modalItem?.variants[0]?.id||null;
+  if(modalItem?.category==='avatars')modalContext='avatar-shapes';
   applyCosmeticToStage(modalItem,modalItem?.variants[0]);
 });
 
@@ -602,6 +607,7 @@ function openPreview(itemId) {
 
   setPreviewMode('product');
   modalItem = item;
+  modalContext=item.category==='avatars'?'avatar-shapes':'profile-card';
   modalVariantId = item.variants[0]?.id || null;
 
   document.getElementById('previewCategory').textContent = SHOP_CATEGORIES.find(c=>c.id===item.category)?.label || item.category;
@@ -627,9 +633,33 @@ function syncModalActionButtons() {
   const wished = state.wishlist.includes(modalItem.id);
   document.getElementById('toggleWishlistBtn').textContent = wished ? 'Remove from Wishlist' : 'Save to Wishlist';
   const actionBtn = document.getElementById('equipOrBuyBtn');
-  actionBtn.disabled = true;
-  actionBtn.textContent = 'Purchasing unavailable';
+  const owned=modalItem.category==='avatars'&&avatarInventory.has(modalItem.id)&&modalItem.avatar_square_url&&modalItem.avatar_round_url;
+  actionBtn.disabled = !owned || equipBusy;
+  actionBtn.textContent = owned ? (avatarInventory.get(modalItem.id)?'Unequip':'Equip both frames') : 'Purchasing unavailable';
+  actionBtn.title=owned?'Both shapes are included.':'Purchasing requires a real Thorns balance';
 }
+
+async function refreshAvatarInventory() {
+  try {
+    const rows=await RT.shopAvatarInventory();
+    avatarInventory=new Map(rows.map(row=>[row.product_id,!!row.equipped]));
+    syncModalActionButtons();
+  } catch {}
+}
+document.getElementById('equipOrBuyBtn').addEventListener('click',async()=>{
+  if(equipBusy||!modalItem||modalItem.category!=='avatars'||!avatarInventory.has(modalItem.id)||!modalItem.avatar_square_url||!modalItem.avatar_round_url)return;
+  const id=modalItem.id;
+  const unequip=avatarInventory.get(id);
+  equipBusy=true;syncModalActionButtons();
+  try{
+    await RT.equipShopAvatar(unequip?null:id);
+    await refreshAvatarInventory();
+    window.dispatchEvent(new Event('rt-avatar-frame-changed'));
+    showToast(unequip?'Avatar frames unequipped.':'Both avatar frames equipped.');
+  }catch{showToast('Unable to equip avatar frames.');}
+  finally{equipBusy=false;syncModalActionButtons();}
+});
+refreshAvatarInventory();
 
 chipsEl.addEventListener('click', e => {
   const chip = e.target.closest('[data-cat]');
@@ -721,7 +751,7 @@ previewDialog.addEventListener('click', e => {
 
 function setProductThumbnail(el,item) {
   el.replaceChildren();
-  const url = safeUrl(item.image_url || item.asset_url);
+  const url = safeUrl(item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url);
   if (!url) {
     el.textContent = SHOP_CATEGORIES.find(c => c.id === item.category)?.label || item.category || 'Product image';
     return;
@@ -775,7 +805,7 @@ function renderManageList() {
   }
 }
 function refreshProductImage() {
-  setProductThumbnail(getField('productImagePreview'), {image_url:getField('productImageUrl').value, asset_url:getField('productAssetUrl').value,category:getField('productCategory').value});
+  setProductThumbnail(getField('productImagePreview'), {image_url:getField('productImageUrl').value, asset_url:getField('productCategory').value==='avatars'?(getField('productSquareUrl').value||getField('productRoundUrl').value):getField('productAssetUrl').value,category:getField('productCategory').value});
 }
 function editProduct(item=null) {
   if(productBusy)return;
@@ -788,6 +818,10 @@ function editProduct(item=null) {
   getField('productDescription').value = item?.description || '';
   getField('productImageUrl').value = item?.image_url || '';
   getField('productAssetUrl').value = item?.asset_url || '';
+  getField('productSquareUrl').value = item?.avatar_square_url || '';
+  getField('productRoundUrl').value = item?.avatar_round_url || '';
+  getField('productSquareFile').value='';getField('productRoundFile').value='';
+  updateAssetFields();
   getField('productImageFile').value = '';
   getField('productAssetFile').value = '';
   getField('productFeatured').checked = !!item?.featured;
@@ -822,8 +856,14 @@ manageDialog.addEventListener('cancel', e => { if(productBusy)e.preventDefault()
 manageDialog.addEventListener('click', e => { if(e.target === manageDialog && !productBusy)manageDialog.close(); });
 getField('newProductBtn').addEventListener('click', () => editProduct());
 getField('cancelProductBtn').addEventListener('click', () => editProduct());
-for (const id of ['productImageUrl','productAssetUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
-for (const [fileId,urlId] of [['productImageFile','productImageUrl'],['productAssetFile','productAssetUrl']]) {
+function updateAssetFields(){
+  const avatar=getField('productCategory').value==='avatars';
+  getField('productAvatarPairFields').hidden=!avatar;
+  getField('productGenericAssetFields').hidden=avatar;
+}
+getField('productCategory').addEventListener('change',updateAssetFields);
+for (const id of ['productImageUrl','productAssetUrl','productSquareUrl','productRoundUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
+for (const [fileId,urlId] of [['productImageFile','productImageUrl'],['productAssetFile','productAssetUrl'],['productSquareFile','productSquareUrl'],['productRoundFile','productRoundUrl']]) {
   getField(fileId).addEventListener('change', async () => {
     const file = getField(fileId).files[0];
     if(!file || productBusy)return;
@@ -841,11 +881,16 @@ productForm.addEventListener('submit', async e => {
   const name = getField('productName').value.trim();
   const price = getField('productPrice').valueAsNumber;
   const imageUrl = getField('productImageUrl').value.trim();
-  const assetUrl = getField('productAssetUrl').value.trim();
-  if(!name||!Number.isInteger(price)||price<0||price>100000000||(imageUrl&&!safeUrl(imageUrl))||(assetUrl&&!safeUrl(assetUrl))) {
+  const category=getField('productCategory').value;
+  const avatar=category==='avatars';
+  const assetUrl = avatar?'':getField('productAssetUrl').value.trim();
+  const squareUrl=avatar?getField('productSquareUrl').value.trim():'';
+  const roundUrl=avatar?getField('productRoundUrl').value.trim():'';
+  if(avatar&&getField('productPublished').checked&&(!squareUrl||!roundUrl)){formStatus.textContent='Upload both square and round frames before publishing.';return;}
+  if(!name||!Number.isInteger(price)||price<0||price>100000000||(imageUrl&&!safeUrl(imageUrl))||(assetUrl&&!safeUrl(assetUrl))||(squareUrl&&!safeUrl(squareUrl))||(roundUrl&&!safeUrl(roundUrl))) {
     formStatus.textContent='Enter a name, valid price and HTTPS image links.';return;
   }
-  const payload = {name,price,category:getField('productCategory').value,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
+  const payload = {name,price,category,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,avatar_square_url:squareUrl,avatar_round_url:roundUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
   setProductBusy(true);formStatus.textContent='Saving product…';
   try {
     const row = await RT.saveShopProduct(editProductId,payload);

@@ -650,6 +650,7 @@ async function openAuthorProfile(author) {
 
     // Keep the initial as a fallback until the actual profile avatar loads.
     const avatar = authorProfileContent.querySelector('.author-avatar');
+    if(avatar){avatar.dataset.rtAvatarOwner=String(profile.username||author);avatar.dataset.rtAvatarShape='square';}
     if (profile.avatarUrl && avatar) {
       const portrait = new Image();
       portrait.alt = '';
@@ -1187,7 +1188,7 @@ function renderNotifications() {
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' notif-character' : ''}`;
     btn.innerHTML = `
-      <span class="notif-item-icon"><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
+      <span class="notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
         <p class="notif-item-text">${escapeHtml(item.text)}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>

@@ -1271,7 +1271,7 @@
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
       return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
-        avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
+        avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
       if(!uid)fail(401);
@@ -1990,13 +1990,13 @@
     async shopCatalog(manage=false) {
       await ready;
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
-      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
+      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
     },
     async saveShopProduct(id,payload) {
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);
       if(id!==null&&!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id))fail(400);
-      const body={category:payload.category,name:payload.name,description:payload.description,price:payload.price,featured:payload.featured,published:payload.published,image_url:payload.image_url,asset_url:payload.asset_url};
+      const body={category:payload.category,name:payload.name,description:payload.description,price:payload.price,featured:payload.featured,published:payload.published,image_url:payload.image_url,asset_url:payload.asset_url,avatar_square_url:payload.avatar_square_url||'',avatar_round_url:payload.avatar_round_url||''};
       const rows=await db('rt_shop_products'+(id?'?id=eq.'+enc(id):''),id?'PATCH':'POST',body);
       if(!Array.isArray(rows)||rows.length!==1)fail(403);
       return rows[0];
@@ -2013,6 +2013,23 @@
       const response=await send(base+'/storage/v1/object/shop-cosmetics/'+key,{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':file.type,'x-upsert':'false'},body:file,credentials:'omit',redirect:'error',cache:'no-store'});
       if(!response.ok)fail(response.status);
       return base+'/storage/v1/object/public/shop-cosmetics/'+key;
+    },
+    async avatarFrames(keys) {
+      await ready;
+      const requested=[...new Set((Array.isArray(keys)?keys:[]).filter(key=>typeof key==='string'&&/^[a-z0-9_-]{1,96}$/i.test(key)).map(key=>key.toLowerCase()))].slice(0,100);
+      if(!requested.length)return [];
+      return rpc('rt_shop_avatar_frames',{requested});
+    },
+    async shopAvatarInventory() {
+      await ready;
+      if(!session||preview)return [];
+      return db('rt_shop_avatar_inventory?select=product_id,equipped&user_id=eq.'+uuid(session.id));
+    },
+    async equipShopAvatar(id) {
+      await ready;
+      if(!session||preview)fail(403);
+      if(id!==null&&(typeof id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id)))fail(400);
+      return rpc('rt_shop_equip_avatar',{p_product_id:id});
     },
     async shopWishlist() {
       await ready;
@@ -2278,3 +2295,11 @@ if(Routes.path.endsWith('/index.html')){
   history.replaceState(history.state,'',home);
 }
 
+
+// Shared equipment renderer is loaded independently of editor styles.
+(()=>{
+  if(document.getElementById('rtAvatarFramesScript'))return;
+  const root=new URL('./',location.href);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-pairs1',root).href;document.head.append(css);
+  const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
+})();

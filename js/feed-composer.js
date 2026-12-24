@@ -340,6 +340,7 @@ async function loadComposer(){
     if(!user?.id)throw Error('Profile unavailable');
     currentProfile={...user,isOwner:true};
     const avatar=document.getElementById('composerAvatar');
+    avatar.dataset.rtAvatarOwner=String(user.id||user.username||'');avatar.dataset.rtAvatarShape='round';
     avatar.textContent=String(user.displayName||user.username||'?').charAt(0).toUpperCase();
     const src=postImageUrl(user.avatarUrl);
     if(src){const img=new Image();img.src=src;img.alt='';img.onerror=()=>img.remove();avatar.append(img);}

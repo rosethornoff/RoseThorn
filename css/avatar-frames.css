@@ -1,0 +1,35 @@
+/* A frame is a separate, pointer-transparent overlay, never the source avatar image. */
+[data-rt-avatar-owner].rt-equipped-avatar-frame{
+  position:relative!important;
+  overflow:visible!important;
+  isolation:isolate;
+}
+[data-rt-avatar-shape="round"].rt-equipped-avatar-frame{border-radius:50%!important;}
+[data-rt-avatar-shape="square"].rt-equipped-avatar-frame{border-radius:14%!important;}
+[data-rt-avatar-owner].rt-equipped-avatar-frame>img{border-radius:inherit!important;object-fit:cover;}
+.rt-equipped-avatar-frame>.rt-avatar-frame-layer{
+  position:absolute!important;
+  inset:-18%!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:none!important;
+  max-height:none!important;
+  padding:0!important;
+  margin:0!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  background-size:100% 100%!important;
+  pointer-events:none!important;
+  z-index:12!important;
+  display:block!important;
+  border:none!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+/* Header notification photo is 42 by 42 inside a 46 by 52 slot. */
+:is(.rt-notif-item-icon,.notif-item-icon).rt-equipped-avatar-frame>.rt-avatar-frame-layer{
+  width:57px!important;height:57px!important;inset:auto!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;
+}
+/* Feed comment avatars formerly had bare img children. Keep their existing size and crop. */
+.rt-frame-comment-avatar{position:relative;display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;vertical-align:middle;}
+.rt-frame-comment-avatar>img{width:100%!important;height:100%!important;object-fit:cover;border-radius:50%;display:block;}
