@@ -4,7 +4,7 @@
   overflow:visible!important;
   isolation:isolate;
 }
-[data-rt-avatar-shape="round"].rt-equipped-avatar-frame{border-radius:50%!important;}
+[data-rt-avatar-shape="round"].rt-equipped-avatar-frame{border-radius:50%!important;--rt-avatar-frame-inset:-8%;}
 [data-rt-avatar-shape="square"].rt-equipped-avatar-frame{border-radius:14%!important;}
 [data-rt-avatar-owner].rt-equipped-avatar-frame>img{border-radius:inherit!important;object-fit:cover;}
 .rt-equipped-avatar-frame>.rt-avatar-frame-layer{
