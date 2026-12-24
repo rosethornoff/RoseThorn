@@ -373,20 +373,38 @@ const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 function fillHoverIdentity(preview,profile) {
   const name=profile?.displayName || 'Guest';
   const handle=profile?.username ? '@'+profile.username : '';
-  preview.querySelector('[data-hover-name]').textContent=name;
-  preview.querySelector('[data-hover-handle]').textContent=handle;
+  const nameNode=preview.querySelector('[data-hover-name]');
+  const handleNode=preview.querySelector('[data-hover-handle]');
+  if(nameNode)nameNode.textContent=name;
+  if(handleNode)handleNode.textContent=handle;
   const avatar=preview.querySelector('[data-hover-avatar]');
-  avatar.replaceChildren((name.trim().slice(0,1)||'G').toUpperCase());
-  if(safeAvatar(profile?.avatarUrl)) {
-    const img=document.createElement('img');img.src=profile.avatarUrl;img.alt='';img.referrerPolicy='no-referrer';
-    img.addEventListener('error',()=>img.remove(),{once:true});avatar.append(img);
+  if(avatar){
+    avatar.replaceChildren((name.trim().slice(0,1)||'G').toUpperCase());
+    if(safeAvatar(profile?.avatarUrl)) {
+      const img=document.createElement('img');img.src=profile.avatarUrl;img.alt='';img.referrerPolicy='no-referrer';
+      img.addEventListener('error',()=>img.remove(),{once:true});avatar.append(img);
+    }
   }
   const stats=preview.querySelector('.rt-hover-stats');
-  stats.hidden=!profile?.stats;
-  for(const node of stats.querySelectorAll('[data-hover-stat]')) {
-    const n=profile?.stats?.[node.dataset.hoverStat];
-    node.textContent=typeof n==='number'?n.toLocaleString('en-US'):'—';
+  if(stats){
+    stats.hidden=!profile?.stats;
+    for(const node of stats.querySelectorAll('[data-hover-stat]')) {
+      const n=profile?.stats?.[node.dataset.hoverStat];
+      node.textContent=typeof n==='number'?n.toLocaleString('en-US'):'—';
+    }
   }
+}
+function hoverMarkup(category) {
+  const avatar='<div class="rt-hover-avatar" data-hover-avatar data-hover-cosmetic="avatars"></div>';
+  const identity='<div class="rt-hover-identity" data-hover-cosmetic="nameplates"><strong data-hover-name></strong><span data-hover-handle></span></div>';
+  const person='<div class="rt-hover-person">'+avatar+identity+'</div>';
+  const stats='<div class="rt-hover-stats" hidden><div><strong data-hover-stat="followers"></strong><span>Followers</span></div><div><strong data-hover-stat="characters"></strong><span>Characters</span></div><div><strong data-hover-stat="chats"></strong><span>Chats</span></div></div>';
+  const effect='<div class="rt-hover-effect" data-hover-cosmetic="effects"></div>';
+  if(category==='avatars')return '<div class="rt-hover-avatar-only">'+avatar+'</div>';
+  if(category==='nameplates')return '<div class="rt-hover-nameplate-only">'+identity+'</div>';
+  if(category==='effects')return '<div class="rt-hover-effect-only" data-hover-cosmetic="effects"><span class="rt-eyebrow">Profile Effects</span></div>';
+  if(category==='cards')return '<div class="rt-hover-profile rt-hover-frame-only" data-hover-cosmetic="cards">'+person+'</div>';
+  return '<div class="rt-hover-profile" data-hover-cosmetic="cards">'+person+stats+effect+'</div>';
 }
 function fetchHoverProfile() {
   if(hoverProfileLoaded)return Promise.resolve(hoverProfile);
@@ -409,7 +427,8 @@ function openHoverPreview(card) {
   const preview=document.createElement('div');
   preview.className='rt-hover-preview';
   preview.setAttribute('aria-hidden','true');
-  preview.innerHTML='<div class="rt-hover-profile" data-hover-cosmetic="cards"><div class="rt-hover-person"><div class="rt-hover-avatar" data-hover-avatar data-hover-cosmetic="avatars"></div><div class="rt-hover-identity" data-hover-cosmetic="nameplates"><strong data-hover-name></strong><span data-hover-handle></span></div></div><div class="rt-hover-stats" hidden><div><strong data-hover-stat="followers"></strong><span>Followers</span></div><div><strong data-hover-stat="characters"></strong><span>Characters</span></div><div><strong data-hover-stat="chats"></strong><span>Chats</span></div></div><div class="rt-hover-effect" data-hover-cosmetic="effects"></div></div>';
+  preview.dataset.category=item.category;
+  preview.innerHTML=hoverMarkup(item.category);
   const overlay=safeUrl(item.variants[0]?.assetUrl);
   if(overlay) {
     const cats=item.category==='bundles'?(item.includes||['cards','nameplates']):[item.category];
@@ -418,10 +437,11 @@ function openHoverPreview(card) {
       node.style.setProperty('--mini-overlay','url('+JSON.stringify(overlay)+')');
     }
   }
+  if(item.category==='effects'&&overlay)preview.classList.add('rt-has-effect');
   fillHoverIdentity(preview,hoverProfile);
   target.append(preview);
   activeHover=preview;
-  fetchHoverProfile().then(profile=>{if(activeHover===preview&&preview.isConnected)fillHoverIdentity(preview,profile);});
+  if(item.category!=='effects')fetchHoverProfile().then(profile=>{if(activeHover===preview&&preview.isConnected)fillHoverIdentity(preview,profile);});
 }
 sectionsEl.addEventListener('pointerover',event=>{
   if(event.pointerType==='touch'||!canHover.matches)return;

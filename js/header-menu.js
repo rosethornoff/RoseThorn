@@ -284,6 +284,7 @@
           nd.classList.add('open');
           nb.classList.add('is-open');
           nb.setAttribute('aria-expanded', 'true');
+          refreshInbox();
         }
       });
 
@@ -409,7 +410,6 @@
     refreshInbox();
     if(notifMount){
       setInterval(refreshInbox,30000);
-      document.getElementById('rtNotifBtn').addEventListener('click',refreshInbox);
     }
     document.addEventListener('click', e => {
       if (!e.target.closest('.rt-popover-wrap')) closeAllPopovers();

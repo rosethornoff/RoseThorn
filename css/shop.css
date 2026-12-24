@@ -1041,3 +1041,52 @@ body.rt-shop-page {
 }
 @keyframes rt-hover-enter { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .rt-shop-product .rt-hover-preview { animation:none; } }
+
+/* Preview only the element that the selected product decorates. */
+@media (hover: hover) and (pointer: fine) {
+  .rt-hover-avatar-only {
+    display:grid;
+    place-items:center;
+    width:116px;
+    height:116px;
+  }
+  .rt-hover-avatar-only .rt-hover-avatar {
+    width:84px;
+    height:84px;
+    flex:0 0 84px;
+    font-size:28px;
+  }
+  .rt-hover-nameplate-only {
+    width:min(100%,220px);
+    min-height:58px;
+    display:grid;
+    place-items:center;
+    position:relative;
+    padding:9px 16px;
+  }
+  .rt-hover-nameplate-only .rt-hover-identity {
+    width:100%;
+    padding:10px 12px;
+    text-align:center;
+    border-radius:8px;
+    background:rgba(8,15,13,.35);
+  }
+  .rt-hover-nameplate-only .rt-hover-identity strong {font-size:17px;}
+  .rt-hover-nameplate-only .rt-hover-identity span {font-size:12px;}
+  .rt-hover-frame-only {
+    min-height:90px;
+    display:grid;
+    align-items:center;
+  }
+  .rt-hover-effect-only {
+    position:relative;
+    display:grid;
+    place-items:center;
+    width:100%;
+    height:100%;
+    min-height:100px;
+    border-radius:12px;
+    overflow:hidden;
+  }
+  .rt-hover-preview.rt-has-effect .rt-hover-effect-only > .rt-eyebrow {visibility:hidden;}
+}

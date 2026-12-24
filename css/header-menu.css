@@ -211,3 +211,32 @@
 #rtNotifList .rt-notif-delete svg{width:15px;height:15px;display:block}
 #rtNotifList .rt-notif-delete:hover,#rtNotifList .rt-notif-delete:focus-visible{background:rgba(255,47,135,.16);color:#ffc3df}
 #rtNotifList .rt-notif-delete:disabled{opacity:.45;cursor:wait}
+
+/* Notification avatars belong to the shared header, not to the rich editor.
+   This also covers pages like Shop that don't load rich.css. */
+#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notif-item-icon {
+  display:grid!important;
+  place-items:center;
+  flex:0 0 46px!important;
+  width:46px!important;
+  height:52px!important;
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+  overflow:hidden;
+}
+#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notice-picture {
+  display:block;
+  width:42px!important;
+  height:42px!important;
+  max-width:100%;
+  max-height:100%;
+  aspect-ratio:1;
+  object-fit:cover!important;
+  border-radius:10px;
+}
+#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notice-picture.rt-system {
+  object-fit:contain!important;
+  border-radius:0!important;
+}

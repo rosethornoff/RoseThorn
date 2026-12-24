@@ -1252,11 +1252,17 @@
       const [list,preferences]=await Promise.all([db('notifications?user_id=eq.'+uuid(uid)+'&order=created_at.desc&limit=100'),db('rt_preferences?select=prefs').catch(()=>[])]);
       const reveal=preferences[0]?.prefs?.['show-followers']===true;
       for(const n of list){
+        n.payload=n.payload&&typeof n.payload==='object'?{...n.payload}:{};
         if(n.kind==='follows'&&!reveal)n.payload={message:'Someone followed you.'};
-        if(n.kind==='character_likes')n.payload.message=n.payload.message.replace(/^@\S+ /,'Someone ');
+        if(n.kind==='character_likes'&&typeof n.payload.message==='string')n.payload.message=n.payload.message.replace(/^@\S+ /,'Someone ');
       }
-      const actor=n=>/^(posts|post_likes|post_comments|reply|post_reaction|reply_reaction)$/.test(n.kind)
-        ? n.payload.message?.match(/^@(\w+)/)?.[1]||n.payload.author : null;
+      // A visible follow notification is person-to-person, like a post reaction.
+      // Keep anonymous follows anonymous, including the avatar lookup.
+      const actor=n=>{
+        if(n.kind==='follows'&&!reveal)return null;
+        return /^(follows|posts|post_likes|post_comments|reply|post_reaction|reply_reaction)$/.test(n.kind)
+          ? (typeof n.payload.message==='string'?n.payload.message.match(/^@(\w+)/)?.[1]:null)||n.payload.author : null;
+      };
       async function pictures(table,key,ids){
         const values=[...new Set(ids.filter(v=>v&&/^[\w-]+$/.test(v)))];
         if(!values.length)return new Map();
