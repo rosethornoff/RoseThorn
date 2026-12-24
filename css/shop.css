@@ -1218,3 +1218,9 @@ body.rt-shop-page {
 .rt-bundle-component textarea[data-part-code]{min-height:180px;line-height:1.55;tab-size:2;white-space:pre;overflow:auto;}
 #bundleNameplatePreview{min-height:100px;padding:12px;}
 .rt-cos-live-preview .rt-shop-notification-custom{max-width:100%;}
+
+/* Larger square portraits in the shop's notification previews. */
+.rt-cos-preview-notification .rt-cos-face.small{width:64px;height:64px;}
+.rt-cos-preview-notification .rt-cos-person{gap:20px;}
+.rt-cos-hover .rt-cos-preview-notification .rt-cos-face.small{width:52px;height:52px;}
+#productCodeFields textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.55;}

@@ -2021,7 +2021,7 @@
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);
       if(id!==null&&!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id))fail(400);
-      const body={category:payload.category,name:payload.name,description:payload.description,price:payload.price,featured:payload.featured,published:payload.published,image_url:payload.image_url,asset_url:payload.asset_url,avatar_square_url:payload.avatar_square_url||'',avatar_round_url:payload.avatar_round_url||''};
+      const body={category:payload.category,name:payload.name,description:payload.description,price:payload.price,featured:payload.featured,published:payload.published,image_url:payload.image_url,asset_url:payload.asset_url,avatar_square_url:payload.avatar_square_url||'',avatar_round_url:payload.avatar_round_url||'',style_html:payload.style_html||'',style_css:payload.style_css||''};
       const rows=await db('rt_shop_products'+(id?'?id=eq.'+enc(id):''),id?'PATCH':'POST',body);
       if(!Array.isArray(rows)||rows.length!==1)fail(403);
       return rows[0];
@@ -2327,5 +2327,5 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec24-template2',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec24-svgframes1',root).href;document.head.append(cosmetics);}
 })();

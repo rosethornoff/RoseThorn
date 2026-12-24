@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec24-notifavatars1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-template2">
+  <link rel="stylesheet" href="css/shop.css?v=dec24-svgframes1">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec24-template2"></script>
+  <script defer src="js/security.js?v=dec24-svgframes1"></script>
   <script defer src="js/header-menu.js?v=dec24-bundles1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec24-template2"></script>
-  <script defer src="js/shop.js?v=dec24-template2"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec24-svgframes1"></script>
+  <script defer src="js/shop.js?v=dec24-svgframes1"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -222,7 +222,7 @@
               <section><h4>Notifications</h4><div class="rt-cos-live-preview" id="bundleNotificationPreview"></div></section>
               <section><h4>Nameplates</h4><div class="rt-cos-live-preview" id="bundleNameplatePreview"></div></section>
               <section><h4>Post</h4><div class="rt-cos-live-preview" id="bundlePostPreview"></div></section>
-              <p class="rt-card-desc">Paste HTML, CSS, or both in one Code field. Display-only markup and Google Fonts are supported; scripts are not.</p>
+              <p class="rt-card-desc">Paste HTML, CSS and inline SVG in one Code field. Local SVG gradients, masks and shapes, CSS animations and Google Fonts are supported. Scripts and external SVG references are not.</p>
             </aside>
           </div>
               <div class="rt-product-options"><label><input id="bundleFeatured" type="checkbox"> Featured</label><label><input id="bundlePublished" type="checkbox" checked> Visible to everyone</label></div>
@@ -243,7 +243,7 @@
           <input id="productName" required maxlength="100" placeholder="Product name">
           <div class="rt-product-fields">
             <div><label for="productCategory">Category</label><select id="productCategory" required>
-              <option value="avatars">Avatar Decorations</option><option value="cards">Profile Card Frames</option><option value="effects">Profile Effects</option><option value="nameplates">Nameplates</option><option value="bundles">Bundles</option>
+              <option value="avatars">Avatar Decorations</option><option value="cards">Profile Card Frames</option><option value="effects">Profile Effects</option><option value="nameplates">Nameplates</option><option value="notifications">Notification Cards</option><option value="bundles">Bundles</option>
             </select></div>
             <div><label for="productPrice">Price (Thorns)</label><input id="productPrice" type="number" min="0" max="100000000" step="1" value="0" required></div>
           </div>
@@ -264,6 +264,14 @@
           <input id="productAssetUrl" type="url" maxlength="2048" placeholder="https://…">
           <label class="rt-upload-label" for="productAssetFile">Upload overlay</label><input id="productAssetFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
           <p class="rt-card-desc">If an overlay is provided, customers can see it on the preview card.</p></div>
+          <div class="rt-avatar-pair-fields" id="productCodeFields" hidden>
+            <small class="rt-bundle-hint">Style target: <code id="productCodeTarget"></code></small>
+            <small class="rt-bundle-hint" id="legacyCardNote" hidden>Your existing image frame is kept until code is provided.</small>
+            <label for="productCode">Code (HTML / CSS / SVG)</label>
+            <textarea id="productCode" rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination."></textarea>
+            <p class="rt-card-desc" id="productCodeWarning" role="status"></p>
+            <label>Live preview</label><div class="rt-cos-live-preview" id="productCodePreview"></div>
+          </div>
           <div class="rt-product-options">
             <label><input id="productFeatured" type="checkbox"> Featured</label>
             <label><input id="productPublished" type="checkbox" checked> Visible to everyone</label>

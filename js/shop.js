@@ -431,11 +431,11 @@ function sellable(item){
   if(!item)return false;
   if(item.category==='bundles')return cosmeticParts(item).length>0;
   if(item.category==='avatars')return !!(item.avatar_square_url&&item.avatar_round_url);
-  if(item.category==='cards')return !!item.asset_url;
+  if(item.category==='cards')return !!(item.asset_url||item.style_html||item.style_css);
   return !!(item.style_html||item.style_css);
 }
 const previewContextFor=item=>({avatars:'avatar-shapes',nameplates:'nameplate-only',effects:'effect-only',cards:'frame-only',notifications:'notifications',bundles:'profile-card'}[item?.category]||'profile-card');
-function hasNewPreview(item){return !!item&&(item.category==='effects'||item.bundle_id||item.style_html||item.style_css||item.category==='bundles'&&cosmeticParts(item).length||item.category==='notifications');}
+function hasNewPreview(item){return !!item&&(['effects','cards'].includes(item.category)||item.bundle_id||item.style_html||item.style_css||item.category==='bundles'&&cosmeticParts(item).length||item.category==='notifications');}
 
 function openHoverPreview(card) {
   if(!canHover.matches)return;
@@ -862,6 +862,7 @@ function editProduct(item=null) {
   getField('productDescription').value = item?.description || '';
   getField('productImageUrl').value = item?.image_url || '';
   getField('productAssetUrl').value = item?.asset_url || '';
+  getField('productCode').value=[item?.style_html||'',item?.style_css||''].filter(Boolean).join('\n\n');
   getField('productSquareUrl').value = item?.avatar_square_url || '';
   getField('productRoundUrl').value = item?.avatar_round_url || '';
   getField('productSquareFile').value='';getField('productRoundFile').value='';
@@ -872,6 +873,7 @@ function editProduct(item=null) {
   getField('productPublished').checked = item ? item.published : true;
   formStatus.textContent = '';
   refreshProductImage();
+  renderLegacyCodePreview();
   renderManageList();
 }
 function setProductBusy(value) {
@@ -902,11 +904,29 @@ manageDialog.addEventListener('cancel', e => { if(productBusy)e.preventDefault()
 manageDialog.addEventListener('click', e => { if(e.target === manageDialog && !productBusy)manageDialog.close(); });
 getField('newProductBtn').addEventListener('click', () => editBundle());
 getField('cancelProductBtn').addEventListener('click', () => editBundle());
-function updateAssetFields(){
-  const avatar=getField('productCategory').value==='avatars';
-  getField('productAvatarPairFields').hidden=!avatar;
-  getField('productGenericAssetFields').hidden=avatar;
+const codedCategories=['cards','effects','notifications','nameplates'];
+let legacyPreviewTimer=0,legacyPreviewToken=0;
+function renderLegacyCodePreview(){
+ const category=getField('productCategory').value;
+ if(productForm.hidden||!codedCategories.includes(category)||!window.RTCosmetics)return;
+ const token=++legacyPreviewToken;
+ const part={category,...RTCosmetics.splitCode(getField('productCode').value),asset_url:category==='cards'?getField('productAssetUrl').value:''};
+ if(part.style_html||part.style_css)part.asset_url='';
+ const warning=getField('productCodeWarning');try{RTCosmetics.validate(part);warning.textContent='';}catch(err){warning.textContent=err.message;}
+ const target=getField('productCodePreview'),context=previewContextFor(part);
+ RTCosmetics.renderPreview(target,[part],hoverProfile,context);
+ fetchHoverProfile().then(profile=>{if(token===legacyPreviewToken&&!productForm.hidden)RTCosmetics.renderPreview(target,[part],profile,context);}).catch(()=>{});
 }
+function updateAssetFields(){
+  const category=getField('productCategory').value,avatar=category==='avatars',coded=codedCategories.includes(category);
+  getField('productAvatarPairFields').hidden=!avatar;
+  getField('productGenericAssetFields').hidden=avatar||coded;
+  getField('productCodeFields').hidden=!coded;
+  getField('legacyCardNote').hidden=category!=='cards'||!getField('productAssetUrl').value;
+  getField('productCodeTarget').textContent=({cards:'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
+  renderLegacyCodePreview();
+}
+getField('productCode').addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
 getField('productCategory').addEventListener('change',updateAssetFields);
 for (const id of ['productImageUrl','productAssetUrl','productSquareUrl','productRoundUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
 for (const [fileId,urlId] of [['productImageFile','productImageUrl'],['productAssetFile','productAssetUrl'],['productSquareFile','productSquareUrl'],['productRoundFile','productRoundUrl']]) {
@@ -929,14 +949,17 @@ productForm.addEventListener('submit', async e => {
   const imageUrl = getField('productImageUrl').value.trim();
   const category=getField('productCategory').value;
   const avatar=category==='avatars';
-  const assetUrl = avatar?'':getField('productAssetUrl').value.trim();
+  const code=codedCategories.includes(category)?RTCosmetics.splitCode(getField('productCode').value):{style_html:'',style_css:''};
+  const assetUrl = avatar||code.style_html||code.style_css?'':getField('productAssetUrl').value.trim();
+  try{RTCosmetics.validate({category,...code});}catch(err){formStatus.textContent=err.message;return;}
+  if(codedCategories.includes(category)&&getField('productPublished').checked&&!(code.style_html||code.style_css||(category==='cards'&&assetUrl))){formStatus.textContent='Add cosmetic code before publishing, or save as hidden.';return;}
   const squareUrl=avatar?getField('productSquareUrl').value.trim():'';
   const roundUrl=avatar?getField('productRoundUrl').value.trim():'';
   if(avatar&&getField('productPublished').checked&&(!squareUrl||!roundUrl)){formStatus.textContent='Upload both square and round frames before publishing.';return;}
   if(!name||!Number.isInteger(price)||price<0||price>100000000||(imageUrl&&!safeUrl(imageUrl))||(assetUrl&&!safeUrl(assetUrl))||(squareUrl&&!safeUrl(squareUrl))||(roundUrl&&!safeUrl(roundUrl))) {
     formStatus.textContent='Enter a name, valid price and HTTPS image links.';return;
   }
-  const payload = {name,price,category,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,avatar_square_url:squareUrl,avatar_round_url:roundUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
+  const payload = {name,price,category,...code,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,avatar_square_url:squareUrl,avatar_round_url:roundUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
   setProductBusy(true);formStatus.textContent='Saving product…';
   try {
     const row = await RT.saveShopProduct(editProductId,payload);
@@ -951,7 +974,7 @@ productForm.addEventListener('submit', async e => {
 
 const componentDefs=[
  {id:'avatars',label:'Avatar Decorations',files:[['avatar_square_url','Square frame'],['avatar_round_url','Round frame']]},
- {id:'cards',label:'Profile Card Frames',files:[['asset_url','Profile frame']]},
+ {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Style the profile card with a decorative border or background; the real profile content remains visible.'},
  {id:'effects',label:'Profile Effects',target:'.rt-profile-effect',hint:'Profile page background only.'},
  {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card template. The actual avatar, frame, name, message and time are filled automatically.'},
  {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name replaces the sample nickname in your code.'}
@@ -967,7 +990,7 @@ function componentFields(def,part,checked){
  const id=def.id;
  return '<section class="rt-bundle-component" data-component="'+id+'"><header><label><input type="checkbox" data-component-enabled '+(checked?'checked':'')+'> '+def.label+'</label></header><div class="rt-bundle-component-inputs" '+(!checked?'hidden':'')+'><div class="rt-product-fields"><div><label>Name</label><input data-part-name maxlength="100" placeholder="Item name" value="'+escapeHtml(part?.name||'')+'"></div><div><label>Price (Thorns)</label><input type="number" data-part-price min="0" max="100000000" step="1" value="'+(part?.price??0)+'"></div></div>'+
  (def.files?def.files.map(([key,label])=>fileFields(id+':'+key,label,part?.[key])).join(''):
- '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small><label>Code (HTML / CSS)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, or both. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
+ '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'&&part?.asset_url?'<input type="hidden" data-legacy-card-asset value="'+escapeHtml(part.asset_url)+'"><small class="rt-bundle-hint">Your existing image frame is kept until code is provided.</small>':'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
 }
 function currentParts(useLocal=true){
  const rows=[];
@@ -978,6 +1001,7 @@ function currentParts(useLocal=true){
   for(const input of node.querySelectorAll('[data-bundle-url]')){
    const key=input.dataset.bundleUrl,field=key.split(':')[1];part[field]=(useLocal&&bundleFiles.get(key)?.url)||input.value.trim();
   }
+  if(category==='cards')part.asset_url=part.style_html||part.style_css?'':(node.querySelector('[data-legacy-card-asset]')?.value||'');
   rows.push(part);
  }
  return rows;
@@ -1043,7 +1067,7 @@ bundleForm.addEventListener('submit',async e=>{
   if(!p.name||!validPrice(p.price)){status.textContent='Enter a name and a valid price for every included component.';return;}
   const preview=previewParts.find(x=>x.category===p.category);
   for(const field of ['asset_url','avatar_square_url','avatar_round_url'])if(p[field]&&!safeUrl(p[field])&&!bundleFiles.has(p.category+':'+field)){status.textContent='Image links must use HTTPS.';return;}
-  if(bundle.published&&((p.category==='avatars'&&(!preview.avatar_square_url||!preview.avatar_round_url))||(p.category==='cards'&&!preview.asset_url)||(['effects','notifications','nameplates'].includes(p.category)&&!(p.style_html.trim()||p.style_css.trim())))){status.textContent='Complete all included components before publishing, or save as hidden.';return;}
+  if(bundle.published&&((p.category==='avatars'&&(!preview.avatar_square_url||!preview.avatar_round_url))||(p.category==='cards'&&!preview.asset_url&&!(p.style_html.trim()||p.style_css.trim()))||(['effects','notifications','nameplates'].includes(p.category)&&!(p.style_html.trim()||p.style_css.trim())))){status.textContent='Complete all included components before publishing, or save as hidden.';return;}
   try{RTCosmetics.validate(p);}catch(err){status.textContent=err.message;return;}
  }
  setProductBusy(true);status.textContent='Uploading images and saving the bundle…';

@@ -1,4 +1,4 @@
-/* Shared cosmetic renderer: restricted HTML/CSS in a Shadow DOM, never raw page styles. */
+/* Shared cosmetic renderer: restricted HTML/CSS/SVG in a Shadow DOM, never raw page styles. */
 (()=>{
 'use strict';
 if(window.RTCosmetics)return;
@@ -45,7 +45,9 @@ function cssSafe(raw,kind,fonts=new Set()){
   s=s.replace(/position(?:\s|\/\*[\s\S]*?\*\/)*:(?:\s|\/\*[\s\S]*?\*\/)*fixed\b/gi,'position:absolute');
   s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  }
- if(/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(s.replace(/\/\*[\s\S]*?\*\//g,'')))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
+ // Local SVG fragment references are safe: no network or data URLs.
+ const inspected=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/url\(\s*(?:"#[\w:.-]+"|'#[\w:.-]+'|#[\w:.-]+)\s*\)/gi,'local-svg-fragment');
+ if(/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(inspected))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
  return s;
 }
 function splitCode(input){
@@ -63,6 +65,10 @@ function splitCode(input){
 }
 const allowed=new Set(['DIV','SPAN','SECTION','ARTICLE','HEADER','FOOTER','MAIN','ASIDE','H1','H2','H3','H4','H5','H6','P','B','I','STRONG','EM','SMALL','BR','U','S','MARK','TIME','UL','OL','LI','FIGURE','FIGCAPTION','IMG']);
 const safeAttrs=new Set(['class','id','role','aria-hidden','aria-label','aria-labelledby','aria-describedby','datetime','data-frame','data-slot','data-rt-slot','alt','title']);
+const svgNS='http://www.w3.org/2000/svg';
+const svgAllowed=new Set('svg g path circle ellipse rect line polyline polygon defs linearGradient radialGradient stop clipPath mask pattern filter feGaussianBlur feDropShadow feColorMatrix feBlend feComposite feOffset feFlood feMerge feMergeNode feTurbulence feDisplacementMap feMorphology feComponentTransfer feFuncR feFuncG feFuncB feFuncA symbol use text tspan textPath title desc'.split(' '));
+const svgAttrs=new Set('viewBox preserveAspectRatio version x y x1 y1 x2 y2 cx cy r rx ry width height d points pathLength transform opacity fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset clip-path clip-rule mask filter color vector-effect paint-order display visibility overflow gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity color-interpolation color-interpolation-filters fx fy fr patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits filterUnits primitiveUnits in in2 result stdDeviation dx dy mode operator k1 k2 k3 k4 type values flood-color flood-opacity baseFrequency numOctaves seed stitchTiles scale xChannelSelector yChannelSelector radius edgeMode slope intercept amplitude exponent tableValues font-family font-size font-weight font-style text-anchor dominant-baseline alignment-baseline letter-spacing textLength lengthAdjust rotate startOffset method spacing'.split(' '));
+const safeSvgValue=value=>!/[\\<]/.test(value)&&!/url\s*\(|(?:javascript|data|https?)\s*:/i.test(value.replace(/url\(\s*(?:"#[\w:.-]+"|'#[\w:.-]+'|#[\w:.-]+)\s*\)/gi,'local-svg-fragment'));
 function buildTemplate(row,strict=false){
  const kind=row.category,raw=String(row.style_html||'');
  if(raw.length>20000)throw Error('HTML is too long.');
@@ -73,8 +79,8 @@ function buildTemplate(row,strict=false){
   if(++count>500||depth>20)throw Error('HTML is too complex.');
   if(n.nodeType===3){dest.append(document.createTextNode(n.textContent));return;}
   if(n.nodeType!==1)return;
-  const tag=n.tagName;
-  if(tag==='STYLE'){styles.push(n.textContent);return;}
+  const tag=n.tagName,isSvg=n.namespaceURI===svgNS;
+  if(n.localName==='style'){styles.push(n.textContent);return;}
   if(tag==='LINK'){
    const rel=(n.getAttribute('rel')||'').toLowerCase();
    if(rel==='preconnect'||rel==='dns-prefetch')return;
@@ -84,15 +90,24 @@ function buildTemplate(row,strict=false){
    return;
   }
   if(['HTML','HEAD','BODY'].includes(tag)){for(const child of n.childNodes)copy(child,dest,depth+1);return;}
-  if(['META','TITLE'].includes(tag))return;
-  if(!allowed.has(tag)){if(strict)throw Error('Unsupported HTML element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
-  if(tag==='IMG'&&kind!=='notifications'){if(strict)throw Error('Images in code templates are supported as notification avatar/frame slots. Use the image fields for uploaded frames.');return;}
-  const el=document.createElement(tag.toLowerCase());
+  if(!isSvg&&['META','TITLE'].includes(tag))return;
+  if(!(isSvg?svgAllowed.has(n.localName):allowed.has(tag))){if(strict)throw Error('Unsupported HTML/SVG element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
+  if(tag==='IMG'&&kind!=='notifications'){if(strict)throw Error('Images in code templates are supported as notification avatar/frame slots. Use inline SVG for coded decorations and the image fields for avatar frames.');return;}
+  const el=isSvg?document.createElementNS(svgNS,n.localName):document.createElement(tag.toLowerCase());
   for(const a of n.attributes){
    if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts);continue;}
+   if(isSvg){
+    if(a.name==='xmlns'||a.name==='xmlns:xlink')continue;
+    if(a.localName==='href'){
+     if(/^#[\w:.-]+$/.test(a.value)){el.setAttribute('href',a.value);continue;}
+     if(strict)throw Error('SVG references must be local (#id).');
+     continue;
+    }
+    if(svgAttrs.has(a.name)&&safeSvgValue(a.value)){el.setAttribute(a.name,a.value.slice(0,20000));continue;}
+   }
    if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name))continue; // Never load the pasted sample image URL.
    if(safeAttrs.has(a.name)){el.setAttribute(a.name,a.value.slice(0,500));continue;}
-   if(strict)throw Error('Unsupported HTML attribute: '+a.name+'. Scripts and interactive attributes are not allowed.');
+   if(strict)throw Error('Unsupported HTML/SVG attribute: '+a.name+'. Scripts and interactive attributes are not allowed.');
   }
   for(const child of n.childNodes)copy(child,el,depth+1);
   dest.append(el);
@@ -143,14 +158,14 @@ function renderCode(host,row,kind,content=''){
  const root=host.shadowRoot||host.attachShadow({mode:'open'});
  root.replaceChildren();
  const style=document.createElement('style');
- const selector=kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':'.rt-profile-effect';
+ const selector=kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':kind==='cards'?'.rt-profile-frame':'.rt-profile-effect';
  const tpl=safeTemplate({...row,category:kind});for(const font of tpl.fonts)loadFont(font);
  let css=tpl.css;
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
- style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;isolation:isolate;z-index:0;}')+'\n'+css+'\n*{pointer-events:none!important;}';
- const inner=document.createElement('span');inner.className=selector.slice(1);
+ style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;}':'')+'\n'+css+'\n*{pointer-events:none!important;}';
+ const inner=document.createElement('span');inner.className=selector.slice(1)+(kind==='cards'?' rt-profile-card':'');
  if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias)inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
  else if(content)inner.append(document.createTextNode(content));
@@ -176,13 +191,22 @@ function overlay(target,row,kind){
  const existing=[...target.children].find(n=>n.dataset.rtShopLayer===kind);
  if(!row){existing?.remove();return;}
  const asset=validUrl(row.asset_url);
- if(kind==='cards'&&!asset){existing?.remove();return;}
- if(kind!=='cards'&&!row.style_html&&!row.style_css){existing?.remove();return;}
+ const coded=!!(row.style_html||row.style_css);
+ if(!coded&&(kind!=='cards'||!asset)){existing?.remove();return;}
  const sig=JSON.stringify([row.id||row.product_id,asset,row.style_html,row.style_css]);
  if(existing?.dataset.rtShopSignature===sig)return;
  const host=makeLayer(target,kind);host.dataset.rtShopSignature=sig;
- if(kind==='cards'){host.style.backgroundImage='url('+JSON.stringify(asset)+')';host.style.backgroundSize='100% 100%';host.style.backgroundRepeat='no-repeat';}
- else renderCode(host,row,kind);
+ if(kind==='cards'){
+  target.style.isolation='isolate';
+  // Coded frames can style the entire card background and border behind its
+  // real contents. Legacy transparent image frames remain above the card.
+  host.style.zIndex=coded?'-1':'3';
+  host.style.removeProperty('background-image');
+  if(!coded){
+   host.shadowRoot?.replaceChildren();
+   host.style.backgroundImage='url('+JSON.stringify(asset)+')';host.style.backgroundSize='100% 100%';host.style.backgroundRepeat='no-repeat';
+  } else renderCode(host,row,kind);
+ } else renderCode(host,row,kind);
 }
 function avatar(node,part,shape){
  const url=validUrl(shape==='square'?part?.avatar_square_url:part?.avatar_round_url);
@@ -278,7 +302,7 @@ function renderNotificationTemplate(target,row,data){
  const style=document.createElement('style');let css=tpl.css;if(css&&!css.includes('{'))css='.rt-notification{'+css+'}';
  // Default layout also supports CSS-only products. Classes match the
  // notification-card template exposed to moderation.
- style.textContent='.rt-notification{display:block;position:relative;box-sizing:border-box;overflow:hidden;border-radius:12px;color:#eef5f1;font:inherit;background:#13251e;} .rt-notification *, .rt-notification *::before,.rt-notification *::after{box-sizing:border-box;} .rt-notif-card{display:flex;align-items:center;gap:12px;padding:12px;min-width:0;width:100%;background:transparent;} .rt-notif-avatar-frame{position:relative;flex:0 0 56px;width:56px;height:56px;display:grid;place-items:center;} .rt-notif-avatar{width:42px;height:42px;object-fit:cover;display:block;} .rt-notif-avatar-fallback{display:grid;place-items:center;width:42px;height:42px;border-radius:14%;background:#21392f;color:#f6d2e0;font-weight:700;} .rt-notif-frame{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:59px;height:59px;object-fit:contain;pointer-events:none;} .rt-notif-content{min-width:0;display:grid;gap:4px;} .rt-notif-author{font-size:14px;font-weight:700;overflow-wrap:anywhere;} .rt-notif-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:#9cb0a6;overflow-wrap:anywhere;} .rt-notif-dot{font-size:11px;} [hidden]{display:none!important;} \n'+css+'\n img[data-rt-cos-image="avatar"]{border-radius:14%!important;} img[data-rt-cos-image="frame"]{border-radius:0!important;object-fit:contain!important;} *{pointer-events:none!important;} .rt-notif-unread-marker{position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:#ff4d94;}';
+ style.textContent='.rt-notification{display:block;position:relative;box-sizing:border-box;overflow:hidden;border-radius:12px;color:#eef5f1;font:inherit;background:#13251e;} .rt-notification *, .rt-notification *::before,.rt-notification *::after{box-sizing:border-box;} .rt-notif-card{display:flex;align-items:center;gap:12px;padding:12px;min-width:0;width:100%;background:transparent;} .rt-notif-avatar-frame{position:relative;flex:0 0 90px;width:90px;height:90px;display:grid;place-items:center;} .rt-notif-avatar{width:64px;height:64px;object-fit:cover;display:block;} .rt-notif-avatar-fallback{display:grid;place-items:center;width:64px;height:64px;border-radius:14%;background:#21392f;color:#f6d2e0;font-weight:700;} .rt-notif-frame{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:90px;height:90px;object-fit:contain;pointer-events:none;} .rt-notif-content{min-width:0;display:grid;gap:4px;} .rt-notif-author{font-size:14px;font-weight:700;overflow-wrap:anywhere;} .rt-notif-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:#9cb0a6;overflow-wrap:anywhere;} .rt-notif-dot{font-size:11px;} [hidden]{display:none!important;} \n'+css+'\n  .rt-notif-avatar-frame{min-width:90px!important;min-height:90px!important;flex-basis:90px!important;} img[data-rt-cos-image="avatar"],.rt-notif-avatar-fallback{min-width:64px!important;min-height:64px!important;border-radius:14%!important;} img[data-rt-cos-image="frame"]{border-radius:0!important;object-fit:contain!important;} *{pointer-events:none!important;} .rt-notif-unread-marker{position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:#ff4d94;}';
  const inner=document.createElement('div');inner.className='rt-notification';inner.append(card);
  if(data.unread){const marker=document.createElement('span');marker.className='rt-notif-unread-marker';inner.append(marker);}
  root.append(style,inner);
