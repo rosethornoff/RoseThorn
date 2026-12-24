@@ -1,60 +1,83 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="js/routes.js?v=dec21-feed1"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080f0d">
+  <meta name="theme-color" content="#08150f">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; form-action 'self'; connect-src 'self' https:">
   <title>Rosethorn • Shop</title>
+  <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-shop1">
-  <script defer src="js/shop.js?v=dec24-shop1"></script>
+  <link rel="stylesheet" href="css/index.css?v=dec24-tag-touch1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec22-notif-tokens1">
+  <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
+  <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
+  <link rel="stylesheet" href="css/shop.css?v=dec24-shop2">
+  <script src="js/common.js"></script>
+  <script defer src="js/db-config.js?v=turnstile-1"></script>
+  <script defer src="js/security.js?v=dec24-repair2"></script>
+  <script defer src="js/header-menu.js?v=dec24-shop1"></script>
+  <script defer src="js/site-layout.js?v=frost20"></script>
+  <script defer src="js/access.js?v=public-bio1"></script>
+  <script defer src="js/shop.js?v=dec24-shop2"></script>
 </head>
 <body class="rt-shop-page">
-  <div class="rt-shop-bg" aria-hidden="true"></div>
-  <header class="rt-shop-topbar">
-    <a class="rt-shop-brand" href="./" aria-label="Rosethorn — Home">
-      <span>Rosethorn</span>
-      <span class="rt-shop-tag">Shop</span>
-    </a>
-    <nav class="rt-shop-nav" aria-label="Shop categories">
-      <button class="rt-nav-btn is-active" type="button" data-tab="featured">Featured</button>
-      <button class="rt-nav-btn" type="button" data-tab="avatars">Avatar Decorations</button>
-      <button class="rt-nav-btn" type="button" data-tab="cards">Profile Card Frames</button>
-      <button class="rt-nav-btn" type="button" data-tab="effects">Profile Effects</button>
-      <button class="rt-nav-btn" type="button" data-tab="nameplates">Nameplates</button>
-      <button class="rt-nav-btn" type="button" data-tab="bundles">Bundles</button>
-    </nav>
-    <div class="rt-shop-actions">
-      <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
-      <button id="wishlistBtn" class="rt-pill-btn" type="button">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
-      <div class="rt-balance-pill" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns</div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Rosethorn home">
+        <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="./">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="feed.html">Feed</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+      
+      <div class="header-search">
+        <span class="header-search-icon" aria-hidden="true">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" aria-label="Search" />
+      </div>
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div>
+        <a class="guest-login" href="./?auth=login">Log In</a>
+      </div>
     </div>
   </header>
   <main class="rt-shop-main">
-    <section class="rt-hero">
+    <section class="rt-hero" aria-labelledby="shopTitle">
       <div class="rt-hero-content">
-        <span class="rt-eyebrow">Seasonal Drop</span>
-        <h1>Custom Cosmetics</h1>
-        <p>Base shop layout ready for your own avatar decorations, card frames, profile effects, and nameplates.</p>
-        <div class="rt-hero-cta">
-          <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Preview Drop</button>
-          <button type="button" class="rt-btn rt-btn-ghost" id="resetFiltersBtn">Reset Filters</button>
-        </div>
+        <span class="rt-hero-kicker"><span aria-hidden="true">✦</span> Rosethorn Shop</span>
+        <h1 id="shopTitle">Custom <em>Cosmetics</em></h1>
+        <p>Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.</p>
+      </div>
+      <div class="rt-hero-cta">
+        <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Preview cosmetics <span aria-hidden="true">→</span></button>
+        <button type="button" class="rt-btn rt-btn-ghost" id="resetFiltersBtn">Reset Filters</button>
       </div>
     </section>
-    <div class="rt-toolbar">
-      <div class="rt-chips" id="categoryChips" aria-label="Filter by category"></div>
-      <label class="rt-sort-wrap" for="shopSort">
-        Sort by
-        <select id="shopSort">
-          <option value="featured">Featured</option>
-          <option value="price-asc">Price: Low to High</option>
-          <option value="price-desc">Price: High to Low</option>
-          <option value="name">Name: A–Z</option>
-        </select>
-      </label>
+    <div class="rt-catalog-controls">
+      <div class="rt-shop-actions">
+        <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
+        <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-pressed="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
+        <div class="rt-balance-pill" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns</div>
+      </div>
+      <div class="rt-toolbar">
+        <div class="rt-chips" id="categoryChips" aria-label="Filter by category"></div>
+        <div class="rt-sort-wrap">
+          <span>Sort by</span>
+          <select id="shopSort" aria-label="Sort cosmetics">
+            <option value="featured">Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="name">Name: A–Z</option>
+          </select>
+        </div>
+      </div>
     </div>
     <section class="rt-sections" id="shopSections" aria-label="Cosmetics catalog"></section>
   </main>

@@ -96,7 +96,6 @@ function loadState() {
 }
 
 let state = loadState();
-let activeNav = 'featured';
 let activeCategory = 'all';
 let searchQuery = '';
 let sortMode = 'featured';
@@ -132,6 +131,7 @@ function showToast(message) {
 function renderHeaderMeta() {
   balanceEl.textContent = String(state.balance);
   wishlistCountEl.textContent = String(state.wishlist.length);
+  document.getElementById('wishlistBtn').setAttribute('aria-pressed', String(onlyWishlist));
 }
 
 function renderChips() {
@@ -145,7 +145,6 @@ function renderChips() {
 function getFilteredItems() {
   const q = searchQuery.trim().toLowerCase();
   let list = SHOP_CATALOG.filter(item => {
-    if (activeNav !== 'featured' && item.category !== activeNav) return false;
     if (activeCategory !== 'all' && item.category !== activeCategory) return false;
     if (onlyWishlist && !state.wishlist.includes(item.id)) return false;
     if (q) {
@@ -195,7 +194,7 @@ function renderSections() {
     return;
   }
 
-  if (activeNav === 'featured' && activeCategory === 'all' && !searchQuery && !onlyWishlist) {
+  if (activeCategory === 'all' && !searchQuery && !onlyWishlist) {
     const groups = SHOP_CATEGORIES
       .map(cat => ({ cat, items: items.filter(i => i.category === cat.id) }))
       .filter(g => g.items.length);
@@ -204,7 +203,6 @@ function renderSections() {
       <div class="rt-section">
         <div class="rt-section-head">
           <h2>${cat.label}</h2>
-          <span class="rt-card-desc">${groupItems.length}</span>
         </div>
         <div class="rt-grid">${groupItems.map(renderCard).join('')}</div>
       </div>
@@ -215,7 +213,6 @@ function renderSections() {
       <div class="rt-section">
         <div class="rt-section-head">
           <h2>${heading}</h2>
-          <span class="rt-card-desc">${items.length}</span>
         </div>
         <div class="rt-grid">${items.map(renderCard).join('')}</div>
       </div>
@@ -301,16 +298,6 @@ function syncModalActionButtons() {
   }
 }
 
-document.querySelector('.rt-shop-nav').addEventListener('click', e => {
-  const btn = e.target.closest('[data-tab]');
-  if (!btn) return;
-  activeNav = btn.dataset.tab;
-  activeCategory = 'all';
-  onlyWishlist = false;
-  document.querySelectorAll('.rt-nav-btn').forEach(b => b.classList.toggle('is-active', b === btn));
-  renderSections();
-});
-
 chipsEl.addEventListener('click', e => {
   const chip = e.target.closest('[data-cat]');
   if (!chip) return;
@@ -334,14 +321,12 @@ document.getElementById('wishlistBtn').addEventListener('click', () => {
 });
 
 document.getElementById('resetFiltersBtn').addEventListener('click', () => {
-  activeNav = 'featured';
   activeCategory = 'all';
   searchQuery = '';
   sortMode = 'featured';
   onlyWishlist = false;
   searchEl.value = '';
   sortEl.value = 'featured';
-  document.querySelectorAll('.rt-nav-btn').forEach(b => b.classList.toggle('is-active', b.dataset.tab === 'featured'));
   renderSections();
 });
 
