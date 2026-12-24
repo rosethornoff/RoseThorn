@@ -72,9 +72,9 @@
           </div>
         </div>
         <div class="rt-pm-list">
-          <a class="rt-pm-item item-accent" role="menuitem" href="profile.html" data-rt-action="profile">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>
-            <span>Profile</span>
+          <a class="rt-pm-item" role="menuitem" href="shop.html" data-rt-action="shop" style="color:#fff">
+            <svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg>
+            <span>Shop</span>
           </a>
           <a class="rt-pm-item" role="menuitem" href="my_characters.html" data-rt-action="my-characters">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -354,6 +354,7 @@
             const act = item.dataset.rtAction;
             const routes = {
               'profile': 'profile.html',
+              'shop': 'shop.html',
               'my-characters': 'my_characters.html',
               'my-chats': 'my_chats.html',
               'my-personas': 'my_personas.html',
