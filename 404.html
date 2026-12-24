@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08150f">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
@@ -17,43 +17,40 @@
       color: #e7eee9;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      display: grid;
-      place-items: center;
-      padding: clamp(20px, 5vw, 48px);
-    }
+    body { margin: 0; overflow: hidden; }
     main {
-      width: min(100%, 720px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 14px;
-      text-align: center;
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
     .illustration {
+      position: absolute;
+      inset: 0;
       display: block;
       width: 100%;
-      max-height: 65vh;
-      max-height: 65svh;
-      object-fit: contain;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
     }
-    h1 { margin: 0; font-size: clamp(24px, 5vw, 36px); line-height: 1.15; }
-    p { margin: 0; color: #aab9ae; line-height: 1.6; }
     a {
+      position: absolute;
+      z-index: 1;
+      left: 50%;
+      bottom: calc(clamp(20px, 4vh, 40px) + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       min-height: 46px;
       padding: 10px 24px;
-      margin-top: 6px;
       border: 1px solid #47795a;
       border-radius: 12px;
       background: #132d20;
       color: #e7eee9;
       font-weight: 600;
+      white-space: nowrap;
       text-decoration: none;
     }
     a:hover, a:focus-visible { background: #204632; }
@@ -62,9 +59,7 @@
 </head>
 <body>
   <main>
-    <img class="illustration" src="https://i.postimg.cc/zvw4Vbq7/f92d7a7d-0fee-43fc-a2f5-28b0d0d67631.webp" alt="">
-    <h1>404 — Page not found</h1>
-    <p>The page you’re looking for doesn’t exist or has been moved.</p>
+    <img class="illustration" src="https://i.postimg.cc/zvw4Vbq7/f92d7a7d-0fee-43fc-a2f5-28b0d0d67631.webp" alt="404 — Page not found">
     <a href="/RoseThorn/">Back to Home</a>
   </main>
 </body>
