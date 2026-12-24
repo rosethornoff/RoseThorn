@@ -343,27 +343,99 @@ function getFilteredItems() {
 function renderCard(item) {
   const wished = state.wishlist.includes(item.id);
   return `
-    <article class="rt-card" data-id="${item.id}">
+    <article class="rt-card rt-shop-product" data-id="${item.id}">
+      <button type="button" class="rt-product-open" data-preview="${item.id}" aria-haspopup="dialog" aria-label="Preview ${escapeHtml(item.name)}"></button>
       <div class="rt-card-preview" data-slot="card-preview-${item.id}">
-        <button type="button" class="rt-card-heart ${wished ? 'is-saved' : ''}" data-wish="${item.id}" aria-pressed="${wished}" aria-label="${wished ? 'Remove from wishlist' : 'Add to wishlist'}" title="${wished ? 'Remove from wishlist' : 'Add to wishlist'}">${heartIcon}</button>
         ${item.image_url || item.asset_url ? `<img class="rt-card-image" src="${escapeHtml(item.image_url || item.asset_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rt-eyebrow">${escapeHtml(SHOP_CATEGORIES.find(c=>c.id===item.category)?.label || item.category)}</span>`}
       </div>
       <div class="rt-card-body">
-        <div class="rt-card-top">
-          <h3 class="rt-card-title">${escapeHtml(item.name)}</h3>
+        <h3 class="rt-card-title">${escapeHtml(item.name)}</h3>
+        <div class="rt-product-bottom">
           <span class="rt-card-price">${item.price} Thorns</span>
-        </div>
-        <p class="rt-card-desc">${escapeHtml(item.description)}</p>
-        <div class="rt-card-footer">
-          <button type="button" class="rt-btn rt-btn-primary" data-preview="${item.id}">Preview</button>
-          <button type="button" class="rt-btn rt-btn-ghost rt-card-gift" data-gift="${item.id}" aria-label="Gift ${escapeHtml(item.name)}" title="Send a gift">${giftIcon}</button>
+          <div class="rt-card-actions">
+            <button type="button" class="rt-card-heart ${wished ? 'is-saved' : ''}" data-wish="${item.id}" aria-pressed="${wished}" aria-label="${wished ? 'Remove from wishlist' : 'Add to wishlist'}" title="${wished ? 'Remove from wishlist' : 'Add to wishlist'}">${heartIcon}</button>
+            <button type="button" class="rt-btn rt-btn-ghost rt-card-gift" data-gift="${item.id}" aria-label="Gift ${escapeHtml(item.name)}" title="Send a gift">${giftIcon}</button>
+          </div>
         </div>
       </div>
     </article>
   `;
 }
 
+// A single, lazy-loaded identity is reused by all desktop hover previews.
+// No mock cosmetic is invented when a catalog item has no uploaded overlay.
+let hoverProfile = null;
+let hoverProfileLoaded = false;
+let hoverProfilePending = null;
+let activeHover = null;
+const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+function fillHoverIdentity(preview,profile) {
+  const name=profile?.displayName || 'Guest';
+  const handle=profile?.username ? '@'+profile.username : '';
+  preview.querySelector('[data-hover-name]').textContent=name;
+  preview.querySelector('[data-hover-handle]').textContent=handle;
+  const avatar=preview.querySelector('[data-hover-avatar]');
+  avatar.replaceChildren((name.trim().slice(0,1)||'G').toUpperCase());
+  if(safeAvatar(profile?.avatarUrl)) {
+    const img=document.createElement('img');img.src=profile.avatarUrl;img.alt='';img.referrerPolicy='no-referrer';
+    img.addEventListener('error',()=>img.remove(),{once:true});avatar.append(img);
+  }
+  const stats=preview.querySelector('.rt-hover-stats');
+  stats.hidden=!profile?.stats;
+  for(const node of stats.querySelectorAll('[data-hover-stat]')) {
+    const n=profile?.stats?.[node.dataset.hoverStat];
+    node.textContent=typeof n==='number'?n.toLocaleString('en-US'):'—';
+  }
+}
+function fetchHoverProfile() {
+  if(hoverProfileLoaded)return Promise.resolve(hoverProfile);
+  if(!hoverProfilePending)hoverProfilePending=RT.shopTryOnProfile()
+    .then(profile=>{hoverProfile=profile;hoverProfileLoaded=true;return profile;})
+    .catch(()=>null).finally(()=>{hoverProfilePending=null;});
+  return hoverProfilePending;
+}
+function clearHoverPreview() {
+  if(activeHover)activeHover.remove();
+  activeHover=null;
+}
+function openHoverPreview(card) {
+  if(!canHover.matches)return;
+  if(activeHover?.parentElement?.closest('.rt-shop-product')===card)return;
+  clearHoverPreview();
+  const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
+  const target=card.querySelector('.rt-card-preview');
+  if(!item||!target)return;
+  const preview=document.createElement('div');
+  preview.className='rt-hover-preview';
+  preview.setAttribute('aria-hidden','true');
+  preview.innerHTML='<div class="rt-hover-profile" data-hover-cosmetic="cards"><div class="rt-hover-person"><div class="rt-hover-avatar" data-hover-avatar data-hover-cosmetic="avatars"></div><div class="rt-hover-identity" data-hover-cosmetic="nameplates"><strong data-hover-name></strong><span data-hover-handle></span></div></div><div class="rt-hover-stats" hidden><div><strong data-hover-stat="followers"></strong><span>Followers</span></div><div><strong data-hover-stat="characters"></strong><span>Characters</span></div><div><strong data-hover-stat="chats"></strong><span>Chats</span></div></div><div class="rt-hover-effect" data-hover-cosmetic="effects"></div></div>';
+  const overlay=safeUrl(item.variants[0]?.assetUrl);
+  if(overlay) {
+    const cats=item.category==='bundles'?(item.includes||['cards','nameplates']):[item.category];
+    for(const node of preview.querySelectorAll('[data-hover-cosmetic]'))if(cats.includes(node.dataset.hoverCosmetic)){
+      node.classList.add('has-hover-overlay');
+      node.style.setProperty('--mini-overlay','url('+JSON.stringify(overlay)+')');
+    }
+  }
+  fillHoverIdentity(preview,hoverProfile);
+  target.append(preview);
+  activeHover=preview;
+  fetchHoverProfile().then(profile=>{if(activeHover===preview&&preview.isConnected)fillHoverIdentity(preview,profile);});
+}
+sectionsEl.addEventListener('pointerover',event=>{
+  if(event.pointerType==='touch'||!canHover.matches)return;
+  const card=event.target.closest('.rt-shop-product');
+  if(card&&!card.contains(event.relatedTarget))openHoverPreview(card);
+});
+sectionsEl.addEventListener('pointerout',event=>{
+  const card=event.target.closest('.rt-shop-product');
+  if(card&&!card.contains(event.relatedTarget)&&activeHover?.parentElement?.closest('.rt-shop-product')===card)clearHoverPreview();
+});
+canHover.addEventListener?.('change',()=>{if(!canHover.matches)clearHoverPreview();});
+
 function renderSections() {
+  clearHoverPreview();
   renderHeaderMeta();
   renderChips();
 
@@ -586,18 +658,16 @@ document.getElementById('heroInspectBtn').addEventListener('click', () => {
 });
 
 sectionsEl.addEventListener('click', e => {
-  const previewBtn = e.target.closest('[data-preview]');
-  if (previewBtn) {
-    openPreview(previewBtn.dataset.preview);
-    return;
-  }
   const giftBtn = e.target.closest('[data-gift]');
   if (giftBtn) { openGift(giftBtn.dataset.gift); return; }
   const wishBtn = e.target.closest('[data-wish]');
   if (wishBtn) {
     const id = wishBtn.dataset.wish;
     setWishlist(id, !state.wishlist.includes(id));
+    return;
   }
+  const card = e.target.closest('.rt-shop-product');
+  if (card) { clearHoverPreview(); openPreview(card.dataset.id); }
 });
 
 document.querySelector('.rt-stage-tabs').addEventListener('click', e => {
