@@ -14,14 +14,14 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec22-notif-tokens1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-shop3">
+  <link rel="stylesheet" href="css/shop.css?v=dec24-shop4">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec24-shopwishlist1"></script>
+  <script defer src="js/security.js?v=dec24-shopcatalog1"></script>
   <script defer src="js/header-menu.js?v=dec24-shop1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer src="js/shop.js?v=dec24-shop3"></script>
+  <script defer src="js/shop.js?v=dec24-shop4"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -51,8 +51,9 @@
   <main class="rt-shop-main">
     <div class="rt-shop-actions rt-shop-page-actions" aria-label="Shop tools">
       <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
+      <button id="manageShopBtn" class="rt-pill-btn rt-manage-btn" type="button" aria-haspopup="dialog" aria-controls="manageShopDialog" hidden>Manage products</button>
       <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-haspopup="dialog" aria-controls="wishlistDialog" aria-expanded="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
-      <div class="rt-balance-pill" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns</div>
+      <div class="rt-balance-pill" aria-label="Demo Thorns balance" title="Real Thorns balance is not connected yet"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns <small class="rt-demo-balance">Demo</small></div>
     </div>
     <section class="rt-hero" aria-labelledby="shopTitle">
       <div class="rt-hero-content">
@@ -61,8 +62,8 @@
         <p>Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.</p>
       </div>
       <div class="rt-hero-cta">
-        <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Preview cosmetics <span aria-hidden="true">→</span></button>
-        <button type="button" class="rt-btn rt-btn-ghost" id="resetFiltersBtn">Reset Filters</button>
+        <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Browse cosmetics <span aria-hidden="true">→</span></button>
+        <button type="button" class="rt-btn rt-btn-ghost rt-tryon-btn" id="myTryOnBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> My Try-On</button>
       </div>
     </section>
     <div class="rt-catalog-controls">
@@ -87,41 +88,43 @@
       <div>
         <span class="rt-eyebrow" id="previewCategory">Category</span>
         <h2 id="previewTitle">Item Name</h2>
-        <p class="rt-card-desc" id="previewDescription"></p>
+        
       </div>
       <button class="rt-icon-btn" type="button" id="closePreviewBtn" aria-label="Close preview">✕</button>
     </header>
-    <div class="rt-dialog-body">
+    <div class="rt-dialog-body rt-preview-layout">
+      <div class="rt-preview-left">
       <div class="rt-stage-tabs" aria-label="Preview context">
         <button type="button" class="rt-stage-tab is-active" data-context="profile-card">Profile Card</button>
-        <button type="button" class="rt-stage-tab" data-context="notifications">Notifications</button>
+        <button type="button" class="rt-stage-tab" data-context="notifications">Chat List</button>
         <button type="button" class="rt-stage-tab" data-context="post">Post</button>
       </div>
       <div class="rt-preview-stage" id="previewStage" data-context="profile-card">
         <div data-view="profile-card" data-cosmetic-target="effect">
           <div class="rt-mock-card" data-cosmetic-target="card">
-            <div class="rt-mock-avatar" data-cosmetic-target="avatar">RT</div>
+            <div class="rt-mock-avatar" data-cosmetic-target="avatar" data-tryon-avatar>RT</div>
             <div>
               <div class="rt-mock-nameplate" data-cosmetic-target="nameplate">
-                <strong>Creator Name</strong><br><span>@username</span>
+                <strong data-tryon-name>Guest</strong><br><span data-tryon-handle></span>
               </div>
-              <p class="rt-mock-bio">Live preview of how your card frame, effect, and nameplate look together.</p>
+              <p class="rt-mock-bio" id="tryOnBio"></p>
+              <div class="rt-tryon-stats" id="tryOnStats" hidden><div><strong data-tryon-stat="followers">—</strong><span>Followers</span></div><div><strong data-tryon-stat="characters">—</strong><span>Characters</span></div><div><strong data-tryon-stat="chats">—</strong><span>Chats</span></div></div>
             </div>
           </div>
         </div>
         <div data-view="notifications" hidden data-cosmetic-target="effect">
           <div class="rt-mock-notif-list">
             <div class="rt-mock-notif" data-cosmetic-target="card">
-              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar">RT</div>
+              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar" data-tryon-avatar>RT</div>
               <div class="rt-mock-notif-copy" data-cosmetic-target="nameplate">
-                <strong>New follower</strong><span>Someone subscribed to your profile updates.</span>
+                <strong data-tryon-name>Guest</strong><span data-tryon-handle></span>
               </div>
               <time>Just now</time>
             </div>
             <div class="rt-mock-notif" data-cosmetic-target="card">
-              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar">RT</div>
+              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar" data-tryon-avatar>RT</div>
               <div class="rt-mock-notif-copy" data-cosmetic-target="nameplate">
-                <strong>Comment reply</strong><span>A member replied to your latest character post.</span>
+                <strong data-tryon-name>Guest</strong><span>Sample chat</span>
               </div>
               <time>12m ago</time>
             </div>
@@ -130,23 +133,30 @@
         <div data-view="post" hidden data-cosmetic-target="effect">
           <article class="rt-mock-post" data-cosmetic-target="card">
             <div class="rt-mock-post-head">
-              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar">RT</div>
+              <div class="rt-mock-avatar-sm" data-cosmetic-target="avatar" data-tryon-avatar>RT</div>
               <div class="rt-mock-nameplate" data-cosmetic-target="nameplate">
-                <strong>Creator Name</strong><br><span>Posted 2m ago</span>
+                <strong data-tryon-name>Guest</strong><br><span data-tryon-handle></span>
               </div>
             </div>
             <p>Sample post body to verify readability and contrast with your equipped cosmetics.</p>
           </article>
         </div>
       </div>
-      <div class="rt-variants" id="variantPicker" aria-label="Cosmetic variants"></div>
+      </div>
+      <div class="rt-preview-right">
+        <p class="rt-card-desc" id="previewDescription"></p>
+        <div id="tryOnControls" class="rt-tryon-controls" hidden><label for="tryOnProduct">Try on a cosmetic</label><select id="tryOnProduct"><option value="">No cosmetic</option></select><p class="rt-card-desc">Preview only. Nothing is equipped or purchased.</p></div>
+        <div id="productPreviewControls">
+        <div class="rt-variants" id="variantPicker" aria-label="Cosmetic variants"></div>
       <footer class="rt-dialog-footer">
         <div class="rt-price-box"><span id="previewPrice">0</span> Thorns</div>
         <div class="rt-dialog-buttons">
           <button type="button" class="rt-btn rt-btn-ghost" id="toggleWishlistBtn">Save to Wishlist</button>
-          <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn">Unlock</button>
+          <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn" disabled title="Purchasing requires a real Thorns balance">Purchasing unavailable</button>
         </div>
       </footer>
+        </div>
+      </div>
     </div>
   </dialog>
   <dialog class="rt-dialog rt-wishlist-dialog" id="wishlistDialog" aria-labelledby="wishlistTitle">
@@ -175,7 +185,48 @@
         <div class="rt-price-box"><span id="giftPrice">0</span> Thorns</div>
         <button type="button" class="rt-btn rt-btn-primary" id="sendGiftBtn" disabled>Send gift</button>
       </footer>
-      <p class="rt-card-desc rt-gift-note">Gifting will be available when the real catalog and Thorns balance are connected.</p>
+      <p class="rt-card-desc rt-gift-note">Gifting will be available when the real Thorns balance and inventory are connected.</p>
+    </div>
+  </dialog>
+  <dialog class="rt-dialog rt-manage-dialog" id="manageShopDialog" aria-labelledby="manageShopTitle">
+    <header class="rt-dialog-head">
+      <div><h2 id="manageShopTitle">Manage products</h2></div>
+      <button class="rt-icon-btn" type="button" id="closeManageShopBtn" aria-label="Close product manager">✕</button>
+    </header>
+    <div class="rt-dialog-body">
+      <div class="rt-manage-layout">
+        <aside class="rt-manage-sidebar">
+          <button type="button" class="rt-btn rt-btn-primary" id="newProductBtn">+ Add product</button>
+          <div class="rt-manage-list" id="manageProductList" aria-label="Catalog products"></div>
+        </aside>
+        <form class="rt-product-form" id="productForm">
+          <h3 id="productFormTitle">New product</h3>
+          <label for="productName">Name</label>
+          <input id="productName" required maxlength="100" placeholder="Product name">
+          <div class="rt-product-fields">
+            <div><label for="productCategory">Category</label><select id="productCategory" required>
+              <option value="avatars">Avatar Decorations</option><option value="cards">Profile Card Frames</option><option value="effects">Profile Effects</option><option value="nameplates">Nameplates</option><option value="bundles">Bundles</option>
+            </select></div>
+            <div><label for="productPrice">Price (Thorns)</label><input id="productPrice" type="number" min="0" max="100000000" step="1" value="0" required></div>
+          </div>
+          <label for="productDescription">Description</label><textarea id="productDescription" rows="3" maxlength="1500" placeholder="Describe this cosmetic"></textarea>
+          <label for="productImageUrl">Product image</label>
+          <div class="rt-product-image-row">
+            <div id="productImagePreview" class="rt-product-image-preview" aria-label="Product image preview"></div>
+            <div><input id="productImageUrl" type="url" maxlength="2048" placeholder="https://…"><label class="rt-upload-label" for="productImageFile">Upload PNG, JPG, WebP or GIF</label><input id="productImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+          </div>
+          <label for="productAssetUrl">Cosmetic overlay (optional)</label>
+          <input id="productAssetUrl" type="url" maxlength="2048" placeholder="https://…">
+          <label class="rt-upload-label" for="productAssetFile">Upload overlay</label><input id="productAssetFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+          <p class="rt-card-desc">If an overlay is provided, customers can see it on the preview card.</p>
+          <div class="rt-product-options">
+            <label><input id="productFeatured" type="checkbox"> Featured</label>
+            <label><input id="productPublished" type="checkbox" checked> Visible to everyone</label>
+          </div>
+          <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary" id="saveProductBtn">Save product</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelProductBtn">Cancel</button></div>
+          <p class="rt-card-desc" id="productFormStatus" role="status" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
   </dialog>
   <div class="rt-toast" id="shopToast" role="status" aria-live="polite"></div>

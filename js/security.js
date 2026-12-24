@@ -1962,6 +1962,52 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
 
   window.RT={saveItem:writeLibrary,libraryReady,
+    async shopTryOnProfile() {
+      await ready;
+      if(!session)return null;
+      const uid=uuid(session.id);
+      const [rows,stats]=await Promise.all([
+        db('profiles?select=id,username,display_name,avatar_display,bio&id=eq.'+uid),
+        rpc('rt_profile_summary',{author_id:uid}).catch(()=>null)
+      ]);
+      const row=rows[0]; if(!row)return null;
+      return {displayName:row.display_name||row.username,username:row.username,avatarUrl:image(row.avatar_display),bio:row.bio,stats};
+    },
+    async shopRecipients(term) {
+      await ready;
+      const matches=(await rpc('rt_site_search',{term})).filter(row=>row.kind==='profile'&&row.id!==session?.id);
+      if(!matches.length)return [];
+      const profiles=await db('profiles?select=id,avatar_display&id=in.('+matches.map(row=>uuid(row.id)).join(',')+')').catch(()=>[]);
+      const avatars=new Map(profiles.map(row=>[row.id,image(row.avatar_display)]));
+      return matches.map(row=>({...row,avatarUrl:avatars.get(row.id)||''}));
+    },
+    async shopCatalog(manage=false) {
+      await ready;
+      if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
+      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
+    },
+    async saveShopProduct(id,payload) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      if(id!==null&&!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id))fail(400);
+      const body={category:payload.category,name:payload.name,description:payload.description,price:payload.price,featured:payload.featured,published:payload.published,image_url:payload.image_url,asset_url:payload.asset_url};
+      const rows=await db('rt_shop_products'+(id?'?id=eq.'+enc(id):''),id?'PATCH':'POST',body);
+      if(!Array.isArray(rows)||rows.length!==1)fail(403);
+      return rows[0];
+    },
+    async uploadShopImage(file) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      const extensions={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'};
+      const ext=extensions[file?.type];
+      if(!ext||!file.size||file.size>5*1024*1024)fail(400);
+      const key=crypto.randomUUID()+'.'+ext;
+      const access=await token();
+      if(!access)fail(401);
+      const response=await send(base+'/storage/v1/object/shop-cosmetics/'+key,{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':file.type,'x-upsert':'false'},body:file,credentials:'omit',redirect:'error',cache:'no-store'});
+      if(!response.ok)fail(response.status);
+      return base+'/storage/v1/object/public/shop-cosmetics/'+key;
+    },
     async shopWishlist() {
       await ready;
       if (!session || preview) fail(403);
