@@ -202,18 +202,29 @@ function renderHomeSelectedTags() {
   if (!wrap) return;
   wrap.innerHTML = Array.from(selectedHomeTags.entries()).map(([key, info]) => {
     const label = RosethornTagVisual.label(info.name,info.emoji);
-    return `<span class="home-selected-chip"><span>${label}</span><button type="button" data-remove-home-tag="${escapeHtml(key)}" aria-label="Remove ${escapeHtml(info.name)}">×</button></span>`;
+    return `<button type="button" class="home-selected-chip" data-remove-home-tag="${escapeHtml(key)}" aria-label="Remove ${escapeHtml(info.name)}"><span class="home-selected-label">${label}</span><svg class="home-selected-remove" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   }).join('');
   renderHomeCoreDrawer();
+}
+
+function removeHomeTag(key) {
+  if (!selectedHomeTags.delete(key)) return;
+  const cfg = TAB_CONFIG[activeTab];
+  if (!selectedHomeTags.size && activePeriod !== cfg.defaultPeriod && !cfg.periods.some(p => p.id === activePeriod)) {
+    activePeriod = cfg.defaultPeriod;
+    renderSubTabs();
+  }
+  renderHomeSelectedTags();
+  updateFeedLink();renderFeed();
 }
 
 function toggleHomeTag(key) {
   const normalized = RosethornTagVisual.key(key);
   if (!normalized) return;
+  if (selectedHomeTags.has(normalized)) return removeHomeTag(normalized);
   const entry = siteDbTagsIndex.get(normalized);
   if (!entry) return; // Strictly existing site/core tags only — never create new tags
-  if (selectedHomeTags.has(normalized)) selectedHomeTags.delete(normalized);
-  else selectedHomeTags.set(normalized, { name: entry.name, emoji: entry.emoji, aliases: entry.aliases || [] });
+  selectedHomeTags.set(normalized, { name: entry.name, emoji: entry.emoji, aliases: entry.aliases || [] });
   renderHomeSelectedTags();
   updateFeedLink();renderFeed();
 }
@@ -1016,9 +1027,13 @@ if (homeSelectedTagsEl) {
   homeSelectedTagsEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-remove-home-tag]');
     if (!btn) return;
-    selectedHomeTags.delete(btn.dataset.removeHomeTag);
-    renderHomeSelectedTags();
-    updateFeedLink();renderFeed();
+    const wasKeyboard = e.detail === 0;
+    const index = [...homeSelectedTagsEl.querySelectorAll('[data-remove-home-tag]')].indexOf(btn);
+    removeHomeTag(btn.dataset.removeHomeTag);
+    if (wasKeyboard) {
+      const remaining = homeSelectedTagsEl.querySelectorAll('[data-remove-home-tag]');
+      (remaining[Math.min(index, remaining.length - 1)] || homeTagInput)?.focus({preventScroll:true});
+    }
   });
 }
 

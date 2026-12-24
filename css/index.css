@@ -688,30 +688,63 @@ h1 em { display: block; margin-top: 8px; color: var(--pink); font-family: Georgi
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
+  max-width: 100%;
 }
+.home-selected-tags:empty { display: none; }
 .home-selected-chip {
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  justify-content: space-between;
+  flex: 0 1 auto;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 10px;
   border-radius: 999px;
   background: rgba(255, 47, 135, .2);
   border: 1px solid rgba(255, 143, 190, .48);
   color: #fff;
   font-size: 11.5px;
   font-weight: 650;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
 }
-.home-selected-chip button {
-  border: 0;
-  background: transparent;
-  color: var(--blush);
-  padding: 0;
-  font-size: 14px;
-  line-height: 1;
+.home-selected-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.home-selected-chip button:hover { color: #fff; }
+.home-selected-remove {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--blush, #ffbad8);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;
+}
+.home-selected-chip:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+.home-selected-chip:hover, .home-selected-chip:active { background: rgba(255, 47, 135, .3); }
+@media (max-width: 850px) {
+  .feed-toolbar .home-tag-inline { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; }
+  .feed-toolbar .home-tag-input-wrap { max-width: none; min-width: 0; width: 100%; }
+  .home-tag-dropdown { min-width: 0; }
+  .home-selected-tags { width: 100%; }
+}
+@media (max-width: 850px), (pointer: coarse) {
+  .home-selected-chip { min-height: 44px; padding: 8px 12px; font-size: 12.5px; }
+  .home-selected-remove { width: 18px; height: 18px; flex-basis: 18px; }
+}
 .home-core-drawer {
   display: none;
   flex-wrap: wrap;
