@@ -97,7 +97,10 @@ function overlay(target,row,kind){
 function avatar(node,part,shape){
  const url=validUrl(shape==='square'?part?.avatar_square_url:part?.avatar_round_url);
  if(!url)return;
- const layer=makeLayer(node,'avatars');layer.style.overflow='visible';layer.style.backgroundImage='url('+JSON.stringify(url)+')';layer.style.backgroundSize='100% 100%';layer.style.backgroundRepeat='no-repeat';
+ const layer=makeLayer(node,'avatars');
+ // The source is never cropped or stretched; use the same proportional outsets as equipped frames.
+ Object.assign(layer.style,{inset:'var(--rt-avatar-frame-inset, -20%)',overflow:'visible',contain:'layout style',borderRadius:'0',backgroundPosition:'center',backgroundSize:'contain',backgroundRepeat:'no-repeat'});
+ layer.style.backgroundImage='url('+JSON.stringify(url)+')';
 }
 function renderPreview(el,parts,profile,context){
  el.replaceChildren();

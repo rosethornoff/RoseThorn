@@ -800,7 +800,7 @@ body.rt-shop-page {
   pointer-events: none;
   z-index: 2;
 }
-.rt-preview-stage [data-cosmetic-target="avatar"].has-shop-overlay::after { inset: -18%; }
+.rt-preview-stage [data-cosmetic-target="avatar"].has-shop-overlay::after { inset:var(--rt-avatar-frame-inset,-20%); background-size:contain; }
 .rt-preview-stage [data-cosmetic-target="nameplate"].has-shop-overlay::after { opacity: .7; z-index: 0; }
 .rt-preview-stage [data-cosmetic-target="nameplate"].has-shop-overlay > * { position: relative; z-index: 1; }
 
@@ -1036,7 +1036,7 @@ body.rt-shop-page {
     pointer-events:none;z-index:2;
     background:var(--mini-overlay) center / 100% 100% no-repeat;
   }
-  .rt-hover-avatar.has-hover-overlay::after { inset:-18%; }
+  .rt-hover-avatar.has-hover-overlay::after { inset:var(--rt-avatar-frame-inset,-20%); background-size:contain; }
   .rt-hover-identity.has-hover-overlay::after { z-index:0;opacity:.7; }
 }
 @keyframes rt-hover-enter { from { opacity:0; } to { opacity:1; } }
@@ -1183,4 +1183,24 @@ body.rt-shop-page {
  .rt-bundle-preview-column{position:static;max-height:none;overflow:visible;}
  .rt-bundle-editor .rt-product-form-actions{position:sticky;bottom:0;background:#11251d;padding:8px 0;z-index:5;}
  .rt-wallet-presets{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+
+/* Give the original portrait its own space; decorations extend around it
+   proportionally, without stretching, clipping or covering nearby text. */
+.rt-cos-live-preview{--rt-avatar-frame-inset:-20%;}
+.rt-cos-face{overflow:visible;}
+.rt-cos-pair{gap:34px;padding:16px 15px 12px;}
+.rt-cos-pair>div{gap:15px;}
+.rt-cos-person{gap:18px;}
+.rt-cos-preview-card{padding:16px;gap:14px;}
+.rt-cos-preview-notification{padding:13px;}
+.rt-cos-hover .rt-cos-pair{gap:26px;padding:11px 8px 7px;}
+.rt-cos-hover .rt-cos-pair>div{gap:12px;}
+.rt-cos-hover .rt-cos-person{gap:13px;}
+.rt-cos-hover .rt-cos-preview-card{padding:12px;gap:10px;}
+.rt-hover-avatar-pair>div,.rt-pair-preview>div{gap:16px;}
+@media(max-width:380px){
+  .rt-cos-pair{gap:28px;padding-inline:12px;}
+  .rt-cos-face:not(.small){width:56px;height:56px;}
+  .rt-cos-hover .rt-cos-face{width:44px;height:44px;}
 }
