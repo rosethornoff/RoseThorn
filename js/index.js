@@ -1187,10 +1187,11 @@ function renderNotifications() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' notif-character' : ''}`;
+        if(item.avatarOwner)btn.dataset.rtNotificationOwner=String(item.avatarOwner);
     btn.innerHTML = `
       <span class="notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
-        <p class="notif-item-text">${escapeHtml(item.text)}</p>
+        <p class="notif-item-text">${item.avatarOwner&&/^@[^\s]+/.test(item.text||'')?'<span data-rt-name-owner="'+escapeHtml(item.avatarOwner)+'">'+escapeHtml((item.text||'').match(/^@[^\s]+/)[0])+'</span>'+escapeHtml((item.text||'').replace(/^@[^\s]+/,'')):escapeHtml(item.text)}</p>
         <span class="notif-item-time">${escapeHtml(item.time)}</span>
       </span>
       ${item.unread ? '<span class="notif-unread-dot" aria-label="Unread"></span>' : ''}

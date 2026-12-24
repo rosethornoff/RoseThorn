@@ -751,7 +751,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     const commentForm = canInteract
       ? `<form class="comment-form" data-comment-form><input class="comment-input" name="comment" maxlength="1000" placeholder="Write a comment…" aria-label="Write a comment" /><input type="hidden" name="gifUrl" /><button class="comment-gif-button" type="button" data-open-comment-emoji aria-label="Open GIF and emoji picker" title="Open GIF and emoji picker" aria-expanded="false">GIFs</button><button class="btn btn-primary" type="submit">Send</button></form><div class="comment-gif-preview" data-comment-gif-preview hidden></div>`
       : '<div class="comment-login-note">Follow this creator to join the discussion.</div>';
-    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar" data-rt-avatar-owner="${escapeHTML(currentProfile?.id||currentProfile?.username||'')}" data-rt-avatar-shape="round">${avatar}</div><div class="post-head-copy"><div class="post-author">${author}<span data-pinned-label>${post.isPinned?' · 📌 Pinned':''}</span></div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
+    return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar" data-rt-avatar-owner="${escapeHTML(currentProfile?.id||currentProfile?.username||'')}" data-rt-avatar-shape="round">${avatar}</div><div class="post-head-copy"><div class="post-author"><span data-rt-name-owner="${escapeHTML(currentProfile?.id||currentProfile?.username||'')}">${author}</span><span data-pinned-label>${post.isPinned?' · 📌 Pinned':''}</span></div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
   }).join('');
   if(avatarUrl)feed.querySelectorAll('.post-avatar img').forEach(img=>img.src=avatarUrl);
   feed.querySelectorAll('.post-card').forEach(card=>decoratePostGifs(card.querySelector('.post-body'),card.dataset.postId));
@@ -845,7 +845,7 @@ function buildPostReactionControls(obj, kind, commentId, replyId = '') {
 
 function commentLink(item,html,cls){
   const href=item.authorHandle&&Routes.url('profile',item.authorId,item.authorHandle);
-  const frameAttrs=cls.includes('comment-avatar')?' data-rt-avatar-owner="'+escapeHTML(item.authorId||item.authorHandle||'')+'" data-rt-avatar-shape="round"':'';
+  const frameAttrs=cls.includes('comment-avatar')?' data-rt-avatar-owner="'+escapeHTML(item.authorId||item.authorHandle||'')+'" data-rt-avatar-shape="round"':cls.includes('rt-author')?' data-rt-name-owner="'+escapeHTML(item.authorId||item.authorHandle||'')+'"':'';
   return href?'<a class="'+cls+'" href="'+escapeHTML(href)+'"'+frameAttrs+'>'+html+'</a>':'<span class="'+cls+'"'+frameAttrs+'>'+html+'</span>';
 }
 function postCommentAvatar(item, name) {
@@ -1848,6 +1848,8 @@ wheelHexInput.addEventListener('input', () => {
 
 document.querySelectorAll('#styleColorTabs .style-color-tab').forEach(btn => {
   btn.addEventListener('click', () => {
+    if(btn.id==='wardrobeTab'){showProfileWardrobe(true);return;}
+    showProfileWardrobe(false);
     activeColorTab = btn.dataset.colorTab;
     activeStopIdx = 0;
     syncStopsUI();
@@ -2100,10 +2102,61 @@ document.getElementById('previewProfileStyle').onclick=()=>{
 profilePreviewBar.querySelector('[data-expand]').onclick=expandProfileStyle;
 profilePreviewBar.querySelector('[data-save]').onclick=()=>customizeStyleForm.requestSubmit();
 profilePreviewBar.querySelector('[data-cancel]').onclick=()=>closeCustomizeStyle(true);
+
+let profileWardrobeToken=0,profileWardrobeBusy=false;
+const wardrobeLabels={avatars:'Avatar Decorations',cards:'Profile Card Frames',effects:'Profile Effects',notifications:'Notification Cards',nameplates:'Nameplates',bundles:'Bundles'};
+function showProfileWardrobe(open){
+ const form=document.getElementById('customizeStyleForm'),panel=document.getElementById('profileWardrobe');
+ if(!panel)return;
+ form.classList.toggle('rt-wardrobe-open',open);panel.hidden=!open;
+ if(open){
+  document.querySelectorAll('#styleColorTabs .style-color-tab').forEach(btn=>{const selected=btn.id==='wardrobeTab';btn.classList.toggle('active',selected);btn.setAttribute('aria-selected',String(selected));});
+  loadProfileWardrobe();
+ }else ++profileWardrobeToken;
+}
+async function loadProfileWardrobe(){
+ const token=++profileWardrobeToken,status=document.getElementById('profileWardrobeStatus'),list=document.getElementById('profileWardrobeItems');
+ status.textContent='Loading cosmetics…';list.replaceChildren();
+ try{
+  const response=await RT.shopWardrobe();if(token!==profileWardrobeToken)return;
+  const items=response.items||[];
+  status.textContent='';
+  if(!items.length){status.textContent='You do not own any cosmetics yet.';return;}
+  function row(item,bundle=false){
+   const el=document.createElement('div');el.className='rt-wardrobe-item';
+   const copy=document.createElement('div');copy.className='rt-wardrobe-copy';const name=document.createElement('strong');name.textContent=item.name;
+   const type=document.createElement('small');type.textContent=bundle?'Full bundle':(wardrobeLabels[item.category]||item.category)+(item.equipped?' · Equipped':'');
+   copy.append(name,type);el.append(copy);
+   const button=document.createElement('button');button.type='button';button.className='btn '+(item.equipped?'btn-outline':'btn-primary');
+   button.textContent=bundle?'Apply full set':item.equipped?'Unequip':'Apply';
+   button.addEventListener('click',async()=>{
+    if(profileWardrobeBusy)return;
+    profileWardrobeBusy=true;list.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Applying cosmetic…';
+    try{
+     await RT.shopApply(!bundle&&item.equipped?null:item.id,item.category);
+     window.dispatchEvent(new Event('rt-avatar-frame-changed'));window.dispatchEvent(new Event('rt-shop-equipped-changed'));
+     await loadProfileWardrobe();status.textContent=bundle?'Bundle applied.':item.equipped?'Cosmetic unequipped.':'Cosmetic applied.';
+    }catch{status.textContent='Could not apply the cosmetic. Try again.';list.querySelectorAll('button').forEach(b=>b.disabled=false);}
+    finally{profileWardrobeBusy=false;}
+   });
+   el.append(button);return el;
+  }
+  const grouped=new Set();
+  for(const bundle of items.filter(i=>i.category==='bundles')){
+   const group=document.createElement('section');group.className='rt-wardrobe-group';group.append(row(bundle,true));
+   for(const p of items.filter(i=>i.bundle_id===bundle.id&&i.category!=='bundles')){group.append(row(p));grouped.add(p.id);}
+   list.append(group);
+  }
+  const single=items.filter(i=>i.category!=='bundles'&&!grouped.has(i.id));
+  if(single.length){const group=document.createElement('section');group.className='rt-wardrobe-group';const title=document.createElement('h5');title.textContent='Individual cosmetics';group.append(title);for(const item of single)group.append(row(item));list.append(group);}
+ }catch{if(token===profileWardrobeToken)status.textContent='Could not load cosmetics. Try again.';}
+}
+
 function openCustomizeStyle() {
   if (!currentProfile?.isOwner) return;
   if(!profilePreviewBar.hidden){expandProfileStyle();return}
   draftCustomStyle = JSON.parse(JSON.stringify(currentProfile.customization || {}));
+  showProfileWardrobe(false);
   activeColorTab = 'card';
   activeStopIdx = 0;
 

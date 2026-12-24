@@ -26,7 +26,7 @@ function renderFeedPost(author, post, authorAvatar) {
     const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
     img.addEventListener('error',()=>img.remove(),{once:true});face.append(img);
   }
-  profileLink.append(face,document.createTextNode('@'+author));
+  const authorName=document.createElement('span');authorName.dataset.rtNameOwner=String(author||'');authorName.textContent='@'+author;profileLink.append(face,authorName);
   const date = new Date(post.createdAt);
   if (post.createdAt && Number.isFinite(date.getTime())) {
     const time = header.appendChild(document.createElement('time'));
@@ -238,7 +238,7 @@ async function openDiscussion(url,update,isOwner){
         const avatar=new Image();avatar.alt='';avatar.addEventListener('load',()=>face.replaceChildren(avatar),{once:true});avatar.src=item.authorAvatar;
       }
       link.append(face);
-      link.append((reply?'↳ ':'')+'@'+(item.authorHandle||item.authorName||'Member'));
+      const name=document.createElement('span');name.dataset.rtNameOwner=String(item.authorId||item.authorHandle||'');name.textContent=(reply?'↳ ':'')+'@'+(item.authorHandle||item.authorName||'Member');link.append(name);
       const p=document.createElement('p');p.textContent=item.text;
       el.append(link,p);
       if(item.gifUrl){

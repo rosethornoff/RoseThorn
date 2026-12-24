@@ -1979,9 +1979,9 @@
       const row=rows[0]; if(!row)return null;
       return {displayName:row.display_name||row.username,username:row.username,avatarUrl:image(row.avatar_display),bio:row.bio,stats};
     },
-    async shopRecipients(term) {
+    async shopRecipients(term,includeSelf=false) {
       await ready;
-      const matches=(await rpc('rt_site_search',{term})).filter(row=>row.kind==='profile'&&row.id!==session?.id);
+      const matches=(await rpc('rt_site_search',{term})).filter(row=>row.kind==='profile'&&(includeSelf||row.id!==session?.id));
       if(!matches.length)return [];
       const profiles=await db('profiles?select=id,avatar_display&id=in.('+matches.map(row=>uuid(row.id)).join(',')+')').catch(()=>[]);
       const avatars=new Map(profiles.map(row=>[row.id,image(row.avatar_display)]));
@@ -1990,7 +1990,32 @@
     async shopCatalog(manage=false) {
       await ready;
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
-      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
+      return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,bundle_id,bundle_active,style_html,style_css,created_at'+(manage?'':'&published=eq.true')+'&order=featured.desc,created_at.desc,id');
+    },
+    async saveShopBundle(id,bundle,parts) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      return rpc('rt_shop_save_bundle',{p_id:id,p_bundle:bundle,p_parts:parts});
+    },
+    async shopWardrobe() {
+      await ready;
+      if(preview||!session)return {balance:0,items:[]};
+      return rpc('rt_shop_wardrobe');
+    },
+    async shopAcquire(id,recipient=null) {
+      await ready;
+      if(preview||!session||(recipient&&!await RT.isAdmin()))fail(403);
+      return rpc('rt_shop_acquire',{p_product_id:id,p_recipient:recipient?uuid(recipient):null});
+    },
+    async shopApply(id,category=null) {
+      await ready;
+      if(preview||!session)fail(403);
+      return rpc('rt_shop_apply',{p_product_id:id,p_category:category});
+    },
+    async shopPublicEquipped(keys) {
+      await ready;
+      const requested=[...new Set((Array.isArray(keys)?keys:[]).filter(key=>typeof key==='string'&&/^[a-z0-9_-]{1,96}$/i.test(key)).map(key=>key.toLowerCase()))].slice(0,100);
+      return requested.length?rpc('rt_shop_public_equipped',{requested}):[];
     },
     async saveShopProduct(id,payload) {
       await ready;
@@ -2302,4 +2327,5 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-pairs1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec24-bundles1',root).href;document.head.append(cosmetics);}
 })();

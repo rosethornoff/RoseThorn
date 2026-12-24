@@ -720,7 +720,7 @@ function renderComments() {
       <div class="reply-box" data-reply-id="${escapeHtml(r.id)}">
         <div class="comment-author-row">
           <a class="rt-round" data-rt-avatar-owner="${escapeHtml(r.authorId||r.author)}" data-rt-avatar-shape="round" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">${r.avatar?'<img class="reply-portrait" loading="lazy" src="'+escapeHtml(r.avatar)+'" alt="">':escapeHtml(r.author[0])}</a>
-          <a class="comment-author ${r.isCreator ? 'is-creator' : ''}" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">@${escapeHtml(r.author)}</a>
+          <a class="comment-author ${r.isCreator ? 'is-creator' : ''}" data-rt-name-owner="${escapeHtml(r.authorId||r.author)}" href="${escapeHtml(Routes.url('profile',r.authorId,r.author))}">@${escapeHtml(r.author)}</a>
           ${r.isCreator ? '<span class="pin-tag">Creator</span>' : ''}
           <span class="comment-time">${escapeHtml(r.time)}</span>
         </div>
@@ -759,7 +759,7 @@ function renderComments() {
         <a class="comment-avatar rt-round" data-rt-avatar-owner="${escapeHtml(c.authorId||c.author)}" data-rt-avatar-shape="round" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">${c.avatar?'<img loading="lazy" src="'+escapeHtml(c.avatar)+'" alt="">':escapeHtml(c.author[0].toUpperCase())}</a>
         <div class="comment-main">
           <div class="comment-author-row">
-            <a class="comment-author ${c.isCreator ? 'is-creator' : ''}" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">@${escapeHtml(c.author)}</a>
+            <a class="comment-author ${c.isCreator ? 'is-creator' : ''}" data-rt-name-owner="${escapeHtml(c.authorId||c.author)}" href="${escapeHtml(Routes.url('profile',c.authorId,c.author))}">@${escapeHtml(c.author)}</a>
             ${String(c.authorStatus || '').toLowerCase() === 'moderation'
               ? '<span class="role-badge is-moderation"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path  d="M4 19H20M11.2929 5.70711L8.70711 8.2929C8.31658 8.68342 7.68342 8.68342 7.29289 8.2929L5.70711 6.70711C5.07714 6.07714 4 6.52331 4 7.41422V15C4 15.5523 4.44772 16 5 16H19C19.5523 16 20 15.5523 20 15V7.41421C20 6.52331 18.9229 6.07714 18.2929 6.70711L16.7071 8.2929C16.3166 8.68342 15.6834 8.68342 15.2929 8.2929L12.7071 5.70711C12.3166 5.31658 11.6834 5.31658 11.2929 5.70711Z"/></svg> Moderation</span>'
               : (c.authorStatus || (c.isCreator ? 'creator' : 'user')).toLowerCase() === 'creator'

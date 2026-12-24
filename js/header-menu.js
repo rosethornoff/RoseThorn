@@ -231,10 +231,11 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' rt-notif-character' : ''}`;
+        if(item.avatarOwner)btn.dataset.rtNotificationOwner=String(item.avatarOwner);
         btn.innerHTML = `
           <span class="rt-notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
           <span class="rt-notif-item-body">
-            <p class="rt-notif-item-text">${escapeHtml(item.text || '')}</p>
+            <p class="rt-notif-item-text">${item.avatarOwner&&/^@[^\s]+/.test(item.text||'')?'<span data-rt-name-owner="'+escapeHtml(item.avatarOwner)+'">'+escapeHtml((item.text||'').match(/^@[^\s]+/)[0])+'</span>'+escapeHtml((item.text||'').replace(/^@[^\s]+/,'')):escapeHtml(item.text || '')}</p>
             <span class="rt-notif-item-time">${escapeHtml(item.time || '')}</span>
           </span>
           ${item.unread ? '<span class="rt-notif-unread-dot" aria-label="Unread"></span>' : ''}

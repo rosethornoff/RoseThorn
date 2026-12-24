@@ -14,14 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec24-notifavatars1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-shop7">
+  <link rel="stylesheet" href="css/shop.css?v=dec24-bundles1">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec24-avatarpairs1"></script>
-  <script defer src="js/header-menu.js?v=dec24-avatarpairs1"></script>
+  <script defer src="js/security.js?v=dec24-bundles1"></script>
+  <script defer src="js/header-menu.js?v=dec24-bundles1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer src="js/shop.js?v=dec24-shop7"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec24-bundles1"></script>
+  <script defer src="js/shop.js?v=dec24-bundles1"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -53,7 +54,7 @@
       <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
       <button id="manageShopBtn" class="rt-pill-btn rt-manage-btn" type="button" aria-haspopup="dialog" aria-controls="manageShopDialog" hidden>Manage products</button>
       <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-haspopup="dialog" aria-controls="wishlistDialog" aria-expanded="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
-      <div class="rt-balance-pill" aria-label="Demo Thorns balance" title="Real Thorns balance is not connected yet"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns <small class="rt-demo-balance">Demo</small></div>
+      <button type="button" class="rt-balance-pill" id="walletOpenBtn" aria-haspopup="dialog" aria-controls="walletDialog" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns </button>
     </div>
     <section class="rt-hero" aria-labelledby="shopTitle">
       <div class="rt-hero-content">
@@ -154,7 +155,7 @@
         <div class="rt-price-box"><span id="previewPrice">0</span> Thorns</div>
         <div class="rt-dialog-buttons">
           <button type="button" class="rt-btn rt-btn-ghost" id="toggleWishlistBtn">Save to Wishlist</button>
-          <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn" disabled title="Purchasing requires a real Thorns balance">Purchasing unavailable</button>
+          <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn" disabled>Loading…</button>
         </div>
       </footer>
         </div>
@@ -187,21 +188,54 @@
         <div class="rt-price-box"><span id="giftPrice">0</span> Thorns</div>
         <button type="button" class="rt-btn rt-btn-primary" id="sendGiftBtn" disabled>Send gift</button>
       </footer>
-      <p class="rt-card-desc rt-gift-note">Gifting will be available when the real Thorns balance and inventory are connected.</p>
+      <p class="rt-card-desc rt-gift-note">Gift sending will be enabled separately.</p>
     </div>
   </dialog>
   <dialog class="rt-dialog rt-manage-dialog" id="manageShopDialog" aria-labelledby="manageShopTitle">
     <header class="rt-dialog-head">
-      <div><h2 id="manageShopTitle">Manage products</h2></div>
+      <div><h2 id="manageShopTitle">Manage bundles</h2></div>
       <button class="rt-icon-btn" type="button" id="closeManageShopBtn" aria-label="Close product manager">✕</button>
     </header>
     <div class="rt-dialog-body">
       <div class="rt-manage-layout">
         <aside class="rt-manage-sidebar">
-          <button type="button" class="rt-btn rt-btn-primary" id="newProductBtn">+ Add product</button>
+          <button type="button" class="rt-btn rt-btn-primary" id="newProductBtn">+ Add bundle</button>
+          <button type="button" class="rt-btn rt-btn-ghost" id="grantBundleBtn">Grant bundle</button>
           <div class="rt-manage-list" id="manageProductList" aria-label="Catalog products"></div>
         </aside>
-        <form class="rt-product-form" id="productForm">
+        <form class="rt-product-form rt-bundle-editor" id="bundleForm" novalidate>
+          <div class="rt-bundle-workspace">
+            <div class="rt-bundle-fields">
+              <h3 id="bundleFormTitle">New bundle</h3>
+              <div class="rt-product-fields"><div><label for="bundleName">Bundle name</label><input id="bundleName" maxlength="100" placeholder="Bundle name"></div><div><label for="bundlePrice">Bundle price (Thorns)</label><input id="bundlePrice" type="number" min="0" max="100000000" step="1" value="0"></div></div>
+              <label for="bundleDescription">Description (optional)</label><textarea id="bundleDescription" rows="2" maxlength="1500"></textarea>
+              <div class="rt-bundle-file-row"><label for="bundleCoverUrl">Bundle cover (optional)</label><input id="bundleCoverUrl" data-bundle-url="cover" type="url" maxlength="2048" placeholder="https://…"><input type="file" id="bundleCoverFile" data-bundle-file="cover" accept="image/png,image/jpeg,image/webp,image/gif"><img id="bundleCoverPreview" class="rt-bundle-cover-preview" alt="Bundle cover" hidden></div>
+              <div id="bundleParts"></div>
+
+            </div>
+            <aside class="rt-bundle-preview-column" aria-label="Live preview">
+              <h3>Live preview</h3>
+              <p class="rt-card-desc" id="bundlePreviewWarning" role="status"></p>
+              <section><h4>Avatar frames</h4><div class="rt-cos-live-preview" id="bundleAvatarPreview"></div></section>
+              <section><h4>Profile page</h4><div class="rt-cos-live-preview" id="bundleProfilePreview"></div></section>
+              <section><h4>Notifications</h4><div class="rt-cos-live-preview" id="bundleNotificationPreview"></div></section>
+              <section><h4>Post</h4><div class="rt-cos-live-preview" id="bundlePostPreview"></div></section>
+              <p class="rt-card-desc">HTML and CSS are isolated from the website. JavaScript and external resources are not supported.</p>
+            </aside>
+          </div>
+              <div class="rt-product-options"><label><input id="bundleFeatured" type="checkbox"> Featured</label><label><input id="bundlePublished" type="checkbox" checked> Visible to everyone</label></div>
+              <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary">Save bundle</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelBundleBtn">Cancel</button></div>
+              <p class="rt-card-desc" id="bundleStatus" role="status" aria-live="polite"></p>
+        </form>
+        <form class="rt-product-form" id="grantBundleForm" hidden>
+          <h3>Grant bundle</h3>
+          <label for="grantBundleSelect">Bundle</label><select id="grantBundleSelect"></select>
+          <label for="grantUserSearch">Recipient</label><input id="grantUserSearch" type="search" placeholder="Search username">
+          <div id="grantUserSelected" class="rt-gift-user" hidden></div><div id="grantUserResults" class="rt-gift-results"></div>
+          <div class="rt-product-form-actions"><button class="rt-btn rt-btn-primary" type="submit">Grant for free</button><button type="button" class="rt-btn rt-btn-ghost" id="cancelGrantBtn">Cancel</button></div>
+          <p class="rt-card-desc" id="grantStatus" role="status" aria-live="polite"></p>
+        </form>
+        <form class="rt-product-form" id="productForm" hidden>
           <h3 id="productFormTitle">New product</h3>
           <label for="productName">Name</label>
           <input id="productName" required maxlength="100" placeholder="Product name">
@@ -237,6 +271,18 @@
         </form>
       </div>
     </div>
+  </dialog>
+  <dialog id="walletDialog" class="rt-dialog rt-wallet-dialog" aria-labelledby="walletTitle">
+    <div class="rt-dialog-head"><div><span class="rt-eyebrow">Wallet</span><h2 id="walletTitle">Thorns Balance</h2></div><button id="closeWalletBtn" type="button" class="rt-icon-btn" aria-label="Close wallet">✕</button></div>
+    <form id="walletTopupForm" class="rt-dialog-body">
+      <div class="rt-wallet-balance-box"><span class="rt-wallet-label">Current balance</span><div class="rt-wallet-balance"><span data-slot="currency-icon"></span><strong id="walletCurrentBalance">0</strong><span>Thorns</span></div></div>
+      <div class="rt-wallet-presets" role="group" aria-label="Quick top-up amounts">
+        <button type="button" class="rt-preset-btn" data-amount="250">+250</button><button type="button" class="rt-preset-btn" data-amount="500">+500</button><button type="button" class="rt-preset-btn" data-amount="1000">+1,000</button><button type="button" class="rt-preset-btn" data-amount="2500">+2,500</button><button type="button" class="rt-preset-btn" data-amount="5000">+5,000</button>
+      </div>
+      <label class="rt-wallet-field" for="walletAmountInput"><span>Custom amount (Thorns)</span><input id="walletAmountInput" name="amount" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Enter amount..." required></label>
+      <p id="walletTopupHint" class="rt-card-desc" role="status">Top-ups are not available yet.</p>
+      <div class="rt-dialog-footer"><button id="cancelWalletBtn" type="button" class="rt-btn rt-btn-ghost">Cancel</button><button id="walletTopupBtn" type="submit" class="rt-btn rt-btn-primary" disabled>Top Up</button></div>
+    </form>
   </dialog>
   <div class="rt-toast" id="shopToast" role="status" aria-live="polite"></div>
 </body>

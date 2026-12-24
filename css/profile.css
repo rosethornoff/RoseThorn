@@ -1653,3 +1653,25 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 .pc-reply-form .rt-gif-picker button{border:1px solid #ffffff30;color:inherit;background:#ffffff0b;padding:6px;border-radius:10px;cursor:pointer}
 .pc-reply-form .rt-gif-picker img{width:64px;max-width:100%;height:auto}
 .pc-reply-form .rt-gif-grid{display:flex;flex-wrap:wrap;max-height:180px;overflow:auto;gap:4px}
+
+/* Owned shop sets and individual cosmetics in the fourth customization tab. */
+#styleColorTabs{grid-template-columns:repeat(4,minmax(0,1fr));}
+#customizeStyleForm.rt-wardrobe-open .edit-grid>:not(:first-child),
+#customizeStyleForm.rt-wardrobe-open .edit-grid>:first-child>:not(#styleColorTabs),
+#customizeStyleForm.rt-wardrobe-open .rt-symbols,
+#customizeStyleForm.rt-wardrobe-open #saveStyleButton,
+#customizeStyleForm.rt-wardrobe-open #resetStyleButton,
+#customizeStyleForm.rt-wardrobe-open #previewProfileStyle{display:none!important;}
+.rt-profile-wardrobe[hidden]{display:none!important;}
+.rt-profile-wardrobe{display:grid;gap:12px;padding:4px 0 16px;}
+.rt-wardrobe-head{display:flex;align-items:center;justify-content:space-between;}
+.rt-wardrobe-head h4{margin:0;font-size:17px;}
+#profileWardrobeItems{display:grid;gap:12px;}
+.rt-wardrobe-group{padding:10px;border:1px solid var(--line);border-radius:14px;background:rgba(8,15,13,.4);display:grid;gap:6px;}
+.rt-wardrobe-group h5{margin:4px 5px;color:#e3bacb;}
+.rt-wardrobe-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.025);}
+.rt-wardrobe-copy{min-width:0;display:grid;gap:4px;}
+.rt-wardrobe-copy strong{overflow-wrap:anywhere;font-size:13px;}
+.rt-wardrobe-copy small{color:#aac0b6;font-size:11px;}
+.rt-wardrobe-item button{flex:none;padding:7px 12px;font-size:12px;}
+@media(max-width:540px){#styleColorTabs{grid-template-columns:repeat(2,minmax(0,1fr));}.rt-wardrobe-item{padding:8px 6px;}}
