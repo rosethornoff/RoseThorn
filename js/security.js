@@ -1962,6 +1962,30 @@
   window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
 
   window.RT={saveItem:writeLibrary,libraryReady,
+    async shopWishlist() {
+      await ready;
+      if (!session || preview) fail(403);
+      const rows = await db('rt_shop_wishlist?select=item_id&user_id=eq.'+uuid(session.id)+'&order=created_at.desc,item_id');
+      return rows.map(row=>row.item_id);
+    },
+    async setShopWishlist(itemId, saved) {
+      await ready;
+      if (!session || preview) fail(403);
+      if (typeof itemId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,95}$/.test(itemId) || typeof saved !== 'boolean') fail(400);
+      const uid = uuid(session.id);
+      const filter = 'rt_shop_wishlist?user_id=eq.'+uid+'&item_id=eq.'+enc(itemId)+'&select=item_id';
+      if (saved) {
+        try {
+          await db('rt_shop_wishlist','POST',{user_id:uid,item_id:itemId});
+        } catch (error) {
+          if (error.status !== 409 || !(await db(filter)).length) throw error;
+        }
+      } else {
+        const deleted = await db(filter,'DELETE');
+        if (!deleted?.length && (await db(filter)).length) fail(403);
+      }
+      return true;
+    },
     async protectedChatReply(payload,signal){
       await ready;if(preview||!session)fail(403);
       const access=await token();if(!access)fail(401);

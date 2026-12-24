@@ -99,7 +99,6 @@ let state = loadState();
 let activeCategory = 'all';
 let searchQuery = '';
 let sortMode = 'featured';
-let onlyWishlist = false;
 let modalItem = null;
 let modalVariantId = null;
 let modalContext = 'profile-card';
@@ -116,8 +115,219 @@ const previewStage = document.getElementById('previewStage');
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const { wishlist, ...stored } = state;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch {}
+}
+
+const WISH_STORAGE_PREFIX = 'rosethorn-shop-wishlist-v2:';
+const WISH_LEGACY_IMPORT = 'rosethorn-shop-wishlist-legacy-imported';
+const heartIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"/></svg>';
+const giftIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8H8.5a2.5 2.5 0 1 1 2.4-3.1L12 8Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.1L12 8Z"/></svg>';
+const wishlistDialog = document.getElementById('wishlistDialog');
+const wishlistBtn = document.getElementById('wishlistBtn');
+const wishlistItems = document.getElementById('wishlistItems');
+const wishlistStatus = document.getElementById('wishlistStatus');
+const giftDialog = document.getElementById('giftDialog');
+const giftSearch = document.getElementById('giftRecipientSearch');
+const giftResults = document.getElementById('giftRecipientResults');
+const giftStatus = document.getElementById('giftRecipientStatus');
+const giftSelected = document.getElementById('giftRecipientSelected');
+const knownItem = id => typeof id === 'string' && SHOP_CATALOG.some(item => item.id === id);
+const normalizeWishlist = list => Array.isArray(list) ? [...new Set(list.filter(knownItem))] : [];
+const legacyWishlist = normalizeWishlist(state.wishlist);
+let wishlistOwner = 'guest';
+let wishlistPending = new Map();
+let wishlistSyncing = false;
+let wishlistSyncAgain = false;
+let wishlistSyncStatus = '';
+let giftItem = null;
+let giftRecipient = null;
+let giftSearchVersion = 0;
+let giftSearchTimer;
+
+function saveWishlistCache() {
+  try {
+    localStorage.setItem(WISH_STORAGE_PREFIX + wishlistOwner, JSON.stringify({
+      items: state.wishlist,
+      pending: [...wishlistPending]
+    }));
+  } catch {}
+}
+
+function loadWishlistOwner(owner) {
+  wishlistOwner = owner || 'guest';
+  wishlistPending = new Map();
+  let cache = null;
+  let imported = false;
+  try {
+    cache = JSON.parse(localStorage.getItem(WISH_STORAGE_PREFIX + wishlistOwner) || 'null');
+    imported = localStorage.getItem(WISH_LEGACY_IMPORT) === '1';
+  } catch {}
+  if (cache && Array.isArray(cache.items)) {
+    state.wishlist = normalizeWishlist(cache.items);
+    if (wishlistOwner !== 'guest' && Array.isArray(cache.pending)) {
+      for (const pair of cache.pending) {
+        if (Array.isArray(pair) && knownItem(pair[0]) && typeof pair[1] === 'boolean') wishlistPending.set(pair[0], pair[1]);
+      }
+    }
+  } else {
+    state.wishlist = imported ? [] : [...legacyWishlist];
+    if (wishlistOwner !== 'guest' && state.wishlist.length) {
+      for (const id of state.wishlist) wishlistPending.set(id, true);
+      try { localStorage.setItem(WISH_LEGACY_IMPORT, '1'); } catch {}
+    }
+  }
+  wishlistSyncStatus = wishlistOwner === 'guest' ? 'Saved on this device. Sign in to sync your wishlist.' : '';
+  saveWishlistCache();
+}
+
+function setWishlist(itemId, saved) {
+  if (!knownItem(itemId)) return;
+  const before = state.wishlist.includes(itemId);
+  if (before === saved) return;
+  state.wishlist = saved ? [...state.wishlist, itemId] : state.wishlist.filter(id => id !== itemId);
+  if (wishlistOwner !== 'guest') wishlistPending.set(itemId, saved);
+  saveWishlistCache();
+  renderSections();
+  renderWishlistDialog();
+  syncModalActionButtons();
+  showToast(saved ? 'Added to wishlist.' : 'Removed from wishlist.');
+  syncWishlist();
+}
+
+async function syncWishlist() {
+  if (wishlistSyncing) { wishlistSyncAgain = true; return; }
+  wishlistSyncing = true;
+  try {
+    if (!window.RT) throw new Error('Shop API unavailable');
+    await RT.ready;
+    const owner = RT.owner();
+    if (owner !== wishlistOwner) loadWishlistOwner(owner);
+    if (owner === 'guest') {
+      wishlistSyncStatus = 'Saved on this device. Sign in to sync your wishlist.';
+      renderSections();
+      renderWishlistDialog();
+      return;
+    }
+    wishlistSyncStatus = 'Syncing wishlist…';
+    renderWishlistDialog();
+    for (const [id, desired] of [...wishlistPending]) {
+      await RT.setShopWishlist(id, desired);
+      if (wishlistPending.get(id) === desired) wishlistPending.delete(id);
+      saveWishlistCache();
+    }
+    const remote = new Set(normalizeWishlist(await RT.shopWishlist()));
+    // A concurrent click during a network request must not be overwritten by the response.
+    for (const [id, desired] of wishlistPending) desired ? remote.add(id) : remote.delete(id);
+    state.wishlist = [...remote];
+    wishlistSyncStatus = wishlistPending.size ? 'Syncing wishlist…' : 'Saved to your account.';
+    saveWishlistCache();
+    renderSections();
+    renderWishlistDialog();
+    syncModalActionButtons();
+  } catch {
+    wishlistSyncStatus = 'Saved on this device. Account sync is temporarily unavailable.';
+    renderWishlistDialog();
+  } finally {
+    wishlistSyncing = false;
+    const again = wishlistSyncAgain;
+    wishlistSyncAgain = false;
+    if (again) syncWishlist();
+  }
+}
+
+function renderWishlistDialog() {
+  wishlistStatus.textContent = wishlistSyncStatus;
+  wishlistItems.replaceChildren();
+  const saved = state.wishlist.map(id => SHOP_CATALOG.find(item => item.id === id)).filter(Boolean);
+  if (!saved.length) {
+    const empty = document.createElement('p');
+    empty.className = 'rt-wishlist-empty';
+    empty.textContent = 'Your wishlist is empty. Tap the heart on a cosmetic to save it.';
+    wishlistItems.append(empty);
+    return;
+  }
+  for (const item of saved) {
+    const row = document.createElement('article');
+    row.className = 'rt-wishlist-row';
+    const preview = document.createElement('div');
+    preview.className = 'rt-wishlist-thumbnail';
+    preview.textContent = SHOP_CATEGORIES.find(cat => cat.id === item.category)?.label || item.category;
+    const details = document.createElement('div');
+    details.className = 'rt-wishlist-details';
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const price = document.createElement('span');
+    price.textContent = item.price + ' Thorns';
+    details.append(name, price);
+    const inspect = document.createElement('button');
+    inspect.type = 'button';
+    inspect.className = 'rt-btn rt-btn-primary';
+    inspect.textContent = 'Preview';
+    inspect.addEventListener('click', () => { wishlistDialog.close(); openPreview(item.id); });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'rt-card-heart rt-wishlist-remove is-saved';
+    remove.setAttribute('aria-pressed', 'true');
+    remove.setAttribute('aria-label', 'Remove ' + item.name + ' from wishlist');
+    remove.title = 'Remove from wishlist';
+    remove.innerHTML = heartIcon;
+    remove.addEventListener('click', () => setWishlist(item.id, false));
+    row.append(preview, details, inspect, remove);
+    wishlistItems.append(row);
+  }
+}
+
+function openGift(itemId) {
+  giftItem = SHOP_CATALOG.find(item => item.id === itemId) || null;
+  if (!giftItem) return;
+  giftRecipient = null;
+  giftSearchVersion++;
+  clearTimeout(giftSearchTimer);
+  document.getElementById('giftItemName').textContent = giftItem.name;
+  document.getElementById('giftPrice').textContent = String(giftItem.price);
+  giftSearch.value = '';
+  giftResults.replaceChildren();
+  giftSelected.textContent = '';
+  giftSelected.hidden = true;
+  giftStatus.textContent = 'Enter a username to find a recipient.';
+  if (!giftDialog.open) giftDialog.showModal();
+  giftSearch.focus();
+}
+
+async function findGiftRecipients(term, version) {
+  try {
+    await RT.ready;
+    const ownId = RT.owner();
+    const matches = (await RT.search(term)).filter(row => row.kind === 'profile' && row.id !== ownId);
+    if (version !== giftSearchVersion || !giftDialog.open) return;
+    giftResults.replaceChildren();
+    giftStatus.textContent = matches.length ? 'Select a recipient.' : 'No users found.';
+    for (const match of matches) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'rt-gift-user';
+      const name = document.createElement('strong');
+      name.textContent = match.label || match.handle || 'User';
+      const handle = document.createElement('span');
+      handle.textContent = '@' + (match.handle || '').replace(/^@/, '');
+      row.append(name, handle);
+      row.addEventListener('click', () => {
+        giftRecipient = { id: match.id, label: name.textContent, handle: handle.textContent };
+        giftSelected.textContent = 'Selected: ' + giftRecipient.label + ' ' + giftRecipient.handle;
+        giftSelected.hidden = false;
+        giftResults.replaceChildren();
+        giftStatus.textContent = 'Recipient selected.';
+      });
+      giftResults.append(row);
+    }
+  } catch {
+    if (version === giftSearchVersion && giftDialog.open) {
+      giftResults.replaceChildren();
+      giftStatus.textContent = 'Search unavailable. Try again.';
+    }
+  }
 }
 
 function showToast(message) {
@@ -131,7 +341,6 @@ function showToast(message) {
 function renderHeaderMeta() {
   balanceEl.textContent = String(state.balance);
   wishlistCountEl.textContent = String(state.wishlist.length);
-  document.getElementById('wishlistBtn').setAttribute('aria-pressed', String(onlyWishlist));
 }
 
 function renderChips() {
@@ -146,7 +355,6 @@ function getFilteredItems() {
   const q = searchQuery.trim().toLowerCase();
   let list = SHOP_CATALOG.filter(item => {
     if (activeCategory !== 'all' && item.category !== activeCategory) return false;
-    if (onlyWishlist && !state.wishlist.includes(item.id)) return false;
     if (q) {
       const hay = `${item.name} ${item.description} ${item.category}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -167,6 +375,7 @@ function renderCard(item) {
   return `
     <article class="rt-card" data-id="${item.id}">
       <div class="rt-card-preview" data-slot="card-preview-${item.id}">
+        <button type="button" class="rt-card-heart ${wished ? 'is-saved' : ''}" data-wish="${item.id}" aria-pressed="${wished}" aria-label="${wished ? 'Remove from wishlist' : 'Add to wishlist'}" title="${wished ? 'Remove from wishlist' : 'Add to wishlist'}">${heartIcon}</button>
         <span class="rt-eyebrow">${item.category}</span>
       </div>
       <div class="rt-card-body">
@@ -177,7 +386,7 @@ function renderCard(item) {
         <p class="rt-card-desc">${item.description}</p>
         <div class="rt-card-footer">
           <button type="button" class="rt-btn rt-btn-primary" data-preview="${item.id}">Preview</button>
-          <button type="button" class="rt-btn rt-btn-ghost" data-wish="${item.id}">${wished ? 'Saved' : '♡'}</button>
+          <button type="button" class="rt-btn rt-btn-ghost rt-card-gift" data-gift="${item.id}" aria-label="Gift ${item.name}" title="Send a gift">${giftIcon}</button>
         </div>
       </div>
     </article>
@@ -194,7 +403,7 @@ function renderSections() {
     return;
   }
 
-  if (activeCategory === 'all' && !searchQuery && !onlyWishlist) {
+  if (activeCategory === 'all' && !searchQuery) {
     const groups = SHOP_CATEGORIES
       .map(cat => ({ cat, items: items.filter(i => i.category === cat.id) }))
       .filter(g => g.items.length);
@@ -208,7 +417,7 @@ function renderSections() {
       </div>
     `).join('');
   } else {
-    const heading = onlyWishlist ? 'Wishlist' : (SHOP_CATEGORIES.find(c => c.id === activeCategory)?.label || 'Catalog');
+    const heading = SHOP_CATEGORIES.find(c => c.id === activeCategory)?.label || 'Catalog';
     sectionsEl.innerHTML = `
       <div class="rt-section">
         <div class="rt-section-head">
@@ -315,16 +524,35 @@ sortEl.addEventListener('change', e => {
   renderSections();
 });
 
-document.getElementById('wishlistBtn').addEventListener('click', () => {
-  onlyWishlist = !onlyWishlist;
-  renderSections();
+wishlistBtn.addEventListener('click', () => {
+  renderWishlistDialog();
+  if (!wishlistDialog.open) wishlistDialog.showModal();
+  wishlistBtn.setAttribute('aria-expanded', 'true');
+  syncWishlist();
+});
+document.getElementById('closeWishlistBtn').addEventListener('click', () => wishlistDialog.close());
+wishlistDialog.addEventListener('close', () => wishlistBtn.setAttribute('aria-expanded', 'false'));
+wishlistDialog.addEventListener('click', event => { if (event.target === wishlistDialog) wishlistDialog.close(); });
+
+document.getElementById('closeGiftBtn').addEventListener('click', () => giftDialog.close());
+giftDialog.addEventListener('click', event => { if (event.target === giftDialog) giftDialog.close(); });
+giftDialog.addEventListener('close', () => { giftSearchVersion++; clearTimeout(giftSearchTimer); });
+giftSearch.addEventListener('input', () => {
+  clearTimeout(giftSearchTimer);
+  const version = ++giftSearchVersion;
+  const term = giftSearch.value.trim().replace(/^@/, '');
+  giftRecipient = null;
+  giftSelected.hidden = true;
+  giftResults.replaceChildren();
+  if (!term) { giftStatus.textContent = 'Enter a username to find a recipient.'; return; }
+  giftStatus.textContent = 'Searching…';
+  giftSearchTimer = setTimeout(() => findGiftRecipients(term, version), 220);
 });
 
 document.getElementById('resetFiltersBtn').addEventListener('click', () => {
   activeCategory = 'all';
   searchQuery = '';
   sortMode = 'featured';
-  onlyWishlist = false;
   searchEl.value = '';
   sortEl.value = 'featured';
   renderSections();
@@ -341,15 +569,12 @@ sectionsEl.addEventListener('click', e => {
     openPreview(previewBtn.dataset.preview);
     return;
   }
+  const giftBtn = e.target.closest('[data-gift]');
+  if (giftBtn) { openGift(giftBtn.dataset.gift); return; }
   const wishBtn = e.target.closest('[data-wish]');
   if (wishBtn) {
     const id = wishBtn.dataset.wish;
-    const idx = state.wishlist.indexOf(id);
-    if (idx === -1) state.wishlist.push(id);
-    else state.wishlist.splice(idx, 1);
-    saveState();
-    renderSections();
-    showToast(idx === -1 ? 'Added to wishlist.' : 'Removed from wishlist.');
+    setWishlist(id, !state.wishlist.includes(id));
   }
 });
 
@@ -374,12 +599,7 @@ document.getElementById('variantPicker').addEventListener('click', e => {
 
 document.getElementById('toggleWishlistBtn').addEventListener('click', () => {
   if (!modalItem) return;
-  const idx = state.wishlist.indexOf(modalItem.id);
-  if (idx === -1) state.wishlist.push(modalItem.id);
-  else state.wishlist.splice(idx, 1);
-  saveState();
-  renderHeaderMeta();
-  syncModalActionButtons();
+  setWishlist(modalItem.id, !state.wishlist.includes(modalItem.id));
 });
 
 document.getElementById('equipOrBuyBtn').addEventListener('click', () => {
@@ -411,4 +631,9 @@ previewDialog.addEventListener('click', e => {
   if (e.target === previewDialog) previewDialog.close();
 });
 
+loadWishlistOwner(window.RT?.owner?.() || 'guest');
 renderSections();
+renderWishlistDialog();
+syncWishlist();
+window.addEventListener('online', syncWishlist);
+window.addEventListener('pageshow', event => { if (event.persisted) syncWishlist(); });

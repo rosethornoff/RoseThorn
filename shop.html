@@ -14,14 +14,14 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec22-notif-tokens1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec24-shop2">
+  <link rel="stylesheet" href="css/shop.css?v=dec24-shop3">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec24-repair2"></script>
+  <script defer src="js/security.js?v=dec24-shopwishlist1"></script>
   <script defer src="js/header-menu.js?v=dec24-shop1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer src="js/shop.js?v=dec24-shop2"></script>
+  <script defer src="js/shop.js?v=dec24-shop3"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -49,6 +49,11 @@
     </div>
   </header>
   <main class="rt-shop-main">
+    <div class="rt-shop-actions rt-shop-page-actions" aria-label="Shop tools">
+      <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
+      <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-haspopup="dialog" aria-controls="wishlistDialog" aria-expanded="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
+      <div class="rt-balance-pill" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns</div>
+    </div>
     <section class="rt-hero" aria-labelledby="shopTitle">
       <div class="rt-hero-content">
         <span class="rt-hero-kicker"><span aria-hidden="true">✦</span> Rosethorn Shop</span>
@@ -61,11 +66,6 @@
       </div>
     </section>
     <div class="rt-catalog-controls">
-      <div class="rt-shop-actions">
-        <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
-        <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-pressed="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
-        <div class="rt-balance-pill" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns</div>
-      </div>
       <div class="rt-toolbar">
         <div class="rt-chips" id="categoryChips" aria-label="Filter by category"></div>
         <div class="rt-sort-wrap">
@@ -147,6 +147,35 @@
           <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn">Unlock</button>
         </div>
       </footer>
+    </div>
+  </dialog>
+  <dialog class="rt-dialog rt-wishlist-dialog" id="wishlistDialog" aria-labelledby="wishlistTitle">
+    <header class="rt-dialog-head">
+      <div><h2 id="wishlistTitle">Wishlist</h2><p class="rt-card-desc" id="wishlistStatus" role="status" aria-live="polite"></p></div>
+      <button class="rt-icon-btn" type="button" id="closeWishlistBtn" aria-label="Close wishlist">✕</button>
+    </header>
+    <div class="rt-dialog-body">
+      <div class="rt-wishlist-list" id="wishlistItems" aria-label="Saved cosmetics"></div>
+    </div>
+  </dialog>
+  <dialog class="rt-dialog rt-gift-dialog" id="giftDialog" aria-labelledby="giftTitle">
+    <header class="rt-dialog-head">
+      <div><h2 id="giftTitle">Send a gift</h2><p class="rt-card-desc" id="giftItemName"></p></div>
+      <button class="rt-icon-btn" type="button" id="closeGiftBtn" aria-label="Close gift window">✕</button>
+    </header>
+    <div class="rt-dialog-body">
+      <div class="rt-gift-picker">
+        <label for="giftRecipientSearch">Recipient</label>
+        <input type="search" id="giftRecipientSearch" placeholder="Search by username" autocomplete="off" maxlength="120">
+        <div class="rt-gift-recipient" id="giftRecipientSelected" hidden></div>
+        <div class="rt-gift-results" id="giftRecipientResults" aria-label="Matching users"></div>
+        <p class="rt-card-desc" id="giftRecipientStatus" role="status" aria-live="polite">Enter a username to find a recipient.</p>
+      </div>
+      <footer class="rt-gift-footer">
+        <div class="rt-price-box"><span id="giftPrice">0</span> Thorns</div>
+        <button type="button" class="rt-btn rt-btn-primary" id="sendGiftBtn" disabled>Send gift</button>
+      </footer>
+      <p class="rt-card-desc rt-gift-note">Gifting will be available when the real catalog and Thorns balance are connected.</p>
     </div>
   </dialog>
   <div class="rt-toast" id="shopToast" role="status" aria-live="polite"></div>
