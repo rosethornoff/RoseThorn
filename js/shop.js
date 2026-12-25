@@ -408,7 +408,7 @@ function renderCard(item) {
 // A single, lazy-loaded identity is reused by all desktop hover previews.
 // No mock cosmetic is invented when a catalog item has no uploaded overlay.
 let hoverProfile = null;
-let hoverProfileLoaded = false;
+let hoverProfileLoaded = false,hoverProfileFetchedAt=0;
 let hoverProfilePending = null;
 let activeHover = null;
 const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -449,9 +449,9 @@ function hoverMarkup(category) {
   return '<div class="rt-hover-profile" data-hover-cosmetic="cards">'+person+stats+effect+'</div>';
 }
 function fetchHoverProfile() {
-  if(hoverProfileLoaded)return Promise.resolve(hoverProfile);
+  if(hoverProfileLoaded&&Date.now()-hoverProfileFetchedAt<30000)return Promise.resolve(hoverProfile);
   if(!hoverProfilePending)hoverProfilePending=RT.shopTryOnProfile()
-    .then(profile=>{hoverProfile=profile;hoverProfileLoaded=true;return profile;})
+    .then(profile=>{hoverProfile=profile;hoverProfileLoaded=true;hoverProfileFetchedAt=Date.now();return profile;})
     .catch(()=>null).finally(()=>{hoverProfilePending=null;});
   return hoverProfilePending;
 }
@@ -485,7 +485,7 @@ function openHoverPreview(card) {
   preview.className='rt-hover-preview';
   preview.setAttribute('aria-hidden','true');
   preview.dataset.category=item.category;
-  if(hasNewPreview(item)&&window.RTCosmetics){
+  if(window.RTCosmetics){
     const inner=document.createElement('div');inner.className='rt-cos-live-preview rt-cos-hover';preview.append(inner);
     RTCosmetics.renderPreview(inner,cosmeticParts(item),hoverProfile,previewContextFor(item));target.append(preview);activeHover=preview;
     fetchHoverProfile().then(profile=>{if(activeHover===preview&&preview.isConnected)RTCosmetics.renderPreview(inner,cosmeticParts(item),profile,previewContextFor(item));});return;
@@ -583,7 +583,7 @@ function applyCosmeticToStage(item, variant) {
   });
 
   previewStage.querySelector('.rt-cos-modal-preview')?.remove();
-  if(hasNewPreview(item)&&window.RTCosmetics){
+  if(window.RTCosmetics){
     previewStage.querySelectorAll('[data-view]').forEach(view=>view.hidden=true);
     const host=document.createElement('div');host.className='rt-cos-live-preview rt-cos-modal-preview';previewStage.append(host);
     RTCosmetics.renderPreview(host,cosmeticParts(item),hoverProfile,modalContext);
@@ -617,7 +617,7 @@ function applyCosmeticToStage(item, variant) {
 async function renderTryOnProfile() {
   const request = ++tryOnProfileRequest;
   try {
-    const profile = await RT.shopTryOnProfile();
+    const profile = await fetchHoverProfile();
     if(request!==tryOnProfileRequest)return;
     const name=profile?.displayName || 'Guest';
     const handle=profile?.username ? '@'+profile.username : '';
@@ -648,7 +648,7 @@ function setPreviewMode(mode) {
   modalMode=mode;
   document.getElementById('tryOnControls').hidden=mode!=='tryon';
   document.getElementById('productPreviewControls').hidden=mode==='tryon';
-  renderTryOnProfile();
+  if(!window.RTCosmetics)renderTryOnProfile();
 }
 function updateTryOnChoices() {
   const select=document.getElementById('tryOnProduct');
@@ -1334,7 +1334,8 @@ RT.isAdmin().then(isAdmin => {shopModerator=!!isAdmin;manageButton.hidden = !isA
 refreshCatalog();
 window.addEventListener('online', refreshCatalog);
 window.addEventListener('pageshow', event => { if(event.persisted)refreshCatalog(); });
-document.addEventListener('visibilitychange', () => { if(!document.hidden)refreshCatalog(); });
+document.addEventListener('visibilitychange', () => { if(!document.hidden){refreshCatalog();hoverProfileFetchedAt=0;fetchHoverProfile().then(profile=>{if(manageDialog.open){bundlePreviewProfile=profile;if(!bundleForm.hidden)renderBundlePreview();else if(!productForm.hidden)renderLegacyCodePreview();}if(previewDialog.open)applyCosmeticToStage(modalItem,modalItem?.variants.find(v=>v.id===modalVariantId));});} });
+fetchHoverProfile();
 setInterval(() => { if(!document.hidden){refreshCatalog();refreshAvatarInventory();} }, 60000);
 
 loadWishlistOwner(window.RT?.owner?.() || 'guest');

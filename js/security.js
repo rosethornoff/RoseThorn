@@ -1986,11 +1986,11 @@
       if(!session)return null;
       const uid=uuid(session.id);
       const [rows,stats]=await Promise.all([
-        db('profiles?select=id,username,display_name,avatar_display,bio&id=eq.'+uid),
+        db('profiles?select=id,username,display_name,avatar_display,bio,theme,customization&id=eq.'+uid),
         rpc('rt_profile_summary',{author_id:uid}).catch(()=>null)
       ]);
       const row=rows[0]; if(!row)return null;
-      return {displayName:row.display_name||row.username,username:row.username,avatarUrl:image(row.avatar_display),bio:row.bio,stats};
+      return {displayName:row.display_name||row.username,username:row.username,avatarUrl:image(row.avatar_display),bio:row.bio,stats,theme:row.theme,customization:row.customization||{}};
     },
     async shopRecipients(term,includeSelf=false) {
       await ready;
@@ -2363,5 +2363,5 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-tile-img6',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-personal-preview7',root).href;document.head.append(cosmetics);}
 })();
