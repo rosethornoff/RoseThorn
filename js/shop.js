@@ -956,9 +956,12 @@ let manageExpandedBundleId=null,manageStandaloneExpanded=false;
 function groupedManageProducts(products){
   const rows=products.filter(row=>row.bundle_active!==false&&!row.archived_at);
   const bundles=rows.filter(row=>row.category==='bundles');
-  const ids=new Set(bundles.map(row=>row.id));
+  const children=new Map(bundles.map(bundle=>[bundle.id,[]])),standalone=[];
   const order=(a,b)=>SHOP_CATEGORIES.findIndex(c=>c.id===a.category)-SHOP_CATEGORIES.findIndex(c=>c.id===b.category);
-  return {bundles,children:new Map(bundles.map(bundle=>[bundle.id,rows.filter(row=>row.category!=='bundles'&&row.bundle_id===bundle.id).sort(order)])),standalone:rows.filter(row=>row.category!=='bundles'&&!ids.has(row.bundle_id)).sort(order)};
+  for(const row of rows){if(row.category==='bundles')continue;(children.get(row.bundle_id)||standalone).push(row);}
+  for(const parts of children.values())parts.sort(order);
+  standalone.sort(order);
+  return {bundles,children,standalone};
 }
 function renderManageList() {
   const priorScroll=manageList.scrollTop;manageList.replaceChildren();
@@ -1153,6 +1156,7 @@ productForm.addEventListener('submit', async e => {
   try {
     const row = await RT.saveShopProduct(editProductId,payload);
     editProductId = row.id;
+    if(row.bundle_id)manageExpandedBundleId=row.bundle_id;else manageStandaloneExpanded=true;
     getField('deleteProductBtn').hidden=false;
     getField('productFormTitle').textContent='Edit product';
     manageProducts = [row,...manageProducts.filter(item=>item.id!==row.id)];
