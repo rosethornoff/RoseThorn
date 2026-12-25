@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-staffshop1">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-frame2">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-cosmetic-art4">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec25-shopnotifs1"></script>
+  <script defer src="js/security.js?v=dec25-cosmetic-art4"></script>
   <script defer src="js/header-menu.js?v=dec25-shopnotifs1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-frame2"></script>
-  <script defer src="js/shop.js?v=dec25-shopnotifs1"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-cosmetic-art4"></script>
+  <script defer src="js/shop.js?v=dec25-cosmetic-art4"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -248,7 +248,7 @@
             <div><label for="productPrice">Price (Thorns)</label><input id="productPrice" type="number" min="0" max="100000000" step="1" value="0" required></div>
           </div>
           <label for="productDescription">Description</label><textarea id="productDescription" rows="3" maxlength="1500" placeholder="Describe this cosmetic"></textarea>
-          <div class="rt-presentation-field"><input id="productImageUrl" type="hidden"><div id="productImagePreview" class="rt-product-image-preview" aria-label="Product image preview"></div><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="productImageUrl">Presentation image</button></div>
+          <div class="rt-presentation-field"><input id="productImageUrl" type="hidden"><input id="productEffectPresentation" type="hidden" value="{}"><div id="productImagePreview" class="rt-product-image-preview" aria-label="Product image preview"></div><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="productImageUrl">Presentation image</button></div>
           <div class="rt-avatar-pair-fields" id="productAvatarPairFields" hidden>
             <label for="productSquareUrl">Square avatar frame</label><input id="productSquareUrl" type="url" maxlength="2048" placeholder="https://…"><label class="rt-upload-label" for="productSquareFile">Upload square PNG, WebP or GIF</label><input id="productSquareFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
             <p class="rt-card-desc">Used on profile pages, profile preview windows and notifications.</p>
@@ -262,7 +262,7 @@
           <p class="rt-card-desc">Use a transparent image with artwork around its edges. The frame adapts to the card size.</p></div>
           <div class="rt-avatar-pair-fields" id="productCodeFields" hidden>
             <small class="rt-bundle-hint">Style target: <code id="productCodeTarget"></code></small>
-            <small class="rt-bundle-hint" id="legacyCardNote" hidden>Use an image, code, or both. Code is drawn around the card; <code>--rt-frame-band</code> adapts to its size.</small>
+            <small class="rt-bundle-hint" id="legacyCardNote" hidden>Use an outer frame image, code, or both.</small><div id="framePlacementField" hidden><label class="rt-effect-check"><input type="checkbox" id="productFrameTiles"> Apply code to status and statistic tiles</label><small class="rt-bundle-hint">The image stays on the outer frame. Tile code target: <code>.rt-profile-tile</code> (or <code>.rt-profile-stat</code> / <code>.rt-profile-awards</code>). Code is fitted separately to the top of each tile.</small></div>
             <label for="productCode">Code (HTML / CSS / SVG)</label>
             <textarea id="productCode" rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination."></textarea>
             <p class="rt-card-desc" id="productCodeWarning" role="status"></p>
@@ -281,11 +281,26 @@
   <dialog class="rt-dialog rt-presentation-dialog" id="presentationDialog" aria-labelledby="presentationTitle">
     <header class="rt-dialog-head"><h2 id="presentationTitle">Presentation image</h2><button class="rt-icon-btn" type="button" id="closePresentation" aria-label="Close">✕</button></header>
     <form class="rt-dialog-body rt-product-form" id="presentationForm" novalidate>
-      <div class="rt-presentation-preview"><img id="presentationPreview" alt="Product presentation" hidden></div>
-      <label for="presentationUrl">Image URL</label><input type="url" id="presentationUrl" maxlength="2048" placeholder="https://…">
-      <label for="presentationFile">Upload PNG, JPG, WebP or GIF</label><input type="file" id="presentationFile" accept="image/png,image/jpeg,image/webp,image/gif">
+      <div class="rt-presentation-preview"><img id="presentationPreview" alt="Product presentation" hidden><div id="effectPresentationPreview" class="rt-effect-presentation-preview" hidden></div></div>
+      <div id="effectPresentationSettings" class="rt-effect-presentation-settings" hidden>
+        <label class="rt-effect-check"><input id="effectPresentationEnabled" type="checkbox" checked> Animated presentation</label>
+        <div id="effectPresentationControls">
+          <label class="rt-effect-check"><input id="effectUseProductCode" type="checkbox" checked> Use the product's effect code</label>
+          <div id="effectCustomCodeFields" hidden><label for="effectPresentationCode">Presentation code (HTML / CSS / SVG)</label><textarea id="effectPresentationCode" rows="8" maxlength="50000" spellcheck="false" placeholder="Paste effect code here"></textarea></div>
+          <label for="effectPresentationBackground">Presentation background</label>
+          <select id="effectPresentationBackground"><option value="solid">Solid color</option><option value="gradient">Gradient</option><option value="image">Image</option></select>
+          <div id="effectPresentationColors" class="rt-effect-color-controls">
+            <div class="rt-effect-color-stops"><button type="button" class="rt-btn rt-btn-ghost is-active" data-effect-stop="1">Color 1</button><button type="button" class="rt-btn rt-btn-ghost" data-effect-stop="2">Color 2</button></div>
+            <div class="rt-effect-color-picker"><div id="effectColorWheel" class="rt-effect-color-wheel" aria-label="Color wheel"><span class="rt-effect-color-marker"></span></div><div class="rt-effect-color-values"><label for="effectColorHex">Color</label><input id="effectColorHex" maxlength="7" value="#13251E"><label for="effectColorNative">Choose color</label><input id="effectColorNative" type="color" value="#13251E"><label for="effectColorBrightness">Brightness</label><input id="effectColorBrightness" type="range" min="0" max="100" value="15"></div></div>
+            <div id="effectGradientFields"><label for="effectGradientAngle">Gradient angle</label><input id="effectGradientAngle" type="range" min="0" max="360" value="135"></div>
+          </div>
+          <p class="rt-bundle-hint">Only the catalog presentation uses this background. The equipped effect stays independent.</p>
+        </div>
+      </div>
+      <div id="presentationImageFields" class="rt-avatar-pair-fields"><label for="presentationUrl">Image URL</label><input type="url" id="presentationUrl" maxlength="2048" placeholder="https://…">
+      <label for="presentationFile">Upload PNG, JPG, WebP or GIF</label><input type="file" id="presentationFile" accept="image/png,image/jpeg,image/webp,image/gif"></div>
       <p class="rt-card-desc" id="presentationStatus" role="status"></p>
-      <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary">Apply image</button><button type="button" class="rt-btn rt-btn-ghost" id="clearPresentation">Remove image</button></div>
+      <div class="rt-product-form-actions"><button type="submit" class="rt-btn rt-btn-primary" id="applyPresentationBtn">Apply image</button><button type="button" class="rt-btn rt-btn-ghost" id="clearPresentation">Remove image</button></div>
     </form>
   </dialog>
   <dialog id="walletDialog" class="rt-dialog rt-wallet-dialog" aria-labelledby="walletTitle">

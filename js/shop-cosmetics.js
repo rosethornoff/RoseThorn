@@ -158,14 +158,17 @@ function renderCode(host,row,kind,content=''){
  const root=host.shadowRoot||host.attachShadow({mode:'open'});
  root.replaceChildren();
  const style=document.createElement('style');
- const selector=kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':kind==='cards'?'.rt-profile-frame':'.rt-profile-effect';
+ const tile=kind==='cards'&&!!host.dataset.tileType;
+ const selector=tile?'.rt-profile-tile':kind==='nameplates'?'.rt-nameplate':kind==='notifications'?'.rt-notification':kind==='cards'?'.rt-profile-frame':'.rt-profile-effect';
  const tpl=safeTemplate({...row,category:kind});for(const font of tpl.fonts)loadFont(font);
  let css=tpl.css;
+ if(tile)css=css.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
  style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
- const inner=document.createElement('span');inner.className=selector.slice(1)+(kind==='cards'?' rt-profile-card':'');
+ const inner=document.createElement('span');inner.className=selector.slice(1)+(tile?' rt-profile-'+host.dataset.tileType+(host.dataset.tileType==='stat'?' stat':' rank-box'):kind==='cards'?' rt-profile-card':'');
+ if(tile)for(const m of tpl.fragment.querySelectorAll('[data-rt-slot="profile-tiles"]'))m.remove();
  if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias)inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
  else if(content)inner.append(document.createTextNode(content));
@@ -194,9 +197,16 @@ function frameStyles(){
  const sheet=document.createElement('style');
  sheet.textContent=`
   [data-rt-framed="true"]{overflow:visible!important;isolation:isolate;}
+  .stat-grid:has([data-rt-shop-layer="profile-tile"]){overflow:visible!important;}
+  [data-rt-shop-layer="profile-tile"]{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;pointer-events:none!important;}
+  [data-rt-frame-art="true"]#profilePanel>.profile-main,[data-rt-frame-art="true"]#profilePanel>.profile-side{position:relative;z-index:1;}
   [data-rt-shop-layer="cards"]{position:absolute!important;inset:calc(-1 * var(--rt-frame-outset,clamp(5px,1vw,10px)))!important;display:block!important;pointer-events:none!important;overflow:visible!important;contain:layout style!important;container-type:size;z-index:3!important;border-radius:inherit;--rt-frame-band:clamp(10px,min(5cqw,10cqh),28px);}
   [data-rt-shop-layer="cards"]>.rt-card-frame-image,[data-rt-shop-layer="cards"]>.rt-card-frame-code{position:absolute;inset:0;display:block;box-sizing:border-box;pointer-events:none;}
-  [data-rt-shop-layer="cards"]>.rt-card-frame-image{border:var(--rt-frame-band) solid transparent;border-image-slice:28%;border-image-width:var(--rt-frame-band);border-image-repeat:stretch;}
+  [data-rt-shop-layer="cards"]>.rt-card-frame-image{border-style:solid;border-color:transparent;border-image-repeat:stretch;--rt-art-size:min(24cqw,34cqh,var(--rt-frame-art-limit,96px));}
+  [data-rt-frame-art="true"]>[data-rt-shop-layer="cards"]{z-index:0!important;}
+  [data-rt-frame-art="true"].rt-cos-preview-card>:not([data-rt-shop-layer]),#authorProfileModal .modal[data-rt-frame-art="true"]>:not([data-rt-shop-layer]){position:relative;z-index:1;}
+  #profilePanel[data-rt-frame-art="true"]{padding:clamp(22px,3.2vw,40px);--rt-frame-outset:clamp(7px,1.5vw,12px);}
+  @media(max-width:600px){#profilePanel[data-rt-frame-art="true"] #avatarWrap,#profilePanel[data-rt-frame-art="true"] .profile-title-row>div,#profilePanel[data-rt-frame-art="true"] .profile-main>div:not(.profile-title-row),#profilePanel[data-rt-frame-art="true"] .creator-tags-list{position:relative;z-index:1;}}
   [data-rt-shop-layer="cards"]>.rt-card-frame-code{border-radius:inherit;padding:var(--rt-frame-band);overflow:hidden;contain:layout paint style;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;-webkit-mask-composite:xor;}
  `;
  document.head.append(sheet);
@@ -212,20 +222,32 @@ function svgFrameImage(row){
  if(tpl.css.trim()){
   const style=document.createElementNS(svgNS,'style');style.textContent=tpl.css.includes('{')?tpl.css:'svg{'+tpl.css+'}';svg.prepend(style);
  }
- return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg)),slice:Math.max(1,Math.min(box[2],box[3])*.28)};
+ return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg)),width:box[2],height:box[3]};
+}
+// Decorative frames can have large corner illustrations, not just thin borders.
+ // Cut broad corner areas and scale both axes by the same factor. Only the
+ // central edge strips stretch; source corner artwork retains its aspect ratio.
+function fitFrameImage(image,src,width,height){
+ if(!width||!height)return;
+ const x=Math.max(1,Math.round(width*.36)),top=Math.max(1,Math.round(height*.48)),bottom=Math.max(1,Math.round(height*.42));
+ const largest=Math.max(x,top,bottom);
+ const size=n=>'calc(var(--rt-art-size) * '+(n/largest).toFixed(6)+')';
+ const widths=[size(top),size(x),size(bottom),size(x)].join(' ');
+ image.style.borderImageSlice=[top,x,bottom,x].join(' ');
+ image.style.borderWidth=widths;image.style.borderImageWidth=widths;
+ image.style.borderImageSource='url('+JSON.stringify(src)+')';
 }
 function drawCardFrame(host,row,asset,coded){
  host.replaceChildren();
  const svgAsset=coded?svgFrameImage(row):null;
+ const art=!!(asset||svgAsset);
+ if(art)host.parentElement.dataset.rtFrameArt='true';else delete host.parentElement.dataset.rtFrameArt;
  for(const entry of [asset?{src:asset}:null,svgAsset].filter(Boolean)){
-  const image=document.createElement('span');image.className='rt-card-frame-image';
-  image.style.borderImageSource='url('+JSON.stringify(entry.src)+')';host.append(image);
-  if(entry.slice)image.style.borderImageSlice=String(entry.slice);
+  const image=document.createElement('span');image.className='rt-card-frame-image';host.append(image);
+  if(entry.width&&entry.height)fitFrameImage(image,entry.src,entry.width,entry.height);
   else{
-   // Use equal source-pixel corner slices so ornaments are not squeezed
-   // just because the original artwork is a wide rectangular frame.
    const dimensions=new Image();dimensions.referrerPolicy='no-referrer';
-   dimensions.onload=()=>{if(dimensions.naturalWidth&&dimensions.naturalHeight)image.style.borderImageSlice=String(Math.max(1,Math.round(Math.min(dimensions.naturalWidth,dimensions.naturalHeight)*.28)));};
+   dimensions.onload=()=>fitFrameImage(image,entry.src,dimensions.naturalWidth,dimensions.naturalHeight);
    dimensions.src=entry.src;
   }
  }
@@ -234,18 +256,34 @@ function drawCardFrame(host,row,asset,coded){
   renderCode(code,row,'cards');
  }
 }
+const tileMarker='<span data-rt-slot="profile-tiles"></span>';
+function tileCode(row){return String(row?.style_html||'').includes(tileMarker);}
+function decorateTiles(target,row){
+ const slots=target.querySelectorAll('.rank-row .rank-box,.stat-grid>.stat,.rt-cos-preview-awards,.rt-cos-preview-stats>span');
+ for(const node of slots){
+  const current=[...node.children].find(n=>n.dataset.rtShopLayer==='profile-tile');
+  if(!tileCode(row)){current?.remove();continue;}
+  const sig=JSON.stringify([row.style_html,row.style_css]);
+  if(current?.dataset.rtShopSignature===sig)continue;
+  const layer=makeLayer(node,'profile-tile');
+  layer.dataset.rtShopSignature=sig;layer.dataset.tileType=node.matches('.rank-box,.rt-cos-preview-awards')?'awards':'stat';
+  Object.assign(layer.style,{inset:'-5px 0 auto',height:'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
+  renderCode(layer,row,'cards');
+ }
+}
 function overlay(target,row,kind){
  if(!target)return;
  const existing=[...target.children].find(n=>n.dataset.rtShopLayer===kind);
  const asset=validUrl(row?.asset_url),coded=!!(row?.style_html||row?.style_css);
+ if(kind==='cards')decorateTiles(target,row);
  if(!row||(!coded&&(kind!=='cards'||!asset))){
-  existing?.remove();if(kind==='cards')delete target.dataset.rtFramed;return;
+  existing?.remove();if(kind==='cards'){delete target.dataset.rtFramed;delete target.dataset.rtFrameArt;}return;
  }
  const sig=JSON.stringify([row.id||row.product_id,asset,row.style_html,row.style_css]);
  if(existing?.dataset.rtShopSignature===sig)return;
  const host=makeLayer(target,kind);host.dataset.rtShopSignature=sig;
  if(kind==='cards'){
-  frameStyles();target.dataset.rtFramed='true';drawCardFrame(host,row,asset,coded);
+  frameStyles();target.dataset.rtFramed='true';drawCardFrame(host,row,asset,coded&&!tileCode(row));
  } else renderCode(host,row,kind);
 }
 function avatar(node,part,shape){
@@ -391,7 +429,7 @@ function renderPreview(el,parts,profile,context){
  head.append(face(context==='post'?'round':'square',context==='notifications'),identity(context!=='notifications'));card.append(head);
  if(context==='notifications'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Started following you. · Just now';card.append(note);renderNotificationTemplate(card,rows.get('notifications'),{name,message:'Started following you.',time:'Just now',avatarUrl:profile?.avatarUrl||'',frameUrl:rows.get('avatars')?.avatar_square_url||'',nameplate:rows.get('nameplates'),unread:false});}
  else if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
- else{if(context!=='frame-only'&&profile?.stats){const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats']]){const n=document.createElement('span');n.textContent=(profile.stats[key]??'—')+' '+label;stats.append(n);}card.append(stats);}overlay(card,rows.get('cards'),'cards');}
+ else{if(context!=='frame-only'||tileCode(rows.get('cards'))){const awards=document.createElement('div');awards.className='rt-cos-preview-awards';awards.textContent='Creator · Awards';card.append(awards);const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats'],['messages','Messages']]){const n=document.createElement('span');n.textContent=(profile?.stats?.[key]??'—')+' '+label;stats.append(n);}card.append(stats);}overlay(card,rows.get('cards'),'cards');}
  if(context==='profile-card'){const page=document.createElement('div');page.className='rt-cos-profile-page';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);overlay(bg,rows.get('effects'),'effects');el.append(page);}else if(context==='frame-only'){const stage=document.createElement('div');stage.className='rt-cos-frame-preview';stage.append(card);el.append(stage);}else el.append(card);
 }
 const keyOf=v=>typeof v==='string'&&/^[a-z0-9_-]{1,96}$/i.test(v)?v.toLowerCase():'';

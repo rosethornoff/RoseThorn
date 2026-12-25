@@ -24,6 +24,30 @@ function catalogProduct(row) {
     variants:[{id:'default',label:'Default',assetUrl:safeUrl(row.asset_url),cssClass:''}]};
 }
 
+// Presentation styling is separate from the equipped effect.
+const HEX_COLOR=/^#[0-9a-f]{6}$/i;
+function normalizeEffectPresentation(value){
+  if(typeof value==='string'){try{value=JSON.parse(value);}catch{value={};}}
+  const p=value&&typeof value==='object'?value:{};
+  return {enabled:p.enabled===true,useProductCode:p.useProductCode!==false,
+    style_html:typeof p.style_html==='string'?p.style_html:'',style_css:typeof p.style_css==='string'?p.style_css:'',
+    background:['solid','gradient','image'].includes(p.background)?p.background:'solid',
+    color1:HEX_COLOR.test(p.color1)?p.color1:'#13251E',color2:HEX_COLOR.test(p.color2)?p.color2:'#35162B',
+    angle:Number.isFinite(+p.angle)?Math.min(360,Math.max(0,+p.angle)):135};
+}
+function presentationEffectRow(item,p){return {category:'effects',style_html:p.useProductCode?item?.style_html||'':p.style_html,style_css:p.useProductCode?item?.style_css||'':p.style_css};}
+function hasEffectPresentation(item){return item?.category==='effects'&&normalizeEffectPresentation(item.presentation).enabled;}
+function drawEffectPresentation(el,item,previewImage=''){
+  if(!el||!hasEffectPresentation(item)||!window.RTCosmetics)return false;
+  const p=normalizeEffectPresentation(item.presentation),stage=el.firstElementChild?.classList.contains('rt-effect-presentation-stage')?el.firstElementChild:document.createElement('div');
+  stage.className='rt-effect-presentation-stage';
+  const img=previewImage||safeUrl(item.image_url);
+  stage.style.background=p.background==='gradient'?'linear-gradient('+p.angle+'deg,'+p.color1+','+p.color2+')':p.color1;
+  if(p.background==='image'&&(safeUrl(img)||img.startsWith('blob:'+location.origin+'/'))){stage.style.backgroundImage='url('+JSON.stringify(img)+')';stage.style.backgroundSize='cover';stage.style.backgroundPosition='center';}
+  if(stage.parentElement!==el)el.replaceChildren(stage);
+  RTCosmetics.overlay(stage,presentationEffectRow(item,p),'effects');
+  return true;
+}
 const DEFAULT_STATE = {
   balance: 0,
   owned: [],
@@ -456,7 +480,7 @@ function openHoverPreview(card) {
   clearHoverPreview();
   const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
   const target=card.querySelector('.rt-card-preview');
-  if(!item||!target)return;
+  if(!item||!target||hasEffectPresentation(item))return;
   const preview=document.createElement('div');
   preview.className='rt-hover-preview';
   preview.setAttribute('aria-hidden','true');
@@ -528,6 +552,10 @@ function renderSections() {
         <div class="rt-grid">${items.map(renderCard).join('')}</div>
       </div>
     `;
+  }
+  for(const card of sectionsEl.querySelectorAll('.rt-shop-product')){
+    const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
+    if(item)drawEffectPresentation(card.querySelector('.rt-card-preview'),item);
   }
 }
 
@@ -819,6 +847,7 @@ previewDialog.addEventListener('click', e => {
 });
 
 function setProductThumbnail(el,item) {
+  if(drawEffectPresentation(el,item))return;
   el.replaceChildren();
   const url = safeUrl(item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url);
   if (!url) {
@@ -882,7 +911,7 @@ function renderManageList() {
   }
 }
 function refreshProductImage() {
-  setProductThumbnail(getField('productImagePreview'), {image_url:getField('productImageUrl').value, asset_url:getField('productCategory').value==='avatars'?(getField('productSquareUrl').value||getField('productRoundUrl').value):getField('productAssetUrl').value,category:getField('productCategory').value});
+  setProductThumbnail(getField('productImagePreview'), {image_url:getField('productImageUrl').value, asset_url:getField('productCategory').value==='avatars'?(getField('productSquareUrl').value||getField('productRoundUrl').value):getField('productAssetUrl').value,category:getField('productCategory').value,presentation:normalizeEffectPresentation(getField('productEffectPresentation').value),...RTCosmetics.splitCode(getField('productCode').value)});
 }
 function editProduct(item=null) {
   if(productBusy)return;
@@ -897,8 +926,9 @@ function editProduct(item=null) {
   getField('productPrice').value = item?.price ?? 0;
   getField('productDescription').value = item?.description || '';
   getField('productImageUrl').value = item?.image_url || '';
+  getField('productEffectPresentation').value=JSON.stringify(item?.presentation||{});
   getField('productAssetUrl').value = item?.asset_url || '';
-  getField('productCode').value=[item?.style_html||'',item?.style_css||''].filter(Boolean).join('\n\n');
+  getField('productCode').value=editableCode(item);getField('productFrameTiles').checked=isTileCode(item);
   getField('productSquareUrl').value = item?.avatar_square_url || '';
   getField('productRoundUrl').value = item?.avatar_round_url || '';
   getField('productSquareFile').value='';getField('productRoundFile').value='';
@@ -942,14 +972,19 @@ manageDialog.addEventListener('click', e => { if(e.target === manageDialog && !p
 getField('newProductBtn').addEventListener('click', () => editBundle());
 getField('newSingleProductBtn').addEventListener('click', () => editProduct());
 getField('cancelProductBtn').addEventListener('click', () => editBundle());
+const TILE_MARKER='<span data-rt-slot="profile-tiles"></span>';
+const isTileCode=row=>String(row?.style_html||'').includes(TILE_MARKER);
+function editableCode(row){return [String(row?.style_html||'').replace(TILE_MARKER,''),row?.style_css||''].filter(Boolean).join('\n\n');}
+function placedCode(input,tiles){const code=RTCosmetics.splitCode(input);if(tiles&&(code.style_html||code.style_css))code.style_html=TILE_MARKER+code.style_html;return code;}
 const codedCategories=['cards','effects','notifications','nameplates'];
 let legacyPreviewTimer=0,legacyPreviewToken=0;
 function renderLegacyCodePreview(){
  const category=getField('productCategory').value;
  if(productForm.hidden||!codedCategories.includes(category)||!window.RTCosmetics)return;
  const token=++legacyPreviewToken;
- const part={category,...RTCosmetics.splitCode(getField('productCode').value),asset_url:category==='cards'?getField('productAssetUrl').value:''};
+ const part={category,...placedCode(getField('productCode').value,category==='cards'&&getField('productFrameTiles').checked),asset_url:category==='cards'?getField('productAssetUrl').value:''};
  // Both the image and the isolated code can be previewed together.
+ if(category==='effects')refreshProductImage();
  const warning=getField('productCodeWarning');try{RTCosmetics.validate(part);warning.textContent='';}catch(err){warning.textContent=err.message;}
  const target=getField('productCodePreview'),context=previewContextFor(part);
  RTCosmetics.renderPreview(target,[part],hoverProfile,context);
@@ -960,12 +995,12 @@ function updateAssetFields(){
   getField('productAvatarPairFields').hidden=!avatar;
   getField('productGenericAssetFields').hidden=avatar||(coded&&category!=='cards');
   getField('productCodeFields').hidden=!coded;
-  getField('legacyCardNote').hidden=category!=='cards';
-  getField('productCodeTarget').textContent=({cards:'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
+  getField('legacyCardNote').hidden=category!=='cards';getField('framePlacementField').hidden=category!=='cards';productForm.querySelector('[data-presentation-target="productImageUrl"]').textContent=category==='effects'?'Presentation':'Presentation image';
+  getField('productCodeTarget').textContent=({cards:getField('productFrameTiles').checked?'.rt-profile-tile':'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
   renderLegacyCodePreview();
 }
 for(const id of ['productCode','productAssetUrl'])getField(id).addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
-getField('productCategory').addEventListener('change',updateAssetFields);
+getField('productCategory').addEventListener('change',updateAssetFields);getField('productFrameTiles').addEventListener('change',updateAssetFields);
 for (const id of ['productImageUrl','productAssetUrl','productSquareUrl','productRoundUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
 for (const [fileId,urlId] of [['productAssetFile','productAssetUrl'],['productSquareFile','productSquareUrl'],['productRoundFile','productRoundUrl']]) {
   getField(fileId).addEventListener('change', async () => {
@@ -987,7 +1022,7 @@ productForm.addEventListener('submit', async e => {
   const imageUrl = getField('productImageUrl').value.trim();
   const category=getField('productCategory').value;
   const avatar=category==='avatars';
-  const code=codedCategories.includes(category)?RTCosmetics.splitCode(getField('productCode').value):{style_html:'',style_css:''};
+  const code=codedCategories.includes(category)?placedCode(getField('productCode').value,category==='cards'&&getField('productFrameTiles').checked):{style_html:'',style_css:''};
   const assetUrl = category==='cards'?getField('productAssetUrl').value.trim():'';
   try{RTCosmetics.validate({category,...code});}catch(err){formStatus.textContent=err.message;return;}
   if(codedCategories.includes(category)&&getField('productPublished').checked&&!(code.style_html||code.style_css||(category==='cards'&&assetUrl))){formStatus.textContent=category==='cards'?'Add a frame image or code before publishing, or save as hidden.':'Add cosmetic code before publishing, or save as hidden.';return;}
@@ -997,7 +1032,9 @@ productForm.addEventListener('submit', async e => {
   if(!name||!Number.isInteger(price)||price<0||price>100000000||(imageUrl&&!safeUrl(imageUrl))||(assetUrl&&!safeUrl(assetUrl))||(squareUrl&&!safeUrl(squareUrl))||(roundUrl&&!safeUrl(roundUrl))) {
     formStatus.textContent='Enter a name, valid price and HTTPS image links.';return;
   }
-  const payload = {name,price,category,...code,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,avatar_square_url:squareUrl,avatar_round_url:roundUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
+  const presentation=category==='effects'?normalizeEffectPresentation(getField('productEffectPresentation').value):{};
+  if(presentation.enabled)try{RTCosmetics.validate(presentationEffectRow(code,presentation));}catch(err){formStatus.textContent=err.message;return;}
+  const payload = {name,price,category,...code,presentation,description:getField('productDescription').value.trim(),image_url:imageUrl,asset_url:assetUrl,avatar_square_url:squareUrl,avatar_round_url:roundUrl,featured:getField('productFeatured').checked,published:getField('productPublished').checked};
   setProductBusy(true);formStatus.textContent='Saving product…';
   try {
     const row = await RT.saveShopProduct(editProductId,payload);
@@ -1013,7 +1050,7 @@ productForm.addEventListener('submit', async e => {
 
 const componentDefs=[
  {id:'avatars',label:'Avatar Decorations',files:[['avatar_square_url','Square frame'],['avatar_round_url','Round frame']]},
- {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Add a transparent frame image, HTML/CSS/SVG code, or both. Decorations follow the outside edge of the card. Use --rt-frame-band for responsive sizing.'},
+ {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Add a transparent outer frame image, HTML/CSS/SVG code, or both. Use the tile option to decorate each status/statistic tile instead of the perimeter.'},
  {id:'effects',label:'Profile Effects',target:'.rt-profile-effect',hint:'Profile page background only.'},
  {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card template. The actual avatar, frame, name, message and time are filled automatically.'},
  {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name replaces the sample nickname in your code.'}
@@ -1028,20 +1065,21 @@ function fileFields(key,label,value=''){
 function componentFields(def,part,checked){
  const id=def.id;
  return '<section class="rt-bundle-component" data-component="'+id+'"><header><label><input type="checkbox" data-component-enabled '+(checked?'checked':'')+'> '+def.label+'</label></header><div class="rt-bundle-component-inputs" '+(!checked?'hidden':'')+'><div class="rt-product-fields"><div><label>Name</label><input data-part-name maxlength="100" placeholder="Item name" value="'+escapeHtml(part?.name||'')+'"></div><div><label>Price (Thorns)</label><input type="number" data-part-price min="0" max="100000000" step="1" value="'+(part?.price??0)+'"></div></div>'+
- '<input type="hidden" data-part-description value="'+escapeHtml(part?.description||'')+'"><div class="rt-presentation-field"><input type="hidden" id="presentation-'+id+'" data-bundle-url="'+id+':image_url" value="'+escapeHtml(part?.image_url||'')+'"><img class="rt-presentation-thumb" data-part-presentation="'+id+'" alt="" hidden><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="presentation-'+id+'">Presentation image</button></div>'+ 
+ '<input type="hidden" data-part-description value="'+escapeHtml(part?.description||'')+'"><div class="rt-presentation-field"><input type="hidden" id="presentation-'+id+'" data-bundle-url="'+id+':image_url" value="'+escapeHtml(part?.image_url||'')+'">'+(id==='effects'?'<input type="hidden" data-effect-presentation value="'+escapeHtml(JSON.stringify(part?.presentation||{}))+'"><div class="rt-presentation-thumb" data-part-presentation="'+id+'" hidden></div>':'<img class="rt-presentation-thumb" data-part-presentation="'+id+'" alt="" hidden>')+'<button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="presentation-'+id+'">'+(id==='effects'?'Presentation':'Presentation image')+'</button></div>'+ 
  (def.files?def.files.map(([key,label])=>fileFields(id+':'+key,label,part?.[key])).join(''):
- '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'?fileFields(id+':asset_url','Profile frame image (optional)',part?.asset_url):'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
+ '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'?fileFields(id+':asset_url','Profile frame image (optional)',part?.asset_url)+'<label class="rt-effect-check"><input type="checkbox" data-frame-tiles '+(isTileCode(part)?'checked':'')+'> Apply code to status and statistic tiles</label><small class="rt-bundle-hint">Image stays on the outer frame. Tile code target: <code>.rt-profile-tile</code> (or <code>.rt-profile-stat</code> / <code>.rt-profile-awards</code>).</small>':'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml(editableCode(part))+'</textarea>')+'</div></section>';
 }
 function currentParts(useLocal=true){
  const rows=[];
  for(const node of bundleForm.querySelectorAll('[data-component]')){
   if(!node.querySelector('[data-component-enabled]').checked)continue;
   const category=node.dataset.component;
-  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,description:node.querySelector('[data-part-description]')?.value||'',...RTCosmetics.splitCode(node.querySelector('[data-part-code]')?.value||'')};
+  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,description:node.querySelector('[data-part-description]')?.value||'',...placedCode(node.querySelector('[data-part-code]')?.value||'',category==='cards'&&!!node.querySelector('[data-frame-tiles]')?.checked)};
   for(const input of node.querySelectorAll('[data-bundle-url]')){
    const key=input.dataset.bundleUrl,field=key.split(':')[1];part[field]=(useLocal&&bundleFiles.get(key)?.url)||input.value.trim();
   }
   if(category==='cards')part.asset_url||='';
+  if(category==='effects')part.presentation=normalizeEffectPresentation(node.querySelector('[data-effect-presentation]')?.value);
   rows.push(part);
  }
  return rows;
@@ -1057,7 +1095,10 @@ function renderBundlePreview(){
  getField('bundlePreviewWarning').textContent=warning;
  const contexts=[['bundleAvatarPreview','avatar-shapes'],['bundleProfilePreview','profile-card'],['bundleEffectPreview','effect-only'],['bundleNotificationPreview','notifications'],['bundleNameplatePreview','nameplate-only'],['bundlePostPreview','post']];
  for(const [id,context] of contexts)RTCosmetics.renderPreview(getField(id),parts,bundlePreviewProfile,context);
- for(const p of parts){const thumb=bundleForm.querySelector('[data-part-presentation="'+p.category+'"]');if(thumb){const url=safeUrl(p.image_url);thumb.hidden=!url;if(url)thumb.src=url;else thumb.removeAttribute('src');}}
+ for(const p of parts){const thumb=bundleForm.querySelector('[data-part-presentation="'+p.category+'"]');if(thumb){
+  if(p.category==='effects'){thumb.hidden=!hasEffectPresentation(p)&&!safeUrl(p.image_url);if(!drawEffectPresentation(thumb,p))setProductThumbnail(thumb,p);}
+  else{const url=safeUrl(p.image_url);thumb.hidden=!url;if(url)thumb.src=url;else thumb.removeAttribute('src');}
+ }}
  const cover=currentBundle().image_url;
  const img=getField('bundleCoverPreview');
  if(cover&&(safeUrl(cover)||cover.startsWith('blob:'+location.origin+'/'))){img.src=cover;img.hidden=false;}else{img.removeAttribute('src');img.hidden=true;}
@@ -1109,7 +1150,7 @@ bundleForm.addEventListener('submit',async e=>{
   const preview=previewParts.find(x=>x.category===p.category);
   for(const field of ['image_url','asset_url','avatar_square_url','avatar_round_url'])if(p[field]&&!safeUrl(p[field])&&!bundleFiles.has(p.category+':'+field)){status.textContent='Image links must use HTTPS.';return;}
   if(bundle.published&&((p.category==='avatars'&&(!preview.avatar_square_url||!preview.avatar_round_url))||(p.category==='cards'&&!preview.asset_url&&!(p.style_html.trim()||p.style_css.trim()))||(['effects','notifications','nameplates'].includes(p.category)&&!(p.style_html.trim()||p.style_css.trim())))){status.textContent='Complete all included components before publishing, or save as hidden.';return;}
-  try{RTCosmetics.validate(p);}catch(err){status.textContent=err.message;return;}
+  try{RTCosmetics.validate(p);if(hasEffectPresentation(p))RTCosmetics.validate(presentationEffectRow(p,p.presentation));}catch(err){status.textContent=err.message;return;}
  }
  setProductBusy(true);status.textContent='Uploading images and saving the bundle…';
  try{
@@ -1168,40 +1209,106 @@ grantForm.addEventListener('submit',async e=>{
  finally{grantForm.querySelectorAll('input,select,button').forEach(el=>el.disabled=false);setProductBusy(false);}
 });
 const presentationDialog=getField('presentationDialog'),presentationForm=getField('presentationForm');
-let presentationTarget=null,presentationObjectUrl='',presentationBusy=false;
+let presentationTarget=null,presentationObjectUrl='',presentationBusy=false,presentationConfigTarget=null,presentationColors=['#13251e','#35162b'],presentationColorStop=0,presentationPreviewTimer=0;
+function effectProductCode(){
+ const input=presentationTarget?.id==='productImageUrl'?getField('productCode'):presentationTarget?.closest('[data-component]')?.querySelector('[data-part-code]');
+ return RTCosmetics.splitCode(input?.value||'');
+}
+function readPresentationConfig(){
+ return normalizeEffectPresentation({enabled:getField('effectPresentationEnabled').checked,useProductCode:getField('effectUseProductCode').checked,...RTCosmetics.splitCode(getField('effectPresentationCode').value),background:getField('effectPresentationBackground').value,color1:presentationColors[0],color2:presentationColors[1],angle:getField('effectGradientAngle').valueAsNumber});
+}
+function syncPresentationControls(){
+ const effect=!!presentationConfigTarget,active=effect&&getField('effectPresentationEnabled').checked,bg=getField('effectPresentationBackground').value;
+ getField('effectPresentationSettings').hidden=!effect;getField('effectPresentationControls').hidden=!active;
+ getField('effectCustomCodeFields').hidden=!active||getField('effectUseProductCode').checked;
+ getField('effectPresentationColors').hidden=!active||bg==='image';getField('effectGradientFields').hidden=bg!=='gradient';
+ presentationDialog.querySelector('[data-effect-stop="2"]').hidden=bg!=='gradient';
+ if(bg!=='gradient')presentationColorStop=0;
+ getField('presentationImageFields').hidden=active&&bg!=='image';getField('clearPresentation').hidden=active&&bg!=='image';
+ getField('presentationTitle').textContent=effect?'Effect presentation':'Presentation image';
+ getField('applyPresentationBtn').textContent=effect?'Apply presentation':'Apply image';
+ syncColorPicker();
+}
 function refreshPresentationPreview(){
  if(presentationObjectUrl)URL.revokeObjectURL(presentationObjectUrl);
  const file=getField('presentationFile').files[0];
  presentationObjectUrl=file?URL.createObjectURL(file):'';
  const url=presentationObjectUrl||safeUrl(getField('presentationUrl').value.trim());
- const image=getField('presentationPreview');image.hidden=!url;
- if(url)image.src=url;else image.removeAttribute('src');
+ const image=getField('presentationPreview'),stage=getField('effectPresentationPreview'),p=presentationConfigTarget?readPresentationConfig():null;
+ stage.hidden=!p?.enabled;image.hidden=!!p?.enabled||!url;
+ if(p?.enabled){
+  const row={category:'effects',...effectProductCode(),presentation:p,image_url:url};
+  try{RTCosmetics.validate(presentationEffectRow(row,p));getField('presentationStatus').textContent=(!presentationEffectRow(row,p).style_html&&!presentationEffectRow(row,p).style_css)?'Add effect code to see the animation.':'';}
+  catch(e){getField('presentationStatus').textContent=e.message;}
+  drawEffectPresentation(stage,row,url);
+  image.removeAttribute('src');
+ }else{
+  stage.replaceChildren();if(url)image.src=url;else image.removeAttribute('src');
+ }
 }
+function hexHSV(hex){
+ const [r,g,b]=hex.slice(1).match(/../g).map(s=>parseInt(s,16)/255),v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+ let h=!d?0:v===r?(g-b)/d:v===g?(b-r)/d+2:(r-g)/d+4;
+ return {h:(h*60+360)%360,s:v?d/v:0,v};
+}
+function hsvHEX(h,s,v){
+ const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0');};
+ return '#'+f(5)+f(3)+f(1);
+}
+function syncColorPicker(){
+ const hex=presentationColors[presentationColorStop],{h,s,v}=hexHSV(hex);
+ getField('effectColorHex').value=hex;getField('effectColorNative').value=hex;getField('effectColorBrightness').value=Math.round(v*100);
+ const wheel=getField('effectColorWheel'),marker=wheel.querySelector('.rt-effect-color-marker');
+ wheel.style.setProperty('--wheel-dim',1-v);marker.style.left=(50+50*s*Math.sin(h*Math.PI/180))+'%';marker.style.top=(50-50*s*Math.cos(h*Math.PI/180))+'%';
+ for(const button of presentationDialog.querySelectorAll('[data-effect-stop]')){const i=Number(button.dataset.effectStop)-1;button.style.setProperty('--stop-color',presentationColors[i]);button.setAttribute('aria-pressed',String(i===presentationColorStop));}
+}
+function setPresentationColor(hex){if(!HEX_COLOR.test(hex))return;presentationColors[presentationColorStop]=hex;syncColorPicker();refreshPresentationPreview();}
+const wheel=getField('effectColorWheel');
+function pickWheel(e){const rect=wheel.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2,h=(Math.atan2(dx,-dy)*180/Math.PI+360)%360,s=Math.min(1,Math.hypot(dx,dy)/(rect.width/2));setPresentationColor(hsvHEX(h,s,getField('effectColorBrightness').valueAsNumber/100));}
+wheel.addEventListener('pointerdown',e=>{wheel.setPointerCapture(e.pointerId);pickWheel(e);});
+wheel.addEventListener('pointermove',e=>{if(wheel.hasPointerCapture(e.pointerId))pickWheel(e);});
+for(const button of presentationDialog.querySelectorAll('[data-effect-stop]'))button.addEventListener('click',()=>{presentationColorStop=Number(button.dataset.effectStop)-1;syncColorPicker();});
+getField('effectColorNative').addEventListener('input',e=>setPresentationColor(e.target.value));
+getField('effectColorHex').addEventListener('change',e=>{setPresentationColor(e.target.value.trim());syncColorPicker();});
+getField('effectColorBrightness').addEventListener('input',e=>{const {h,s}=hexHSV(presentationColors[presentationColorStop]);setPresentationColor(hsvHEX(h,s,e.target.valueAsNumber/100));});
+for(const id of ['effectPresentationEnabled','effectUseProductCode','effectPresentationBackground'])getField(id).addEventListener('change',()=>{syncPresentationControls();refreshPresentationPreview();});
+getField('effectGradientAngle').addEventListener('input',refreshPresentationPreview);
+getField('effectPresentationCode').addEventListener('input',()=>{clearTimeout(presentationPreviewTimer);presentationPreviewTimer=setTimeout(refreshPresentationPreview,120);});
 manageDialog.addEventListener('click',e=>{
  const button=e.target.closest('[data-presentation-target]');if(!button||productBusy)return;
  const target=getField(button.dataset.presentationTarget);if(!target)return;
  presentationTarget=target;getField('presentationUrl').value=target.value;getField('presentationFile').value='';
- getField('presentationStatus').textContent='';refreshPresentationPreview();presentationDialog.showModal();
+ presentationConfigTarget=target.id==='productImageUrl'&&getField('productCategory').value==='effects'?getField('productEffectPresentation'):target.closest('[data-component="effects"]')?.querySelector('[data-effect-presentation]')||null;
+ if(presentationConfigTarget){let raw={};try{raw=JSON.parse(presentationConfigTarget.value||'{}');}catch{}const p=normalizeEffectPresentation(raw);
+  getField('effectPresentationEnabled').checked=Object.hasOwn(raw,'enabled')?p.enabled:true;getField('effectUseProductCode').checked=p.useProductCode;
+  getField('effectPresentationCode').value=[p.style_html,p.style_css].filter(Boolean).join('\n\n');getField('effectPresentationBackground').value=raw.background|| (target.value?'image':'solid');
+  presentationColors=[p.color1,p.color2];presentationColorStop=0;getField('effectGradientAngle').value=p.angle;
+ }
+ getField('presentationStatus').textContent='';syncPresentationControls();presentationDialog.showModal();refreshPresentationPreview();
 });
 getField('presentationUrl').addEventListener('input',()=>{getField('presentationFile').value='';refreshPresentationPreview();});
 getField('presentationFile').addEventListener('change',refreshPresentationPreview);
 getField('clearPresentation').addEventListener('click',()=>{getField('presentationUrl').value='';getField('presentationFile').value='';refreshPresentationPreview();});
 getField('closePresentation').onclick=()=>{if(!presentationBusy)presentationDialog.close();};
 presentationDialog.addEventListener('cancel',e=>{if(presentationBusy)e.preventDefault();});
-presentationDialog.addEventListener('close',()=>{if(presentationObjectUrl)URL.revokeObjectURL(presentationObjectUrl);presentationObjectUrl='';presentationTarget=null;});
+presentationDialog.addEventListener('close',()=>{clearTimeout(presentationPreviewTimer);if(presentationObjectUrl)URL.revokeObjectURL(presentationObjectUrl);presentationObjectUrl='';presentationTarget=null;presentationConfigTarget=null;getField('effectPresentationPreview').replaceChildren();});
 presentationForm.addEventListener('submit',async e=>{
  e.preventDefault();if(!presentationTarget||presentationBusy)return;
- const target=presentationTarget,file=getField('presentationFile').files[0],status=getField('presentationStatus');
+ const target=presentationTarget,p=presentationConfigTarget?readPresentationConfig():null,file=(!p?.enabled||p.background==='image')?getField('presentationFile').files[0]:null,status=getField('presentationStatus');
  let url=getField('presentationUrl').value.trim();
  if(!file&&url&&!safeUrl(url)){status.textContent='Use a valid HTTPS image URL.';return;}
+ if(p?.enabled){try{RTCosmetics.validate(presentationEffectRow(effectProductCode(),p));}catch(e){status.textContent=e.message;return;}
+  if(p.background==='image'&&!url&&!file){status.textContent='Choose a background image or another background.';return;}
+ }
  if(file&&(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||!file.size||file.size>5*1024*1024)){status.textContent='Use PNG, JPG, WebP or GIF up to 5 MB.';return;}
- presentationBusy=true;presentationForm.querySelectorAll('input,button').forEach(x=>x.disabled=true);
+ presentationBusy=true;presentationForm.querySelectorAll('input,button,select,textarea').forEach(x=>x.disabled=true);
  try{
   if(file){status.textContent='Uploading…';url=await RT.uploadShopImage(file);}
+  if(presentationConfigTarget)presentationConfigTarget.value=JSON.stringify(p);
   target.value=url;target.dispatchEvent(new Event('input',{bubbles:true}));
   refreshProductImage();renderBundlePreview();presentationDialog.close();
- }catch{status.textContent='Upload failed. Try again.';}
- finally{presentationBusy=false;presentationForm.querySelectorAll('input,button').forEach(x=>x.disabled=false);}
+ }catch{status.textContent='Could not apply presentation. Try again.';}
+ finally{presentationBusy=false;presentationForm.querySelectorAll('input,button,select,textarea').forEach(x=>x.disabled=false);}
 });
 async function archiveSelected(){
  if(productBusy||!editProductId)return;
