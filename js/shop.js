@@ -1422,23 +1422,25 @@ manageDialog.addEventListener('close',()=>{purgeBundleFiles();grantVersion++;cle
 
 
 /* Shared, moderator-managed collection carousel. */
-const defaultBanner={id:'default',title:'Custom Cosmetics',description:'Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.',image_url:'',bundle_id:null,published:true,sort_order:0};
+const defaultBanner={id:'default',title:'Custom Cosmetics',description:'Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.',image_url:'',bundle_id:null,bundle_ids:[],published:true,sort_order:0};
 let bannerSlides=[],bannerIndex=0,bannerRequest=0;
 const shopHero=getField('shopHero'),heroProducts=getField('heroProducts'),bannerDialog=getField('manageBannerDialog'),bannerForm=getField('bannerSlideForm');
-const bannerTitleInput=getField('bannerTitleInput'),bannerDescriptionInput=getField('bannerDescriptionInput'),bannerImageUrl=getField('bannerImageUrl'),bannerImageFile=getField('bannerImageFile'),bannerBundleSelect=getField('bannerBundleSelect'),bannerOrderInput=getField('bannerOrderInput'),bannerPublishedInput=getField('bannerPublishedInput'),bannerStatus=getField('bannerFormStatus');
-let bannerAdminSlides=[],bannerAdminCatalog=[],bannerEditId=null,bannerFile=null,bannerFilePreview='',bannerBusy=false,bannerReady=false;
-function bannerCollectionItems(bundleId,catalog){
-  if(!bundleId)return [];
-  const bundle=catalog.find(row=>row.id===bundleId&&row.category==='bundles'&&row.bundle_active!==false&&!row.archived_at);
-  if(!bundle)return [];
-  return [bundle,...cosmeticParts(bundle,catalog).sort((a,b)=>SHOP_CATEGORIES.findIndex(x=>x.id===a.category)-SHOP_CATEGORIES.findIndex(x=>x.id===b.category))];
+const bannerTitleInput=getField('bannerTitleInput'),bannerDescriptionInput=getField('bannerDescriptionInput'),bannerImageUrl=getField('bannerImageUrl'),bannerImageFile=getField('bannerImageFile'),bannerBundleChoices=getField('bannerBundleSelect'),bannerOrderInput=getField('bannerOrderInput'),bannerPublishedInput=getField('bannerPublishedInput'),bannerStatus=getField('bannerFormStatus');
+let bannerAdminSlides=[],bannerAdminCatalog=[],bannerSelectedIds=[],bannerEditId=null,bannerFile=null,bannerFilePreview='',bannerBusy=false,bannerReady=false;
+function slideBundleIds(slide){
+  const ids=Array.isArray(slide?.bundle_ids)&&slide.bundle_ids.length?slide.bundle_ids:[slide?.bundle_id];
+  return [...new Set(ids.filter(validItemId))].slice(0,50);
+}
+function bannerCollectionItems(bundleIds,catalog){
+  const ids=Array.isArray(bundleIds)?bundleIds:[bundleIds];
+  return [...new Set(ids)].map(id=>catalog.find(row=>row.id===id&&row.category==='bundles'&&row.bundle_active!==false&&!row.archived_at)).filter(Boolean);
 }
 function setBannerImage(el,url){
   if(url){el.src=url;el.hidden=false;}else{el.removeAttribute('src');el.hidden=true;}
 }
-function drawBannerProducts(el,bundleId,catalog,interactive=true){
+function drawBannerProducts(el,bundleIds,catalog,interactive=true){
   const scroll=el.scrollLeft;
-  const items=bannerCollectionItems(bundleId,catalog);el.replaceChildren();el.hidden=!items.length;
+  const items=bannerCollectionItems(bundleIds,catalog);el.replaceChildren();el.hidden=!items.length;
   for(const item of items){
     const button=document.createElement(interactive?'button':'div');
     button.className='rt-banner-product';
@@ -1467,7 +1469,7 @@ function renderShopBanner(){
   getField('heroDescription').textContent=slide.description||'';
   getField('heroDescription').hidden=!slide.description;
   const url=safeUrl(slide.image_url);setBannerImage(getField('heroBackground'),url);shopHero.classList.toggle('has-banner-image',!!url);
-  drawBannerProducts(heroProducts,slide.bundle_id,SHOP_CATALOG);
+  drawBannerProducts(heroProducts,slideBundleIds(slide),SHOP_CATALOG);
   const nav=getField('heroCarouselNav');nav.hidden=slides.length<2;
   const dots=getField('heroSlideDots');dots.replaceChildren();
   if(slides.length>1)slides.forEach((row,index)=>{
@@ -1506,17 +1508,36 @@ function refreshBannerDraft(renderItems=true){
   setBannerImage(getField('bannerDraftImage'),bannerFilePreview||safeUrl(bannerImageUrl.value.trim()));
   getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';
   getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();
-  if(renderItems)drawBannerProducts(getField('bannerDraftProducts'),bannerBundleSelect.value,bannerAdminCatalog,false);
+  if(renderItems)drawBannerProducts(getField('bannerDraftProducts'),bannerSelectedIds,bannerAdminCatalog,false);
+}
+function renderBannerBundleChoices(){
+  bannerBundleChoices.replaceChildren();
+  const bundles=bannerAdminCatalog.filter(row=>row.category==='bundles'&&row.bundle_active!==false&&!row.archived_at);
+  const known=new Set(bundles.map(row=>row.id));
+  const options=[...bundles,...bannerSelectedIds.filter(id=>!known.has(id)).map(id=>({id,name:'Unavailable bundle',published:false}))];
+  for(const bundle of options){
+    const label=document.createElement('label');label.className='rt-banner-bundle-option';
+    const input=document.createElement('input');input.type='checkbox';input.value=bundle.id;input.checked=bannerSelectedIds.includes(bundle.id);
+    const name=document.createElement('span');name.textContent=bundle.name+(bundle.published?'':' (hidden)');
+    input.addEventListener('change',()=>{
+      if(input.checked){
+        if(bannerSelectedIds.length>=50){input.checked=false;bannerStatus.textContent='Choose up to 50 bundles per collection.';return;}
+        bannerSelectedIds.push(bundle.id);
+      }else bannerSelectedIds=bannerSelectedIds.filter(id=>id!==bundle.id);
+      getField('bannerBundleCount').textContent=bannerSelectedIds.length+' selected';
+      refreshBannerDraft();
+    });
+    label.append(input,name);bannerBundleChoices.append(label);
+  }
+  if(!options.length){const empty=document.createElement('p');empty.className='rt-card-desc';empty.textContent='No bundles available.';bannerBundleChoices.append(empty);}
+  getField('bannerBundleCount').textContent=bannerSelectedIds.length+' selected';
 }
 function editBannerSlide(slide=null){
   clearBannerFile();bannerEditId=slide?.id||null;
   bannerTitleInput.value=slide?.title||'';bannerDescriptionInput.value=slide?.description||'';bannerImageUrl.value=slide?.image_url||'';
   bannerOrderInput.value=String(slide?.sort_order??Math.min(9999,bannerAdminSlides.length?Math.max(...bannerAdminSlides.map(r=>r.sort_order))+1:0));
   bannerPublishedInput.checked=slide?!!slide.published:true;
-  bannerBundleSelect.replaceChildren(new Option('No collection',''));
-  for(const bundle of bannerAdminCatalog.filter(r=>r.category==='bundles'&&r.bundle_active!==false&&!r.archived_at))bannerBundleSelect.add(new Option(bundle.name+(bundle.published?'':' (hidden)'),bundle.id));
-  if(slide?.bundle_id&&!Array.from(bannerBundleSelect.options).some(o=>o.value===slide.bundle_id))bannerBundleSelect.add(new Option('Unavailable collection',slide.bundle_id));
-  bannerBundleSelect.value=slide?.bundle_id||'';
+  bannerSelectedIds=slideBundleIds(slide);renderBannerBundleChoices();
   getField('deleteBannerSlideBtn').hidden=!slide;bannerStatus.textContent='';renderBannerEditorList();refreshBannerDraft();
 }
 function setBannerBusy(value){
@@ -1546,7 +1567,6 @@ bannerImageFile.addEventListener('change',()=>{
 });
 bannerImageUrl.addEventListener('input',()=>{clearBannerFile();refreshBannerDraft(false);});
 for(const el of [bannerTitleInput,bannerDescriptionInput])el.addEventListener('input',()=>{getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();});
-bannerBundleSelect.addEventListener('change',()=>refreshBannerDraft());
 bannerForm.addEventListener('submit',async e=>{
   e.preventDefault();if(bannerBusy||!bannerReady||!shopModerator)return;
   let url=bannerImageUrl.value.trim();const title=bannerTitleInput.value.trim(),sortOrder=bannerOrderInput.valueAsNumber;
@@ -1554,7 +1574,7 @@ bannerForm.addEventListener('submit',async e=>{
   setBannerBusy(true);bannerStatus.textContent='Saving slide…';
   try{
     if(bannerFile){bannerStatus.textContent='Uploading background…';url=await RT.uploadShopImage(bannerFile);}
-    const saved=await RT.saveShopBannerSlide(bannerEditId,{title,description:bannerDescriptionInput.value.trim(),image_url:url,bundle_id:bannerBundleSelect.value||null,sort_order:sortOrder,published:bannerPublishedInput.checked});
+    const saved=await RT.saveShopBannerSlide(bannerEditId,{title,description:bannerDescriptionInput.value.trim(),image_url:url,bundle_ids:bannerSelectedIds.slice(),sort_order:sortOrder,published:bannerPublishedInput.checked});
     bannerAdminSlides=[...bannerAdminSlides.filter(r=>r.id!==saved.id),saved];editBannerSlide(saved);bannerStatus.textContent='Slide saved.';await refreshShopBanner();
   }catch(err){console.error(err);bannerStatus.textContent='Could not save slide. Check access and image link, then try again.';}
   finally{setBannerBusy(false);}

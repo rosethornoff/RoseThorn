@@ -2014,12 +2014,14 @@
     async shopBannerSlides(manage=false) {
       await ready;
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
-      return allRows('rt_shop_banner_slides?select=id,title,description,image_url,bundle_id,sort_order,published,created_at'+(manage?'':'&published=eq.true')+'&order=sort_order.asc,created_at.asc,id');
+      return allRows('rt_shop_banner_slides?select=id,title,description,image_url,bundle_id,bundle_ids,sort_order,published,created_at'+(manage?'':'&published=eq.true')+'&order=sort_order.asc,created_at.asc,id');
     },
     async saveShopBannerSlide(id,payload) {
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);
-      const body={title:String(payload.title||'').trim(),description:String(payload.description||'').trim(),image_url:String(payload.image_url||'').trim(),bundle_id:payload.bundle_id||null,sort_order:payload.sort_order,published:payload.published===true};
+      const bundleIds=[...new Set(Array.isArray(payload.bundle_ids)?payload.bundle_ids:payload.bundle_id?[payload.bundle_id]:[])];
+      if(bundleIds.length>50||bundleIds.some(id=>typeof id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id)))fail(400);
+      const body={title:String(payload.title||'').trim(),description:String(payload.description||'').trim(),image_url:String(payload.image_url||'').trim(),bundle_id:bundleIds[0]||null,bundle_ids:bundleIds,sort_order:payload.sort_order,published:payload.published===true};
       if(!body.title||body.title.length>120||body.description.length>1000||body.image_url.length>2048||(body.image_url&&!/^https:\/\/[^\s"'<>]+$/i.test(body.image_url))||(body.bundle_id&&!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(body.bundle_id))||!Number.isInteger(body.sort_order)||body.sort_order<0||body.sort_order>9999)fail(400);
       const rows=await db('rt_shop_banner_slides'+(id?'?id=eq.'+enc(uuid(id)):''),id?'PATCH':'POST',body);
       if(!Array.isArray(rows)||rows.length!==1)fail(403);

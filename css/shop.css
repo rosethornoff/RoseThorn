@@ -1557,3 +1557,10 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 }
 
 .rt-shop-page:has(dialog[open]) .rt-shop-product :is(.rt-product-wish,.rt-card-actions){opacity:0;pointer-events:none;}
+
+.rt-banner-bundle-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.rt-banner-bundle-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;max-height:180px;overflow:auto;min-width:0;padding:8px;border:1px solid var(--rt-border);border-radius:10px;background:rgba(5,14,10,.3);}
+.rt-banner-bundle-options .rt-banner-bundle-option{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--rt-border);border-radius:8px;background:rgba(255,255,255,.025);cursor:pointer;}
+.rt-banner-bundle-option:has(input:checked){border-color:#ff8fbe80;background:rgba(255,64,141,.09);}
+.rt-banner-bundle-option input{flex:none;accent-color:#ed2d7d;}
+.rt-banner-bundle-option span{overflow-wrap:anywhere;min-width:0;}

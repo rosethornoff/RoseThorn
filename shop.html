@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-notice-frame9">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-banner13">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-collections14">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec25-banner13"></script>
+  <script defer src="js/security.js?v=dec25-collections14"></script>
   <script defer src="js/header-menu.js?v=dec25-notice-frame9"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
   <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-hover11"></script>
-  <script defer src="js/shop.js?v=dec25-banner13"></script>
+  <script defer src="js/shop.js?v=dec25-collections14"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -104,8 +104,8 @@
           <label for="bannerImageUrl">Banner background</label>
           <input id="bannerImageUrl" type="url" maxlength="2048" placeholder="https://…">
           <input id="bannerImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload banner background">
-          <label for="bannerBundleSelect">Collection</label>
-          <select id="bannerBundleSelect"><option value="">No collection</option></select>
+          <div class="rt-banner-bundle-heading"><label id="bannerBundleLabel">Bundles in collection</label><span id="bannerBundleCount" class="rt-card-desc"></span></div>
+          <div id="bannerBundleSelect" class="rt-banner-bundle-options" role="group" aria-labelledby="bannerBundleLabel"></div>
           <div class="rt-banner-edit-options"><label for="bannerOrderInput">Slide order <input id="bannerOrderInput" type="number" min="0" max="9999" step="1" value="0" required></label><label class="rt-banner-published"><input id="bannerPublishedInput" type="checkbox" checked> Visible to everyone</label></div>
           <div class="rt-banner-draft" id="bannerDraft" aria-label="Banner preview">
             <img class="rt-banner-draft-art" id="bannerDraftImage" alt="" hidden>
