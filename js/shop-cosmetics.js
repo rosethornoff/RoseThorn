@@ -901,7 +901,7 @@ function start(){
  function installTagOverflowStyles(){
   if(document.getElementById('rt-tag-overflow-style'))return;const el=document.createElement('style');el.id='rt-tag-overflow-style';el.textContent='[data-rt-tag-overflow] > :is(.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-topbar){border-top-left-radius:inherit;border-top-right-radius:inherit;} [data-rt-tag-overflow] > :is(.bot-info,.char-card-info,.preview-info,.card-fs-body){border-bottom-left-radius:inherit;border-bottom-right-radius:inherit;}';document.head.append(el);
  }
- const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title','.hero-char-name','#heroCharName'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor','#heroCreatorName'],stats:['.rt-tag-stats','.hero-stats-card','#heroStatsCard'],banner:['.rt-tag-banner-edge','.rt-banner-trim','#heroBannerTrim']};
+ const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title','.hero-char-name','#heroCharName'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor','#heroCreatorName'],stats:['.rt-tag-stats','.hero-stats-card','.rt-stat-card','.rt-stats-card','#heroStatsCard'],banner:['.rt-tag-banner-edge','.rt-banner-trim','#heroBannerTrim']};
  const visualProperty=/^(?:background(?:-color|-image|-size|-position|-repeat|-clip|-origin|-blend-mode)?|border(?:-(?:top|right|bottom|left|block|inline))?(?:-color|-style|-width|-radius)?|border-(?:top-left|top-right|bottom-left|bottom-right)-radius|border-image(?:-source|-slice|-width|-outset|-repeat)?|box-shadow|outline(?:-color|-style|-width|-offset)?|color|text-shadow|font(?:-family|-size|-style|-weight|-variant|-stretch)?|letter-spacing|text-transform|--(?:card-bg|bot-fill|bot-ink|bio-bg|rt-banner-edge-height|rt-banner-edge-offset))$/i;
  function compileTag(code,slot){
   code=String(code||'').trim();const signature=slot+'\n'+code;
@@ -1004,14 +1004,29 @@ function start(){
    const originalsImg=tpl.fragment.querySelectorAll('img');
    [...fragment.querySelectorAll('img')].forEach((img,i)=>{const url=tileImageSources.get(originalsImg[i]);if(url){img.referrerPolicy='no-referrer';img.src=url;}});
    if(tpl.decor){
-    // Full HTML card templates often contain a sample content wrapper plus a perimeter layer.
-    // Fit a single outer article/card shell onto the real card instead of giving it a zero-height flow box.
-    const nodes=[...fragment.children];
-    if(nodes.length===1&&nodes[0].matches(['article','.rt-char-card','.rt-card-garland-wrap',...tagAliases[slot], '[data-slot="'+slot+'"]','[data-rt-slot="'+slot+'"]'].join(','))){
-     const shell=nodes[0];shell.dataset.rtTagTemplateRoot='true';
-     for(const placeholder of shell.querySelectorAll('.rt-char-card__inner,[data-slot="content"],[data-rt-slot="content"]')){
-      if(!placeholder.children.length&&/^(?:\.{3}|…|\{\{\s*content\s*\}\})?$/.test(placeholder.textContent.trim()))placeholder.remove();
-     }
+    // Sample markup for a real card/stats panel often wraps the perimeter around
+    // an imaginary content block. Fit that wrapper to the real target, and never
+    // display the sample content ("…", "...", {{content}}) over the actual data.
+    const nodes=[...fragment.children],shell=nodes.length===1?nodes[0]:null;
+    const sample=/^(?:\.{3}|…|\{\{\s*(?:content|stats|bio|card)\s*\}\})$/i;
+    const contentSlots='.rt-char-card__inner,.rt-stat-card__inner,.rt-stats-card__inner,[data-slot="content"],[data-rt-slot="content"]';
+    const samples=[];
+    const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT);let sampleNode;
+    while(sampleNode=walker.nextNode())if(sample.test(sampleNode.textContent.trim()))samples.push(sampleNode);
+    const hasSample=samples.length>0||!!shell?.querySelector(contentSlots);
+    if(shell){
+     const known=shell.matches(['article','.rt-char-card','.rt-card-garland-wrap',...tagAliases[slot],'[data-slot="'+slot+'"]','[data-rt-slot="'+slot+'"]'].join(','));
+     const looksLikeShell=/^(?:DIV|SECTION|ASIDE|ARTICLE|HEADER|FOOTER|SPAN)$/.test(shell.tagName)&&shell.children.length>0&&/(?:^|[-_\s])(?:wrap(?:per)?|shell|card|panel|container)(?:$|[-_\s])/i.test(shell.className||'');
+     if(known||hasSample||looksLikeShell)shell.dataset.rtTagTemplateRoot='true';
+    }
+    for(const placeholder of [...fragment.querySelectorAll(contentSlots)]){
+     if(!placeholder.querySelector('img,svg')&&(!placeholder.textContent.trim()||sample.test(placeholder.textContent.trim())))placeholder.remove();
+    }
+    for(const node of samples){
+     if(!node.parentNode)continue;
+     const parent=node.parentElement;
+     if(parent&&parent!==shell&&!parent.children.length&&sample.test(parent.textContent.trim()))parent.remove();
+     else node.remove();
     }
    }
    if(!tpl.decor){
