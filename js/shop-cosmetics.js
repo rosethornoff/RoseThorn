@@ -40,22 +40,26 @@ function cssSafe(raw,kind,fonts=new Set(),tileImages=false){
  let s=String(raw||'').trim();
  if(s.length>30000)throw Error('CSS is too long.');
  // Permit only a narrowly validated Google Fonts import, never arbitrary stylesheets.
+ // Ignore comments (but preserve quoted CSS strings). In particular, a
+ // comment about fixed positioning or URLs must not invalidate an effect.
+ if(kind==='effects')s=s.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\*[\s\S]*?\*\//g,(match,quoted)=>quoted||' ');
  s=takeImports(s,fonts);
  if(kind==='effects'){
-  s=s.replace(/position(?:\s|\/\*[\s\S]*?\*\/)*:(?:\s|\/\*[\s\S]*?\*\/)*fixed\b/gi,'position:absolute');
+  // Fixed descendants are bounded by the effect host's paint/layout
+  // containment, so they keep their original positioning semantics.
   s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  }
- // Permit only a rebuilt, locally embedded SVG on profile tile cosmetics.
+ // Permit only a rebuilt, locally embedded SVG on profile tiles/effects.
  // Every other data URL and all external CSS URLs remain prohibited.
  const urlToken=/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi,approved=new Set();
- if(tileImages)s=s.replace(urlToken,(full,dq,sq,bare)=>{
+ if(tileImages||kind==='effects')s=s.replace(urlToken,(full,dq,sq,bare)=>{
   const raw=dq??sq??bare??'';
   if(!/^data:/i.test(raw))return full;
   const safe='url("'+safeTileSvgData(raw)+'")';
   approved.add(safe);return safe;
  });
  const inspected=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(urlToken,(full,dq,sq,bare)=>approved.has(full)||/^#[\w:.-]+$/.test(dq??sq??bare??'')?'local-svg-resource':full);
- if(/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(inspected))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
+ if((kind==='effects'?/\\/.test(inspected):/[\\<]/.test(s))||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b)/i.test(inspected)||(kind!=='effects'&&/position\s*:\s*fixed\b/i.test(inspected)))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
  return s;
 }
 function splitCode(input){
@@ -121,8 +125,15 @@ function tileImageUrl(value){
  try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
 function buildTemplate(row,strict=false){
- const kind=row.category,raw=String(row.style_html||''),tileImages=kind==='cards'&&tileCode(row);
+ const kind=row.category,tileImages=kind==='cards'&&tileCode(row),effect=kind==='effects';
+ let raw=String(row.style_html||''),rowCss=String(row.style_css||'');
  if(raw.length>20000)throw Error('HTML is too long.');
+ // Accept older saved effects with markup and raw CSS in one field, as
+ // well as separate HTML/CSS fields and explicit style tags.
+ if(effect){
+  const first=splitCode(raw),second=/^\s*<(?:style\b|div\b|span\b|svg\b|html\b|!doctype\b)/i.test(rowCss)?splitCode(rowCss):{style_html:'',style_css:rowCss};
+  raw=[first.style_html,second.style_html].filter(Boolean).join('\n');rowCss=[first.style_css,second.style_css].filter(Boolean).join('\n');
+ }
  const t=document.createElement('template');t.innerHTML=raw;
  const out=document.createDocumentFragment(),fonts=new Set(),styles=[];
  let count=0;
@@ -143,9 +154,9 @@ function buildTemplate(row,strict=false){
   if(['HTML','HEAD','BODY'].includes(tag)){for(const child of n.childNodes)copy(child,dest,depth+1);return;}
   if(!isSvg&&['META','TITLE'].includes(tag))return;
   if(!(isSvg?svgAllowed.has(n.localName):allowed.has(tag))){if(strict)throw Error('Unsupported HTML/SVG element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
-  if(tag==='IMG'&&kind!=='notifications'&&!tileImages){if(strict)throw Error('Image tags are supported in notification templates and profile tile decorations. For other frames, use the image field or inline SVG.');return;}
+  if(tag==='IMG'&&kind!=='notifications'&&!tileImages&&!effect){if(strict)throw Error('Image tags are supported in notifications, effects and profile tile decorations. For other frames, use the image field or inline SVG.');return;}
   const el=isSvg?document.createElementNS(svgNS,n.localName):document.createElement(tag.toLowerCase());
-  if(tag==='IMG'&&tileImages){const url=tileImageUrl(n.getAttribute('src'));if(!url){if(strict)throw Error('Use a valid HTTPS image URL in the tile image src attribute.');return;}tileImageSources.set(el,url);}
+  if(tag==='IMG'&&(tileImages||effect)){const url=tileImageUrl(n.getAttribute('src'));if(!url){if(strict)throw Error('Use a valid HTTPS image URL in the image src attribute.');return;}tileImageSources.set(el,url);}
   for(const a of n.attributes){
    if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts,tileImages);continue;}
    if(isSvg){
@@ -158,7 +169,7 @@ function buildTemplate(row,strict=false){
     if(svgAttrs.has(a.name)&&safeSvgValue(a.value)){el.setAttribute(a.name,a.value.slice(0,20000));continue;}
    }
    if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name)){
-    if(tileImages&&['width','height'].includes(a.name)&&/^[1-9]\d{0,3}$/.test(a.value))el.setAttribute(a.name,a.value);
+    if((tileImages||effect)&&['width','height'].includes(a.name)&&/^[1-9]\d{0,3}$/.test(a.value))el.setAttribute(a.name,a.value);
     // Notification sample sources and unvalidated srcset are never loaded.
     continue;
    }
@@ -169,7 +180,7 @@ function buildTemplate(row,strict=false){
   dest.append(el);
  }
  for(const n of t.content.childNodes)copy(n,out,0);
- const css=cssSafe([...styles,row.style_css||''].join('\n'),kind,fonts,tileImages);
+ const css=cssSafe([...styles,rowCss].join('\n'),kind,fonts,tileImages);
  if(/font-family\s*:[^;{}]*Berkshire\s+Swash/i.test(css))fonts.add('https://fonts.googleapis.com/css2?family=Berkshire+Swash&display=swap');
  return {fragment:out,css,fonts};
 }
@@ -217,7 +228,7 @@ function makeLayer(target,key){
   Object.assign(host.style,{position:'absolute',inset:'0',display:'block',pointerEvents:'none',overflow:'hidden',contain:'layout paint style',borderRadius:'inherit',zIndex:key==='notifications'?'-1':'3'});
   if(getComputedStyle(target).position==='static')target.style.position='relative';
   if(key==='notifications')target.style.isolation='isolate';
-  if(key==='effects')host.style.containerType='size';
+  if(key==='effects'){host.style.containerType='size';host.style.isolation='isolate';host.style.borderRadius='0';}
   target.append(host);
  }
  return host;
@@ -233,10 +244,11 @@ function renderCode(host,row,kind,content=''){
  if(tile)css=css.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
  if(tile)css=tileScopedCss(css);
+ if(kind==='effects')css=effectScopedCss(css);
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
  style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+(tile?' .rt-profile-tile-scope,.rt-profile-tile-bundle,.rt-profile-tile-group{position:absolute;inset:0;display:block;margin:0;padding:0;overflow:visible;border-radius:inherit;} .rt-profile-tile{width:100%;height:100%;} :where(.rt-profile-tile img){display:block;max-width:calc(100% + 8px);height:auto;max-height:100%;object-fit:contain;} .rt-tile-index-placeholder,.rt-profile-tile img[hidden]{display:none!important;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
- const inner=document.createElement('span');inner.className=selector.slice(1)+(tile?' rt-profile-'+host.dataset.tileType+(host.dataset.tileType==='stat'?' stat':' rank-box'):kind==='cards'?' rt-profile-card':'');
+ const inner=document.createElement(kind==='effects'?'div':'span');inner.className=selector.slice(1)+(tile?' rt-profile-'+host.dataset.tileType+(host.dataset.tileType==='stat'?' stat':' rank-box'):kind==='cards'?' rt-profile-card':'');
  if(tile)for(const m of tpl.fragment.querySelectorAll('[data-rt-slot="profile-tiles"]'))m.remove();
  if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias&&(!tile||!/^(?:rt-profile-|rt-bundle-|profile-style-|stat(?:-card|-grid)?$|rank-|medals-box$)/.test(alias[1])))inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
@@ -249,7 +261,35 @@ function renderCode(host,row,kind,content=''){
    image.addEventListener('error',()=>{image.hidden=true;host.dispatchEvent(new CustomEvent('rt-cosmetic-image-error',{bubbles:true,detail:{url}}));},{once:true});
    image.src=url;
   }
+ }else if(kind==='effects'){
+  // The fake document/body live entirely in the isolated effect layer.
+  // Common full-page CSS (html, body, :root, fixed children, CSS variables)
+  // works without targeting the profile page or other previews.
+  const doc=document.createElement('html'),body=document.createElement('body');
+  doc.className='rt-effect-document';body.className='rt-effect-body';
+  body.append(inner);doc.append(body);
+  const base=document.createElement('style');base.textContent=':where(.rt-effect-document,.rt-effect-body){display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;box-sizing:border-box;overflow:visible;background:transparent;}';
+  root.append(base,style,doc);
+  mountEffectImages(inner);
  }else root.append(style,inner);
+}
+function effectScopedCss(css){
+ if(!css||!/:root\b/i.test(css))return css;
+ try{
+  const sheet=new CSSStyleSheet();sheet.replaceSync(css);
+  function visit(rules){for(const rule of rules){
+   if(typeof rule.selectorText==='string')rule.selectorText=rule.selectorText.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|:root\b/gi,(m,quoted)=>quoted||'.rt-effect-document');
+   if(rule.cssRules)visit(rule.cssRules);
+  }}
+  visit(sheet.cssRules);
+  return [...sheet.cssRules].map(r=>r.cssText).join('\n');
+ }catch{return css;}
+}
+function mountEffectImages(inner){
+ for(const image of inner.querySelectorAll('img')){
+  const url=tileImageSources.get(image);if(!url)continue;
+  image.alt='';image.setAttribute('aria-hidden','true');image.referrerPolicy='no-referrer';image.decoding='async';image.draggable=false;image.src=url;
+ }
 }
 // Legacy profile CSS runs in a miniature copy of the tile's selector context,
 // never against the real profile DOM. CSSOM rewrites the body theme selector
@@ -732,7 +772,7 @@ function renderPreview(el,parts,profile,context){
  }
  if(context==='nameplate-only'){el.append(identity(false));return;}
  if(context==='notifications'){previewNotification(el,parts,profile,name,handle);return;}
- if(context==='effect-only'){const stage=document.createElement('div');stage.className='rt-cos-effect-sample';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';stage.append(bg);paintPreviewBackground(stage,bg,appearance);el.append(stage);overlay(bg,rows.get('effects'),'effects');return;}
+ if(context==='effect-only'){const stage=document.createElement('div');stage.className='rt-cos-effect-sample';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';stage.append(bg);paintPreviewBackground(stage,bg,appearance);el.append(stage);overlay(stage,rows.get('effects'),'effects');return;}
  const card=document.createElement('div');card.className='rt-cos-preview-card';
  const head=document.createElement('div');head.className='rt-cos-person';
  head.append(face(context==='post'?'round':'square'),identity());card.append(head);
@@ -769,7 +809,7 @@ function targets(){
 function paintTargets(map){
  for(const [node,{key,kind}] of map){
   const record=cache.get(key)?.rows||new Map();
-  if(kind==='profile'){if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){overlay(node,record.get('cards'),'cards');let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
+  if(kind==='profile'){if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){overlay(node,record.get('cards'),'cards');let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.style.isolation='isolate';const dim=document.getElementById('profileBgDimLayer');if(dim)dim.after(bg);else document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
   else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'));
   else if(kind==='nameplates')decorateName(node,record.get('nameplates'));
  }
