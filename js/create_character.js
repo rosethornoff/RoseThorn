@@ -482,12 +482,8 @@ function applyCardColor(save = true, exactHexOverride = null) {
   // Sync color across sidebar Card Preview, Bio Live Result, and Fullscreen Bot Card
   applyColorTokensToTarget(previewCard, hex, isLightBg, 'card');
   applyColorTokensToTarget(cardFsShell, hex, isLightBg, 'card');
-  // The actual card preview follows the tag; the Bio authoring pane stays undecorated.
-  const tagRule=selectedTagBioRule();
-  const baseHex=state.tagBioBase&&hexToRgb(state.tagBioBase)&&state.tagBioBase.toUpperCase()!==tagRule?.bio_color?.toUpperCase()?state.tagBioBase:DEFAULT_CARD_BG;
-  const editorHex=!state.tagBioOverride&&(tagRule||state.tagBioBase)?baseHex:hex;
-  const editorRgb=hexToRgb(editorHex);
-  applyColorTokensToTarget(tagBioFrame, editorHex, getRelativeLuminance(...editorRgb)>0.36, 'bio');
+  // Keep the Bio color in sync with the card, without mounting the tag decoration.
+  applyColorTokensToTarget(tagBioFrame, hex, isLightBg, 'bio');
   applyColorTokensToTarget(fsBioContent, hex, isLightBg, 'bio');
 
   hexSwatch.style.background = hex;
