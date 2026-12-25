@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-notice-frame9">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-preview12">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-banner13">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec25-hover11"></script>
+  <script defer src="js/security.js?v=dec25-banner13"></script>
   <script defer src="js/header-menu.js?v=dec25-notice-frame9"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
   <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-hover11"></script>
-  <script defer src="js/shop.js?v=dec25-preview12"></script>
+  <script defer src="js/shop.js?v=dec25-banner13"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -51,19 +51,27 @@
   <main class="rt-shop-main">
     <div class="rt-shop-actions rt-shop-page-actions" aria-label="Shop tools">
       <div class="rt-search-wrap"><input id="shopSearch" type="search" placeholder="Search cosmetics" aria-label="Search cosmetics" autocomplete="off"></div>
+      <button id="manageBannerBtn" class="rt-pill-btn rt-manage-btn" type="button" aria-haspopup="dialog" aria-controls="manageBannerDialog" hidden>Manage banner</button>
       <button id="manageShopBtn" class="rt-pill-btn rt-manage-btn" type="button" aria-haspopup="dialog" aria-controls="manageShopDialog" hidden>Manage products</button>
       <button id="wishlistBtn" class="rt-pill-btn" type="button" aria-haspopup="dialog" aria-controls="wishlistDialog" aria-expanded="false">Wishlist <span class="rt-count" id="wishlistCount">0</span></button>
       <button type="button" class="rt-balance-pill" id="walletOpenBtn" aria-haspopup="dialog" aria-controls="walletDialog" aria-label="Thorns balance"><svg viewBox="10 14 180 242" fill="#ffffff" aria-hidden="true" focusable="false"><path d="M 44 22 C 52 38 64 46 76 46 C 94 46 114 20 134 20 C 154 20 166 36 184 48 C 168 62 158 94 154 132 C 148 96 140 66 126 52 C 138 46 144 38 138 32 C 134 28 124 30 120 42 L 120 176 C 120 186 130 192 148 197 L 148 197 C 128 204 112 216 100 234 C 90 218 72 214 62 224 C 54 232 58 244 66 248 C 75 252 72 250 63 250 C 46 250 40 232 48 214 C 56 196 70 190 80 186 L 80 54 C 64 56 52 84 46 132 C 42 94 32 62 16 48 C 30 42 40 34 44 22 Z"/></svg><span id="balanceValue">0</span> Thorns </button>
     </div>
-    <section class="rt-hero" aria-labelledby="shopTitle">
+    <section class="rt-hero" id="shopHero" aria-labelledby="shopTitle">
+      <img class="rt-hero-art" id="heroBackground" alt="" referrerpolicy="no-referrer" hidden>
       <div class="rt-hero-content">
         <span class="rt-hero-kicker"><span aria-hidden="true">✦</span> Rosethorn Shop</span>
         <h1 id="shopTitle">Custom <em>Cosmetics</em></h1>
-        <p>Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.</p>
+        <p id="heroDescription">Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.</p>
+        <div class="rt-banner-products" id="heroProducts" aria-label="Collection products" hidden></div>
       </div>
       <div class="rt-hero-cta">
         <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Browse cosmetics <span aria-hidden="true">→</span></button>
         <button type="button" class="rt-btn rt-btn-ghost rt-tryon-btn" id="myTryOnBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> My Try-On</button>
+      </div>
+      <div class="rt-banner-nav" id="heroCarouselNav" aria-label="Banner slides" hidden>
+        <button type="button" id="heroPrevSlide" class="rt-icon-btn" aria-label="Previous collection">‹</button>
+        <div class="rt-banner-dots" id="heroSlideDots"></div>
+        <button type="button" id="heroNextSlide" class="rt-icon-btn" aria-label="Next collection">›</button>
       </div>
     </section>
     <div class="rt-catalog-controls">
@@ -83,6 +91,32 @@
     <section class="rt-sections" id="shopSections" aria-label="Cosmetics catalog"></section>
   </main>
 
+  <dialog class="rt-dialog rt-banner-dialog" id="manageBannerDialog" aria-labelledby="manageBannerTitle">
+    <header class="rt-dialog-head"><h2 id="manageBannerTitle">Manage banner</h2><button class="rt-icon-btn" type="button" id="closeBannerBtn" aria-label="Close banner editor">✕</button></header>
+    <div class="rt-dialog-body rt-banner-editor-layout">
+      <aside class="rt-banner-sidebar"><button type="button" class="rt-btn rt-btn-primary" id="newBannerSlideBtn">+ Add slide</button><div class="rt-banner-slide-list" id="bannerSlideList"></div></aside>
+      <form id="bannerSlideForm" class="rt-banner-form">
+        <fieldset id="bannerFields">
+          <label for="bannerTitleInput">Title</label>
+          <input id="bannerTitleInput" maxlength="120" type="text" required placeholder="Collection name">
+          <label for="bannerDescriptionInput">Description</label>
+          <textarea id="bannerDescriptionInput" maxlength="1000" rows="3" placeholder="Describe the collection"></textarea>
+          <label for="bannerImageUrl">Banner background</label>
+          <input id="bannerImageUrl" type="url" maxlength="2048" placeholder="https://…">
+          <input id="bannerImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload banner background">
+          <label for="bannerBundleSelect">Collection</label>
+          <select id="bannerBundleSelect"><option value="">No collection</option></select>
+          <div class="rt-banner-edit-options"><label for="bannerOrderInput">Slide order <input id="bannerOrderInput" type="number" min="0" max="9999" step="1" value="0" required></label><label class="rt-banner-published"><input id="bannerPublishedInput" type="checkbox" checked> Visible to everyone</label></div>
+          <div class="rt-banner-draft" id="bannerDraft" aria-label="Banner preview">
+            <img class="rt-banner-draft-art" id="bannerDraftImage" alt="" hidden>
+            <div class="rt-banner-draft-copy"><strong id="bannerDraftTitle"></strong><p id="bannerDraftDescription"></p><div class="rt-banner-products" id="bannerDraftProducts" hidden></div></div>
+          </div>
+        </fieldset>
+        <div class="rt-banner-form-actions"><button type="submit" class="rt-btn rt-btn-primary" id="saveBannerSlideBtn">Save slide</button><button type="button" class="rt-btn rt-btn-ghost" id="deleteBannerSlideBtn" hidden>Delete slide</button></div>
+        <p class="rt-card-desc" id="bannerFormStatus" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </dialog>
   <dialog class="rt-dialog" id="previewDialog" aria-labelledby="previewTitle">
     <header class="rt-dialog-head">
       <div>

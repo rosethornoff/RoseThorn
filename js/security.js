@@ -2011,6 +2011,27 @@
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
       return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,bundle_id,bundle_active,style_html,style_css,presentation,created_at,archived_at&archived_at=is.null'+(manage?'':'&published=eq.true&bundle_active=eq.true')+'&order=featured.desc,created_at.desc,id');
     },
+    async shopBannerSlides(manage=false) {
+      await ready;
+      if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
+      return allRows('rt_shop_banner_slides?select=id,title,description,image_url,bundle_id,sort_order,published,created_at'+(manage?'':'&published=eq.true')+'&order=sort_order.asc,created_at.asc,id');
+    },
+    async saveShopBannerSlide(id,payload) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      const body={title:String(payload.title||'').trim(),description:String(payload.description||'').trim(),image_url:String(payload.image_url||'').trim(),bundle_id:payload.bundle_id||null,sort_order:payload.sort_order,published:payload.published===true};
+      if(!body.title||body.title.length>120||body.description.length>1000||body.image_url.length>2048||(body.image_url&&!/^https:\/\/[^\s"'<>]+$/i.test(body.image_url))||(body.bundle_id&&!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(body.bundle_id))||!Number.isInteger(body.sort_order)||body.sort_order<0||body.sort_order>9999)fail(400);
+      const rows=await db('rt_shop_banner_slides'+(id?'?id=eq.'+enc(uuid(id)):''),id?'PATCH':'POST',body);
+      if(!Array.isArray(rows)||rows.length!==1)fail(403);
+      return rows[0];
+    },
+    async deleteShopBannerSlide(id) {
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      const rows=await db('rt_shop_banner_slides?id=eq.'+enc(uuid(id)),'DELETE');
+      if(!Array.isArray(rows)||rows.length!==1)fail(403);
+      return true;
+    },
     async saveShopBundle(id,bundle,parts) {
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);

@@ -274,6 +274,7 @@ function renderWishlistDialog() {
 }
 
 function openGift(itemId) {
+  clearHoverPreview();
   giftItem = SHOP_CATALOG.find(item => item.id === itemId) || null;
   if (!giftItem) return;
   giftRecipient = null;
@@ -424,7 +425,7 @@ function renderCard(item) {
 let hoverProfile = null;
 let hoverProfileLoaded = false,hoverProfileFetchedAt=0;
 let hoverProfilePending = null;
-let activeHover = null;
+let activeHover = null, hoverCard = null;
 const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 
 function fillHoverIdentity(preview,profile) {
@@ -472,6 +473,8 @@ function fetchHoverProfile() {
 function clearHoverPreview() {
   if(activeHover)activeHover.remove();
   activeHover=null;
+  if(hoverCard)hoverCard.classList.remove('is-hovering');
+  hoverCard=null;
 }
 
 function cosmeticParts(item, catalog=SHOP_CATALOG) {
@@ -489,9 +492,10 @@ const previewContextFor=item=>({avatars:'avatar-shapes',nameplates:'nameplate-on
 function hasNewPreview(item){return !!item&&(['effects','cards'].includes(item.category)||item.bundle_id||item.style_html||item.style_css||item.category==='bundles'&&cosmeticParts(item).length||item.category==='notifications');}
 
 function openHoverPreview(card) {
-  if(!canHover.matches)return;
-  if(activeHover?.parentElement?.closest('.rt-shop-product')===card)return;
+  if(!canHover.matches||document.querySelector('dialog[open]'))return;
+  if(hoverCard===card)return;
   clearHoverPreview();
+  hoverCard=card;card.classList.add('is-hovering');
   const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
   const target=card.querySelector('.rt-card-preview');
   if(!item||!target||hasEffectPresentation(item))return;
@@ -524,7 +528,7 @@ sectionsEl.addEventListener('pointerover',event=>{
 });
 sectionsEl.addEventListener('pointerout',event=>{
   const card=event.target.closest('.rt-shop-product');
-  if(card&&!card.contains(event.relatedTarget)&&activeHover?.parentElement?.closest('.rt-shop-product')===card)clearHoverPreview();
+  if(card&&!card.contains(event.relatedTarget)&&hoverCard===card)clearHoverPreview();
 });
 canHover.addEventListener?.('change',()=>{if(!canHover.matches)clearHoverPreview();});
 
@@ -679,6 +683,7 @@ function updateTryOnChoices() {
   select.value=SHOP_CATALOG.some(item=>item.id===previous)?previous:'';
 }
 function openMyTryOn() {
+  clearHoverPreview();
   modalItem=null;modalVariantId=null;modalContext='profile-card';
   setPreviewMode('tryon');
   document.getElementById('previewCategory').textContent='Profile preview';
@@ -701,6 +706,7 @@ document.getElementById('tryOnProduct').addEventListener('change',e=>{
 function openPreview(itemId) {
   const item = SHOP_CATALOG.find(entry => entry.id === itemId);
   if (!item) return;
+  clearHoverPreview();
 
   setPreviewMode('product');
   modalItem = item;
@@ -874,6 +880,21 @@ document.getElementById('closePreviewBtn').addEventListener('click', () => previ
 previewDialog.addEventListener('click', e => {
   if (e.target === previewDialog) previewDialog.close();
 });
+let shopPointerInput=true;
+document.addEventListener('pointerdown',()=>{shopPointerInput=true;},true);
+document.addEventListener('keydown',()=>{shopPointerInput=false;},true);
+previewDialog.addEventListener('close',()=>{
+  clearHoverPreview();
+  const focused=document.activeElement;
+  if(shopPointerInput&&focused?.closest('.rt-shop-product'))focused.blur();
+});
+document.addEventListener('pointermove',event=>{
+  if(event.pointerType==='touch'||!canHover.matches)return;
+  const card=event.target.closest?.('.rt-shop-product');
+  if(document.querySelector('dialog[open]')||!card){if(hoverCard)clearHoverPreview();return;}
+  if(card!==hoverCard)openHoverPreview(card);
+},{passive:true});
+window.addEventListener('blur',clearHoverPreview);
 
 function setProductThumbnail(el,item) {
   if(drawEffectPresentation(el,item))return;
@@ -890,6 +911,7 @@ function setProductThumbnail(el,item) {
 }
 
 async function refreshCatalog() {
+  refreshShopBanner();
   const version = ++catalogRequest;
   try {
     const rows = await RT.shopCatalog();
@@ -897,6 +919,7 @@ async function refreshCatalog() {
     SHOP_CATALOG = rows.filter(row => row.published && validItemId(row.id)).map(catalogProduct);
     catalogLoaded = true;
     catalogError = false;
+    renderShopBanner();
     if(modalMode==='tryon' && previewDialog.open)updateTryOnChoices();
     renderSections();
     renderWishlistDialog();
@@ -1397,7 +1420,156 @@ getField('deleteBundleBtn').onclick=archiveSelected;
 getField('deleteProductBtn').onclick=archiveSelected;
 manageDialog.addEventListener('close',()=>{purgeBundleFiles();grantVersion++;clearTimeout(grantSearchTimer);});
 
-RT.isAdmin().then(isAdmin => {shopModerator=!!isAdmin;manageButton.hidden = !isAdmin;if(giftDialog.open&&giftItem){document.getElementById('giftPrice').textContent=shopModerator?'0':String(giftItem.price);document.querySelector('.rt-gift-note').textContent=shopModerator?'Moderator gift — no Thorns will be spent.':'Gift sending will be enabled separately.';giftSend.textContent=shopModerator?'Give for free':'Send gift';syncGiftAction();}}).catch(()=>{});
+
+/* Shared, moderator-managed collection carousel. */
+const defaultBanner={id:'default',title:'Custom Cosmetics',description:'Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.',image_url:'',bundle_id:null,published:true,sort_order:0};
+let bannerSlides=[],bannerIndex=0,bannerRequest=0;
+const shopHero=getField('shopHero'),heroProducts=getField('heroProducts'),bannerDialog=getField('manageBannerDialog'),bannerForm=getField('bannerSlideForm');
+const bannerTitleInput=getField('bannerTitleInput'),bannerDescriptionInput=getField('bannerDescriptionInput'),bannerImageUrl=getField('bannerImageUrl'),bannerImageFile=getField('bannerImageFile'),bannerBundleSelect=getField('bannerBundleSelect'),bannerOrderInput=getField('bannerOrderInput'),bannerPublishedInput=getField('bannerPublishedInput'),bannerStatus=getField('bannerFormStatus');
+let bannerAdminSlides=[],bannerAdminCatalog=[],bannerEditId=null,bannerFile=null,bannerFilePreview='',bannerBusy=false,bannerReady=false;
+function bannerCollectionItems(bundleId,catalog){
+  if(!bundleId)return [];
+  const bundle=catalog.find(row=>row.id===bundleId&&row.category==='bundles'&&row.bundle_active!==false&&!row.archived_at);
+  if(!bundle)return [];
+  return [bundle,...cosmeticParts(bundle,catalog).sort((a,b)=>SHOP_CATEGORIES.findIndex(x=>x.id===a.category)-SHOP_CATEGORIES.findIndex(x=>x.id===b.category))];
+}
+function setBannerImage(el,url){
+  if(url){el.src=url;el.hidden=false;}else{el.removeAttribute('src');el.hidden=true;}
+}
+function drawBannerProducts(el,bundleId,catalog,interactive=true){
+  const scroll=el.scrollLeft;
+  const items=bannerCollectionItems(bundleId,catalog);el.replaceChildren();el.hidden=!items.length;
+  for(const item of items){
+    const button=document.createElement(interactive?'button':'div');
+    button.className='rt-banner-product';
+    if(interactive){button.type='button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label','Preview '+item.name);button.addEventListener('click',()=>openPreview(item.id));}
+    const thumb=document.createElement('span');thumb.className='rt-banner-thumb';
+    const name=document.createElement('strong');name.textContent=item.name;
+    const price=document.createElement('span');price.className='rt-banner-item-price';price.textContent=item.price+' Thorns';
+    button.append(thumb,name,price);el.append(button);
+    if(drawEffectPresentation(thumb,item))continue;
+    const url=safeUrl(item.image_url||item.asset_url||item.avatar_square_url||item.avatar_round_url);
+    if(url){const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';thumb.append(img);}
+    else if(window.RTCosmetics){
+      const live=document.createElement('div');live.className='rt-banner-thumb-live';thumb.append(live);
+      const parts=cosmeticParts(item,catalog);
+      RTCosmetics.renderPreview(live,parts,hoverProfile,previewContextFor(item));
+      fetchHoverProfile().then(profile=>{if(live.isConnected)RTCosmetics.renderPreview(live,parts,profile,previewContextFor(item));});
+    }
+  }
+  el.scrollLeft=scroll;
+}
+function renderShopBanner(){
+  const slides=bannerSlides.length?bannerSlides:[defaultBanner];
+  bannerIndex=Math.max(0,Math.min(bannerIndex,slides.length-1));
+  const slide=slides[bannerIndex],title=getField('shopTitle');
+  if(slide.title===defaultBanner.title){const em=document.createElement('em');em.textContent='Cosmetics';title.replaceChildren('Custom ',em);}else title.textContent=slide.title;
+  getField('heroDescription').textContent=slide.description||'';
+  getField('heroDescription').hidden=!slide.description;
+  const url=safeUrl(slide.image_url);setBannerImage(getField('heroBackground'),url);shopHero.classList.toggle('has-banner-image',!!url);
+  drawBannerProducts(heroProducts,slide.bundle_id,SHOP_CATALOG);
+  const nav=getField('heroCarouselNav');nav.hidden=slides.length<2;
+  const dots=getField('heroSlideDots');dots.replaceChildren();
+  if(slides.length>1)slides.forEach((row,index)=>{
+    const dot=document.createElement('button');dot.type='button';dot.className='rt-banner-dot';dot.setAttribute('aria-label','Slide '+(index+1)+': '+row.title);
+    if(index===bannerIndex)dot.setAttribute('aria-current','true');
+    dot.addEventListener('click',()=>{bannerIndex=index;renderShopBanner();});dots.append(dot);
+  });
+}
+async function refreshShopBanner(){
+  const request=++bannerRequest;
+  try{
+    const rows=await RT.shopBannerSlides();
+    if(request!==bannerRequest)return;
+    const prior=bannerSlides[bannerIndex]?.id;
+    bannerSlides=(Array.isArray(rows)?rows:[]).filter(row=>row.published&&typeof row.title==='string');
+    const index=bannerSlides.findIndex(row=>row.id===prior);bannerIndex=index>=0?index:Math.min(bannerIndex,Math.max(0,bannerSlides.length-1));renderShopBanner();
+  }catch(err){console.warn('Banner could not be refreshed',err);}
+}
+function stepBanner(step){if(bannerSlides.length<2)return;bannerIndex=(bannerIndex+step+bannerSlides.length)%bannerSlides.length;heroProducts.scrollLeft=0;renderShopBanner();}
+getField('heroPrevSlide').addEventListener('click',()=>stepBanner(-1));
+getField('heroNextSlide').addEventListener('click',()=>stepBanner(1));
+let bannerTouch=null;
+shopHero.addEventListener('touchstart',e=>{bannerTouch=e.touches.length===1&&!e.target.closest('.rt-banner-products,button')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+shopHero.addEventListener('touchend',e=>{if(!bannerTouch)return;const t=e.changedTouches[0];const dx=t.clientX-bannerTouch.x,dy=t.clientY-bannerTouch.y;bannerTouch=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)stepBanner(dx<0?1:-1);},{passive:true});
+shopHero.addEventListener('touchcancel',()=>{bannerTouch=null;},{passive:true});
+
+function clearBannerFile(){if(bannerFilePreview)URL.revokeObjectURL(bannerFilePreview);bannerFilePreview='';bannerFile=null;bannerImageFile.value='';}
+function renderBannerEditorList(){
+  const list=getField('bannerSlideList');list.replaceChildren();
+  for(const slide of bannerAdminSlides.slice().sort((a,b)=>a.sort_order-b.sort_order||String(a.created_at).localeCompare(String(b.created_at))||a.id.localeCompare(b.id))){
+    const btn=document.createElement('button');btn.type='button';btn.className='rt-manage-item';btn.classList.toggle('is-selected',slide.id===bannerEditId);btn.disabled=bannerBusy;
+    const name=document.createElement('strong');name.textContent=slide.title;const detail=document.createElement('span');detail.textContent='Order '+slide.sort_order+' · '+(slide.published?'Published':'Hidden');btn.append(name,detail);btn.addEventListener('click',()=>editBannerSlide(slide));list.append(btn);
+  }
+}
+function refreshBannerDraft(renderItems=true){
+  setBannerImage(getField('bannerDraftImage'),bannerFilePreview||safeUrl(bannerImageUrl.value.trim()));
+  getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';
+  getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();
+  if(renderItems)drawBannerProducts(getField('bannerDraftProducts'),bannerBundleSelect.value,bannerAdminCatalog,false);
+}
+function editBannerSlide(slide=null){
+  clearBannerFile();bannerEditId=slide?.id||null;
+  bannerTitleInput.value=slide?.title||'';bannerDescriptionInput.value=slide?.description||'';bannerImageUrl.value=slide?.image_url||'';
+  bannerOrderInput.value=String(slide?.sort_order??Math.min(9999,bannerAdminSlides.length?Math.max(...bannerAdminSlides.map(r=>r.sort_order))+1:0));
+  bannerPublishedInput.checked=slide?!!slide.published:true;
+  bannerBundleSelect.replaceChildren(new Option('No collection',''));
+  for(const bundle of bannerAdminCatalog.filter(r=>r.category==='bundles'&&r.bundle_active!==false&&!r.archived_at))bannerBundleSelect.add(new Option(bundle.name+(bundle.published?'':' (hidden)'),bundle.id));
+  if(slide?.bundle_id&&!Array.from(bannerBundleSelect.options).some(o=>o.value===slide.bundle_id))bannerBundleSelect.add(new Option('Unavailable collection',slide.bundle_id));
+  bannerBundleSelect.value=slide?.bundle_id||'';
+  getField('deleteBannerSlideBtn').hidden=!slide;bannerStatus.textContent='';renderBannerEditorList();refreshBannerDraft();
+}
+function setBannerBusy(value){
+  bannerBusy=value;getField('bannerFields').disabled=value||!bannerReady;
+  getField('newBannerSlideBtn').disabled=value||!bannerReady;
+  getField('saveBannerSlideBtn').disabled=value||!bannerReady;
+  getField('deleteBannerSlideBtn').disabled=value||!bannerReady;
+  getField('closeBannerBtn').disabled=value;
+  renderBannerEditorList();
+}
+getField('manageBannerBtn').addEventListener('click',async()=>{
+  if(!shopModerator||bannerBusy)return;
+  bannerReady=false;bannerAdminSlides=[];bannerAdminCatalog=[];editBannerSlide();setBannerBusy(true);bannerStatus.textContent='Loading slides…';bannerDialog.showModal();
+  try{const [slides,catalog]=await Promise.all([RT.shopBannerSlides(true),RT.shopCatalog(true)]);bannerAdminSlides=slides;bannerAdminCatalog=catalog.map(catalogProduct);bannerReady=true;editBannerSlide(slides[0]||null);}
+  catch(err){console.error(err);bannerStatus.textContent='Could not load banner. Check your connection and moderator access.';}
+  finally{setBannerBusy(false);}
+});
+getField('newBannerSlideBtn').addEventListener('click',()=>{if(!bannerBusy&&bannerReady)editBannerSlide();});
+getField('closeBannerBtn').addEventListener('click',()=>{if(!bannerBusy)bannerDialog.close();});
+bannerDialog.addEventListener('cancel',e=>{if(bannerBusy)e.preventDefault();});
+bannerDialog.addEventListener('click',e=>{if(e.target===bannerDialog&&!bannerBusy)bannerDialog.close();});
+bannerDialog.addEventListener('close',clearBannerFile);
+bannerImageFile.addEventListener('change',()=>{
+  const file=bannerImageFile.files[0];if(!file)return;
+  if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||!file.size||file.size>5*1024*1024){clearBannerFile();bannerStatus.textContent='Choose PNG, JPG, WebP or GIF up to 5 MB.';refreshBannerDraft();return;}
+  if(bannerFilePreview)URL.revokeObjectURL(bannerFilePreview);bannerFile=file;bannerFilePreview=URL.createObjectURL(file);bannerImageUrl.value='';bannerStatus.textContent='';refreshBannerDraft(false);
+});
+bannerImageUrl.addEventListener('input',()=>{clearBannerFile();refreshBannerDraft(false);});
+for(const el of [bannerTitleInput,bannerDescriptionInput])el.addEventListener('input',()=>{getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();});
+bannerBundleSelect.addEventListener('change',()=>refreshBannerDraft());
+bannerForm.addEventListener('submit',async e=>{
+  e.preventDefault();if(bannerBusy||!bannerReady||!shopModerator)return;
+  let url=bannerImageUrl.value.trim();const title=bannerTitleInput.value.trim(),sortOrder=bannerOrderInput.valueAsNumber;
+  if(!title||!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999||(!bannerFile&&url&&!safeUrl(url))){bannerStatus.textContent='Enter a title, valid slide order and HTTPS image URL.';return;}
+  setBannerBusy(true);bannerStatus.textContent='Saving slide…';
+  try{
+    if(bannerFile){bannerStatus.textContent='Uploading background…';url=await RT.uploadShopImage(bannerFile);}
+    const saved=await RT.saveShopBannerSlide(bannerEditId,{title,description:bannerDescriptionInput.value.trim(),image_url:url,bundle_id:bannerBundleSelect.value||null,sort_order:sortOrder,published:bannerPublishedInput.checked});
+    bannerAdminSlides=[...bannerAdminSlides.filter(r=>r.id!==saved.id),saved];editBannerSlide(saved);bannerStatus.textContent='Slide saved.';await refreshShopBanner();
+  }catch(err){console.error(err);bannerStatus.textContent='Could not save slide. Check access and image link, then try again.';}
+  finally{setBannerBusy(false);}
+});
+getField('deleteBannerSlideBtn').addEventListener('click',async()=>{
+  const id=bannerEditId;if(!id||bannerBusy||!bannerReady||!shopModerator)return;
+  if(!await shopConfirm('Delete banner slide?','Remove this slide from the banner for everyone?','Delete'))return;
+  if(bannerBusy||!bannerDialog.open||id!==bannerEditId)return;
+  setBannerBusy(true);bannerStatus.textContent='Deleting slide…';
+  try{await RT.deleteShopBannerSlide(id);bannerAdminSlides=bannerAdminSlides.filter(r=>r.id!==id);editBannerSlide(bannerAdminSlides[0]||null);bannerStatus.textContent='Slide deleted.';await refreshShopBanner();}
+  catch(err){console.error(err);bannerStatus.textContent='Could not delete slide.';}
+  finally{setBannerBusy(false);}
+});
+
+RT.isAdmin().then(isAdmin => {shopModerator=!!isAdmin;manageButton.hidden = !isAdmin;getField('manageBannerBtn').hidden=!isAdmin;if(giftDialog.open&&giftItem){document.getElementById('giftPrice').textContent=shopModerator?'0':String(giftItem.price);document.querySelector('.rt-gift-note').textContent=shopModerator?'Moderator gift — no Thorns will be spent.':'Gift sending will be enabled separately.';giftSend.textContent=shopModerator?'Give for free':'Send gift';syncGiftAction();}}).catch(()=>{});
 refreshCatalog();
 window.addEventListener('online', refreshCatalog);
 window.addEventListener('pageshow', event => { if(event.persisted)refreshCatalog(); });
