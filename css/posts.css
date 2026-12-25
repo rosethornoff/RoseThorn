@@ -210,7 +210,7 @@ body .feed-filter-card .rt-csel-trigger{border-radius:999px}
 .feed-page .post-composer{margin:0;border-color:rgba(255,143,190,.2);background:linear-gradient(135deg,rgba(16,40,31,.72),rgba(12,24,19,.88));box-shadow:0 14px 35px rgba(0,0,0,.14)}
 .feed-page .rich-editor{min-height:110px}
 /* Compact, single-row editor controls; scroll horizontally only on narrow screens. */
-.feed-page #postComposer .rich-toolbar{flex-wrap:nowrap;gap:3px;padding:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.feed-page #postComposer .rich-toolbar{flex-wrap:nowrap;gap:3px;padding:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width: var(--rt-scrollbar-width, thin)}
 .feed-page #postComposer .rich-toolbar > *{flex:0 0 auto}
 .feed-page #postComposer .rich-toolbar .tool-button{width:26px;min-width:26px;height:30px;padding:0 4px;margin:0}
 .feed-page #postComposer .rich-toolbar :is(.rt-paint,.rt-size){min-width:28px;height:30px;padding:3px 5px}

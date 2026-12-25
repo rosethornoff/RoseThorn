@@ -22,3 +22,16 @@ html[data-profile-page]:not([data-access]) body{visibility:hidden}
 
 /* Suppress native blue tap flash on touch screens, preserving focus-visible styles. */
 @media (hover:none), (pointer:coarse){*{-webkit-tap-highlight-color:transparent}}
+
+/* Chromium/WebKit must use the pseudo-element scrollbar, not native buttons.
+   Keep intentional scrollbar-width:none and all overflow behavior untouched. */
+@supports selector(::-webkit-scrollbar) {
+  :root { --rt-scrollbar-width: auto; --rt-scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: rgba(8,15,13,.55); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg,rgba(255,93,168,.55),rgba(233,30,120,.48)); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg,rgba(255,93,168,.85),rgba(255,47,135,.8)); border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; background: none !important; }
+}
+.rt-notification-name > .rt-shop-name-host[data-notification-name="true"] { zoom: .85; }

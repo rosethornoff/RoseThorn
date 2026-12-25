@@ -659,8 +659,8 @@ input[type="range"].rt-chat-range::-moz-range-thumb {
 
 /* ================= GLOBAL CUSTOM ROSETHORN SCROLLBARS ================= */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 143, 190, .4) rgba(8, 15, 13, .45);
+  scrollbar-width: var(--rt-scrollbar-width, thin);
+  scrollbar-color: var(--rt-scrollbar-color, rgba(255, 143, 190, .4) rgba(8, 15, 13, .45));
 }
 ::-webkit-scrollbar {
   width: 8px;

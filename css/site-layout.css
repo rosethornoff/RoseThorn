@@ -541,8 +541,8 @@ input[type="file"]:not([hidden])::-webkit-file-upload-button:hover {
   display: none;
   flex-direction: column;
   gap: 3px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 143, 190, .35) transparent;
+  scrollbar-width: var(--rt-scrollbar-width, thin);
+  scrollbar-color: var(--rt-scrollbar-color, rgba(255, 143, 190, .35) transparent);
 }
 .rt-csel-menu.open {
   display: flex;
@@ -594,8 +594,8 @@ input[type="file"]:not([hidden])::-webkit-file-upload-button:hover {
 
 /* ================= GLOBAL CUSTOM ROSETHORN SCROLLBARS ================= */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 143, 190, .4) rgba(8, 15, 13, .45);
+  scrollbar-width: var(--rt-scrollbar-width, thin);
+  scrollbar-color: var(--rt-scrollbar-color, rgba(255, 143, 190, .4) rgba(8, 15, 13, .45));
 }
 ::-webkit-scrollbar {
   width: 8px;

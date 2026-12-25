@@ -604,7 +604,7 @@ a { color: inherit; text-decoration: none; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    scrollbar-width: var(--rt-scrollbar-width, thin);
     padding-block: 4px;
     gap: 6px;
   }
