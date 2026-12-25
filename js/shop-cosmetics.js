@@ -174,7 +174,19 @@ function buildTemplate(row,strict=false){
  return {fragment:out,css,fonts};
 }
 function validate(row){
- buildTemplate(row,true);
+ if(row.category==='cards'&&isSplitCardFrame(row)){
+  if(String(row.style_html||'').length>20000||String(row.style_css||'').length>30000)throw Error('Combined frame HTML or CSS exceeds the product code limit. Shorten the code in one of the sections.');
+  const frame=readCardFrame(row);
+  if(frame.invalid)throw Error('Invalid saved frame data.');
+  buildTemplate({...frame.outer,category:'cards'},true);
+  for(const [type,label] of [['awards','Status & awards'],['stat','Statistics']]){
+   const tile=frame[type];
+   try{
+    if(tile.image_url&&!tileImageUrl(tile.image_url))throw Error('Use a valid HTTPS image URL.');
+    buildTemplate({category:'cards',style_html:tileMarker+tile.style_html,style_css:tile.style_css},true);
+   }catch(e){throw Error(label+': '+e.message);}
+  }
+ }else buildTemplate(row,true);
  return true;
 }
 function safeTemplate(row){
@@ -356,38 +368,88 @@ function drawCardFrame(host,row,asset,coded){
  }
 }
 const tileMarker='<span data-rt-slot="profile-tiles"></span>';
+// Two independent tile templates live in the existing code columns. JSON is
+// kept in inert comments, so older clients never mistake the data for markup.
+const frameHtmlPrefix=tileMarker+'<!--rt-frame-v2:',frameCssPrefix='/*rt-frame-v2:';
+function isSplitCardFrame(row){return String(row?.style_html||'').startsWith(frameHtmlPrefix);}
 function tileCode(row){return String(row?.style_html||'').includes(tileMarker);}
-function decorateTiles(target,row){
+const stringValue=v=>typeof v==='string'?v:'';
+function normalizedTile(input={}){
+ const number=(v,f,min,max)=>v===''||v==null||!Number.isFinite(Number(v))?f:Math.max(min,Math.min(max,Number(v)));
+ return {style_html:stringValue(input.style_html),style_css:stringValue(input.style_css),image_url:stringValue(input.image_url).trim(),
+  top:number(input.top,0,-100,100),x:number(input.x,0,-100,100),width:number(input.width,100,10,200),height:number(input.height,0,0,150),fit:input.fit==='stretch'?'stretch':'contain'};
+}
+const hasTile=t=>!!(t.style_html.trim()||t.style_css.trim()||t.image_url);
+function readCardFrame(row){
+ const html=stringValue(row?.style_html),css=stringValue(row?.style_css);
+ if(isSplitCardFrame(row)){
+  try{
+   if(!html.endsWith('-->')||!css.startsWith(frameCssPrefix)||!css.endsWith('*/'))throw Error('Invalid frame data');
+   const h=JSON.parse(html.slice(frameHtmlPrefix.length,-3)),c=JSON.parse(css.slice(frameCssPrefix.length,-2));
+   if(!h||!c||typeof h!=='object'||typeof c!=='object')throw Error('Invalid frame data');
+   return {outer:{style_html:stringValue(h.outer),style_css:stringValue(c.outer)},
+    awards:normalizedTile({...h.awards,style_css:c.awards}),stat:normalizedTile({...h.stat,style_css:c.stat})};
+  }catch{return {outer:{style_html:'',style_css:''},awards:normalizedTile(),stat:normalizedTile(),invalid:true};}
+ }
+ const shared=tileCode(row)?{style_html:html.replace(tileMarker,''),style_css:css}:null;
+ return {outer:shared?{style_html:'',style_css:''}:{style_html:html,style_css:css},awards:normalizedTile(shared||{}),stat:normalizedTile(shared||{}),legacy:!!shared};
+}
+function writeCardFrame(outer,awards,stat){
+ const a=normalizedTile(awards),s=normalizedTile(stat);
+ outer={style_html:stringValue(outer?.style_html),style_css:stringValue(outer?.style_css)};
+ if(!hasTile(a)&&!hasTile(s))return outer;
+ // Only store a shared legacy template once when both sections are identical.
+ // They are still decoded into independent objects in the editor.
+ if(JSON.stringify(a)===JSON.stringify(s)&&!a.image_url&&a.top===0&&a.x===0&&a.width===100&&a.height===0&&a.fit==='contain'&&!outer.style_html&&!outer.style_css)return {style_html:tileMarker+a.style_html,style_css:a.style_css};
+ const {style_css:aCss,...aHtml}=a,{style_css:sCss,...sHtml}=s;
+ return {style_html:frameHtmlPrefix+JSON.stringify({outer:outer.style_html,awards:aHtml,stat:sHtml}).replace(/</g,'\\u003c')+'-->',
+  style_css:frameCssPrefix+JSON.stringify({outer:outer.style_css,awards:aCss,stat:sCss}).replace(/\*/g,'\\u002a')+'*/'};
+}
+function decorateTiles(target,row,frame=readCardFrame(row)){
  const slots=target.querySelectorAll('.rank-row .rank-box,.stat-grid>.stat,.rt-cos-preview-awards,.rt-cos-preview-stats>span');
  for(const node of slots){
   const current=[...node.children].find(n=>n.dataset.rtShopLayer==='profile-tile');
-  if(!tileCode(row)){current?.remove();continue;}
-  const type=node.matches('.rank-box,.rt-cos-preview-awards')?'awards':'stat';
+  const type=node.matches('.rank-box,.rt-cos-preview-awards')?'awards':'stat',tile=frame[type];
+  if(!hasTile(tile)){current?.remove();continue;}
   const peers=type==='stat'?[...node.parentElement.children].filter(n=>n.matches('.stat,.rt-cos-preview-stats>span')):[node];
   const index=Math.max(1,peers.indexOf(node)+1),count=peers.length;
   const preset=node.closest('[data-rt-preview-style]')?.dataset.rtPreviewStyle;
   const theme=preset?(preset==='default'?'':'profile-style-'+preset):[...document.body.classList].filter(c=>c.startsWith('profile-style-')).join(' ');
-  const sig=JSON.stringify([row.style_html,row.style_css,type,index,count,theme]);
+  const sig=JSON.stringify([tile,type,index,count,theme]);
   if(current?.dataset.rtShopSignature===sig)continue;
+  current?.remove();
   const layer=makeLayer(node,'profile-tile');
   layer.dataset.rtShopSignature=sig;layer.dataset.tileType=type;layer.dataset.tileIndex=String(index);layer.dataset.tileCount=String(count);layer.dataset.tileTheme=theme;
-  Object.assign(layer.style,{inset:'0 0 auto',height:'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
-  renderCode(layer,row,'cards');
+  Object.assign(layer.style,{inset:'auto',top:tile.top+'px',left:'calc(50% + '+tile.x+'px)',width:tile.width+'%',transform:'translateX(-50%)',height:tile.height?tile.height+'px':'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
+  const src=tileImageUrl(tile.image_url);
+  if(src){
+   const image=document.createElement('img');image.alt='';image.setAttribute('aria-hidden','true');image.referrerPolicy='no-referrer';image.decoding='async';image.draggable=false;
+   Object.assign(image.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:tile.fit==='stretch'?'fill':'contain',pointerEvents:'none',display:'block',border:'0',borderRadius:'0',margin:'0',padding:'0',boxShadow:'none',maxWidth:'none',maxHeight:'none'});
+   image.addEventListener('error',()=>{image.hidden=true;image.style.display='none';layer.dispatchEvent(new CustomEvent('rt-cosmetic-image-error',{bubbles:true,detail:{url:src}}));},{once:true});
+   layer.append(image);image.src=src;
+  }
+  if(tile.style_html||tile.style_css){
+   const code=document.createElement('span');Object.assign(code.dataset,{tileType:type,tileIndex:String(index),tileCount:String(count),tileTheme:theme});
+   Object.assign(code.style,{position:'absolute',inset:'0',display:'block',overflow:'visible',borderRadius:'inherit',pointerEvents:'none'});
+   layer.append(code);renderCode(code,{category:'cards',style_html:tileMarker+tile.style_html,style_css:tile.style_css},'cards');
+  }
  }
 }
 function overlay(target,row,kind){
  if(!target)return;
  const existing=[...target.children].find(n=>n.dataset.rtShopLayer===kind);
- const asset=validUrl(row?.asset_url),coded=!!(row?.style_html||row?.style_css);
- if(kind==='cards')decorateTiles(target,row);
- if(!row||(!coded&&(kind!=='cards'||!asset))){
+ const asset=validUrl(row?.asset_url),frame=kind==='cards'?readCardFrame(row):null;
+ if(frame)decorateTiles(target,row,frame);
+ const outer=frame?frame.outer:row,coded=!!(outer?.style_html||outer?.style_css);
+ const tiles=frame&&(hasTile(frame.awards)||hasTile(frame.stat));
+ if(!row||(!coded&&(kind!=='cards'||(!asset&&!tiles)))){
   existing?.remove();if(kind==='cards'){delete target.dataset.rtFramed;delete target.dataset.rtFrameArt;}return;
  }
- const sig=JSON.stringify([row.id||row.product_id,asset,row.style_html,row.style_css]);
+ const sig=JSON.stringify([row.id||row.product_id,asset,outer?.style_html,outer?.style_css]);
  if(existing?.dataset.rtShopSignature===sig)return;
  const host=makeLayer(target,kind);host.dataset.rtShopSignature=sig;
  if(kind==='cards'){
-  frameStyles();target.dataset.rtFramed='true';drawCardFrame(host,row,asset,coded&&!tileCode(row));
+  frameStyles();target.dataset.rtFramed='true';drawCardFrame(host,outer,asset,coded);
  } else renderCode(host,row,kind);
 }
 function avatar(node,part,shape){
@@ -778,6 +840,6 @@ function start(){
  window.addEventListener('rt-avatar-frame-changed',refresh);window.addEventListener('rt-shop-equipped-changed',refresh);
  window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});setInterval(()=>{if(!document.hidden)schedule();},60000);
 }
-window.RTCosmetics={validate,splitCode,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh};
+window.RTCosmetics={validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

@@ -922,13 +922,12 @@ function editProduct(item=null) {
   getField('productCategory').value = item?.category || 'avatars';
   getField('productCategory').disabled=!!item;
   getField('deleteProductBtn').hidden=!item;
-  getField('productCategory').dispatchEvent(new Event('change'));
   getField('productPrice').value = item?.price ?? 0;
   getField('productDescription').value = item?.description || '';
   getField('productImageUrl').value = item?.image_url || '';
   getField('productEffectPresentation').value=JSON.stringify(item?.presentation||{});
   getField('productAssetUrl').value = item?.asset_url || '';
-  getField('productCode').value=editableCode(item);getField('productFrameTiles').checked=isTileCode(item);
+  getField('productCode').value=editableCode(item);getField('productTileFields').innerHTML=tileEditorFields(item);
   getField('productSquareUrl').value = item?.avatar_square_url || '';
   getField('productRoundUrl').value = item?.avatar_round_url || '';
   getField('productSquareFile').value='';getField('productRoundFile').value='';
@@ -972,17 +971,38 @@ manageDialog.addEventListener('click', e => { if(e.target === manageDialog && !p
 getField('newProductBtn').addEventListener('click', () => editBundle());
 getField('newSingleProductBtn').addEventListener('click', () => editProduct());
 getField('cancelProductBtn').addEventListener('click', () => editBundle());
-const TILE_MARKER='<span data-rt-slot="profile-tiles"></span>';
-const isTileCode=row=>String(row?.style_html||'').includes(TILE_MARKER);
-function editableCode(row){return [String(row?.style_html||'').replace(TILE_MARKER,''),row?.style_css||''].filter(Boolean).join('\n\n');}
-function placedCode(input,tiles){const code=RTCosmetics.splitCode(input);if(tiles&&(code.style_html||code.style_css))code.style_html=TILE_MARKER+code.style_html;return code;}
+const codeText=row=>[row?.style_html||'',row?.style_css||''].filter(Boolean).join('\n\n');
+function editableCode(row){return codeText(row?.category==='cards'?RTCosmetics.readCardFrame(row).outer:row);}
+function tileEditorFields(row){
+ const frame=RTCosmetics.readCardFrame(row?.category==='cards'?row:null);
+ const controls=(type,t,label,description)=>{
+  const input=(key,title,min,max)=>'<label>'+title+'<input type="number" data-tile-prop="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+t[key]+'"></label>';
+  return '<details class="rt-tile-editor" data-tile-editor="'+type+'" '+(t.style_html||t.style_css||t.image_url?'open':'')+'><summary>'+label+'</summary><div class="rt-tile-editor-body"><small class="rt-bundle-hint">'+description+' Target: <code>.rt-profile-'+type+'</code>.</small>'+
+   '<label>Decoration image (optional)<input type="url" data-tile-prop="image_url" maxlength="2048" placeholder="https://…" value="'+escapeHtml(t.image_url)+'"></label><input type="file" data-tile-file accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload '+label.toLowerCase()+' image">'+
+   '<div class="rt-tile-placement">'+input('top','Top (px)',-100,100)+input('x','Horizontal offset (px)',-100,100)+input('width','Width (%)',10,200)+input('height','Height (px, 0 = auto)',0,150)+'</div>'+
+   '<label>Image fit<select data-tile-prop="fit"><option value="contain" '+(t.fit==='contain'?'selected':'')+'>Keep proportions</option><option value="stretch" '+(t.fit==='stretch'?'selected':'')+'>Stretch to fit</option></select></label>'+
+   '<label>Code (HTML / CSS / SVG)<textarea data-tile-code rows="8" maxlength="50000" spellcheck="false" placeholder="Paste independent tile code here.">'+escapeHtml(codeText(t))+'</textarea></label></div></details>';
+ };
+ return '<small class="rt-bundle-hint">Decorate the wide status tile and the small statistics tiles independently. Position and size controls affect only the chosen group.</small>'+
+  controls('awards',frame.awards,'Status & awards (wide tile)','Only the long status and awards tile.')+controls('stat',frame.stat,'Statistics (four tiles)','The same decoration is fitted to each statistic tile.');
+}
+function readTileEditor(root,type){
+ const editor=root.querySelector('[data-tile-editor="'+type+'"]');if(!editor)return {};
+ const tile=RTCosmetics.splitCode(editor.querySelector('[data-tile-code]').value);
+ for(const input of editor.querySelectorAll('[data-tile-prop]'))tile[input.dataset.tileProp]=input.value;
+ return tile;
+}
+function formCode(category,root,input){
+ const outer=RTCosmetics.splitCode(input);
+ return category==='cards'?RTCosmetics.writeCardFrame(outer,readTileEditor(root,'awards'),readTileEditor(root,'stat')):outer;
+}
 const codedCategories=['cards','effects','notifications','nameplates'];
 let legacyPreviewTimer=0,legacyPreviewToken=0;
 function renderLegacyCodePreview(){
  const category=getField('productCategory').value;
  if(productForm.hidden||!codedCategories.includes(category)||!window.RTCosmetics)return;
  const token=++legacyPreviewToken;
- const part={category,...placedCode(getField('productCode').value,category==='cards'&&getField('productFrameTiles').checked),asset_url:category==='cards'?getField('productAssetUrl').value:''};
+ const part={category,...formCode(category,productForm,getField('productCode').value),asset_url:category==='cards'?getField('productAssetUrl').value:''};
  // Both the image and the isolated code can be previewed together.
  if(category==='effects')refreshProductImage();
  const warning=getField('productCodeWarning');try{RTCosmetics.validate(part);warning.textContent='';}catch(err){warning.textContent=err.message;}
@@ -995,12 +1015,14 @@ function updateAssetFields(){
   getField('productAvatarPairFields').hidden=!avatar;
   getField('productGenericAssetFields').hidden=avatar||(coded&&category!=='cards');
   getField('productCodeFields').hidden=!coded;
-  getField('legacyCardNote').hidden=category!=='cards';getField('framePlacementField').hidden=category!=='cards';productForm.querySelector('[data-presentation-target="productImageUrl"]').textContent=category==='effects'?'Presentation':'Presentation image';
-  getField('productCodeTarget').textContent=({cards:getField('productFrameTiles').checked?'.rt-profile-tile':'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
+  getField('legacyCardNote').hidden=category!=='cards';getField('productTileFields').hidden=category!=='cards';getField('productCodeLabel').textContent=category==='cards'?'Outer frame code (HTML / CSS / SVG)':'Code (HTML / CSS / SVG)';productForm.querySelector('[data-presentation-target="productImageUrl"]').textContent=category==='effects'?'Presentation':'Presentation image';
+  getField('productCodeTarget').textContent=({cards:'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
   renderLegacyCodePreview();
 }
 for(const id of ['productCode','productAssetUrl'])getField(id).addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
-getField('productCategory').addEventListener('change',updateAssetFields);getField('productFrameTiles').addEventListener('change',updateAssetFields);
+getField('productCategory').addEventListener('change',updateAssetFields);
+getField('productTileFields').addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
+getField('productTileFields').addEventListener('change',e=>{if(e.target.matches('[data-tile-prop]'))renderLegacyCodePreview();});
 for (const id of ['productImageUrl','productAssetUrl','productSquareUrl','productRoundUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
 for (const [fileId,urlId] of [['productAssetFile','productAssetUrl'],['productSquareFile','productSquareUrl'],['productRoundFile','productRoundUrl']]) {
   getField(fileId).addEventListener('change', async () => {
@@ -1022,7 +1044,7 @@ productForm.addEventListener('submit', async e => {
   const imageUrl = getField('productImageUrl').value.trim();
   const category=getField('productCategory').value;
   const avatar=category==='avatars';
-  const code=codedCategories.includes(category)?placedCode(getField('productCode').value,category==='cards'&&getField('productFrameTiles').checked):{style_html:'',style_css:''};
+  const code=codedCategories.includes(category)?formCode(category,productForm,getField('productCode').value):{style_html:'',style_css:''};
   const assetUrl = category==='cards'?getField('productAssetUrl').value.trim():'';
   try{RTCosmetics.validate({category,...code});}catch(err){formStatus.textContent=err.message;return;}
   if(codedCategories.includes(category)&&getField('productPublished').checked&&!(code.style_html||code.style_css||(category==='cards'&&assetUrl))){formStatus.textContent=category==='cards'?'Add a frame image or code before publishing, or save as hidden.':'Add cosmetic code before publishing, or save as hidden.';return;}
@@ -1050,7 +1072,7 @@ productForm.addEventListener('submit', async e => {
 
 const componentDefs=[
  {id:'avatars',label:'Avatar Decorations',files:[['avatar_square_url','Square frame'],['avatar_round_url','Round frame']]},
- {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Add a transparent outer frame image, HTML/CSS/SVG code, or both. Use the tile option to decorate each status/statistic tile instead of the perimeter.'},
+ {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Add a transparent outer frame image, HTML/CSS/SVG code, or both. The tile decorations below are independent of the perimeter.'},
  {id:'effects',label:'Profile Effects',target:'.rt-profile-effect',hint:'Profile page background only.'},
  {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card template. The actual avatar, frame, name, message and time are filled automatically.'},
  {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name replaces the sample nickname in your code.'}
@@ -1067,14 +1089,14 @@ function componentFields(def,part,checked){
  return '<section class="rt-bundle-component" data-component="'+id+'"><header><label><input type="checkbox" data-component-enabled '+(checked?'checked':'')+'> '+def.label+'</label></header><div class="rt-bundle-component-inputs" '+(!checked?'hidden':'')+'><div class="rt-product-fields"><div><label>Name</label><input data-part-name maxlength="100" placeholder="Item name" value="'+escapeHtml(part?.name||'')+'"></div><div><label>Price (Thorns)</label><input type="number" data-part-price min="0" max="100000000" step="1" value="'+(part?.price??0)+'"></div></div>'+
  '<input type="hidden" data-part-description value="'+escapeHtml(part?.description||'')+'"><div class="rt-presentation-field"><input type="hidden" id="presentation-'+id+'" data-bundle-url="'+id+':image_url" value="'+escapeHtml(part?.image_url||'')+'">'+(id==='effects'?'<input type="hidden" data-effect-presentation value="'+escapeHtml(JSON.stringify(part?.presentation||{}))+'"><div class="rt-presentation-thumb" data-part-presentation="'+id+'" hidden></div>':'<img class="rt-presentation-thumb" data-part-presentation="'+id+'" alt="" hidden>')+'<button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="presentation-'+id+'">'+(id==='effects'?'Presentation':'Presentation image')+'</button></div>'+ 
  (def.files?def.files.map(([key,label])=>fileFields(id+':'+key,label,part?.[key])).join(''):
- '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'?fileFields(id+':asset_url','Profile frame image (optional)',part?.asset_url)+'<label class="rt-effect-check"><input type="checkbox" data-frame-tiles '+(isTileCode(part)?'checked':'')+'> Apply code to status and statistic tiles</label><small class="rt-bundle-hint">Image stays on the outer frame. Tile code target: <code>.rt-profile-tile</code> (or <code>.rt-profile-stat</code> / <code>.rt-profile-awards</code>). Legacy <code>#eventMedalsBox</code>, <code>.stat-card</code>, numbered tiles, safe embedded SVG and HTTPS <code>&lt;img&gt;</code> images also work.</small>':'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml(editableCode(part))+'</textarea><p class="rt-card-desc" data-part-code-warning role="status" hidden></p>')+'</div></section>';
+  '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'?fileFields(id+':asset_url','Profile frame image (optional)',part?.asset_url):'')+'<label>'+(id==='cards'?'Outer frame code (HTML / CSS / SVG)':'Code (HTML / CSS / SVG)')+'</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml(editableCode(part))+'</textarea>'+(id==='cards'?tileEditorFields(part):'')+'<p class="rt-card-desc" data-part-code-warning role="status" hidden></p>')+'</div></section>';
 }
 function currentParts(useLocal=true){
  const rows=[];
  for(const node of bundleForm.querySelectorAll('[data-component]')){
   if(!node.querySelector('[data-component-enabled]').checked)continue;
   const category=node.dataset.component;
-  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,description:node.querySelector('[data-part-description]')?.value||'',...placedCode(node.querySelector('[data-part-code]')?.value||'',category==='cards'&&!!node.querySelector('[data-frame-tiles]')?.checked)};
+  const part={category,name:node.querySelector('[data-part-name]').value.trim(),price:node.querySelector('[data-part-price]').valueAsNumber,description:node.querySelector('[data-part-description]')?.value||'',...(codedCategories.includes(category)?formCode(category,node,node.querySelector('[data-part-code]')?.value||''):{style_html:'',style_css:''})};
   for(const input of node.querySelectorAll('[data-bundle-url]')){
    const key=input.dataset.bundleUrl,field=key.split(':')[1];part[field]=(useLocal&&bundleFiles.get(key)?.url)||input.value.trim();
   }
@@ -1111,6 +1133,22 @@ document.addEventListener('rt-cosmetic-image-error',e=>{
  if(e.target.closest('#bundleProfilePreview')){const warning=bundleForm.querySelector('[data-component="cards"] [data-part-code-warning]');if(warning&&!warning.textContent){warning.textContent=message;warning.hidden=false;}}
 });
 function scheduleBundlePreview(){clearTimeout(bundlePreviewTimer);bundlePreviewTimer=setTimeout(renderBundlePreview,150);}
+// Upload tile artwork into the same moderator-only storage as other product
+// images; the independent editor keeps the returned URL until the product saves.
+for(const form of [productForm,bundleForm])form.addEventListener('change',async e=>{
+ const input=e.target;if(!input.matches('[data-tile-file]')||productBusy)return;
+ const file=input.files[0];if(!file)return;
+ const status=form===productForm?formStatus:getField('bundleStatus');
+ const field=input.closest('[data-tile-editor]').querySelector('[data-tile-prop="image_url"]');
+ if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||!file.size||file.size>5*1024*1024){input.value='';status.textContent='Use PNG, JPG, WebP or GIF up to 5 MB.';return;}
+ setProductBusy(true);status.textContent='Uploading tile decoration…';
+ try{
+  field.value=await RT.uploadShopImage(file);
+  if(form===productForm)renderLegacyCodePreview();else renderBundlePreview();
+  status.textContent='Tile image uploaded. Save to publish your changes.';
+ }catch{status.textContent='Tile image upload failed. Try again.';}
+ finally{input.value='';setProductBusy(false);}
+});
 function editBundle(item=null){
  if(productBusy)return;
  purgeBundleFiles();

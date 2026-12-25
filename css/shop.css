@@ -1376,3 +1376,16 @@ body.rt-shop-page dialog.rt-question footer button[hidden] { display: none; }
 .rt-cos-preview-card[data-rt-preview-style="chrome"]::after,.rt-cos-preview-card[data-rt-preview-style="chrome"] :is(.rt-cos-preview-awards,.rt-cos-preview-stats>span,.rt-cos-face.square)::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:var(--rt-preview-relief,none) center/100% 100% no-repeat,var(--rt-preview-face,none);opacity:var(--rt-preview-chrome-opacity);z-index:-1;}
 .rt-cos-preview-card[data-rt-preview-style="chrome"] .rt-cos-face.square{--rt-preview-face:none;box-shadow:0 4px 8px #0009;}
 .rt-cos-preview-card[data-rt-preview-style="chrome"] .rt-cos-face.square::after{z-index:2;}
+
+/* Independent status and statistics decorations in both product editors. */
+.rt-tile-fields{display:grid;min-width:0;gap:8px}
+.rt-tile-fields[hidden]{display:none}
+.rt-tile-editor{min-width:0;border:1px solid var(--rt-border);border-radius:11px;background:rgba(0,0,0,.12)}
+.rt-tile-editor summary{padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.rt-tile-editor[open] summary{border-bottom:1px solid var(--rt-border)}
+.rt-tile-editor-body{padding:11px;display:grid;min-width:0;gap:8px}
+.rt-tile-editor-body label{display:grid;min-width:0;gap:5px}
+.rt-tile-editor-body input,.rt-tile-editor-body select,.rt-tile-editor-body textarea{width:100%;min-width:0;box-sizing:border-box}
+.rt-tile-editor-body textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.55;resize:vertical;min-height:110px}
+.rt-tile-placement{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:420px){.rt-tile-editor-body{padding:8px}.rt-tile-placement{gap:6px}}
