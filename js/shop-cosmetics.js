@@ -164,7 +164,7 @@ function renderCode(host,row,kind,content=''){
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
- style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:hidden;isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
+ style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
  const inner=document.createElement('span');inner.className=selector.slice(1)+(kind==='cards'?' rt-profile-card':'');
  if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias)inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
@@ -181,31 +181,71 @@ function decorateName(target,row){
  const text=old&&old.host.parentElement===target?old.text:target.textContent;
  if(!text.trim())return;
  // Preserve the actual link/button and accessible identity; only its text is presented in a shadow root.
- const host=document.createElement('span');host.className='rt-shop-name-host';if(target.classList.contains('rt-notification-name'))host.dataset.notificationName='true';host.style.cssText='display:inline-block;position:relative;max-width:100%;contain:layout paint style;vertical-align:baseline;pointer-events:none;';
+ const host=document.createElement('span');host.className='rt-shop-name-host';if(target.classList.contains('rt-notification-name'))host.dataset.notificationName='true';host.style.cssText='display:inline-block;position:relative;max-width:100%;overflow:visible;contain:style;vertical-align:baseline;pointer-events:none;';
  host.setAttribute('aria-hidden','true');host.inert=true;
  const original=document.createElement('span');original.style.cssText='position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;';original.textContent=text;target.replaceChildren(original,host);names.set(target,{host,text,signature});
  renderCode(host,row,'nameplates',text);
 }
+// A card frame is a perimeter decoration, not a second card background.
+// Container units keep ornaments proportional even in a tiny store preview.
+let frameStylesReady=false;
+function frameStyles(){
+ if(frameStylesReady)return;frameStylesReady=true;
+ const sheet=document.createElement('style');
+ sheet.textContent=`
+  [data-rt-framed="true"]{overflow:visible!important;isolation:isolate;}
+  [data-rt-shop-layer="cards"]{position:absolute!important;inset:calc(-1 * var(--rt-frame-outset,clamp(5px,1vw,10px)))!important;display:block!important;pointer-events:none!important;overflow:visible!important;contain:layout style!important;container-type:size;z-index:3!important;border-radius:inherit;--rt-frame-band:clamp(10px,min(5cqw,10cqh),28px);}
+  [data-rt-shop-layer="cards"]>.rt-card-frame-image,[data-rt-shop-layer="cards"]>.rt-card-frame-code{position:absolute;inset:0;display:block;box-sizing:border-box;pointer-events:none;}
+  [data-rt-shop-layer="cards"]>.rt-card-frame-image{border:var(--rt-frame-band) solid transparent;border-image-slice:28%;border-image-width:var(--rt-frame-band);border-image-repeat:stretch;}
+  [data-rt-shop-layer="cards"]>.rt-card-frame-code{border-radius:inherit;padding:var(--rt-frame-band);overflow:hidden;contain:layout paint style;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;-webkit-mask-composite:xor;}
+ `;
+ document.head.append(sheet);
+}
+// Pure inline SVG frame artwork is treated as an image too: slicing the
+// perimeter avoids blowing up the corners on tall or wide cards.
+function svgFrameImage(row){
+ const tpl=safeTemplate({...row,category:'cards'});
+ const nodes=[...tpl.fragment.childNodes].filter(n=>n.nodeType===1||n.textContent.trim());
+ if(nodes.length!==1||nodes[0].namespaceURI!==svgNS||nodes[0].localName!=='svg'||/\.rt-profile-(?:frame|card)\b/i.test(tpl.css))return null;
+ const svg=nodes[0],box=(svg.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number);
+ if(box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0)return null;
+ if(tpl.css.trim()){
+  const style=document.createElementNS(svgNS,'style');style.textContent=tpl.css.includes('{')?tpl.css:'svg{'+tpl.css+'}';svg.prepend(style);
+ }
+ return {src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg)),slice:Math.max(1,Math.min(box[2],box[3])*.28)};
+}
+function drawCardFrame(host,row,asset,coded){
+ host.replaceChildren();
+ const svgAsset=coded?svgFrameImage(row):null;
+ for(const entry of [asset?{src:asset}:null,svgAsset].filter(Boolean)){
+  const image=document.createElement('span');image.className='rt-card-frame-image';
+  image.style.borderImageSource='url('+JSON.stringify(entry.src)+')';host.append(image);
+  if(entry.slice)image.style.borderImageSlice=String(entry.slice);
+  else{
+   // Use equal source-pixel corner slices so ornaments are not squeezed
+   // just because the original artwork is a wide rectangular frame.
+   const dimensions=new Image();dimensions.referrerPolicy='no-referrer';
+   dimensions.onload=()=>{if(dimensions.naturalWidth&&dimensions.naturalHeight)image.style.borderImageSlice=String(Math.max(1,Math.round(Math.min(dimensions.naturalWidth,dimensions.naturalHeight)*.28)));};
+   dimensions.src=entry.src;
+  }
+ }
+ if(coded&&!svgAsset){
+  const code=document.createElement('span');code.className='rt-card-frame-code';host.append(code);
+  renderCode(code,row,'cards');
+ }
+}
 function overlay(target,row,kind){
  if(!target)return;
  const existing=[...target.children].find(n=>n.dataset.rtShopLayer===kind);
- if(!row){existing?.remove();return;}
- const asset=validUrl(row.asset_url);
- const coded=!!(row.style_html||row.style_css);
- if(!coded&&(kind!=='cards'||!asset)){existing?.remove();return;}
+ const asset=validUrl(row?.asset_url),coded=!!(row?.style_html||row?.style_css);
+ if(!row||(!coded&&(kind!=='cards'||!asset))){
+  existing?.remove();if(kind==='cards')delete target.dataset.rtFramed;return;
+ }
  const sig=JSON.stringify([row.id||row.product_id,asset,row.style_html,row.style_css]);
  if(existing?.dataset.rtShopSignature===sig)return;
  const host=makeLayer(target,kind);host.dataset.rtShopSignature=sig;
  if(kind==='cards'){
-  target.style.isolation='isolate';
-  // Coded frames can style the entire card background and border behind its
-  // real contents. Legacy transparent image frames remain above the card.
-  host.style.zIndex=coded?'-1':'3';
-  host.style.removeProperty('background-image');
-  if(!coded){
-   host.shadowRoot?.replaceChildren();
-   host.style.backgroundImage='url('+JSON.stringify(asset)+')';host.style.backgroundSize='100% 100%';host.style.backgroundRepeat='no-repeat';
-  } else renderCode(host,row,kind);
+  frameStyles();target.dataset.rtFramed='true';drawCardFrame(host,row,asset,coded);
  } else renderCode(host,row,kind);
 }
 function avatar(node,part,shape){
@@ -352,7 +392,7 @@ function renderPreview(el,parts,profile,context){
  if(context==='notifications'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Started following you. · Just now';card.append(note);renderNotificationTemplate(card,rows.get('notifications'),{name,message:'Started following you.',time:'Just now',avatarUrl:profile?.avatarUrl||'',frameUrl:rows.get('avatars')?.avatar_square_url||'',nameplate:rows.get('nameplates'),unread:false});}
  else if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
  else{if(context!=='frame-only'&&profile?.stats){const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats']]){const n=document.createElement('span');n.textContent=(profile.stats[key]??'—')+' '+label;stats.append(n);}card.append(stats);}overlay(card,rows.get('cards'),'cards');}
- if(context==='profile-card'){const page=document.createElement('div');page.className='rt-cos-profile-page';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
+ if(context==='profile-card'){const page=document.createElement('div');page.className='rt-cos-profile-page';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);overlay(bg,rows.get('effects'),'effects');el.append(page);}else if(context==='frame-only'){const stage=document.createElement('div');stage.className='rt-cos-frame-preview';stage.append(card);el.append(stage);}else el.append(card);
 }
 const keyOf=v=>typeof v==='string'&&/^[a-z0-9_-]{1,96}$/i.test(v)?v.toLowerCase():'';
 const cache=new Map();let timer=0,running=false,again=false;

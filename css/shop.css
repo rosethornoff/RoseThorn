@@ -1316,3 +1316,11 @@ body.rt-shop-page dialog.rt-question footer button[hidden] { display: none; }
   body.rt-shop-page dialog.rt-question form { padding: 18px; }
   body.rt-shop-page dialog.rt-question footer button { flex: 1 1 110px; }
 }
+
+/* Keep the name's glyph shadows and the outer profile frame in view. */
+.rt-cos-identity { overflow: visible; overflow-wrap: anywhere; }
+.rt-cos-frame-preview { width:100%; padding:12px; min-width:0; }
+.rt-cos-preview-card { --rt-frame-outset:7px; }
+.rt-cos-hover .rt-cos-preview-card { --rt-frame-outset:5px; }
+.rt-cos-hover .rt-cos-frame-preview { padding:7px; }
+.rt-cos-hover .rt-cos-profile-page { padding:9px; }

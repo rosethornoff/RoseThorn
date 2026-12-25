@@ -942,7 +942,7 @@ function renderLegacyCodePreview(){
  if(productForm.hidden||!codedCategories.includes(category)||!window.RTCosmetics)return;
  const token=++legacyPreviewToken;
  const part={category,...RTCosmetics.splitCode(getField('productCode').value),asset_url:category==='cards'?getField('productAssetUrl').value:''};
- if(part.style_html||part.style_css)part.asset_url='';
+ // Both the image and the isolated code can be previewed together.
  const warning=getField('productCodeWarning');try{RTCosmetics.validate(part);warning.textContent='';}catch(err){warning.textContent=err.message;}
  const target=getField('productCodePreview'),context=previewContextFor(part);
  RTCosmetics.renderPreview(target,[part],hoverProfile,context);
@@ -951,13 +951,13 @@ function renderLegacyCodePreview(){
 function updateAssetFields(){
   const category=getField('productCategory').value,avatar=category==='avatars',coded=codedCategories.includes(category);
   getField('productAvatarPairFields').hidden=!avatar;
-  getField('productGenericAssetFields').hidden=avatar||coded;
+  getField('productGenericAssetFields').hidden=avatar||(coded&&category!=='cards');
   getField('productCodeFields').hidden=!coded;
-  getField('legacyCardNote').hidden=category!=='cards'||!getField('productAssetUrl').value;
+  getField('legacyCardNote').hidden=category!=='cards';
   getField('productCodeTarget').textContent=({cards:'.rt-profile-frame',effects:'.rt-profile-effect',notifications:'.rt-notification',nameplates:'.rt-nameplate'})[category]||'';
   renderLegacyCodePreview();
 }
-getField('productCode').addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
+for(const id of ['productCode','productAssetUrl'])getField(id).addEventListener('input',()=>{clearTimeout(legacyPreviewTimer);legacyPreviewTimer=setTimeout(renderLegacyCodePreview,100);});
 getField('productCategory').addEventListener('change',updateAssetFields);
 for (const id of ['productImageUrl','productAssetUrl','productSquareUrl','productRoundUrl','productCategory']) getField(id).addEventListener(id==='productCategory'?'change':'input', refreshProductImage);
 for (const [fileId,urlId] of [['productAssetFile','productAssetUrl'],['productSquareFile','productSquareUrl'],['productRoundFile','productRoundUrl']]) {
@@ -967,7 +967,7 @@ for (const [fileId,urlId] of [['productAssetFile','productAssetUrl'],['productSq
     setProductBusy(true);formStatus.textContent='Uploading image…';
     try {
       getField(urlId).value = await RT.uploadShopImage(file);
-      refreshProductImage();formStatus.textContent = 'Image uploaded. Save the product to publish your changes.';
+      refreshProductImage();renderLegacyCodePreview();formStatus.textContent = 'Image uploaded. Save the product to publish your changes.';
     } catch { formStatus.textContent = 'Upload failed. Use PNG, JPG, WebP or GIF up to 5 MB.'; }
     finally { getField(fileId).value='';setProductBusy(false); }
   });
@@ -981,9 +981,9 @@ productForm.addEventListener('submit', async e => {
   const category=getField('productCategory').value;
   const avatar=category==='avatars';
   const code=codedCategories.includes(category)?RTCosmetics.splitCode(getField('productCode').value):{style_html:'',style_css:''};
-  const assetUrl = avatar||code.style_html||code.style_css?'':getField('productAssetUrl').value.trim();
+  const assetUrl = category==='cards'?getField('productAssetUrl').value.trim():'';
   try{RTCosmetics.validate({category,...code});}catch(err){formStatus.textContent=err.message;return;}
-  if(codedCategories.includes(category)&&getField('productPublished').checked&&!(code.style_html||code.style_css||(category==='cards'&&assetUrl))){formStatus.textContent='Add cosmetic code before publishing, or save as hidden.';return;}
+  if(codedCategories.includes(category)&&getField('productPublished').checked&&!(code.style_html||code.style_css||(category==='cards'&&assetUrl))){formStatus.textContent=category==='cards'?'Add a frame image or code before publishing, or save as hidden.':'Add cosmetic code before publishing, or save as hidden.';return;}
   const squareUrl=avatar?getField('productSquareUrl').value.trim():'';
   const roundUrl=avatar?getField('productRoundUrl').value.trim():'';
   if(avatar&&getField('productPublished').checked&&(!squareUrl||!roundUrl)){formStatus.textContent='Upload both square and round frames before publishing.';return;}
@@ -1006,7 +1006,7 @@ productForm.addEventListener('submit', async e => {
 
 const componentDefs=[
  {id:'avatars',label:'Avatar Decorations',files:[['avatar_square_url','Square frame'],['avatar_round_url','Round frame']]},
- {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Style the profile card with a decorative border or background; the real profile content remains visible.'},
+ {id:'cards',label:'Profile Card Frames',target:'.rt-profile-frame',hint:'Add a transparent frame image, HTML/CSS/SVG code, or both. Decorations follow the outside edge of the card. Use --rt-frame-band for responsive sizing.'},
  {id:'effects',label:'Profile Effects',target:'.rt-profile-effect',hint:'Profile page background only.'},
  {id:'notifications',label:'Notification Cards',target:'.rt-notification',hint:'Notification card template. The actual avatar, frame, name, message and time are filled automatically.'},
  {id:'nameplates',label:'Nameplates',target:'.rt-nameplate',hint:'The actual display name replaces the sample nickname in your code.'}
@@ -1023,7 +1023,7 @@ function componentFields(def,part,checked){
  return '<section class="rt-bundle-component" data-component="'+id+'"><header><label><input type="checkbox" data-component-enabled '+(checked?'checked':'')+'> '+def.label+'</label></header><div class="rt-bundle-component-inputs" '+(!checked?'hidden':'')+'><div class="rt-product-fields"><div><label>Name</label><input data-part-name maxlength="100" placeholder="Item name" value="'+escapeHtml(part?.name||'')+'"></div><div><label>Price (Thorns)</label><input type="number" data-part-price min="0" max="100000000" step="1" value="'+(part?.price??0)+'"></div></div>'+
  '<input type="hidden" data-part-description value="'+escapeHtml(part?.description||'')+'"><div class="rt-presentation-field"><input type="hidden" id="presentation-'+id+'" data-bundle-url="'+id+':image_url" value="'+escapeHtml(part?.image_url||'')+'"><img class="rt-presentation-thumb" data-part-presentation="'+id+'" alt="" hidden><button type="button" class="rt-btn rt-btn-ghost" data-presentation-target="presentation-'+id+'">Presentation image</button></div>'+ 
  (def.files?def.files.map(([key,label])=>fileFields(id+':'+key,label,part?.[key])).join(''):
- '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'&&part?.asset_url?'<input type="hidden" data-legacy-card-asset value="'+escapeHtml(part.asset_url)+'"><small class="rt-bundle-hint">Your existing image frame is kept until code is provided.</small>':'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
+ '<small class="rt-bundle-hint">'+def.hint+' Style target: <code>'+escapeHtml(def.target)+'</code></small>'+(id==='cards'?fileFields(id+':asset_url','Profile frame image (optional)',part?.asset_url):'')+'<label>Code (HTML / CSS / SVG)</label><textarea data-part-code rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination. Style tags are optional.">'+escapeHtml([part?.style_html||'',part?.style_css||''].filter(Boolean).join('\n\n'))+'</textarea>')+'</div></section>';
 }
 function currentParts(useLocal=true){
  const rows=[];
@@ -1034,7 +1034,7 @@ function currentParts(useLocal=true){
   for(const input of node.querySelectorAll('[data-bundle-url]')){
    const key=input.dataset.bundleUrl,field=key.split(':')[1];part[field]=(useLocal&&bundleFiles.get(key)?.url)||input.value.trim();
   }
-  if(category==='cards')part.asset_url=part.style_html||part.style_css?'':(node.querySelector('[data-legacy-card-asset]')?.value||'');
+  if(category==='cards')part.asset_url||='';
   rows.push(part);
  }
  return rows;
