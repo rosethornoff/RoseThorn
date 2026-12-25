@@ -306,17 +306,21 @@ function frameStyles(){
  const sheet=document.createElement('style');
  sheet.textContent=`
   [data-rt-framed="true"]{overflow:visible!important;isolation:isolate;}
-  .stat-grid:has([data-rt-shop-layer="profile-tile"]){overflow:visible!important;row-gap:max(9px,.7vw)!important;}
+  .stat-grid:has([data-rt-shop-layer="profile-tile"]){overflow:visible!important;row-gap:clamp(16px,2.4vw,25px)!important;}
   body.profile-style-liquid-glass #profilePanel :is(.rank-row>.rank-box,.stat-grid>.stat):has(>[data-rt-shop-layer="profile-tile"]){overflow:visible!important;}
-  .rt-cos-preview-stats:has([data-rt-shop-layer="profile-tile"]){row-gap:9px;}
+  .rt-cos-preview-stats:has([data-rt-shop-layer="profile-tile"]){row-gap:16px;margin-top:8px;}
+  #profilePanel .rank-row:has([data-rt-shop-layer="profile-tile"]){margin-top:7px;margin-bottom:18px;}
+  @media(max-width:600px){#profilePanel .rank-row:has([data-rt-shop-layer="profile-tile"]){margin-top:9px;margin-bottom:8px;}#profilePanel .stat-grid:has([data-rt-shop-layer="profile-tile"]){margin-top:4px;}}
   [data-rt-shop-layer="profile-tile"]{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;pointer-events:none!important;}
   [data-rt-frame-art="true"]#profilePanel>.profile-main,[data-rt-frame-art="true"]#profilePanel>.profile-side{position:relative;z-index:1;}
   [data-rt-shop-layer="cards"]{position:absolute!important;inset:calc(-1 * var(--rt-frame-outset,clamp(5px,1vw,10px)))!important;display:block!important;pointer-events:none!important;overflow:visible!important;contain:layout style!important;container-type:size;z-index:3!important;border-radius:inherit;--rt-frame-band:clamp(10px,min(5cqw,10cqh),28px);}
   [data-rt-shop-layer="cards"]>.rt-card-frame-image,[data-rt-shop-layer="cards"]>.rt-card-frame-code{position:absolute;inset:0;display:block;box-sizing:border-box;pointer-events:none;}
-  [data-rt-shop-layer="cards"]>.rt-card-frame-image{border-style:solid;border-color:transparent;border-image-repeat:stretch;--rt-art-size:min(24cqw,34cqh,var(--rt-frame-art-limit,96px));}
+  [data-rt-shop-layer="cards"]>.rt-card-frame-image{border-style:solid;border-color:transparent;border-image-repeat:stretch;--rt-art-size:min(32cqw,50cqh,var(--rt-frame-art-limit,164px));}
   [data-rt-frame-art="true"]>[data-rt-shop-layer="cards"]{z-index:0!important;}
+  #authorProfileModal .modal[data-rt-frame-art="true"]{--rt-frame-art-limit:clamp(76px,15vw,132px);--rt-frame-outset:7px;}
   [data-rt-frame-art="true"].rt-cos-preview-card>:not([data-rt-shop-layer]),#authorProfileModal .modal[data-rt-frame-art="true"]>:not([data-rt-shop-layer]){position:relative;z-index:1;}
-  #profilePanel[data-rt-frame-art="true"]{padding:clamp(22px,3.2vw,40px);--rt-frame-outset:clamp(7px,1.5vw,12px);}
+  #profilePanel[data-rt-frame-art="true"]{padding:clamp(24px,3.7vw,46px);--rt-frame-outset:clamp(7px,1.6vw,16px);--rt-frame-art-limit:clamp(108px,15vw,184px);}
+  @media(max-width:600px){#profilePanel[data-rt-frame-art="true"]{--rt-frame-art-limit:clamp(92px,27vw,140px);--rt-frame-outset:clamp(5px,1.5vw,9px);}}
   @media(max-width:600px){#profilePanel[data-rt-frame-art="true"] #avatarWrap,#profilePanel[data-rt-frame-art="true"] .profile-title-row>div,#profilePanel[data-rt-frame-art="true"] .profile-main>div:not(.profile-title-row),#profilePanel[data-rt-frame-art="true"] .creator-tags-list{position:relative;z-index:1;}}
   [data-rt-shop-layer="cards"]>.rt-card-frame-code{border-radius:inherit;padding:var(--rt-frame-band);overflow:hidden;contain:layout paint style;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;-webkit-mask-composite:xor;}
  `;
@@ -420,7 +424,7 @@ function decorateTiles(target,row,frame=readCardFrame(row)){
   current?.remove();
   const layer=makeLayer(node,'profile-tile');
   layer.dataset.rtShopSignature=sig;layer.dataset.tileType=type;layer.dataset.tileIndex=String(index);layer.dataset.tileCount=String(count);layer.dataset.tileTheme=theme;
-  Object.assign(layer.style,{inset:'auto',top:tile.top+'px',left:'calc(50% + '+tile.x+'px)',width:tile.width+'%',transform:'translateX(-50%)',height:tile.height?tile.height+'px':'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
+  Object.assign(layer.style,{inset:'auto',top:tile.top+'px',left:'calc(50% + '+tile.x+'px)',width:tile.width+'%',transform:'translateX(-50%)',height:tile.height?tile.height+'px':(tile.image_url?'clamp(18px,55%,40px)':'clamp(12px,30%,22px)'),overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
   const src=tileImageUrl(tile.image_url);
   if(src){
    const image=document.createElement('img');image.alt='';image.setAttribute('aria-hidden','true');image.referrerPolicy='no-referrer';image.decoding='async';image.draggable=false;
@@ -461,114 +465,77 @@ function avatar(node,part,shape){
  layer.style.backgroundImage='url('+JSON.stringify(url)+')';
 }
 
+// A notification cosmetic is a decorative background, not a replacement row.
+ // Real text, thumbnail, timestamp, avatar frame, unread and delete controls
+ // retain their original layout and accessibility on every page.
 const notificationHosts=new WeakMap();
-const avatarSource=v=>validUrl(v)||(/^data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+$/i.test(v||'')?v:'');
 let notificationStyleReady=false;
 function notificationStyle(){
  if(notificationStyleReady)return;notificationStyleReady=true;
  const style=document.createElement('style');
- style.textContent='.rt-shop-notification-custom{display:block!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;text-align:left!important;} .rt-shop-notification-custom > :not([data-rt-notification-host]){display:none!important;} .rt-shop-notification-custom > [data-rt-notification-host]{display:block!important;width:100%!important;min-width:0!important;pointer-events:none!important;}';
+ style.textContent=`
+ .rt-shop-notification-custom{position:relative!important;isolation:isolate;border-radius:0!important;}
+ .rt-shop-notification-custom>[data-rt-notification-host]{position:absolute!important;inset:0!important;display:block!important;pointer-events:none!important;overflow:hidden!important;contain:layout paint style!important;z-index:-1!important;border-radius:0!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;}
+ `;
  document.head.append(style);
 }
 function removeNotificationTemplate(target){
- const old=notificationHosts.get(target);
- old?.observer?.disconnect();old?.host?.remove();notificationHosts.delete(target);
+ const old=notificationHosts.get(target);old?.host?.remove();notificationHosts.delete(target);
  target.classList.remove('rt-shop-notification-custom');
- if(old?.previousLabel!==undefined){if(old.previousLabel===null)target.removeAttribute('aria-label');else target.setAttribute('aria-label',old.previousLabel);}
 }
-function notificationMarkup(tpl,data){
- // A copied panel normally includes the sample panel heading. The cosmetic is
- // for one notification card, not for duplicating the Notifications drawer.
+function notificationBackdrop(tpl){
  const found=tpl.fragment.querySelector('.rt-notif-card,[data-rt-slot="notification"],[data-slot="notification"],article,.notification-card')||
   (tpl.fragment.querySelector('time,img,[data-slot="name"],[data-rt-slot="name"]')?[...tpl.fragment.children].find(n=>n.matches('div,section,article')):null);
- let card=found;
- if(!card){
-  card=document.createElement('div');card.className='rt-notif-card';
-  const face=document.createElement('div');face.className='rt-notif-avatar-frame';
-  const img=document.createElement('img');img.className='rt-notif-avatar';face.append(img);
-  const frame=document.createElement('img');frame.className='rt-notif-frame';face.append(frame);
-  const content=document.createElement('div');content.className='rt-notif-content';
-  const name=document.createElement('div');name.className='rt-notif-author';content.append(name);
-  const meta=document.createElement('div');meta.className='rt-notif-meta';
-  const msg=document.createElement('span');msg.className='rt-notif-message';const dot=document.createElement('span');dot.className='rt-notif-dot';dot.textContent='·';dot.setAttribute('aria-hidden','true');
-  const time=document.createElement('time');meta.append(msg,dot,time);content.append(meta);card.append(face,content);
-  card.append(tpl.fragment);
- }
- card.classList.add('rt-notif-card');
- const content=card.querySelector('.rt-notif-content,[data-slot="content"],[data-rt-slot="content"]')||card;
- let name=card.querySelector('[data-slot="name"],[data-rt-slot="name"],.rt-notif-author,.notification-author,.notification-name,[class*="author-name"]');
- if(!name){name=document.createElement('div');name.className='rt-notif-author';content.prepend(name);}
- name.classList.add('rt-notification-name');name.textContent=data.name||'Member';
- if(data.nameplate)decorateName(name,data.nameplate);
- let meta=card.querySelector('.rt-notif-meta,[data-slot="meta"],[data-rt-slot="meta"]');
- if(!meta){meta=document.createElement('div');meta.className='rt-notif-meta';content.append(meta);}
- let msg=card.querySelector('[data-slot="message"],[data-rt-slot="message"],[data-slot="text"],[data-rt-slot="text"],.rt-notif-message,.notification-message,.notification-text');
- if(!msg)msg=[...meta.querySelectorAll('span')].find(n=>!n.matches('.rt-notif-dot,[aria-hidden="true"]'));
- if(!msg){msg=document.createElement('span');msg.className='rt-notif-message';meta.prepend(msg);}
- msg.textContent=data.message||'';
- let time=card.querySelector('time,[data-slot="time"],[data-rt-slot="time"],.notification-time');
- if(!time){time=document.createElement('time');meta.append(time);}
- time.textContent=data.time||'';time.removeAttribute('datetime');
- let excerpt=card.querySelector('.rt-notification-comment,[data-slot="comment"],[data-rt-slot="comment"]');
- if(data.commentExcerpt){if(!excerpt){excerpt=document.createElement('span');content.append(excerpt);}excerpt.classList.add('rt-notification-comment');excerpt.textContent=data.commentExcerpt;excerpt.hidden=false;}else excerpt?.remove();
- let image=card.querySelector('img.rt-notif-avatar,img[data-slot="avatar"],img[data-rt-slot="avatar"]')||[...card.querySelectorAll('img')].find(n=>!/(frame|decoration|overlay)/i.test(n.className));
- let frame=card.querySelector('img.rt-notif-frame,img[data-slot="frame"],img[data-rt-slot="frame"],img[class*="frame"]');
- let wrap=card.querySelector('.rt-notif-avatar-frame')||image?.parentElement;
- if(!wrap||wrap===card){wrap=document.createElement('div');wrap.className='rt-notif-avatar-frame';card.prepend(wrap);if(image)wrap.append(image);}
- if(!image){image=document.createElement('img');image.className='rt-notif-avatar';wrap.prepend(image);}
- if(!frame){frame=document.createElement('img');frame.className='rt-notif-frame';wrap.append(frame);}
- if(frame.parentElement!==wrap)wrap.append(frame);
- wrap.classList.add('rt-notif-avatar-frame');image.classList.add('rt-notif-avatar');frame.classList.add('rt-notif-frame');
- image.alt=data.name||'';image.referrerPolicy='no-referrer';image.dataset.rtCosImage='avatar';
- frame.alt='';frame.referrerPolicy='no-referrer';frame.setAttribute('aria-hidden','true');frame.dataset.rtCosImage='frame';
- const avatarUrl=avatarSource(data.avatarUrl),frameUrl=validUrl(data.frameUrl);
- if(avatarUrl)image.src=avatarUrl;else{image.hidden=true;const fallback=document.createElement('span');fallback.className='rt-notif-avatar-fallback';fallback.textContent=(data.name||'M').slice(0,1).toUpperCase();wrap.prepend(fallback);}
- if(frameUrl)frame.src=frameUrl;else{frame.hidden=true;frame.style.setProperty('display','none','important');}
- // Any extra sample image was copied without its src, so remove it rather
- // than accidentally presenting a broken image or a hard-coded identity.
- for(const img of card.querySelectorAll('img'))if(img!==image&&img!==frame)img.remove();
- return {card,image,frame,wrap};
+ const card=found||document.createElement('div');card.classList.add('rt-notif-card');
+ if(!found)card.append(tpl.fragment);
+ // Only retain decorative markup (particles, SVG, pseudo-elements, etc.).
+ // Template sample identity and message must not duplicate the real row.
+ const sample='.rt-notif-avatar-frame,.rt-notif-content,.rt-notif-author,.rt-notif-meta,.rt-notif-heading,.notification-author,.notification-name,.notification-message,.notification-text,.notification-time,.rt-notification-comment,[data-slot="avatar"],[data-rt-slot="avatar"],[data-slot="frame"],[data-rt-slot="frame"],[data-slot="name"],[data-rt-slot="name"],[data-slot="message"],[data-rt-slot="message"],[data-slot="content"],[data-rt-slot="content"],[data-slot="time"],[data-rt-slot="time"],img,time';
+ for(const n of card.querySelectorAll(sample))n.remove();
+ const walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);let text;
+ while(text=walker.nextNode())if(text.textContent.trim()&&!text.parentElement?.closest('svg,[aria-hidden="true"],[data-slot="decoration"],[data-rt-slot="decoration"]'))text.textContent='';
+ return card;
 }
-function renderNotificationTemplate(target,row,data){
+function renderNotificationTemplate(target,row){
  if(!target)return;
  if(!row||(!row.style_html&&!row.style_css)){removeNotificationTemplate(target);return;}
- const signature=JSON.stringify([row.id||row.product_id,row.style_html,row.style_css,data.name,data.message,data.time,data.commentExcerpt,data.avatarUrl,data.frameUrl,data.nameplate?.id||data.nameplate?.product_id,data.nameplate?.style_html,data.nameplate?.style_css,data.unread]);
+ const signature=JSON.stringify([row.id||row.product_id,row.style_html,row.style_css]);
  const old=notificationHosts.get(target);if(old?.signature===signature&&old.host.parentElement===target)return;
  const tpl=safeTemplate({...row,category:'notifications'});for(const font of tpl.fonts)loadFont(font);
- const {card,image,frame,wrap}=notificationMarkup(tpl,data);
+ const card=notificationBackdrop(tpl);
  removeNotificationTemplate(target);notificationStyle();
- // Keep the original notification/button in the light DOM, including its
- // click handler, original actual text, read status and delete controls.
- const previousLabel=target.getAttribute('aria-label');
- if(target.tagName==='BUTTON')target.setAttribute('aria-label',[data.name,data.message,data.time,data.commentExcerpt,data.unread?'Unread':''].filter(Boolean).join(' '));
  target.classList.add('rt-shop-notification-custom');
  const host=document.createElement('span');host.dataset.rtNotificationHost='true';host.inert=true;host.setAttribute('aria-hidden','true');
- host.style.cssText='display:block;position:relative;max-width:100%;width:100%;overflow:hidden;isolation:isolate;contain:layout paint style;';
- target.append(host);const root=host.attachShadow({mode:'open'});
- const style=document.createElement('style');let css=tpl.css;if(css&&!css.includes('{'))css='.rt-notification{'+css+'}';
- // Default layout also supports CSS-only products. Classes match the
- // notification-card template exposed to moderation.
- style.textContent='.rt-notification{display:block;position:relative;box-sizing:border-box;overflow:hidden;border-radius:12px;color:#eef5f1;font:inherit;background:#13251e;} .rt-notification *, .rt-notification *::before,.rt-notification *::after{box-sizing:border-box;} .rt-notif-card{display:flex;align-items:center;gap:12px;padding:12px;min-width:0;width:100%;background:transparent;} .rt-notif-avatar-frame{position:relative;flex:0 0 90px;width:90px;height:90px;display:grid;place-items:center;} .rt-notif-avatar{width:64px;height:64px;object-fit:cover;display:block;} .rt-notif-avatar-fallback{display:grid;place-items:center;width:64px;height:64px;border-radius:14%;background:#21392f;color:#f6d2e0;font-weight:700;} .rt-notif-frame{position:absolute;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:90px;height:90px;object-fit:contain;pointer-events:none;} .rt-notif-content{min-width:0;display:grid;gap:4px;} .rt-notif-author{font-size:14px;font-weight:700;overflow-wrap:anywhere;} .rt-notif-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:#9cb0a6;overflow-wrap:anywhere;} .rt-notif-dot{font-size:11px;} [hidden]{display:none!important;} \n'+css+'\n  .rt-notification-name{color:#f18cb9!important;} .rt-notification-comment{display:block;color:#e7cbd7;font-size:12px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;} .rt-notif-avatar-frame{min-width:90px!important;min-height:90px!important;flex-basis:90px!important;} img[data-rt-cos-image="avatar"],.rt-notif-avatar-fallback{min-width:64px!important;min-height:64px!important;border-radius:14%!important;} img[data-rt-cos-image="frame"]{border-radius:0!important;object-fit:contain!important;} *{pointer-events:none!important;} .rt-notif-unread-marker{position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:#ff4d94;}';
+ target.append(host);const root=host.attachShadow({mode:'open'}),style=document.createElement('style');
+ let css=tpl.css;if(css&&!css.includes('{'))css='.rt-notification{'+css+'}';
+ // Preserve product backgrounds, outlines, CSS animations, and SVG art,
+ // but do not allow cosmetic layout rules to resize/round a notification.
+ style.textContent='.rt-notification{background:#13251e;color:#eef5f1;font:inherit;} .rt-notif-card{background:transparent;isolation:isolate;} .rt-notification *, .rt-notification *::before,.rt-notification *::after{box-sizing:border-box;}\n'+css+'\n*{pointer-events:none!important;}';
  const inner=document.createElement('div');inner.className='rt-notification';inner.append(card);
- if(data.unread){const marker=document.createElement('span');marker.className='rt-notif-unread-marker';inner.append(marker);}
+ const fit={position:'absolute',inset:'0',width:'100%',height:'100%','min-width':'0','min-height':'0','max-width':'none','max-height':'none',margin:'0',padding:'0','box-sizing':'border-box','border-radius':'0',overflow:'hidden',display:'block',transform:'none'};
+ for(const el of [inner,card])for(const [key,value] of Object.entries(fit))el.style.setProperty(key,value,'important');
  root.append(style,inner);
- function fitFrame(){
-  if(frame.hidden||!host.isConnected)return;
-  const rect=image.hidden?wrap.querySelector('.rt-notif-avatar-fallback')?.getBoundingClientRect():image.getBoundingClientRect();
-  if(rect?.width&&rect?.height){
-   for(const [key,value] of Object.entries({inset:'auto',left:'50%',top:'50%',transform:'translate(-50%,-50%)',width:(rect.width*1.4)+'px',height:(rect.height*1.4)+'px'}))frame.style.setProperty(key,value,'important');
-  }
- }
- const observer=typeof ResizeObserver==='function'?new ResizeObserver(fitFrame):null;observer?.observe(image.hidden?wrap:image);requestAnimationFrame(fitFrame);
- notificationHosts.set(target,{host,signature,observer,previousLabel});
+ notificationHosts.set(target,{host,signature});
 }
-function realNotificationData(node,key,record){
- const text=node.querySelector('.rt-notif-item-text,.notif-item-text')?.textContent?.trim()||'';
- const time=node.querySelector('.rt-notif-item-time,.notif-item-time')?.textContent?.trim()||'';
- const leading=text.match(/^@([^\s]+)\s*/);
- const avatar=node.querySelector('.rt-notice-picture');
- const frame=node.querySelector('.rt-avatar-frame-layer');
- return {name:leading?leading[1]:(record.get('notifications')?.username||(!/^[a-f0-9-]{36}$/i.test(key)?key:'Member')),message:leading?text.slice(leading[0].length):text,time,commentExcerpt:node.querySelector('.rt-notification-comment')?.textContent||'',avatarUrl:avatar?.getAttribute('src')||'',frameUrl:frame?.dataset.frameUrl||'',nameplate:record.get('nameplates'),unread:node.classList.contains('is-unread')};
+function previewNotification(el,parts,profile,name,handle){
+ const rows=new Map((parts||[]).map(r=>[r.category,r]));
+ const list=document.createElement('div');list.className='rt-notif-preview-list';
+ const row=document.createElement('div');row.className='rt-notif-row';
+ const button=document.createElement('div');button.className='rt-notif-item';
+ const icon=document.createElement('span');icon.className='rt-notif-item-icon';
+ const src=validUrl(profile?.avatarUrl)||(/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(profile?.avatarUrl||'')?profile.avatarUrl:'');
+ if(src){const img=document.createElement('img');img.className='rt-notice-picture';img.src=src;img.alt='';img.referrerPolicy='no-referrer';icon.append(img);}else{const fallback=document.createElement('span');fallback.className='rt-notif-preview-fallback';fallback.textContent=name.slice(0,1).toUpperCase();icon.append(fallback);}
+ avatar(icon,rows.get('avatars'),'square');
+ const content=document.createElement('span');content.className='rt-notif-item-body';
+ const message=document.createElement('p');message.className='rt-notif-item-text';
+ const author=document.createElement('span');author.className='rt-notification-name';author.textContent=handle||name;decorateName(author,rows.get('nameplates'));
+ message.append(author,document.createTextNode(' followed you.'));
+ const time=document.createElement('span');time.className='rt-notif-item-time';time.textContent='Just now';content.append(message,time);
+ button.append(icon,content);row.append(button);
+ if(typeof window.RT?.notificationDeleteButton==='function'){
+  const sample=RT.notificationDeleteButton(()=>{});sample.inert=true;sample.setAttribute('aria-hidden','true');sample.tabIndex=-1;row.append(sample);
+ }
+ list.append(row);el.append(list);renderNotificationTemplate(button,rows.get('notifications'));
 }
 const previewCardSymbols={
  Rose:null,
@@ -765,12 +732,12 @@ function renderPreview(el,parts,profile,context){
   const wrap=document.createElement('div');wrap.className='rt-cos-pair';for(const shape of ['square','round']){const group=document.createElement('div');const label=document.createElement('small');label.textContent=shape==='square'?'Square':'Round';group.append(face(shape),label);wrap.append(group);}el.append(wrap);return;
  }
  if(context==='nameplate-only'){el.append(identity(false));return;}
+ if(context==='notifications'){previewNotification(el,parts,profile,name,handle);return;}
  if(context==='effect-only'){const stage=document.createElement('div');stage.className='rt-cos-effect-sample';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';stage.append(bg);paintPreviewBackground(stage,bg,appearance);el.append(stage);overlay(bg,rows.get('effects'),'effects');return;}
- const card=document.createElement('div');card.className='rt-cos-preview-card'+(context==='notifications'?' rt-cos-preview-notification':'');
+ const card=document.createElement('div');card.className='rt-cos-preview-card';
  const head=document.createElement('div');head.className='rt-cos-person';
- head.append(face(context==='post'?'round':'square',context==='notifications'),identity(context!=='notifications'));card.append(head);
- if(context==='notifications'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Started following you. · Just now';card.append(note);renderNotificationTemplate(card,rows.get('notifications'),{name,message:'Started following you.',time:'Just now',avatarUrl:profile?.avatarUrl||'',frameUrl:rows.get('avatars')?.avatar_square_url||'',nameplate:rows.get('nameplates'),unread:false});}
- else if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
+ head.append(face(context==='post'?'round':'square'),identity());card.append(head);
+ if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
  else{if(context==='profile-card'||context==='frame-only'){const awards=document.createElement('div');awards.className='rt-cos-preview-awards';awards.textContent='Creator · Awards';card.append(awards);const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats'],['messages','Messages']]){const n=document.createElement('span');n.textContent=(profile?.stats?.[key]??'—')+' '+label;stats.append(n);}card.append(stats);if(context==='profile-card'&&el.classList.contains('rt-cos-modal-preview')){const t=document.createElement('template');t.innerHTML=String(profile?.bio||'');const text=profile?(t.content.textContent||'').trim().slice(0,200):'Sign in to see your own profile.';if(text){const bio=document.createElement('div');bio.className='rt-cos-preview-note';bio.textContent=text;card.append(bio);}}}paintPreviewCard(card,appearance);overlay(card,rows.get('cards'),'cards');}
  if(context==='profile-card'||context==='frame-only'){const page=document.createElement('div');page.className=context==='profile-card'?'rt-cos-profile-page':'rt-cos-frame-preview';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);paintPreviewBackground(page,bg,appearance);if(context==='profile-card')overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
 }
@@ -804,7 +771,7 @@ function paintTargets(map){
  for(const [node,{key,kind}] of map){
   const record=cache.get(key)?.rows||new Map();
   if(kind==='profile'){overlay(node,record.get('cards'),'cards');if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
-  else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'),realNotificationData(node,key,record));
+  else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'));
   else if(kind==='nameplates')decorateName(node,record.get('nameplates'));
  }
 }

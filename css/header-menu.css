@@ -195,26 +195,26 @@
 
 
 /* Character portraits stretch vertically beside the message, never into a banner. */
-#rtNotifList .rt-notif-character{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-rows:minmax(0,auto);gap:0 10px;padding:0 14px;height:auto!important;min-height:84px;flex:0 0 auto;align-items:center;box-sizing:border-box}
-#rtNotifList .rt-notif-character .rt-notif-item-icon{grid-column:1;grid-row:1;position:relative;align-self:stretch;justify-self:stretch;width:100%!important;height:auto!important;min-width:0;min-height:0;max-width:none;aspect-ratio:auto;border-radius:10px;display:block!important;overflow:hidden;background:#10251c}
-#rtNotifList .rt-notif-character .rt-notif-item-icon>.rt-notice-picture{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;aspect-ratio:auto;object-fit:cover!important;object-position:center 30%;border-radius:0}
-#rtNotifList .rt-notif-character .rt-notif-item-body{grid-column:2;grid-row:1;min-width:0;display:block;padding:12px 0;white-space:normal;overflow-wrap:anywhere}
-#rtNotifList .rt-notif-character .rt-notif-unread-dot{grid-column:3;grid-row:1;align-self:center;margin-top:0}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-character{display:grid;grid-template-columns:56px minmax(0,1fr) auto;grid-template-rows:minmax(0,auto);gap:0 10px;padding:0 14px;height:auto!important;min-height:84px;flex:0 0 auto;align-items:center;box-sizing:border-box}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-character .rt-notif-item-icon{grid-column:1;grid-row:1;position:relative;align-self:stretch;justify-self:stretch;width:100%!important;height:auto!important;min-width:0;min-height:0;max-width:none;aspect-ratio:auto;border-radius:10px;display:block!important;overflow:hidden;background:#10251c}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-character .rt-notif-item-icon>.rt-notice-picture{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;max-width:none;max-height:none;aspect-ratio:auto;object-fit:cover!important;object-position:center 30%;border-radius:0}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-character .rt-notif-item-body{grid-column:2;grid-row:1;min-width:0;display:block;padding:12px 0;white-space:normal;overflow-wrap:anywhere}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-character .rt-notif-unread-dot{grid-column:3;grid-row:1;align-self:center;margin-top:0}
 
 /* Notification actions are siblings, so deleting never opens the notification. */
-#rtNotifList .rt-notif-row{position:relative;flex:0 0 auto;min-width:0;border-bottom:1px solid rgba(247,214,230,.07)}
-#rtNotifList .rt-notif-row:last-child{border-bottom:0}
-#rtNotifList .rt-notif-row .rt-notif-item{border-bottom:0;min-height:75px;padding-right:42px;align-items:center}
-#rtNotifList .rt-notif-row .rt-notif-character{padding-right:42px;min-height:84px}
-#rtNotifList .rt-notif-row .rt-notif-unread-dot{position:absolute;right:17px;top:50%;margin:0;transform:translateY(-50%);pointer-events:none}
-#rtNotifList .rt-notif-delete{position:absolute;top:4px;right:7px;z-index:2;width:27px;height:27px;padding:4px;border:0;border-radius:7px;color:#ff8fbe;background:transparent;display:grid;place-items:center;cursor:pointer}
-#rtNotifList .rt-notif-delete svg{width:15px;height:15px;display:block}
-#rtNotifList .rt-notif-delete:hover,#rtNotifList .rt-notif-delete:focus-visible{background:rgba(255,47,135,.16);color:#ffc3df}
-#rtNotifList .rt-notif-delete:disabled{opacity:.45;cursor:wait}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-row{position:relative;flex:0 0 auto;min-width:0;border-bottom:1px solid rgba(247,214,230,.07)}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-row:last-child{border-bottom:0}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-row .rt-notif-item{border-bottom:0;min-height:75px;padding-right:42px;align-items:center}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-row .rt-notif-character{padding-right:42px;min-height:84px}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-row .rt-notif-unread-dot{position:absolute;right:17px;top:50%;margin:0;transform:translateY(-50%);pointer-events:none}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-delete{position:absolute;top:4px;right:7px;z-index:2;width:27px;height:27px;padding:4px;border:0;border-radius:7px;color:#ff8fbe;background:transparent;display:grid;place-items:center;cursor:pointer}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-delete svg{width:15px;height:15px;display:block}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-delete:hover,:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-delete:focus-visible{background:rgba(255,47,135,.16);color:#ffc3df}
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-delete:disabled{opacity:.45;cursor:wait}
 
 /* Notification avatars belong to the shared header, not to the rich editor.
    This also covers pages like Shop that don't load rich.css. */
-#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notif-item-icon {
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-item:not(.rt-notif-character) .rt-notif-item-icon {
   display:grid!important;
   place-items:center;
   flex:0 0 46px!important;
@@ -226,7 +226,7 @@
   padding:0!important;
   overflow:hidden;
 }
-#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notice-picture {
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-item:not(.rt-notif-character) .rt-notice-picture {
   display:block;
   width:42px!important;
   height:42px!important;
@@ -236,7 +236,7 @@
   object-fit:cover!important;
   border-radius:10px;
 }
-#rtNotifList .rt-notif-item:not(.rt-notif-character) .rt-notice-picture.rt-system {
+:is(#rtNotifList,.rt-notif-preview-list) .rt-notif-item:not(.rt-notif-character) .rt-notice-picture.rt-system {
   object-fit:contain!important;
   border-radius:0!important;
 }

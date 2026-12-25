@@ -1701,3 +1701,6 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 @media(max-width:480px){.profile-shop-staff-body{padding:14px;}.profile-shop-staff-line{flex-wrap:wrap;}.profile-shop-staff-line input,.profile-shop-staff-line select{flex:1 1 62%;}.profile-shop-owned-item{gap:7px;padding:8px;}.profile-shop-owned-item>img{width:36px;height:36px;}}
 
 .rt-thread-toggle::before{content:'';display:inline-block;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 5px 3px 0}.rt-thread-toggle[aria-expanded=true]::before{transform:rotate(225deg);margin:3px 5px 0 0}
+
+/* Staff actions stay in the profile options menu, not the action row. */
+.more-dropdown-item[hidden]{display:none!important;}

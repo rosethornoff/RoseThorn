@@ -1326,9 +1326,9 @@ body.rt-shop-page dialog.rt-question footer button[hidden] { display: none; }
 .rt-cos-hover .rt-cos-profile-page { padding:9px; }
 
 /* More room for illustrated corner frames, without enlarging ordinary CSS borders. */
-.rt-cos-preview-card[data-rt-frame-art="true"]{padding:23px;--rt-frame-outset:12px;--rt-frame-art-limit:72px;}
+.rt-cos-preview-card[data-rt-frame-art="true"]{padding:23px;--rt-frame-outset:12px;--rt-frame-art-limit:104px;}
 .rt-cos-frame-preview:has([data-rt-frame-art="true"]){padding:17px;}
-.rt-cos-hover .rt-cos-preview-card[data-rt-frame-art="true"]{padding:14px;--rt-frame-outset:5px;--rt-frame-art-limit:46px;}
+.rt-cos-hover .rt-cos-preview-card[data-rt-frame-art="true"]{padding:14px;--rt-frame-outset:5px;--rt-frame-art-limit:65px;}
 .rt-cos-hover .rt-cos-frame-preview:has([data-rt-frame-art="true"]){padding:7px;}
 
 /* Animated catalog presentations and responsive tile decorations. */
@@ -1389,3 +1389,12 @@ body.rt-shop-page dialog.rt-question footer button[hidden] { display: none; }
 .rt-tile-editor-body textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.55;resize:vertical;min-height:110px}
 .rt-tile-placement{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:420px){.rt-tile-editor-body{padding:8px}.rt-tile-placement{gap:6px}}
+
+/* The shop renders the same notification row and uses the same dimensions as
+   the actual inbox, including the reserved delete-control space. */
+.rt-notif-preview-list{width:100%;min-width:0;background:#0d1915;border-radius:0;box-sizing:border-box}
+.rt-notif-preview-list .rt-notif-item{cursor:default;border-radius:0!important;}
+.rt-notif-preview-list .rt-notif-item-icon{position:relative;overflow:visible!important;}
+.rt-notif-preview-list .rt-notif-preview-fallback{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#203d30;color:#f6d2e0;font-weight:700}
+.rt-notif-preview-list .rt-notif-item-icon>[data-rt-shop-layer="avatars"]{inset:auto!important;top:50%!important;left:50%!important;width:58.8px!important;height:58.8px!important;transform:translate(-50%,-50%);border-radius:0!important;}
+.rt-notif-preview-list .rt-notif-delete{pointer-events:none;cursor:default}

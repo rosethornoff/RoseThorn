@@ -1272,8 +1272,14 @@
       // Keep anonymous follows anonymous, including the avatar lookup.
       const actor=n=>{
         if(n.kind==='follows'&&!reveal)return null;
-        return /^(follows|posts|post_likes|post_comments|reply|post_reaction|reply_reaction)$/.test(n.kind)
-          ? (typeof n.payload.message==='string'?n.payload.message.match(/^@(\w+)/)?.[1]:null)||n.payload.author : null;
+        // A notification's visible author is independent of the thumbnail:
+        // publications and character comments keep their bot portraits.
+        // Never infer an anonymous liker/follower from the target author.
+        if(n.kind==='character_likes')return null;
+        const named=typeof n.payload.message==='string'?n.payload.message.match(/^@([a-z0-9_-]{1,96})(?=\s|$)/i)?.[1]:null;
+        if(named)return named;
+        const author=n.payload.author;
+        return /^(characters|posts|follows)$/.test(n.kind)&&typeof author==='string'&&/^[a-z0-9_-]{1,96}$/i.test(author)?author:null;
       };
       async function pictures(table,key,ids){
         const values=[...new Set(ids.filter(v=>v&&/^[\w-]+$/.test(v)))];
@@ -1283,7 +1289,7 @@
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
       return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
-        targetShop:n.kind==='shop_collection'||n.kind==='shop_gift',shopProductId:n.kind==='shop_collection'?n.payload.shopProductId:null,
+        targetShop:n.kind==='shop_collection',targetCosmetics:n.kind==='shop_gift',shopProductId:n.kind==='shop_collection'?n.payload.shopProductId:null,notificationOwner:actor(n),
         avatar:image(n.payload.medal)||(n.kind==='shop_collection'?image(n.payload.shopImage):'')||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,commentExcerpt:typeof n.payload.commentExcerpt==='string'?n.payload.commentExcerpt.slice(0,280):'',time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
@@ -2363,5 +2369,5 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-independent-tiles8',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-notice-frame9',root).href;document.head.append(cosmetics);}
 })();

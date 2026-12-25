@@ -1187,7 +1187,7 @@ function renderNotifications() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' notif-character' : ''}`;
-        if(item.avatarOwner)btn.dataset.rtNotificationOwner=String(item.avatarOwner);
+        if(item.notificationOwner||item.avatarOwner)btn.dataset.rtNotificationOwner=String(item.notificationOwner||item.avatarOwner);
     btn.innerHTML = `
       <span class="notif-item-icon" ${item.avatarOwner?`data-rt-avatar-owner="${escapeHtml(item.avatarOwner)}" data-rt-avatar-shape="square"`:''}><img alt="" class="rt-notice-picture ${item.targetCharId?'rt-portrait':''} ${item.avatar ? '' : 'rt-system'}" src="${escapeHtml(item.avatar || 'https://i.postimg.cc/qvBGm0Y6/2.png')}"></span>
       <span class="notif-item-body">
@@ -1199,6 +1199,8 @@ function renderNotifications() {
     `;
     btn.addEventListener('click', async () => {
           if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.targetCosmetics){location.href='profile.html?customize=cosmetics';return;}
+          if(item.targetShop){location.href='shop.html'+(item.shopProductId?'?product='+encodeURIComponent(item.shopProductId):'');return;}
           if(item.pollId){location.href='polls.html';return;}
           if(item.postId&&item.targetAuthor){
             location.href='profile.html?user='+encodeURIComponent(item.targetAuthor)+'#post-'+encodeURIComponent(item.postId);

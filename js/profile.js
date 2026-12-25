@@ -40,6 +40,7 @@ const API = window.ROSETHORN_API || {
 };
 const profileParams = new URLSearchParams(location.search);
 const requestedUser = profileParams.get('user') || profileParams.get('author');
+let pendingWardrobeLink=profileParams.get('customize')==='cosmetics'&&!requestedUser&&!profileParams.has('authorPreview');
 const PROFILE_ENDPOINT = requestedUser
   ? API.endpoints.profileByUsername(requestedUser)
   : API.endpoints.myProfile();
@@ -315,7 +316,9 @@ function renderProfile(profile) {
   const canInteract = Boolean(profile.viewer?.canInteract || profile.isDemo);
   document.getElementById('editProfileButton').hidden = !isOwner || !!profile.frozen;
   const moreMenuEl = document.getElementById('moreMenuWrap');
-  if (moreMenuEl) moreMenuEl.hidden = isOwner;
+  if (moreMenuEl) moreMenuEl.hidden = isOwner && document.getElementById('manageProfileCosmetics').hidden;
+  document.getElementById('openReportProfileBtn').hidden=isOwner;
+  document.getElementById('openBlockProfileBtn').hidden=isOwner;
   document.getElementById('customizeStyleButton').hidden = !isOwner || !!profile.frozen;
   const profilePanel = document.getElementById('profilePanel');
   profilePanel.classList.remove('theme-emerald', 'theme-rosewood', 'theme-moonlit');
@@ -968,6 +971,10 @@ async function loadProfile() {
       throw Error();
     }
     renderProfile(await response.json());
+    if(pendingWardrobeLink&&currentProfile?.isOwner){
+      pendingWardrobeLink=false;
+      if(!currentProfile.frozen){openCustomizeStyle();showProfileWardrobe(true);}
+    }
     if(location.hash.startsWith('#post-'))document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }catch{
     if(!currentProfile){
@@ -3549,7 +3556,10 @@ grantButton.onclick=async()=>{
  const categories={avatars:'Avatar Decorations',cards:'Profile Card Frames',effects:'Profile Effects',nameplates:'Nameplates',notifications:'Notification Cards',bundles:'Bundles'};
  let allowed=false,target=null,busy=false,loaded=false,request=0,catalog=[],owned=[];
  const validProfile=p=>p&&!p.isDemo&&/^[a-f0-9-]{36}$/i.test(p.id||'');
- function updateButton(){button.hidden=!allowed||!validProfile(currentProfile);}
+ function updateButton(){
+  button.hidden=!allowed||!validProfile(currentProfile);
+  if(currentProfile?.isOwner)el('moreMenuWrap').hidden=button.hidden;
+ }
  RT.isAdmin().then(ok=>{allowed=!!ok;updateButton();}).catch(()=>{});
  document.addEventListener('rt-profile-render',()=>{updateButton();if(dialog.open&&target?.id!==currentProfile?.id)dialog.close();});
  function setBusy(value){
@@ -3614,6 +3624,7 @@ grantButton.onclick=async()=>{
  }
  button.onclick=async()=>{
   if(!allowed||!validProfile(currentProfile)||busy)return;
+  closeMoreDropdown();
   target={id:currentProfile.id,username:currentProfile.username};loaded=false;catalog=[];owned=[];
   el('profileShopRecipient').textContent='@'+target.username;balance.textContent='—';amount.value='';ownedList.replaceChildren();select.replaceChildren(new Option('Select a product',''));
   dialog.showModal();setBusy(true);status.textContent='Loading…';
