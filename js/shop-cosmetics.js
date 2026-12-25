@@ -317,8 +317,7 @@ function frameStyles(){
   [data-rt-shop-layer="cards"]>.rt-card-frame-image,[data-rt-shop-layer="cards"]>.rt-card-frame-code{position:absolute;inset:0;display:block;box-sizing:border-box;pointer-events:none;}
   [data-rt-shop-layer="cards"]>.rt-card-frame-image{border-style:solid;border-color:transparent;border-image-repeat:stretch;--rt-art-size:min(32cqw,50cqh,var(--rt-frame-art-limit,164px));}
   [data-rt-frame-art="true"]>[data-rt-shop-layer="cards"]{z-index:0!important;}
-  #authorProfileModal .modal[data-rt-frame-art="true"]{--rt-frame-art-limit:clamp(76px,15vw,132px);--rt-frame-outset:7px;}
-  [data-rt-frame-art="true"].rt-cos-preview-card>:not([data-rt-shop-layer]),#authorProfileModal .modal[data-rt-frame-art="true"]>:not([data-rt-shop-layer]){position:relative;z-index:1;}
+  [data-rt-frame-art="true"].rt-cos-preview-card>:not([data-rt-shop-layer]){position:relative;z-index:1;}
   #profilePanel[data-rt-frame-art="true"]{padding:clamp(24px,3.7vw,46px);--rt-frame-outset:clamp(7px,1.6vw,16px);--rt-frame-art-limit:clamp(108px,15vw,184px);}
   @media(max-width:600px){#profilePanel[data-rt-frame-art="true"]{--rt-frame-art-limit:clamp(92px,27vw,140px);--rt-frame-outset:clamp(5px,1.5vw,9px);}}
   @media(max-width:600px){#profilePanel[data-rt-frame-art="true"] #avatarWrap,#profilePanel[data-rt-frame-art="true"] .profile-title-row>div,#profilePanel[data-rt-frame-art="true"] .profile-main>div:not(.profile-title-row),#profilePanel[data-rt-frame-art="true"] .creator-tags-list{position:relative;z-index:1;}}
@@ -738,7 +737,7 @@ function renderPreview(el,parts,profile,context){
  const head=document.createElement('div');head.className='rt-cos-person';
  head.append(face(context==='post'?'round':'square'),identity());card.append(head);
  if(context==='post'){const note=document.createElement('div');note.className='rt-cos-preview-note';note.textContent='Sample post';card.append(note);}
- else{if(context==='profile-card'||context==='frame-only'){const awards=document.createElement('div');awards.className='rt-cos-preview-awards';awards.textContent='Creator · Awards';card.append(awards);const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats'],['messages','Messages']]){const n=document.createElement('span');n.textContent=(profile?.stats?.[key]??'—')+' '+label;stats.append(n);}card.append(stats);if(context==='profile-card'&&el.classList.contains('rt-cos-modal-preview')){const t=document.createElement('template');t.innerHTML=String(profile?.bio||'');const text=profile?(t.content.textContent||'').trim().slice(0,200):'Sign in to see your own profile.';if(text){const bio=document.createElement('div');bio.className='rt-cos-preview-note';bio.textContent=text;card.append(bio);}}}paintPreviewCard(card,appearance);overlay(card,rows.get('cards'),'cards');}
+ else{if(context==='profile-card'||context==='frame-only'){const awards=document.createElement('div');awards.className='rt-cos-preview-awards';awards.textContent='Creator · Awards';card.append(awards);const stats=document.createElement('div');stats.className='rt-cos-preview-stats';for(const [key,label] of [['followers','Followers'],['characters','Characters'],['chats','Chats'],['messages','Messages']]){const n=document.createElement('span');if(el.classList.contains('rt-cos-hover')){const value=document.createElement('strong');value.textContent=String(profile?.stats?.[key]??'—');const caption=document.createElement('small');caption.textContent=label;n.append(value,caption);}else n.textContent=(profile?.stats?.[key]??'—')+' '+label;stats.append(n);}card.append(stats);if(context==='profile-card'&&el.classList.contains('rt-cos-modal-preview')){const t=document.createElement('template');t.innerHTML=String(profile?.bio||'');const text=profile?(t.content.textContent||'').trim().slice(0,200):'Sign in to see your own profile.';if(text){const bio=document.createElement('div');bio.className='rt-cos-preview-note';bio.textContent=text;card.append(bio);}}}paintPreviewCard(card,appearance);overlay(card,rows.get('cards'),'cards');}
  if(context==='profile-card'||context==='frame-only'){const page=document.createElement('div');page.className=context==='profile-card'?'rt-cos-profile-page':'rt-cos-frame-preview';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);paintPreviewBackground(page,bg,appearance);if(context==='profile-card')overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
 }
 const keyOf=v=>typeof v==='string'&&/^[a-z0-9_-]{1,96}$/i.test(v)?v.toLowerCase():'';
@@ -750,15 +749,15 @@ function targets(){
  for(const n of document.querySelectorAll(selector)){
   const key=keyOf(n.dataset.rtAvatarOwner||n.dataset.rtProfileOwner||n.dataset.rtNameOwner||n.dataset.rtNotificationOwner);
   if(!key)continue;
-  if(n.dataset.rtProfileOwner){add(n,key,'profile');continue;}
+  if(n.dataset.rtProfileOwner){if(n.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page'))add(n,key,'profile');continue;}
   if(n.dataset.rtNameOwner){add(n,key,'nameplates');continue;}
   if(n.dataset.rtNotificationOwner){add(n,key,'notifications');continue;}
   const notice=n.closest('.rt-notif-item,.notif-item');
   if(notice){add(notice,key,'notifications');continue;}
   const panel=n.closest('#profilePanel');
-  if(panel){add(panel,key,'profile');add(panel.querySelector('#profileName'),key,'nameplates');continue;}
+  if(panel){if(document.documentElement.hasAttribute('data-profile-page'))add(panel,key,'profile');add(panel.querySelector('#profileName'),key,'nameplates');continue;}
   const authorModal=n.closest('#authorProfileModal');
-  if(authorModal){add(authorModal.querySelector('.modal')||n.closest('.modal'),key,'profile');add(authorModal.querySelector('#authorModalName'),key,'nameplates');continue;}
+  if(authorModal){add(authorModal.querySelector('#authorModalName'),key,'nameplates');continue;}
   const row=n.closest('.comment-author-row,.comment-top,.comment-head,.comment-author,.post-head,.post-header,.post-card,.reply-box,.comment-item,.comment-row');
   if(row){
    const label=row.querySelector('a.rt-author,a.comment-author,.post-author a,.post-author-name,.comment-author a,.reply-author a');
@@ -770,7 +769,7 @@ function targets(){
 function paintTargets(map){
  for(const [node,{key,kind}] of map){
   const record=cache.get(key)?.rows||new Map();
-  if(kind==='profile'){overlay(node,record.get('cards'),'cards');if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
+  if(kind==='profile'){if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){overlay(node,record.get('cards'),'cards');let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
   else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'));
   else if(kind==='nameplates')decorateName(node,record.get('nameplates'));
  }
