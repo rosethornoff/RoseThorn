@@ -573,7 +573,17 @@ function renderSections() {
   }
   for(const card of sectionsEl.querySelectorAll('.rt-shop-product')){
     const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
-    if(item)drawEffectPresentation(card.querySelector('.rt-card-preview'),item);
+    if(!item)continue;
+    const target=card.querySelector('.rt-card-preview');
+    if(drawEffectPresentation(target,item)||!item.image_url)continue;
+    const img=target.querySelector('.rt-card-image');
+    if(!img)continue;
+    const fitPresentation=()=>{
+      if(!img.naturalWidth||!img.naturalHeight)return;
+      const ratio=img.naturalWidth/img.naturalHeight;
+      img.classList.toggle('is-wide-presentation',ratio>=1.2&&ratio<=1.6);
+    };
+    if(img.complete)fitPresentation();else img.addEventListener('load',fitPresentation,{once:true});
   }
 }
 

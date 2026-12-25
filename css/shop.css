@@ -1564,3 +1564,26 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 .rt-banner-bundle-option:has(input:checked){border-color:#ff8fbe80;background:rgba(255,64,141,.09);}
 .rt-banner-bundle-option input{flex:none;accent-color:#ed2d7d;}
 .rt-banner-bundle-option span{overflow-wrap:anywhere;min-width:0;}
+
+/* Wide (including 4:3) presentation media fills the cover without stretching
+   individual pixels. Keep square and transparent frame assets contained. */
+.rt-shop-product .rt-card-preview>.rt-card-image.is-wide-presentation{
+  padding:0;
+  object-fit:cover;
+  object-position:center;
+  mask-image:linear-gradient(to bottom,#000 0%,#000 73%,rgba(0,0,0,.78) 85%,transparent 100%);
+}
+.rt-shop-product .rt-card-preview>.rt-effect-presentation-stage{
+  mask-image:linear-gradient(to bottom,#000 0%,#000 73%,rgba(0,0,0,.78) 85%,transparent 100%);
+}
+.rt-shop-product .rt-card-preview:has(>.rt-card-image.is-wide-presentation,>.rt-effect-presentation-stage):not(:has(>.rt-hover-preview))::after{
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:24%;
+  pointer-events:none;
+  z-index:1;
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+  mask-image:linear-gradient(to bottom,transparent,#000);
+}
