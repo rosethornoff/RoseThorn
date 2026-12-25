@@ -14,6 +14,7 @@ let SHOP_CATALOG = [];
 let catalogLoaded = false;
 let catalogError = false;
 let catalogRequest = 0;
+let pendingShopProduct = new URLSearchParams(location.search).get('product');
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const safeUrl = value => typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(value) ? value : '';
 const safeAvatar = value => safeUrl(value) || (typeof value === 'string' && /^data:image\/(?:jpeg|png|gif|webp);base64,[a-z0-9+/=]+$/i.test(value) ? value : '');
@@ -841,6 +842,12 @@ async function refreshCatalog() {
     if(modalMode==='tryon' && previewDialog.open)updateTryOnChoices();
     renderSections();
     renderWishlistDialog();
+    if(pendingShopProduct){
+      const linked=SHOP_CATALOG.find(row=>row.id===pendingShopProduct);
+      pendingShopProduct=null;
+      if(linked&&!document.querySelector('dialog[open]'))openPreview(linked.id);
+      else if(!linked)showToast('This collection is no longer available.');
+    }
   } catch {
     if (version !== catalogRequest) return;
     catalogError = true;

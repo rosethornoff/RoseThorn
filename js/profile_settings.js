@@ -477,7 +477,6 @@
 
   /* ================= PREFERENCES & NOTIFICATIONS ================= */
   const PREFS_KEY = 'rosethorn_account_prefs';
-  const NOTIF_PREFS_KEY = 'rosethorn_notification_prefs';
 
   function loadPreferences() {
     let saved = {};
@@ -550,55 +549,40 @@
     }catch{if(run===generation)container.textContent='Could not load followers.'}
   }
   async function loadNotificationSettings() {
-    let saved = {};
-    visibility.disabled=true;
+    const inputs=[...document.querySelectorAll('[data-notif]')];
+    inputs.forEach(el=>el.disabled=true);
     try {
-      if (API.endpoints.notificationSettings) {
-        const res = await fetch(API.endpoints.notificationSettings(), {
-          credentials: 'include',
-          headers: { Accept: 'application/json' }
-        });
-        if (res.ok) {
-          const apiData = await res.json();
-          saved = apiData.settings || apiData;
-        }
-      }
-    } catch {}
-
-    document.querySelectorAll('[data-notif]').forEach(el => {
-      const key = el.dataset.notif;
-      if (key in saved) el.checked = Boolean(saved[key]);
-    });
-    syncFollowers();visibility.disabled=false;
+      const res=await fetch(API.endpoints.notificationSettings(),{
+        credentials:'include',headers:{Accept:'application/json'}
+      });
+      if(!res.ok)throw Error('Settings unavailable');
+      const apiData=await res.json(),saved=apiData.settings||apiData;
+      inputs.forEach(el=>{
+        const key=el.dataset.notif;
+        if(typeof saved[key]==='boolean')el.checked=saved[key];
+      });
+    } catch {showToast('Could not load notification settings');}
+    finally{syncFollowers();inputs.forEach(el=>el.disabled=false);}
   }
 
-  async function saveNotificationSettings() {
-    const settings = {};
-    document.querySelectorAll('[data-notif]').forEach(el => {
-      settings[el.dataset.notif] = el.checked;
-    });
-    try { localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(settings)); } catch {}
+  async function saveNotificationSetting(key,value) {
     try {
-      if (API.endpoints.notificationSettings) {
-        const response=await fetch(API.endpoints.notificationSettings(), {
-          method: 'PUT',
-          credentials: 'include',
-          headers: API.headers,
-          body: JSON.stringify(settings)
-        });
-        return response.ok;
-      }
-    } catch {return false}
+      const response=await fetch(API.endpoints.notificationSettings(),{
+        method:'PUT',credentials:'include',headers:API.headers,
+        body:JSON.stringify({[key]:value})
+      });
+      return response.ok;
+    } catch {return false;}
   }
 
   document.querySelectorAll('[data-notif]').forEach(el => {
     el.addEventListener('change', async () => {
-      const inputs=document.querySelectorAll('[data-notif]');
+      const inputs=document.querySelectorAll('[data-notif]'),value=el.checked;
       inputs.forEach(i=>i.disabled=true);
-      const ok=await saveNotificationSettings();
+      const ok=await saveNotificationSetting(el.dataset.notif,value);
+      if(!ok)el.checked=!value;
       inputs.forEach(i=>i.disabled=false);
-      if(!ok)el.checked=!el.checked;
-      syncFollowers();
+      if(el===visibility)syncFollowers();
       showToast(ok?'Notification setting updated':'Could not save your settings');
     });
   });

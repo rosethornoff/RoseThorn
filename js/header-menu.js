@@ -243,6 +243,10 @@
         `;
         btn.addEventListener('click', async () => {
           if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.targetShop){
+            item.unread=false;renderNotifications();closeAllPopovers();
+            location.href='shop.html'+(item.shopProductId?'?product='+encodeURIComponent(item.shopProductId):'');return;
+          }
           if(item.pollId){location.href='polls.html';return;}
           if(item.postId&&item.targetAuthor){
             location.href='profile.html?user='+encodeURIComponent(item.targetAuthor)+'#post-'+encodeURIComponent(item.postId);

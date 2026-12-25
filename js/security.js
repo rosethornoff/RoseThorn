@@ -1283,7 +1283,8 @@
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
       return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
-        avatar:image(n.payload.medal)||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,commentExcerpt:typeof n.payload.commentExcerpt==='string'?n.payload.commentExcerpt.slice(0,280):'',time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
+        targetShop:n.kind==='shop_collection'||n.kind==='shop_gift',shopProductId:n.kind==='shop_collection'?n.payload.shopProductId:null,
+        avatar:image(n.payload.medal)||(n.kind==='shop_collection'?image(n.payload.shopImage):'')||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,commentExcerpt:typeof n.payload.commentExcerpt==='string'?n.payload.commentExcerpt.slice(0,280):'',time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
       if(!uid)fail(401);
