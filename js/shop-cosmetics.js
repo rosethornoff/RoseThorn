@@ -112,6 +112,14 @@ function safeTileSvgData(uri){
  }
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy(svg)));
 }
+// Tile images are fetched only after a validated decoration is mounted.
+// A strict editor validation must not silently fetch arbitrary URLs.
+const tileImageSources=new WeakMap();
+function tileImageUrl(value){
+ const raw=String(value||'').trim();
+ if(!/^https:\/\/[^\s"'<>\\]+$/i.test(raw)||raw.length>2048)return '';
+ try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
 function buildTemplate(row,strict=false){
  const kind=row.category,raw=String(row.style_html||''),tileImages=kind==='cards'&&tileCode(row);
  if(raw.length>20000)throw Error('HTML is too long.');
@@ -135,8 +143,9 @@ function buildTemplate(row,strict=false){
   if(['HTML','HEAD','BODY'].includes(tag)){for(const child of n.childNodes)copy(child,dest,depth+1);return;}
   if(!isSvg&&['META','TITLE'].includes(tag))return;
   if(!(isSvg?svgAllowed.has(n.localName):allowed.has(tag))){if(strict)throw Error('Unsupported HTML/SVG element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
-  if(tag==='IMG'&&kind!=='notifications'){if(strict)throw Error('Images in code templates are supported as notification avatar/frame slots. Use inline SVG for coded decorations and the image fields for avatar frames.');return;}
+  if(tag==='IMG'&&kind!=='notifications'&&!tileImages){if(strict)throw Error('Image tags are supported in notification templates and profile tile decorations. For other frames, use the image field or inline SVG.');return;}
   const el=isSvg?document.createElementNS(svgNS,n.localName):document.createElement(tag.toLowerCase());
+  if(tag==='IMG'&&tileImages){const url=tileImageUrl(n.getAttribute('src'));if(!url){if(strict)throw Error('Use a valid HTTPS image URL in the tile image src attribute.');return;}tileImageSources.set(el,url);}
   for(const a of n.attributes){
    if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts,tileImages);continue;}
    if(isSvg){
@@ -148,7 +157,11 @@ function buildTemplate(row,strict=false){
     }
     if(svgAttrs.has(a.name)&&safeSvgValue(a.value)){el.setAttribute(a.name,a.value.slice(0,20000));continue;}
    }
-   if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name))continue; // Never load the pasted sample image URL.
+   if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name)){
+    if(tileImages&&['width','height'].includes(a.name)&&/^[1-9]\d{0,3}$/.test(a.value))el.setAttribute(a.name,a.value);
+    // Notification sample sources and unvalidated srcset are never loaded.
+    continue;
+   }
    if(safeAttrs.has(a.name)){el.setAttribute(a.name,a.value.slice(0,500));continue;}
    if(strict)throw Error('Unsupported HTML/SVG attribute: '+a.name+'. Scripts and interactive attributes are not allowed.');
   }
@@ -210,14 +223,21 @@ function renderCode(host,row,kind,content=''){
  if(tile)css=tileScopedCss(css);
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
- style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+(tile?' .rt-profile-tile-scope,.rt-profile-tile-bundle,.rt-profile-tile-group{position:absolute;inset:0;display:block;margin:0;padding:0;overflow:visible;border-radius:inherit;} .rt-profile-tile{width:100%;height:100%;} .rt-tile-index-placeholder{display:none!important;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
+ style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+(tile?' .rt-profile-tile-scope,.rt-profile-tile-bundle,.rt-profile-tile-group{position:absolute;inset:0;display:block;margin:0;padding:0;overflow:visible;border-radius:inherit;} .rt-profile-tile{width:100%;height:100%;} :where(.rt-profile-tile img){display:block;max-width:calc(100% + 8px);height:auto;max-height:100%;object-fit:contain;} .rt-tile-index-placeholder,.rt-profile-tile img[hidden]{display:none!important;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
  const inner=document.createElement('span');inner.className=selector.slice(1)+(tile?' rt-profile-'+host.dataset.tileType+(host.dataset.tileType==='stat'?' stat':' rank-box'):kind==='cards'?' rt-profile-card':'');
  if(tile)for(const m of tpl.fragment.querySelectorAll('[data-rt-slot="profile-tiles"]'))m.remove();
  if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias&&(!tile||!/^(?:rt-profile-|rt-bundle-|profile-style-|stat(?:-card|-grid)?$|rank-|medals-box$)/.test(alias[1])))inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
  else if(content)inner.append(document.createTextNode(content));
  inner.append(tpl.fragment);
- if(tile)root.append(style,tileScope(host,inner,css));else root.append(style,inner);
+ if(tile){
+  root.append(style,tileScope(host,inner,css));
+  for(const image of inner.querySelectorAll('img')){const url=tileImageSources.get(image);if(!url)continue;
+   image.alt='';image.setAttribute('aria-hidden','true');image.referrerPolicy='no-referrer';image.decoding='async';image.draggable=false;
+   image.addEventListener('error',()=>{image.hidden=true;host.dispatchEvent(new CustomEvent('rt-cosmetic-image-error',{bubbles:true,detail:{url}}));},{once:true});
+   image.src=url;
+  }
+ }else root.append(style,inner);
 }
 // Legacy profile CSS runs in a miniature copy of the tile's selector context,
 // never against the real profile DOM. CSSOM rewrites the body theme selector

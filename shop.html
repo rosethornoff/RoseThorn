@@ -17,12 +17,12 @@
   <link rel="stylesheet" href="css/shop.css?v=dec25-cosmetic-art4">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec25-tile-svg5"></script>
+  <script defer src="js/security.js?v=dec25-tile-img6"></script>
   <script defer src="js/header-menu.js?v=dec25-shopnotifs1"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-tile-svg5"></script>
-  <script defer src="js/shop.js?v=dec25-tile-svg5"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-tile-img6"></script>
+  <script defer src="js/shop.js?v=dec25-tile-img6"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -262,7 +262,7 @@
           <p class="rt-card-desc">Use a transparent image with artwork around its edges. The frame adapts to the card size.</p></div>
           <div class="rt-avatar-pair-fields" id="productCodeFields" hidden>
             <small class="rt-bundle-hint">Style target: <code id="productCodeTarget"></code></small>
-            <small class="rt-bundle-hint" id="legacyCardNote" hidden>Use an outer frame image, code, or both.</small><div id="framePlacementField" hidden><label class="rt-effect-check"><input type="checkbox" id="productFrameTiles"> Apply code to status and statistic tiles</label><small class="rt-bundle-hint">The image stays on the outer frame. Tile code target: <code>.rt-profile-tile</code> (or <code>.rt-profile-stat</code> / <code>.rt-profile-awards</code>). Code is fitted separately to the top of each tile. CSS with <code>#eventMedalsBox</code>, <code>.stat-card</code>, numbered tiles and safe embedded SVG images is also supported.</small></div>
+            <small class="rt-bundle-hint" id="legacyCardNote" hidden>Use an outer frame image, code, or both.</small><div id="framePlacementField" hidden><label class="rt-effect-check"><input type="checkbox" id="productFrameTiles"> Apply code to status and statistic tiles</label><small class="rt-bundle-hint">The image stays on the outer frame. Tile code target: <code>.rt-profile-tile</code> (or <code>.rt-profile-stat</code> / <code>.rt-profile-awards</code>). Code is fitted separately to the top of each tile. CSS with <code>#eventMedalsBox</code>, <code>.stat-card</code>, numbered tiles, safe embedded SVG images and HTTPS <code>&lt;img&gt;</code> images are also supported.</small></div>
             <label for="productCode">Code (HTML / CSS / SVG)</label>
             <textarea id="productCode" rows="12" maxlength="50000" spellcheck="false" placeholder="Paste HTML, CSS, inline SVG, or any combination."></textarea>
             <p class="rt-card-desc" id="productCodeWarning" role="status"></p>
