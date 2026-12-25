@@ -36,7 +36,7 @@ function takeImports(input,fonts){
   fonts.add(url);return '';
  });
 }
-function cssSafe(raw,kind,fonts=new Set(),tileImages=false){
+function cssSafe(raw,kind,fonts=new Set(),tileImages=false,tagImages=false){
  let s=String(raw||'').trim();
  if(s.length>30000)throw Error('CSS is too long.');
  // Permit only a narrowly validated Google Fonts import, never arbitrary stylesheets.
@@ -49,13 +49,15 @@ function cssSafe(raw,kind,fonts=new Set(),tileImages=false){
   // containment, so they keep their original positioning semantics.
   s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  }
- // Permit only a rebuilt, locally embedded SVG on profile tiles/effects.
- // Every other data URL and all external CSS URLs remain prohibited.
+ // Tag decorations may use validated HTTPS images, including GIFs, in CSS.
+ // Embedded SVGs remain rebuilt from the safe allowlist. Other external resources stay blocked.
  const urlToken=/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi,approved=new Set();
- if(tileImages||kind==='effects')s=s.replace(urlToken,(full,dq,sq,bare)=>{
+ if(tileImages||kind==='effects'||tagImages)s=s.replace(urlToken,(full,dq,sq,bare)=>{
   const raw=dq??sq??bare??'';
-  if(!/^data:/i.test(raw))return full;
-  const safe='url("'+safeTileSvgData(raw)+'")';
+  if(/^#[\w:.-]+$/.test(raw))return full;
+  const image=/^data:/i.test(raw)?safeTileSvgData(raw):tagImages?tileImageUrl(raw):'';
+  if(!image)return full;
+  const safe='url('+JSON.stringify(image)+')';
   approved.add(safe);return safe;
  });
  const inspected=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(urlToken,(full,dq,sq,bare)=>approved.has(full)||/^#[\w:.-]+$/.test(dq??sq??bare??'')?'local-svg-resource':full);
@@ -125,7 +127,7 @@ function tileImageUrl(value){
  try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
 function buildTemplate(row,strict=false){
- const kind=row.category,tileImages=kind==='cards'&&tileCode(row),effect=kind==='effects';
+ const kind=row.category,tileImages=kind==='cards'&&tileCode(row),effect=kind==='effects',tagImages=row.tag_images===true;
  let raw=String(row.style_html||''),rowCss=String(row.style_css||'');
  if(raw.length>20000)throw Error('HTML is too long.');
  // Accept older saved effects with markup and raw CSS in one field, as
@@ -154,11 +156,11 @@ function buildTemplate(row,strict=false){
   if(['HTML','HEAD','BODY'].includes(tag)){for(const child of n.childNodes)copy(child,dest,depth+1);return;}
   if(!isSvg&&['META','TITLE'].includes(tag))return;
   if(!(isSvg?svgAllowed.has(n.localName):allowed.has(tag))){if(strict)throw Error('Unsupported HTML/SVG element: '+tag.toLowerCase()+'. Use display-only HTML without scripts, forms or embeds.');return;}
-  if(tag==='IMG'&&kind!=='notifications'&&!tileImages&&!effect){if(strict)throw Error('Image tags are supported in notifications, effects and profile tile decorations. For other frames, use the image field or inline SVG.');return;}
+  if(tag==='IMG'&&kind!=='notifications'&&!tileImages&&!effect&&!tagImages){if(strict)throw Error('Image tags are supported in notifications, effects and profile tile decorations. For other frames, use the image field or inline SVG.');return;}
   const el=isSvg?document.createElementNS(svgNS,n.localName):document.createElement(tag.toLowerCase());
-  if(tag==='IMG'&&(tileImages||effect)){const url=tileImageUrl(n.getAttribute('src'));if(!url){if(strict)throw Error('Use a valid HTTPS image URL in the image src attribute.');return;}tileImageSources.set(el,url);}
+  if(tag==='IMG'&&(tileImages||effect||tagImages)){const url=tileImageUrl(n.getAttribute('src'));if(!url){if(strict)throw Error('Use a valid HTTPS image URL in the image src attribute.');return;}tileImageSources.set(el,url);}
   for(const a of n.attributes){
-   if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts,tileImages);continue;}
+   if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts,tileImages,tagImages);continue;}
    if(isSvg){
     if(a.name==='xmlns'||a.name==='xmlns:xlink')continue;
     if(a.localName==='href'){
@@ -169,7 +171,7 @@ function buildTemplate(row,strict=false){
     if(svgAttrs.has(a.name)&&safeSvgValue(a.value)){el.setAttribute(a.name,a.value.slice(0,20000));continue;}
    }
    if(tag==='IMG'&&['src','srcset','loading','decoding','width','height','referrerpolicy','crossorigin'].includes(a.name)){
-    if((tileImages||effect)&&['width','height'].includes(a.name)&&/^[1-9]\d{0,3}$/.test(a.value))el.setAttribute(a.name,a.value);
+    if((tileImages||effect||tagImages)&&['width','height'].includes(a.name)&&/^[1-9]\d{0,3}$/.test(a.value))el.setAttribute(a.name,a.value);
     // Notification sample sources and unvalidated srcset are never loaded.
     continue;
    }
@@ -180,7 +182,7 @@ function buildTemplate(row,strict=false){
   dest.append(el);
  }
  for(const n of t.content.childNodes)copy(n,out,0);
- const css=cssSafe([...styles,rowCss].join('\n'),kind,fonts,tileImages);
+ const css=cssSafe([...styles,rowCss].join('\n'),kind,fonts,tileImages,tagImages);
  if(/font-family\s*:[^;{}]*Berkshire\s+Swash/i.test(css))fonts.add('https://fonts.googleapis.com/css2?family=Berkshire+Swash&display=swap');
  return {fragment:out,css,fonts};
 }
@@ -908,7 +910,7 @@ function start(){
   if(tagCompiled.has(signature))return tagCompiled.get(signature);
   if(code.length>30000)throw Error('Code must be under 30,000 characters.');
   const decor=['card','bio','stats','banner'].includes(slot);
-  const tpl=buildTemplate({category:decor?'effects':'banner-text',...splitCode(code)},true);
+  const tpl=buildTemplate({category:decor?'effects':'banner-text',tag_images:true,...splitCode(code)},true);
   const selector=tagAliases[slot][0],aliases=tagAliases[slot];
   let css=tpl.css.trim();if(css&&!css.includes('{'))css=selector+'{'+css+'}';
   const sheet=new CSSStyleSheet();sheet.replaceSync(css);
@@ -1043,7 +1045,7 @@ function start(){
      if(!/auto|scroll/.test(computed.overflowX+' '+computed.overflowY)){
       installTagOverflowStyles();property('overflow','visible');target.dataset.rtTagOverflow='true';state.overflowFlag=true;
      }
-     host.style.cssText='display:block;position:absolute;inset:'+(slot==='banner'?'-20px 0':'-20px')+';z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:0;';
+     host.style.cssText='display:block;position:absolute;inset:'+(slot==='banner'?'-96px 0':'-20px')+';z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:0;';
      target.append(host);
     }else{
      host.style.cssText='display:inline-block;max-inline-size:100%;position:relative;vertical-align:baseline;pointer-events:none;overflow:visible;contain:layout style;';
@@ -1051,7 +1053,7 @@ function start(){
      target.replaceChildren(accessible,host);
     }
     const root=host.attachShadow({mode:'open'}),style=document.createElement('style');
-    const base=tpl.decor?'position:absolute;inset:'+(slot==='banner'?'20px 0':'20px')+';display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;overflow:visible;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
+    const base=tpl.decor?'position:absolute;inset:'+(slot==='banner'?'96px 0':'20px')+';display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;overflow:visible;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
     style.textContent=':where('+tagAliases[slot][0]+'){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} ' +tpl.css+'\n'+(tpl.decor?'[data-rt-tag-template-root]{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;display:block!important;box-sizing:border-box!important;}':'')+'\n*{pointer-events:none!important;}';
     if(tpl.decor){inner.style.borderRadius=getComputedStyle(target).borderRadius;}
     root.append(style,inner);

@@ -166,7 +166,7 @@ function createEditor(){
  body.append(label('Hashtag',input('tag',{placeholder:'#MidnightHearth',maxlength:'27'})),
   make('div',{class:'rt-tag-editor-row'},[label('Priority',input('priority',{type:'number',min:'-10000',max:'10000',step:'1'})),check('enabled','Published')]),
   label('Default bio color (optional)',input('bio_color',{placeholder:'#182A44',maxlength:'7'})),
-  make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS and inline SVG. The highest priority matching tag wins. The author can override the default bio color.'}));
+  make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS, inline SVG and HTTPS images/GIFs (img or CSS url). The highest priority matching tag wins. The author can override the default bio color.'}));
  const labels={card_code:['Character card — all pages','.rt-tag-card { border: 1px solid gold; box-shadow: 0 0 14px #cba35a66; }'],bio_code:['Bio decoration','.rt-tag-bio { border: 1px solid gold; }'],title_code:['Character name','.rt-tag-title { color: gold; font-family: Georgia; }'],author_code:['Author nickname','.rt-tag-author { color: #ffc0dc; font-family: Georgia; }'],stats_code:['Character statistics','.rt-tag-stats { border: 1px solid gold; box-shadow: 0 0 12px #fae09466; }\n.rt-tag-stats .stat-value { color: gold; }'],banner_code:['Bottom banner decoration','.rt-tag-banner-edge { --rt-banner-edge-height: 36px; --rt-banner-edge-offset: 0px; background: repeating-linear-gradient(90deg, transparent 0 20px, #f8d895 21px 24px, transparent 25px 42px); }']};
  for(const field of fields){
   const [title,example]=labels[field],area=make('textarea',{'data-field':field,'aria-label':title,placeholder:example,spellcheck:'false',maxlength:'30000'});
