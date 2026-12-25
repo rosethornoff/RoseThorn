@@ -49,8 +49,8 @@ function themeNode(target,list){
  // New card descendants can be mounted before the shared script arrives.
  if(prev?.sig===sig)return;
  mounted.set(target,{sig});
- if(info.kind==='stats'||info.kind==='banner'){
-  const field=info.kind==='stats'?'stats_code':'banner_code';
+ if(['stats','banner','title','author'].includes(info.kind)){
+  const field=info.kind+'_code';
   engine.renderTagSlot(target,row?.[field],info.kind);return;
  }
  if(info.kind==='bio'){

@@ -1027,7 +1027,7 @@
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     t.content.querySelectorAll('style').forEach(node=>node.remove());
     const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
-    const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.is_core ? x.tags.emoji : null]));
+    const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,messagesCount:c.scheduled_messages||0,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
       avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
@@ -2418,6 +2418,6 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-tag-stat-banner1',root).href;document.head.append(cosmetics);}
-  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec25-tag-stat-banner1',root).href;document.head.append(tags);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-hero-tag-name1',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec25-hero-tag-name1',root).href;document.head.append(tags);}
 })();

@@ -2375,3 +2375,7 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 .hero-stats-card>.stat-cell:nth-child(3){border-right:none;}
 .hero-stats-card[data-rt-tag-overflow]>.stat-cell:first-child{border-top-left-radius:inherit;border-bottom-left-radius:inherit;}
 .hero-stats-card[data-rt-tag-overflow]>.stat-cell:nth-child(3){border-top-right-radius:inherit;border-bottom-right-radius:inherit;}
+
+/* Keep custom hero nameplates responsive without changing their text or badge layout. */
+.hero-char-name{min-width:0;max-width:100%;overflow-wrap:anywhere;}
+#heroCreatorName{overflow-wrap:anywhere;}

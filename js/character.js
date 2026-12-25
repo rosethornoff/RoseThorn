@@ -185,6 +185,13 @@ const bannerPosSlider = document.getElementById('bannerPosSlider');
 let bannerFocusOpen = false;
 const resetBannerBtn = document.getElementById('resetBannerBtn');
 
+function syncHeroTagText(id,text,slot){
+  const target=document.getElementById(id);if(!target)return;
+  const value=String(text??'');
+  // Preserve the live shadow decoration when the banner is redrawn without changing the name.
+  if(target.textContent!==value){window.RTCosmetics?.clearTagSlot?.(target);target.textContent=value;}
+  RT.markCharacterTag?.(target,BOT_DATA,slot);
+}
 function renderBanner() {
   const hasCustom = Boolean(BOT_DATA.bannerUrl && BOT_DATA.bannerUrl.trim());
   if (hasCustom) {
@@ -219,13 +226,13 @@ function renderBanner() {
 
   // Sync hero title, creator, rating, and avatar
   const initial = (BOT_DATA.name || '?').trim().charAt(0).toUpperCase();
-  document.getElementById('heroCharName').textContent = BOT_DATA.name;
+  syncHeroTagText('heroCharName',BOT_DATA.name,'title');
   if(!BOT_DATA.isLocalDraft)Routes.show('character',BOT_DATA.id,BOT_DATA.name);
   document.title = `Rosethorn — ${BOT_DATA.name}`;
   const rating = document.getElementById('heroRatingPill');
   rating.hidden = !BOT_DATA.ratingType;
   rating.textContent = BOT_DATA.ratingType || '';
-  document.getElementById('heroCreatorName').textContent = BOT_DATA.author;
+  syncHeroTagText('heroCreatorName',BOT_DATA.author,'author');
   document.getElementById('heroCreatorLink').href = ROUTES.authorPage(BOT_DATA.author);
   document.getElementById('heroCreatorAvatar').textContent = (BOT_DATA.author || '?').charAt(0).toUpperCase();
   document.getElementById('heroUpdatedText').textContent = BOT_DATA.createdAt==='—'?'—':'Created '+BOT_DATA.createdAt;

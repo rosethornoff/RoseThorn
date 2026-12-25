@@ -46,7 +46,9 @@ window.RosethornTagVisual=(()=>{
     const clean=normalize(name);
     const icon=pov(clean);
     if(icon)return icon+' '+escape(clean);
-    return emoji&&!/^🏷️?$/.test(emoji)?escape(emoji)+' '+escape(clean):'#'+escape(clean);
+    // A seasonal custom tag retains its emoji in editors that only have a tag name, not a joined DB row.
+    const shown=emoji&&!/^🏷️?$/.test(emoji)?emoji:(key(clean)==='christmassthorn'?'🎄':null);
+    return shown?escape(shown)+' '+escape(clean):'#'+escape(clean);
   }
   return {pov,label,normalize,key,href};
 })();
