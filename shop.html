@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-notice-frame9">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-notice-frame9">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-catalog10">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
   <script defer src="js/security.js?v=dec25-notice-frame9"></script>
@@ -22,7 +22,7 @@
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
   <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-notice-frame9"></script>
-  <script defer src="js/shop.js?v=dec25-independent-tiles8"></script>
+  <script defer src="js/shop.js?v=dec25-catalog10"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -146,6 +146,7 @@
       </div>
       </div>
       <div class="rt-preview-right">
+        <div class="rt-mobile-product-heading" aria-hidden="true"><span class="rt-eyebrow" id="mobileProductCategory"></span><h2 id="mobileProductName"></h2></div>
         <p class="rt-card-desc" id="previewDescription"></p>
         <div id="tryOnControls" class="rt-tryon-controls" hidden><label for="tryOnProduct">Try on a cosmetic</label><select id="tryOnProduct"><option value="">No cosmetic</option></select><p class="rt-card-desc">Preview only. Nothing is equipped or purchased.</p></div>
         <div id="productPreviewControls">
@@ -155,6 +156,7 @@
         <div class="rt-dialog-buttons">
           <button type="button" class="rt-btn rt-btn-ghost" id="toggleWishlistBtn">Save to Wishlist</button>
           <button type="button" class="rt-btn rt-btn-primary" id="equipOrBuyBtn" disabled>Loading…</button>
+          <button type="button" class="rt-btn rt-btn-ghost" id="previewGiftBtn" aria-label="Send a gift" title="Send a gift"></button>
         </div>
       </footer>
         </div>
