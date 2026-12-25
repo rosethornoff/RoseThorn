@@ -1465,7 +1465,9 @@ manageDialog.addEventListener('close',()=>{purgeBundleFiles();grantVersion++;cle
 /* Shared, moderator-managed collection carousel. */
 const defaultBanner={id:'default',title:'Custom Cosmetics',description:'Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.',image_url:'',bundle_id:null,bundle_ids:[],published:true,sort_order:0};
 let bannerSlides=[],bannerIndex=0,bannerRequest=0;
-const shopHero=getField('shopHero'),heroProducts=getField('heroProducts'),bannerDialog=getField('manageBannerDialog'),bannerForm=getField('bannerSlideForm');
+const shopHero=getField('shopHero'),heroTrack=getField('heroTrack'),bannerDialog=getField('manageBannerDialog'),bannerForm=getField('bannerSlideForm');
+let activeBannerSlide=heroTrack.firstElementChild,bannerMotion=null;
+const bannerSlideTemplate=activeBannerSlide.cloneNode(true);
 const bannerTitleInput=getField('bannerTitleInput'),bannerDescriptionInput=getField('bannerDescriptionInput'),bannerImageUrl=getField('bannerImageUrl'),bannerImageFile=getField('bannerImageFile'),bannerBundleChoices=getField('bannerBundleSelect'),bannerOrderInput=getField('bannerOrderInput'),bannerPublishedInput=getField('bannerPublishedInput'),bannerStatus=getField('bannerFormStatus');
 const bannerTitleCode=getField('bannerTitleCode'),bannerDescriptionCode=getField('bannerDescriptionCode'),bannerCodeStatus=getField('bannerCodeStatus');
 let bannerAdminSlides=[],bannerAdminCatalog=[],bannerSelectedIds=[],bannerEditId=null,bannerFile=null,bannerFilePreview='',bannerBusy=false,bannerReady=false;
@@ -1525,19 +1527,55 @@ function refreshBannerDraftCopy(){
   try{validateBannerCodes(codes);bannerCodeStatus.textContent='';}catch(err){bannerCodeStatus.textContent=err.message;}
   renderBannerCopy({title:bannerTitleInput.value.trim(),description:bannerDescriptionInput.value.trim(),...codes},getField('bannerDraftTitle'),getField('bannerDraftDescription'));
 }
-function renderShopBanner(){
-  const slides=bannerSlides.length?bannerSlides:[defaultBanner];
-  bannerIndex=Math.max(0,Math.min(bannerIndex,slides.length-1));
-  const slide=slides[bannerIndex];renderBannerCopy(slide,getField('shopTitle'),getField('heroDescription'));
-  const url=safeUrl(slide.image_url);setBannerImage(getField('heroBackground'),url);shopHero.classList.toggle('has-banner-image',!!url);
-  drawBannerProducts(heroProducts,slideBundleIds(slide),SHOP_CATALOG);
+function paintBannerSlide(stage,slide){
+  renderBannerCopy(slide,stage.querySelector('#shopTitle'),stage.querySelector('#heroDescription'));
+  const url=safeUrl(slide.image_url);setBannerImage(stage.querySelector('#heroBackground'),url);stage.classList.toggle('has-banner-image',!!url);
+  drawBannerProducts(stage.querySelector('#heroProducts'),slideBundleIds(slide),SHOP_CATALOG);
+}
+function renderBannerNav(slides){
   const nav=getField('heroCarouselNav');nav.hidden=slides.length<2;
   const dots=getField('heroSlideDots');dots.replaceChildren();
   if(slides.length>1)slides.forEach((row,index)=>{
     const dot=document.createElement('button');dot.type='button';dot.className='rt-banner-dot';dot.setAttribute('aria-label','Slide '+(index+1)+': '+row.title);
     if(index===bannerIndex)dot.setAttribute('aria-current','true');
-    dot.addEventListener('click',()=>{bannerIndex=index;renderShopBanner();});dots.append(dot);
+    dot.addEventListener('click',()=>goBanner(index,index>bannerIndex?1:-1));dots.append(dot);
   });
+}
+function finishBannerMotion(){
+  const moving=bannerMotion;if(!moving)return;
+  bannerMotion=null;moving.old.remove();
+  for(const animation of moving.animations)animation.cancel();
+}
+function renderShopBanner(){
+  finishBannerMotion();
+  const slides=bannerSlides.length?bannerSlides:[defaultBanner];
+  bannerIndex=Math.max(0,Math.min(bannerIndex,slides.length-1));
+  paintBannerSlide(activeBannerSlide,slides[bannerIndex]);renderBannerNav(slides);
+}
+function goBanner(index,direction){
+  const slides=bannerSlides;if(slides.length<2||index<0||index>=slides.length||index===bannerIndex)return;
+  finishBannerMotion();
+  bannerIndex=index;
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||typeof activeBannerSlide.animate!=='function'){
+    activeBannerSlide.querySelector('#heroProducts').scrollLeft=0;
+    renderShopBanner();return;
+  }
+  const old=activeBannerSlide,next=bannerSlideTemplate.cloneNode(true);
+  const oldHeight=heroTrack.getBoundingClientRect().height;
+  // Retire the outgoing slide from the accessibility tree and keep IDs unique.
+  old.inert=true;old.setAttribute('aria-hidden','true');
+  for(const el of old.querySelectorAll('[id]'))el.removeAttribute('id');
+  next.style.alignSelf='start';heroTrack.append(next);activeBannerSlide=next;
+  paintBannerSlide(next,slides[index]);renderBannerNav(slides);
+  const newHeight=next.getBoundingClientRect().height;next.style.alignSelf='';
+  const sign=direction<0?-1:1,options={duration:380,easing:'cubic-bezier(.22,.75,.22,1)',fill:'both'};
+  const animations=[
+    old.animate([{transform:'translateX(0)'},{transform:'translateX('+(-sign*100)+'%)'}],options),
+    next.animate([{transform:'translateX('+(sign*100)+'%)'},{transform:'translateX(0)'}],options)
+  ];
+  if(Math.abs(oldHeight-newHeight)>1)animations.push(heroTrack.animate([{height:oldHeight+'px'},{height:newHeight+'px'}],options));
+  const moving={old,animations};bannerMotion=moving;
+  Promise.allSettled(animations.map(animation=>animation.finished)).then(()=>{if(bannerMotion===moving)finishBannerMotion();});
 }
 async function refreshShopBanner(){
   const request=++bannerRequest;
@@ -1549,7 +1587,7 @@ async function refreshShopBanner(){
     const index=bannerSlides.findIndex(row=>row.id===prior);bannerIndex=index>=0?index:Math.min(bannerIndex,Math.max(0,bannerSlides.length-1));renderShopBanner();
   }catch(err){console.warn('Banner could not be refreshed',err);}
 }
-function stepBanner(step){if(bannerSlides.length<2)return;bannerIndex=(bannerIndex+step+bannerSlides.length)%bannerSlides.length;heroProducts.scrollLeft=0;renderShopBanner();}
+function stepBanner(step){if(bannerSlides.length<2)return;goBanner((bannerIndex+step+bannerSlides.length)%bannerSlides.length,step);}
 getField('heroPrevSlide').addEventListener('click',()=>stepBanner(-1));
 getField('heroNextSlide').addEventListener('click',()=>stepBanner(1));
 let bannerTouch=null;

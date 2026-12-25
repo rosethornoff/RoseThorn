@@ -883,7 +883,7 @@ function start(){
    inner.append(tpl.fragment);
    let css=tpl.css;if(css&&!css.includes('{'))css=selector+'{'+css+'}';
    for(const font of tpl.fonts)loadFont(font);
-   const host=document.createElement('span');host.style.cssText='display:block;position:relative;max-width:100%;min-width:0;isolation:isolate;contain:layout paint style;overflow:clip;overflow-clip-margin:12px;pointer-events:none;';
+   const host=document.createElement('span');host.style.cssText='display:block;position:relative;max-width:100%;min-width:0;isolation:isolate;contain:layout style;overflow:visible;pointer-events:none;';
    host.dataset.rtBannerText=name;host.inert=true;
    // The original heading/description remains in the accessibility tree.
    host.setAttribute('aria-hidden','true');
