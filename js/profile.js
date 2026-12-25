@@ -2112,6 +2112,7 @@ profilePreviewBar.querySelector('[data-save]').onclick=()=>customizeStyleForm.re
 profilePreviewBar.querySelector('[data-cancel]').onclick=()=>closeCustomizeStyle(true);
 
 let profileWardrobeToken=0,profileWardrobeBusy=false;
+const expandedWardrobeBundles=new Set();
 const wardrobeLabels={avatars:'Avatar Decorations',cards:'Profile Card Frames',effects:'Profile Effects',notifications:'Notification Cards',nameplates:'Nameplates',bundles:'Bundles'};
 function showProfileWardrobe(open){
  const form=document.getElementById('customizeStyleForm'),panel=document.getElementById('profileWardrobe');
@@ -2130,11 +2131,22 @@ async function loadProfileWardrobe(){
   const items=response.items||[];
   status.textContent='';
   if(!items.length){status.textContent='You do not own any cosmetics yet.';return;}
-  function row(item,bundle=false){
+  function row(item,bundle=false,partsList=null){
    const el=document.createElement('div');el.className='rt-wardrobe-item';
-   const copy=document.createElement('div');copy.className='rt-wardrobe-copy';const name=document.createElement('strong');name.textContent=item.name;
+   const copy=document.createElement('span');copy.className='rt-wardrobe-copy';const name=document.createElement('strong');name.textContent=item.name;
    const type=document.createElement('small');type.textContent=bundle?'Full bundle':(wardrobeLabels[item.category]||item.category)+(item.equipped?' · Equipped':'');
-   copy.append(name,type);el.append(copy);
+   copy.append(name,type);
+   if(partsList){
+    el.classList.add('rt-wardrobe-bundle-head');
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='rt-wardrobe-toggle';
+    const chevron=document.createElement('span');chevron.className='rt-wardrobe-chevron';chevron.setAttribute('aria-hidden','true');
+    toggle.append(copy,chevron);toggle.setAttribute('aria-controls',partsList.id);
+    function syncExpanded(){const open=expandedWardrobeBundles.has(item.id);toggle.setAttribute('aria-expanded',String(open));partsList.hidden=!open;}
+    function toggleParts(){if(expandedWardrobeBundles.has(item.id))expandedWardrobeBundles.delete(item.id);else expandedWardrobeBundles.add(item.id);syncExpanded();}
+    toggle.addEventListener('click',toggleParts);
+    el.addEventListener('click',e=>{if(!e.target.closest('button'))toggleParts();});
+    syncExpanded();el.append(toggle);
+   }else el.append(copy);
    const button=document.createElement('button');button.type='button';button.className='btn '+(item.equipped?'btn-outline':'btn-primary');
    button.textContent=bundle?'Apply full set':item.equipped?'Unequip':'Apply';
    button.addEventListener('click',async()=>{
@@ -2151,8 +2163,11 @@ async function loadProfileWardrobe(){
   }
   const grouped=new Set();
   for(const bundle of items.filter(i=>i.category==='bundles')){
-   const group=document.createElement('section');group.className='rt-wardrobe-group';group.append(row(bundle,true));
-   for(const p of items.filter(i=>i.bundle_id===bundle.id&&i.category!=='bundles')){group.append(row(p));grouped.add(p.id);}
+   const group=document.createElement('section');group.className='rt-wardrobe-group rt-wardrobe-bundle';
+   const parts=items.filter(i=>i.bundle_id===bundle.id&&i.category!=='bundles');
+   const partsList=document.createElement('div');partsList.className='rt-wardrobe-parts';partsList.id='rt-wardrobe-parts-'+bundle.id;
+   for(const p of parts){partsList.append(row(p));grouped.add(p.id);}
+   group.append(row(bundle,true,parts.length?partsList:null));if(parts.length)group.append(partsList);
    list.append(group);
   }
   const single=items.filter(i=>i.category!=='bundles'&&!grouped.has(i.id));
@@ -2164,6 +2179,7 @@ function openCustomizeStyle() {
   if (!currentProfile?.isOwner) return;
   if(!profilePreviewBar.hidden){expandProfileStyle();return}
   draftCustomStyle = JSON.parse(JSON.stringify(currentProfile.customization || {}));
+  expandedWardrobeBundles.clear();
   showProfileWardrobe(false);
   activeColorTab = 'card';
   activeStopIdx = 0;

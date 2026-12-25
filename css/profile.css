@@ -1674,6 +1674,14 @@ body > footer.rt-footer { background: transparent !important; border: 0; box-sha
 .rt-wardrobe-copy strong{overflow-wrap:anywhere;font-size:13px;}
 .rt-wardrobe-copy small{color:#aac0b6;font-size:11px;}
 .rt-wardrobe-item button{flex:none;padding:7px 12px;font-size:12px;}
+.rt-wardrobe-bundle-head{cursor:pointer;min-width:0;}
+.rt-wardrobe-bundle-head .rt-wardrobe-toggle{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0;border:0;background:none;color:inherit;text-align:left;border-radius:6px;cursor:pointer;font:inherit;}
+.rt-wardrobe-toggle:focus-visible{outline:2px solid var(--pink);outline-offset:3px;}
+.rt-wardrobe-chevron{display:block;width:8px;height:8px;flex:none;margin:0 6px 4px 2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.7;transition:transform .15s ease;}
+.rt-wardrobe-toggle[aria-expanded="true"] .rt-wardrobe-chevron{transform:rotate(225deg);margin-bottom:0;}
+.rt-wardrobe-parts{display:grid;gap:6px;}
+.rt-wardrobe-parts[hidden]{display:none!important;}
+@media(max-width:540px){.rt-wardrobe-bundle-head{gap:6px;}.rt-wardrobe-bundle-head>.btn{padding-inline:9px;white-space:nowrap;}.rt-wardrobe-chevron{margin-inline:2px;}}
 @media(max-width:540px){#styleColorTabs{grid-template-columns:repeat(2,minmax(0,1fr));}.rt-wardrobe-item{padding:8px 6px;}}
 
 .pc-replies[hidden]{display:none!important;}
