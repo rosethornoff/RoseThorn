@@ -1610,3 +1610,14 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 .rt-banner-bundle-chip>span{min-width:0;overflow-wrap:anywhere;}
 .rt-banner-bundle-chip>button{flex:none;padding:0;width:23px;height:23px;display:grid;place-items:center;line-height:1;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:#ffc4dc;cursor:pointer;font-size:17px;}
 .rt-banner-bundle-chip>button:hover{background:#ff408d33;color:white;}
+
+/* The moderator catalog is a collapsible tree instead of a flat product list. */
+.rt-manage-product-group{display:grid;min-width:0;gap:6px;}
+.rt-manage-product-children{display:grid;gap:5px;margin-left:10px;padding-left:9px;border-left:1px solid rgba(255,143,190,.25);min-width:0;}
+.rt-manage-product-children[hidden]{display:none!important;}
+.rt-manage-item.rt-manage-bundle-root{position:relative;padding-right:32px;}
+.rt-manage-bundle-root::after{content:"";position:absolute;right:13px;top:15px;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);opacity:.7;transition:transform .15s;}
+.rt-manage-bundle-root[aria-expanded=true]::after{transform:rotate(45deg);}
+.rt-manage-bundle-root.is-parent-active{border-color:rgba(255,64,141,.45);}
+.rt-manage-product-children .rt-manage-item.rt-manage-component{padding-left:10px;border-left:1px solid var(--rt-border);}
+.rt-manage-product-children .rt-manage-item.is-selected{border-color:#ff408d;}

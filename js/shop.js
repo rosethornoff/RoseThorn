@@ -952,20 +952,53 @@ const getField = id => document.getElementById(id);
 let manageProducts = [];
 let editProductId = null;
 let productBusy = false;
+let manageExpandedBundleId=null,manageStandaloneExpanded=false;
+function groupedManageProducts(products){
+  const rows=products.filter(row=>row.bundle_active!==false&&!row.archived_at);
+  const bundles=rows.filter(row=>row.category==='bundles');
+  const ids=new Set(bundles.map(row=>row.id));
+  const order=(a,b)=>SHOP_CATEGORIES.findIndex(c=>c.id===a.category)-SHOP_CATEGORIES.findIndex(c=>c.id===b.category);
+  return {bundles,children:new Map(bundles.map(bundle=>[bundle.id,rows.filter(row=>row.category!=='bundles'&&row.bundle_id===bundle.id).sort(order)])),standalone:rows.filter(row=>row.category!=='bundles'&&!ids.has(row.bundle_id)).sort(order)};
+}
 function renderManageList() {
-  manageList.replaceChildren();
-  for (const item of manageProducts.filter(row=>row.bundle_active!==false&&!row.archived_at).sort((a,b)=>SHOP_CATEGORIES.findIndex(c=>c.id===a.category)-SHOP_CATEGORIES.findIndex(c=>c.id===b.category))) {
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'rt-manage-item';
-    btn.classList.toggle('is-selected', item.id === editProductId);
-    btn.disabled = productBusy;
-    const name = document.createElement('strong'); name.textContent = item.name;
-    const status = document.createElement('span'); status.textContent = (SHOP_CATEGORIES.find(c=>c.id===item.category)?.label||item.category)+' · '+(item.published ? 'Published' : 'Hidden') + ' · ' + item.price + ' Thorns';
-    if(item.bundle_id)btn.classList.add('rt-manage-component');
-    btn.append(name,status);
-    btn.addEventListener('click', () => item.category==='bundles'?editBundle(item):editProduct(item));
-    manageList.append(btn);
+  const priorScroll=manageList.scrollTop;manageList.replaceChildren();
+  const {bundles,children,standalone}=groupedManageProducts(manageProducts);
+  const createProductButton=(item,handler)=>{
+    const btn=document.createElement('button');btn.type='button';btn.className='rt-manage-item';
+    btn.classList.toggle('is-selected',item.id===editProductId);btn.disabled=productBusy;
+    const name=document.createElement('strong');name.textContent=item.name;
+    const status=document.createElement('span');status.textContent=(SHOP_CATEGORIES.find(c=>c.id===item.category)?.label||item.category)+' · '+(item.published?'Published':'Hidden')+' · '+item.price+' Thorns';
+    btn.append(name,status);btn.addEventListener('click',handler);return btn;
+  };
+  for(const bundle of bundles){
+    const group=document.createElement('div');group.className='rt-manage-product-group';
+    const parts=children.get(bundle.id)||[],expanded=manageExpandedBundleId===bundle.id;
+    const btn=createProductButton(bundle,()=>{
+      if(editProductId===bundle.id){manageExpandedBundleId=expanded?null:bundle.id;renderManageList();}
+      else editBundle(bundle);
+    });
+    btn.classList.add('rt-manage-bundle-root');
+    btn.classList.toggle('is-parent-active',parts.some(row=>row.id===editProductId));
+    btn.setAttribute('aria-expanded',String(expanded));
+    btn.setAttribute('aria-controls','manage-bundle-parts-'+bundle.id);
+    group.append(btn);
+    const list=document.createElement('div');list.className='rt-manage-product-children';list.id='manage-bundle-parts-'+bundle.id;list.hidden=!expanded;
+    if(expanded)for(const part of parts){
+      const child=createProductButton(part,()=>editProduct(part));child.classList.add('rt-manage-component');list.append(child);
+    }
+    group.append(list);manageList.append(group);
   }
+  if(standalone.length){
+    const group=document.createElement('div');group.className='rt-manage-product-group';
+    const btn=document.createElement('button');btn.type='button';btn.className='rt-manage-item rt-manage-bundle-root';btn.disabled=productBusy;
+    const name=document.createElement('strong');name.textContent='Individual products';const count=document.createElement('span');count.textContent=String(standalone.length)+' products';btn.append(name,count);
+    btn.setAttribute('aria-expanded',String(manageStandaloneExpanded));btn.setAttribute('aria-controls','manage-individual-products');
+    btn.addEventListener('click',()=>{manageStandaloneExpanded=!manageStandaloneExpanded;renderManageList();});
+    const list=document.createElement('div');list.id='manage-individual-products';list.className='rt-manage-product-children';list.hidden=!manageStandaloneExpanded;
+    if(manageStandaloneExpanded)for(const item of standalone)list.append(createProductButton(item,()=>editProduct(item)));
+    group.append(btn,list);manageList.append(group);
+  }
+  manageList.scrollTop=priorScroll;
 }
 function refreshProductImage() {
   setProductThumbnail(getField('productImagePreview'), {image_url:getField('productImageUrl').value, asset_url:getField('productCategory').value==='avatars'?(getField('productSquareUrl').value||getField('productRoundUrl').value):getField('productAssetUrl').value,category:getField('productCategory').value,presentation:normalizeEffectPresentation(getField('productEffectPresentation').value),...RTCosmetics.splitCode(getField('productCode').value)});
@@ -974,6 +1007,8 @@ function editProduct(item=null) {
   if(productBusy)return;
   productForm.hidden=false;bundleForm.hidden=true;grantForm.hidden=true;
   editProductId = item?.id || null;
+  manageExpandedBundleId=item?.bundle_id||null;
+  if(item&&!manageProducts.some(row=>row.id===item.bundle_id&&row.category==='bundles'&&row.bundle_active!==false&&!row.archived_at))manageStandaloneExpanded=true;
   getField('productFormTitle').textContent = item ? 'Edit product' : 'New product';
   getField('productName').value = item?.name || '';
   getField('productCategory').value = item?.category || 'avatars';
@@ -1210,6 +1245,7 @@ function editBundle(item=null){
  if(productBusy)return;
  purgeBundleFiles();
  editProductId=item?.id||null;
+ manageExpandedBundleId=item?.id||null;manageStandaloneExpanded=false;
  productForm.hidden=true;grantForm.hidden=true;bundleForm.hidden=false;
  getField('bundleFormTitle').textContent=item?'Edit bundle':'New bundle';
  getField('bundleName').value=item?.name||'';
