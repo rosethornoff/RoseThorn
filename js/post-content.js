@@ -41,6 +41,7 @@ function syncPostTableFrame(table){
 function sanitizeRichHtml(dirty) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(dirty || '', 'text/html');
+  for(const n of doc.querySelectorAll('span[data-rt-emoji]'))n.replaceWith(doc.createTextNode(n.textContent));
   const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A','IMG','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION']);
   const walker = (node) => {
     [...node.childNodes].forEach(child => {

@@ -652,6 +652,8 @@
     const refPrefix=source?'':bioPrefix;
     const scope='[data-rt-bio-scope="'+bioPrefix+'"]';
     const t=document.createElement('template');t.innerHTML=String(raw||'');
+    // Presentation-only emoji wrappers must never become part of saved rich text.
+    for(const n of t.content.querySelectorAll('span[data-rt-emoji]'))n.replaceWith(document.createTextNode(n.textContent));
     // Re-sanitizing a saved/rendered Bio must not keep the old instance's IDs.
     for(const host of t.content.querySelectorAll('[data-rt-bio-scope]'))host.replaceWith(...host.childNodes);
     const rules=collectBioRules(t.content,scope,bioPrefix);
@@ -2478,4 +2480,5 @@ if(Routes.path.endsWith('/index.html')){
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
   if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec26-ledger-tag1',root).href;document.head.append(cosmetics);}
   if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-ledger-tag1',root).href;document.head.append(tags);}
+  if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec26-emoji1',root).href;document.head.append(emoji);}
 })();

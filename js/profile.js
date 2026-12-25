@@ -1162,6 +1162,7 @@ function startInlineEditPost(postCard) {
   if(!display)return;
   postCard.querySelector('[data-inline-editor]')?.remove();
   const editableBody=display.querySelector('.post-body').cloneNode(true);editableBody.querySelectorAll('[data-inline-gif]').forEach(node=>node.remove());
+  editableBody.querySelectorAll('[data-rt-emoji]').forEach(node=>node.replaceWith(document.createTextNode(node.textContent)));
   display.insertAdjacentHTML('afterend',renderInlinePostEditor(editableBody.innerHTML));
   const inlineEditor=postCard.querySelector('[data-inline-editor]');
   const postId = String(postCard.dataset.postId || '');
