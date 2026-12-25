@@ -176,6 +176,7 @@ const bioExpandFromBarBtn = document.getElementById('bioExpandFromBarBtn');
 const bioVisualEditor = document.getElementById('bioVisualEditor');
 const bioHtmlEditor = document.getElementById('bioHtmlEditor');
 const bioLivePreview = document.getElementById('bioLivePreview');
+const tagBioFrame = document.getElementById('tagBioFrame') || bioLivePreview;
 const bioModeToggle = document.getElementById('bioModeToggle');
 const bioEditorModeLabel = document.getElementById('bioEditorModeLabel');
 const bioInlineBar = document.getElementById('bioInlineBar');
@@ -481,7 +482,8 @@ function applyCardColor(save = true, exactHexOverride = null) {
   // Sync color across sidebar Card Preview, Bio Live Result, and Fullscreen Bot Card
   applyColorTokensToTarget(previewCard, hex, isLightBg, 'card');
   applyColorTokensToTarget(cardFsShell, hex, isLightBg, 'card');
-  applyColorTokensToTarget(bioLivePreview, hex, isLightBg, 'bio');
+  applyColorTokensToTarget(tagBioFrame, hex, isLightBg, 'bio');
+  applyColorTokensToTarget(fsBioContent, hex, isLightBg, 'bio');
 
   hexSwatch.style.background = hex;
   hexInput.value = hex;
@@ -499,6 +501,7 @@ function applyCardColor(save = true, exactHexOverride = null) {
   wheelHandle.style.background = hex;
 
   renderColorSlots();
+  syncCharacterTagPreview();
   if (save) saveDraft();
 }
 
@@ -552,6 +555,7 @@ function syncFullscreenCard() {
   const nameVal = state.name.trim() || 'Preview';
   const chatVal = state.chatName.trim();
 
+  window.RTCosmetics?.clearTagSlot?.(fsCardTitle);
   fsCardTitle.textContent = nameVal;
   fsMonogram.textContent = (nameVal[0] || 'R').toUpperCase();
   fsRatingBadge.textContent = state.rating;
@@ -599,6 +603,7 @@ function syncFullscreenCard() {
     fsMusicEmbedWrap.innerHTML = '';
     fsScWidgetInstance = null;
   }
+  syncCharacterTagPreview();
 }
 
 function openCardFullscreen() {
@@ -861,6 +866,7 @@ function renderTags() {
     previewTags.innerHTML = state.tags.slice(0, 6).map(t => `<span class="preview-tag">${formatTagMarkup(t)}</span>`).join('') +
       (state.tags.length > 6 ? `<span class="preview-tag">+${state.tags.length - 6}</span>` : '');
   }
+  syncCharacterTagPreview();
 }
 
 function toggleTagSelection(tagName) {
@@ -1172,10 +1178,19 @@ removeAvatarBtn.addEventListener('click', () => {
 // =========================================================================
 // NAME & CARD SYNC
 // =========================================================================
+function syncCharacterTagPreview(){
+  const data={tags:state.tags,cardColor:state.cardBgHex,tagBioOverride:state.tagBioOverride};
+  for(const [target,kind] of [[previewCard,'card'],[cardFsShell,'card'],[tagBioFrame,'bio'],[fsBioContent,'bio']]){
+    if(!target)continue;target.dataset.rtTagEditorPreview='true';RT.markCharacterTag?.(target,data,kind);
+  }
+  window.RTCharacterThemes?.refresh();
+}
 function syncNamePreview() {
   const val = state.name.trim();
+  window.RTCosmetics?.clearTagSlot?.(previewName);
   previewName.textContent = val || 'Preview';
   previewMonogram.textContent = (val[0] || 'R').toUpperCase();
+  syncCharacterTagPreview();
 }
 
 charNameInput.addEventListener('input', () => {
@@ -1961,8 +1976,9 @@ async function loadCurrentUserFromDB() {
     const previewAuthor = document.getElementById('previewAuthor');
     const fsMetaAuthor = document.getElementById('fsMetaAuthor');
     const headerAvatarBtn = document.getElementById('headerAvatarBtn');
-    if (previewAuthor) previewAuthor.textContent = handle;
-    if (fsMetaAuthor) fsMetaAuthor.textContent = handle;
+    if (previewAuthor){window.RTCosmetics?.clearTagSlot?.(previewAuthor);previewAuthor.textContent = handle;}
+    if (fsMetaAuthor){window.RTCosmetics?.clearTagSlot?.(fsMetaAuthor);fsMetaAuthor.textContent = handle;}
+    syncCharacterTagPreview();
     if (headerAvatarBtn) headerAvatarBtn.textContent = u.username.charAt(0).toUpperCase();
   } catch (err) {
     console.info('User session DB check skipped:', err);

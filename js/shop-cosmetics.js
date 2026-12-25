@@ -898,7 +898,10 @@ function start(){
  // Character tag decorations are always inert, and their HTML/CSS stays in a
  // contained shadow root. Only visual declarations can affect the real card/bio.
  const tagSlots=new WeakMap(),tagCompiled=new Map();
- const tagAliases={card:['.rt-tag-card','.bot-card','.char-card'],bio:['.rt-tag-bio','#bioCard','.bio-card'],title:['.rt-tag-title','.bot-title','.char-card-name'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label']};
+ function installTagOverflowStyles(){
+  if(document.getElementById('rt-tag-overflow-style'))return;const el=document.createElement('style');el.id='rt-tag-overflow-style';el.textContent='[data-rt-tag-overflow] > :is(.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-topbar){border-top-left-radius:inherit;border-top-right-radius:inherit;} [data-rt-tag-overflow] > :is(.bot-info,.char-card-info,.preview-info,.card-fs-body){border-bottom-left-radius:inherit;border-bottom-right-radius:inherit;}';document.head.append(el);
+ }
+ const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor']};
  const visualProperty=/^(?:background(?:-color|-image|-size|-position|-repeat|-clip|-origin|-blend-mode)?|border(?:-(?:top|right|bottom|left|block|inline))?(?:-color|-style|-width|-radius)?|border-(?:top-left|top-right|bottom-left|bottom-right)-radius|border-image(?:-source|-slice|-width|-outset|-repeat)?|box-shadow|outline(?:-color|-style|-width|-offset)?|color|text-shadow|font(?:-family|-size|-style|-weight|-variant|-stretch)?|letter-spacing|text-transform|--(?:card-bg|bot-fill|bot-ink|bio-bg))$/i;
  function compileTag(code,slot){
   code=String(code||'').trim();const signature=slot+'\n'+code;
@@ -938,6 +941,8 @@ function start(){
   if(old.text!==undefined&&old.host?.parentNode===target){
    target.replaceChildren(document.createTextNode(old.text));
   }else old.host?.remove();
+  if(old.overflowFlag)delete target.dataset.rtTagOverflow;
+  if(old.bioColored)delete target.dataset.rtTagBioColored;
   for(const [prop,entry] of old.originals||[]){
    if(target.style.getPropertyValue(prop)!==entry.applied)continue;
    if(entry.value)target.style.setProperty(prop,entry.value,entry.priority);else target.style.removeProperty(prop);
@@ -947,8 +952,8 @@ function start(){
  function renderTagSlot(target,code,slot,options={}){
   if(!target)return;
   const raw=String(code||'').trim(),old=tagSlots.get(target);
-  const signature=JSON.stringify([slot,raw,!!options.colorOverride,options.color||'']);
-  if(old?.signature===signature&&(!old.host||old.host.parentNode===target))return;
+  const signature=JSON.stringify([slot,raw,!!options.colorOverride,options.color||'',!!options.editorBio]);
+  if(old?.signature===signature&&(!old.host||old.host.parentNode===target)&&[...old.originals].every(([prop,entry])=>target.style.getPropertyValue(prop)===entry.applied))return;
   clearTagSlot(target);
   if(!raw&&!options.color)return;
   const originals=new Map(),state={signature,originals};
@@ -964,7 +969,14 @@ function start(){
      if(options.colorOverride&&slot==='bio'&&/^(?:background|color$|--bio-bg)/i.test(entry.prop))continue;
      if(entry.conditions.every(c=>c.kind==='media'?matchMedia(c.query).matches:CSS.supports(c.query)))property(entry.prop,entry.value);
     }
-    if(options.color&&slot==='bio'&&!options.colorOverride)property('--bio-bg',options.color);
+    if(options.color&&slot==='bio'&&!options.colorOverride){
+     property('--bio-bg',options.color);
+     if(options.editorBio){
+      const a=options.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255),light=(.299*a[0]+.587*a[1]+.114*a[2])>.58;
+      property('--bio-fg',light?'#0D1412':'#F7E6EE');property('--bio-muted',light?'rgba(13,20,18,.72)':'rgba(247,230,238,.78)');property('--bio-link',light?'#C81362':'#FF8FBE');
+      target.dataset.rtTagBioColored='true';state.bioColored=true;
+     }
+    }
    }
    const inner=document.createElement('span');
    inner.className=tagAliases[slot].filter(x=>x.startsWith('.')).map(x=>x.slice(1)).join(' ');
@@ -972,6 +984,17 @@ function start(){
    const fragment=tpl.fragment.cloneNode(true);
    const originalsImg=tpl.fragment.querySelectorAll('img');
    [...fragment.querySelectorAll('img')].forEach((img,i)=>{const url=tileImageSources.get(originalsImg[i]);if(url){img.referrerPolicy='no-referrer';img.src=url;}});
+   if(tpl.decor){
+    // Full HTML card templates often contain a sample content wrapper plus a perimeter layer.
+    // Fit a single outer article/card shell onto the real card instead of giving it a zero-height flow box.
+    const nodes=[...fragment.children];
+    if(nodes.length===1&&nodes[0].matches('article,.rt-char-card,.rt-card-garland-wrap,[data-slot="card"],[data-rt-slot="card"],[data-slot="bio"],[data-rt-slot="bio"]')){
+     const shell=nodes[0];shell.dataset.rtTagTemplateRoot='true';
+     for(const placeholder of shell.querySelectorAll('.rt-char-card__inner,[data-slot="content"],[data-rt-slot="content"]')){
+      if(!placeholder.children.length&&/^(?:\.{3}|…|\{\{\s*content\s*\}\})?$/.test(placeholder.textContent.trim()))placeholder.remove();
+     }
+    }
+   }
    if(!tpl.decor){
     state.text=target.textContent;
     if(fragment.children.length)nameMarkup(fragment,state.text);else if(!fragment.textContent.trim())fragment.append(document.createTextNode(state.text));else fragment.textContent=state.text;
@@ -980,8 +1003,13 @@ function start(){
    if(!tpl.decor||inner.childNodes.length||tpl.css.trim()){
     const host=document.createElement('span');host.dataset.rtTagLayer=slot;host.inert=true;host.setAttribute('aria-hidden','true');state.host=host;
     if(tpl.decor){
-     if(getComputedStyle(target).position==='static')property('position','relative');
-     host.style.cssText='display:block;position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:inherit;';
+     const computed=getComputedStyle(target);
+     if(computed.position==='static')property('position','relative');
+     // Allow a bounded amount of paint around the card; do not turn scrolling bios into non-scrolling containers.
+     if(!/auto|scroll/.test(computed.overflowX+' '+computed.overflowY)){
+      installTagOverflowStyles();property('overflow','visible');target.dataset.rtTagOverflow='true';state.overflowFlag=true;
+     }
+     host.style.cssText='display:block;position:absolute;inset:-20px;z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:0;';
      target.append(host);
     }else{
      host.style.cssText='display:inline-block;max-inline-size:100%;position:relative;vertical-align:baseline;pointer-events:none;overflow:visible;contain:layout style;';
@@ -989,8 +1017,9 @@ function start(){
      target.replaceChildren(accessible,host);
     }
     const root=host.attachShadow({mode:'open'}),style=document.createElement('style');
-    const base=tpl.decor?'position:absolute;inset:0;display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
-    style.textContent=':where('+tagAliases[slot][0]+'){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} '+tpl.css+'\n*{pointer-events:none!important;}';
+    const base=tpl.decor?'position:absolute;inset:20px;display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;overflow:visible;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
+    style.textContent=':where('+tagAliases[slot][0]+'){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} ' +tpl.css+'\n'+(tpl.decor?'[data-rt-tag-template-root]{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;display:block!important;box-sizing:border-box!important;}':'')+'\n*{pointer-events:none!important;}';
+    if(tpl.decor){inner.style.borderRadius=getComputedStyle(target).borderRadius;}
     root.append(style,inner);
    }
    tagSlots.set(target,state);

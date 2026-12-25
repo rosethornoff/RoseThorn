@@ -2415,3 +2415,9 @@ html body [data-ui="music-volume-group-min-width"] { min-width:155px; }
   #bioWrapper,#bioSplit{min-width:0!important;max-width:100%}
   #bioSplit{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* Isolate the bio decoration from the actual scrolling, interactive preview. */
+.rt-editor-bio-frame{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;background:var(--bio-bg,#122D23);color:var(--bio-fg,#F7E6EE);}
+#tagBioFrame #bioLivePreview{--bio-bg:inherit;--bio-fg:inherit;--bio-muted:inherit;--bio-link:inherit;--bio-tag-bg:inherit;--bio-tag-fg:inherit;--bio-divider:inherit;--bio-surface:inherit;background:transparent;min-height:0;}
+#fsBioContent[data-rt-tag-bio-colored]{background:var(--bio-bg);color:var(--bio-fg);}
+#fsBioContent[data-rt-tag-bio-colored] :is(h1,h2,h3,h4){color:inherit;}

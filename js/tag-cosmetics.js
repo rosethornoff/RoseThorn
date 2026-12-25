@@ -26,9 +26,9 @@ function themedRows(){
  }
  return active.sort(byPriority);
 }
-function pick(tags,list=themedRows()){
+function pick(tags,list=themedRows(),editorPreview=false){
  const matched=new Set((Array.isArray(tags)?tags:[]).map(normalize));
- if(staff&&formState?.open&&formState.preview&&normalize(formState.draft.tag)&&(formState.all||matched.has(normalize(formState.draft.tag))))return {...formState.draft,tag:normalize(formState.draft.tag)};
+ if(staff&&formState?.open&&formState.preview&&(normalize(formState.draft.tag)||(editorPreview&&fields.some(key=>formState.draft[key]))||(editorPreview&&formState.draft.bio_color))&&(editorPreview||formState.all||matched.has(normalize(formState.draft.tag))))return {...formState.draft,tag:normalize(formState.draft.tag)};
  return list.find(r=>matched.has(r.tag))||null;
 }
 function clearBioColor(target){
@@ -43,7 +43,8 @@ function luminance(hex){
 function themeNode(target,list){
  const engine=getCosmetics();if(!engine?.renderTagSlot)return;
  let info;try{info=JSON.parse(target.dataset.rtCharacterTheme);}catch{return;}
- const row=pick(info.tags,list),prev=mounted.get(target);
+ const editorPreview=target.dataset.rtTagEditorPreview==='true';
+ const row=pick(info.tags,list,editorPreview),prev=mounted.get(target);
  const sig=JSON.stringify([info,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color]);
  // New card descendants can be mounted before the shared script arrives.
  if(prev?.sig===sig)return;
@@ -54,12 +55,12 @@ function themeNode(target,list){
   const override=info.override===true||(info.override===undefined&&legacyColor&&legacyColor!=='#122D23'&&legacyColor!=='#131F1B');
   const color=/^#[0-9a-f]{6}$/i.test(row?.bio_color)?row.bio_color:'';
   if(row&&color&&!override){bioOriginal.set(target,{light:target.classList.contains('is-light-bio')});target.classList.toggle('is-light-bio',luminance(color)>.58);}
-  engine.renderTagSlot(target,row?.bio_code,'bio',{color,colorOverride:!!override});
+  engine.renderTagSlot(target,row?.bio_code,'bio',{color,colorOverride:!!override,editorBio:editorPreview});
   return;
  }
  engine.renderTagSlot(target,row?.card_code,'card');
- const title=target.querySelector('.bot-title,.char-card-name,[data-rt-tag-title]');
- const author=target.querySelector('.bot-author-btn,.rt-tag-author-label,[data-rt-tag-author]');
+ const title=target.querySelector('.bot-title,.char-card-name,#previewName,#fsCardTitle,[data-rt-tag-title]');
+ const author=target.querySelector('.bot-author-btn,.rt-tag-author-label,#previewAuthor,#fsMetaAuthor,[data-rt-tag-author]');
  engine.renderTagSlot(title,row?.title_code,'title');
  engine.renderTagSlot(author,row?.author_code,'author');
 }
@@ -116,7 +117,7 @@ function place(x,y){
  const maxX=Math.max(4,innerWidth-editor.offsetWidth-4),maxY=Math.max(4,innerHeight-editor.offsetHeight-4);
  editor.style.left=Math.max(4,Math.min(maxX,x))+'px';editor.style.top=Math.max(4,Math.min(maxY,y))+'px';editor.style.right='auto';
 }
-function setOpen(value){formState.open=value;persist();renderEditor();if(button)button.setAttribute('aria-expanded',String(value));schedule();}
+function setOpen(value){formState.open=value;persist();renderEditor();if(button)button.setAttribute('aria-expanded',String(value));schedule();if(value)reloadStyles();}
 function choose(tag){
  const row=rows.find(r=>r.tag===tag);formState.oldTag=row?.tag||null;formState.draft=row?{...row}:empty();formState.all=false;persist();renderEditor();status('');schedule();
 }
@@ -132,9 +133,9 @@ async function save(){
  if(savePending||loadError)return;
  try{
   const value=validate();savePending=true;renderEditor();status('Saving…');
-  const old=formState.oldTag,saved=await RT.saveCharacterTagStyle(old,value);
+  const old=formState.oldTag||rows.find(row=>row.tag===value.tag)?.tag||null,saved=await RT.saveCharacterTagStyle(old,value);
   rows=rows.filter(r=>r.tag!==old&&r.tag!==saved.tag);rows.push(saved);
-  formState.oldTag=saved.tag;formState.draft={...saved};formState.all=false;persist();status('Saved for everyone.');
+  formState.oldTag=saved.tag;formState.draft={...saved};formState.all=false;persist();status(saved.enabled?'Saved for everyone.':'Saved as an unpublished style.');
  }catch(e){status(e.message||'Could not save tag style.');}
  finally{savePending=false;renderEditor();schedule();}
 }
@@ -152,7 +153,7 @@ function createEditor(){
  const close=make('button',{type:'button',text:'×','aria-label':'Close editor'});
  close.addEventListener('click',()=>setOpen(false));
  const header=make('div',{class:'rt-tag-editor-head'},[make('strong',{text:'Character tag styles'}),close]);
- const existing=make('select',{'data-field':'existing','aria-label':'Saved styles'});existing.addEventListener('change',()=>choose(existing.value));
+ const existing=make('select',{'data-field':'existing','data-native-select':'true','aria-label':'Saved styles'});existing.addEventListener('change',()=>choose(existing.value));
  const fresh=make('button',{type:'button',text:'New'});fresh.addEventListener('click',()=>choose(''));
  const body=make('div',{class:'rt-tag-editor-body'},[make('div',{class:'rt-tag-editor-row'},[existing,fresh])]);
  const label=(title,el)=>make('label',{class:'rt-tag-editor-label'},[make('span',{text:title}),el]);
@@ -167,7 +168,7 @@ function createEditor(){
   const [title,example]=labels[field],area=make('textarea',{'data-field':field,'aria-label':title,placeholder:example,spellcheck:'false',maxlength:'30000'});
   const details=make('details',{},[make('summary',{text:title}),area]);if(field==='card_code')details.open=true;body.append(details);
  }
- body.append(make('p',{class:'rt-tag-editor-note',text:'For text templates use {{name}} or data-slot="name". Code is isolated from the rest of the site; scripts and interactive HTML are blocked.'}),
+ body.append(make('p',{class:'rt-tag-editor-note',text:'For text templates use {{name}} or data-slot="name". On Create Character, the open editor previews the current draft even before the tag is saved. Scripts and interactive HTML are blocked.'}),
  make('div',{class:'rt-tag-editor-row'},[check('preview','Live preview'),check('all','Preview all characters')]),
  make('div',{class:'rt-tag-editor-status',role:'status','aria-live':'polite'}));
  const saveBtn=make('button',{type:'button','data-action':'save',class:'rt-tag-save',text:'Save style'}),delBtn=make('button',{type:'button','data-action':'delete',text:'Delete'});
@@ -179,7 +180,7 @@ function createEditor(){
   else formState.draft[field]=field==='enabled'?e.target.checked:field==='priority'?Number(e.target.value)||0:e.target.value;
   persist();status('Unsaved changes · preview is local.');
   // Debounce compilation while pasting or typing CSS.
-  clearTimeout(editor._tagTimer);editor._tagTimer=setTimeout(schedule,130);
+  clearTimeout(editor._tagTimer);editor._tagTimer=setTimeout(()=>{if(fields.includes(field)&&formState.preview){try{getCosmetics()?.validateTagCode?.(formState.draft[field],slots[field]);}catch(error){status(field.replace('_code','')+': '+error.message);}}schedule();},130);
  });
  editor.append(header,body);document.body.append(editor);
  let drag=null;
@@ -193,6 +194,10 @@ function createEditor(){
  header.addEventListener('pointerup',endDrag);header.addEventListener('pointercancel',endDrag);
  window.addEventListener('resize',()=>{if(!editor.hidden&&formState.position)place(formState.position.x,formState.position.y);});
  renderEditor();
+}
+async function reloadStyles(){
+ if(!staff||savePending)return;
+ try{const next=await RT.characterTagStyles(true);if(savePending)return;rows=next;loadError=false;renderEditor();schedule();}catch(e){status('Could not reload saved styles. Try opening the editor again.');}
 }
 async function load(){
  try{staff=await RT.isAdmin().catch(()=>false);cachedOwner=String(RT.owner()||'');if(staff)formState=readState();rows=await RT.characterTagStyles(staff);loadError=false;}catch(e){loadError=true;console.warn('Tag styles unavailable:',e.message);}
