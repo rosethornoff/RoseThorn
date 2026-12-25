@@ -880,7 +880,8 @@ body.rt-shop-page {
 .rt-tryon-controls { display: grid; gap: 9px; }
 .rt-tryon-controls label { font-size: 13px; font-weight: 650; color: var(--rt-text); }
 .rt-preview-right #productPreviewControls { display: grid; gap: 12px; }
-.rt-preview-right .rt-dialog-footer { display: grid; gap: 12px; border-top: 1px solid var(--rt-border); padding-top: 14px; }
+.rt-preview-right .rt-dialog-footer { display: grid; gap: 12px; border-top: 0; padding-top: 0; }
+#previewDescription:empty { display: none; }
 .rt-preview-right .rt-dialog-buttons { display: flex; flex-wrap: wrap; }
 .rt-preview-right .rt-dialog-buttons button { flex: 1 1 145px; }
 .rt-preview-right .rt-price-box { color: #ffc4dc; }

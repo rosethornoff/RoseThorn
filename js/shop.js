@@ -576,9 +576,15 @@ function renderSections() {
 function applyCosmeticToStage(item, variant) {
   const shapesTab=document.getElementById('avatarShapesTab');
   const onlyProfile=item?.category==='effects';
-  if(onlyProfile)modalContext='profile-card';
-  document.querySelectorAll('.rt-stage-tab').forEach(t=>{if(t!==shapesTab)t.hidden=onlyProfile;});
-  shapesTab.parentElement.hidden=onlyProfile;
+  const onlyNotify=item?.category==='notifications';
+  const onlyCard=item?.category==='cards';
+  if(onlyProfile||onlyCard)modalContext='profile-card';
+  if(onlyNotify)modalContext='notifications';
+  document.querySelectorAll('.rt-stage-tab').forEach(t=>{
+    if(t===shapesTab)return;
+    t.hidden=onlyProfile||onlyNotify||(onlyCard&&t.dataset.context!=='profile-card');
+  });
+  shapesTab.parentElement.hidden=onlyProfile||onlyNotify;
   shapesTab.hidden=item?.category!=='avatars'&&!(item?.category==='bundles'&&cosmeticParts(item).some(row=>row.category==='avatars'));
   if(shapesTab.hidden&&modalContext==='avatar-shapes')modalContext='profile-card';
   document.querySelectorAll('.rt-stage-tab').forEach(t=>t.classList.toggle('is-active',t.dataset.context===modalContext));
