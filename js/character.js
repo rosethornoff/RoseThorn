@@ -304,6 +304,7 @@ function renderBioAndDefinition() {
   const bioCard = document.getElementById('bioCard');
   bioCard.style.setProperty('--bio-bg', BOT_DATA.cardColor);
   bioCard.classList.toggle('is-light-bio', isLightColor(BOT_DATA.cardColor));
+  RT.markCharacterTag?.(bioCard,BOT_DATA,'bio');
 
   const rawBio = (BOT_DATA.bioHtml || '').trim();
   document.getElementById('bioRichContent').innerHTML = rawBio
@@ -2041,6 +2042,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   BOT_DATA.author = record.author || BOT_DATA.author;
   BOT_DATA.ratingType = record.ratingType || record.rating || BOT_DATA.ratingType;
   BOT_DATA.cardColor = record.cardColor || record.card_color || BOT_DATA.cardColor;
+  BOT_DATA.tagBioOverride=record.editorLayout?.tagBioOverride;
   BOT_DATA.bannerUrl = record.bannerUrl || record.banner_url || '';
   if (typeof record.bannerPositionY === 'number') BOT_DATA.bannerPositionY = record.bannerPositionY;
   try {

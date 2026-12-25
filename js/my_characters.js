@@ -91,6 +91,7 @@ function normalizeRecord(raw, isLocalDraft = false) {
   return {
     id: String(raw.id || ''),
     name: raw.name || 'Untitled Character',
+    author: raw.author || '',
     emojis:raw.emojis,bioHtml:raw.bioHtml||raw.customBio,description: plainDesc,
     avatarUrl: raw.avatarUrl || raw.avatar_url || raw.avatarDataUrl || '',
     rating: raw.ratingType || raw.rating || 'Limitless',
@@ -292,7 +293,7 @@ function renderCharacters() {
         <span class="rating-corner">${escapeHtml(c.rating)}</span>
       </a>
       <div class="char-card-body">
-        <a href="${viewHref}"><h3 class="char-card-name">${escapeHtml(c.name)}</h3></a>
+        <a href="${viewHref}"><h3 class="char-card-name">${escapeHtml(c.name)}</h3></a>${c.author?'<div class="rt-tag-author-label">by @'+escapeHtml(c.author)+'</div>':''}
         ${RT.cardBio(c,'char-card-desc')}
         <div class="char-card-tags">${tagsHtml}</div>
       </div>
@@ -316,6 +317,7 @@ function renderCharacters() {
       document.body.classList.add('no-scroll');
     });
 
+    RT.markCharacterTag?.(card,c);
     gridEl.appendChild(card);
   });
 

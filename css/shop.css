@@ -1619,3 +1619,14 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 .rt-banner-products{gap:12px;}
 @media(max-width:950px){.rt-hero{--rt-hero-slide-gap:20px;}}
 @media(max-width:680px){.rt-hero{--rt-hero-x:18px;--rt-hero-y:24px;--rt-hero-slide-gap:16px;--rt-hero-nav-height:36px;}.rt-hero-slide{min-height:0;}.rt-banner-products{gap:9px;}}
+
+/* Keep both featured bundles fully visible on mobile, while additional bundles remain swipeable. */
+@media(max-width:680px){
+ .rt-hero{--rt-hero-x:clamp(12px,4vw,18px);--rt-hero-y:18px;}
+ .rt-hero-slide,.rt-hero-slide>*{min-width:0;max-width:100%;}
+ .rt-hero [data-rt-banner-text]{max-width:100%;min-width:0;}
+ .rt-hero .rt-banner-products{gap:9px;padding-inline:0;scrollbar-width:none;scroll-snap-type:x proximity;}
+ .rt-hero .rt-banner-products::-webkit-scrollbar{display:none;}
+ .rt-hero .rt-banner-product{flex:0 0 calc((100% - 9px)/2);min-width:0;scroll-snap-align:start;padding:6px;gap:5px;}
+ .rt-hero .rt-banner-product strong{white-space:normal;overflow-wrap:anywhere;font-size:clamp(11px,3.2vw,14px);}
+}

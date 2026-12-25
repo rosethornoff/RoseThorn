@@ -537,6 +537,7 @@ function createCardElement(char, options = {}) {
     toggleFavorite(char.id);
   });
 
+  RT.markCharacterTag?.(article,char);
   return article;
 }
 

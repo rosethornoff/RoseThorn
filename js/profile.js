@@ -563,7 +563,7 @@ function renderCharacters(characters, isFiltered = false,page=1) {
   grid.innerHTML = characters.map((character, index) => {
     const image = safeUrl(character.imageUrl);
     const art = image ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(character.name || 'Character')}" style="width:100%;height:100%;object-fit:cover" />` : '<span class="bot-label">ROSETHORN CHARACTER</span>';
-    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${RosethornTagVisual.label(tag,character.emojis?.[tag])}</span>`).join('')}</div></div></article>`;
+    return `<article class="bot-card" data-character-id="${escapeHTML(character.id || '')}" tabindex="0" role="link" aria-label="Open ${escapeHTML(character.name || 'character')}"><div class="bot-art ${['art-one','art-two','art-three'][index % 3]}">${art}<span class="msg-badge">${RT.messageIcon} ${compactNumber(character.messagesCount)}</span></div><div class="bot-info"><div class="bot-title-row"><h3 class="bot-title">${escapeHTML(character.name || 'Untitled character')}</h3></div><div class="rt-tag-author-label">by @${escapeHTML(character.author || 'creator')}</div>${RT.cardBio(character,'bot-description')}<div class="bot-tags">${(character.tags || []).map(tag => `<span>${RosethornTagVisual.label(tag,character.emojis?.[tag])}</span>`).join('')}</div></div></article>`;
   }).join('');
   Array.from(grid.children).forEach((el,i)=>{
     const c=characters[i];
@@ -577,6 +577,7 @@ function renderCharacters(characters, isFiltered = false,page=1) {
       el.style.setProperty('--bot-ink',isLightHex(c.cardColor)?'#111':'#fff');
       el.classList.add('colored-bot');
     }
+    RT.markCharacterTag?.(el,c);
   });
 }
 

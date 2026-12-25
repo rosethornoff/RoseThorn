@@ -61,6 +61,9 @@ function getDefaultState() {
     musicVolume: 70,
     rating: 'Limitless',
     cardBgHex: DEFAULT_CARD_BG,
+    tagBioOverride: false,
+    tagBioBase: '',
+
     cardHue: 158,
     cardSat: 43,
     cardLight: 12,
@@ -75,6 +78,23 @@ function getDefaultState() {
 }
 
 let state = getDefaultState();
+let tagBioRules=[];
+const tagBioKey=v=>String(v||'').trim().replace(/^#/,'').toLowerCase();
+function selectedTagBioRule(){
+  const keys=new Set(state.tags.map(tagBioKey));
+  const rule=tagBioRules.find(r=>keys.has(r.tag));
+  return rule&&/^#[0-9a-f]{6}$/i.test(rule.bio_color||'')?rule:null;
+}
+function syncTagBioColor(){
+  if(state.tagBioOverride)return;
+  const rule=selectedTagBioRule();
+  if(rule){
+    if(!state.tagBioBase)state.tagBioBase=state.cardBgHex;
+    if(state.cardBgHex.toUpperCase()!==rule.bio_color.toUpperCase())selectHexColor(rule.bio_color,false);
+  }else if(state.tagBioBase){
+    const base=state.tagBioBase;state.tagBioBase='';selectHexColor(base,false);
+  }
+}
 let favoriteColors = [];
 let bioMode = 'visual'; // 'visual' | 'html'
 let msgMode = 'write';  // 'write' | 'preview'
@@ -363,7 +383,7 @@ function renderColorSlots() {
   savedColorsCount.textContent = `${favoriteColors.length} / ${MAX_COLOR_SLOTS} liked`;
 }
 
-function selectHexColor(hex) {
+function selectHexColor(hex,manual=true) {
   const rgb = hexToRgb(hex);
   if (!rgb) return;
   const [h, s, l] = rgbToHsl(...rgb);
@@ -372,7 +392,7 @@ function selectHexColor(hex) {
   state.cardLight = l;
   state.cardBgHex = hex.toUpperCase();
   drawColorWheel();
-  applyCardColor(true, hex.toUpperCase());
+  applyCardColor(manual, hex.toUpperCase());
 }
 
 saveColorFavBtn.addEventListener('click', () => {
@@ -444,6 +464,7 @@ function applyColorTokensToTarget(el, hex, isLightBg, prefix) {
 }
 
 function applyCardColor(save = true, exactHexOverride = null) {
+  if(save&&!isRestoring){state.tagBioOverride=true;state.tagBioBase='';}
   let r, g, b, hex;
   if (exactHexOverride && hexToRgb(exactHexOverride)) {
     [r, g, b] = hexToRgb(exactHexOverride);
@@ -519,8 +540,9 @@ hexInput.addEventListener('input', () => {
 });
 
 document.getElementById('resetColorBtn').addEventListener('click', () => {
-  selectHexColor(DEFAULT_CARD_BG);
-  showToast('Card & Bio color reset to Rosethorn Emerald');
+  const rule=selectedTagBioRule();
+  if(rule){state.tagBioOverride=false;state.tagBioBase=DEFAULT_CARD_BG;selectHexColor(rule.bio_color,false);saveDraft();showToast('Bio color reset to tag default');}
+  else{selectHexColor(DEFAULT_CARD_BG);showToast('Card & Bio color reset to Rosethorn Emerald');}
 });
 
 // =========================================================================
@@ -665,7 +687,7 @@ function findCoreTag(rawName) {
 
 function findExistingSiteTag(rawName) {
   const lower = RosethornTagVisual.key(rawName);
-  return siteCustomTags.find(t => RosethornTagVisual.key(t.name) === lower) || null;
+  return siteCustomTags.find(t => RosethornTagVisual.key(t.name) === lower) || (tagBioRules.some(r=>r.tag===lower)?{name:lower,count:0}:null);
 }
 
 function getCoreTagIndex(tagName) {
@@ -707,9 +729,9 @@ function renderTagsDropdown() {
     (item.aliases && item.aliases.some(a => RosethornTagVisual.key(a).includes(query)));
 
   const matchedCore = CORE_TAGS.filter(matchCore);
-  const matchedSite = siteCustomTags.filter(item =>
-    query && RosethornTagVisual.key(item.name).includes(query)
-  );
+  const styledKeys=new Set(tagBioRules.map(r=>r.tag));
+  const combinedSite=[...siteCustomTags,...tagBioRules.filter(r=>!siteCustomTags.some(t=>RosethornTagVisual.key(t.name)===r.tag)&&getCoreTagIndex(r.tag)===-1).map(r=>({name:r.tag,count:0}))];
+  const matchedSite = combinedSite.filter(item => (query||styledKeys.has(RosethornTagVisual.key(item.name))) && RosethornTagVisual.key(item.name).includes(query));
 
   tagsDropdownContent.innerHTML = '';
 
@@ -810,6 +832,7 @@ function sanitizeTagName(raw) {
 function renderTags() {
   // Keep selection order
   state.tags = getOrderedTags();
+  if(!isRestoring)syncTagBioColor();
 
   tagsBox.querySelectorAll('.tag-pill').forEach(el => el.remove());
   state.tags.forEach(tag => {
@@ -872,6 +895,9 @@ function addTag(raw, isNewCustom = false) {
     return;
   }
   state.tags.push(clean);
+  if(tagBioRules.some(r=>r.tag===tagBioKey(clean))&&selectedTagBioRule()){
+    state.tagBioBase=state.cardBgHex;state.tagBioOverride=false;
+  }
   renderTags();
   saveDraft();
 }
@@ -1059,7 +1085,7 @@ function importCard(card){
   if(!state.firstMessages.length)state.firstMessages=[''];
   state.activeMsgIndex=0;
   state.tags=[...new Set((Array.isArray(card.tags)?card.tags:[]).map(text).map(sanitizeTagName).filter(Boolean))].slice(0,MAX_TAGS);
-  if(/^#[a-f0-9]{6}$/i.test(extra.color))state.cardBgHex=extra.color;
+  if(/^#[a-f0-9]{6}$/i.test(extra.color)){state.cardBgHex=extra.color;state.tagBioOverride=true;state.tagBioBase='';}
   if(['Shield','Limitless'].includes(extra.rating))state.rating=extra.rating;
   if(['spotify','soundcloud'].includes(extra.soundtrack?.platform)){
     state.musicPlatform=extra.soundtrack.platform;
@@ -1875,6 +1901,8 @@ async function loadDraft() {
           tags: Array.isArray(found.tags) ? [...found.tags] : [],
           rating: found.ratingType || found.rating || 'Limitless',
           cardBgHex: (found.cardColor || DEFAULT_CARD_BG).toUpperCase(),
+          tagBioOverride:found.editorLayout?.tagBioOverride??((found.cardColor||DEFAULT_CARD_BG).toUpperCase()!==DEFAULT_CARD_BG),
+          tagBioBase:found.editorLayout?.tagBioBase||'',
           musicPlatform: st.platform || 'spotify',
           musicUrl: st.url || '',
           musicVolume: st.volume ?? 70,
@@ -1980,6 +2008,8 @@ async function loadExistingCharacterForEdit() {
   state.tags = Array.isArray(record.tags) ? [...record.tags] : [];
   state.rating = record.ratingType || record.rating || 'Limitless';
   state.cardBgHex = (record.cardColor || record.card_color || DEFAULT_CARD_BG).toUpperCase();
+  state.tagBioOverride=record.editorLayout?.tagBioOverride??(state.cardBgHex!==DEFAULT_CARD_BG);
+  state.tagBioBase=record.editorLayout?.tagBioBase||'';
   if (record.soundtrack && record.soundtrack.url) {
     state.musicPlatform = record.soundtrack.platform || 'spotify';
     state.musicUrl = record.soundtrack.url;
@@ -2037,7 +2067,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     tagInput.value='';
   }
   // Persist current Personality & editor box heights before saving/updating
-  const editorLayout = getEditorLayoutPayload();
+  const editorLayout = {...getEditorLayoutPayload(),tagBioOverride:!!state.tagBioOverride,tagBioBase:state.tagBioBase||''};
   saveEditorLayout();
 
   const totalTokensEst =
@@ -2180,6 +2210,7 @@ function hydrateUI() {
   updateTokenCounts();
 
   isRestoring = false;
+  syncTagBioColor();
 }
 
 loadFavoriteColorsLocal();
@@ -2192,6 +2223,7 @@ loadSiteTagsLocal();
   try{
     if(editingCharId&&!await loadExistingCharacterForEdit())return;
     await loadDraft();
+    try{tagBioRules=await RT.characterTagStyles();}catch{} 
     hydrateUI();
     draftReady=true;
     btn.disabled=false;
