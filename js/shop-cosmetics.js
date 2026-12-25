@@ -36,7 +36,7 @@ function takeImports(input,fonts){
   fonts.add(url);return '';
  });
 }
-function cssSafe(raw,kind,fonts=new Set()){
+function cssSafe(raw,kind,fonts=new Set(),tileImages=false){
  let s=String(raw||'').trim();
  if(s.length>30000)throw Error('CSS is too long.');
  // Permit only a narrowly validated Google Fonts import, never arbitrary stylesheets.
@@ -45,8 +45,16 @@ function cssSafe(raw,kind,fonts=new Set()){
   s=s.replace(/position(?:\s|\/\*[\s\S]*?\*\/)*:(?:\s|\/\*[\s\S]*?\*\/)*fixed\b/gi,'position:absolute');
   s=s.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  }
- // Local SVG fragment references are safe: no network or data URLs.
- const inspected=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/url\(\s*(?:"#[\w:.-]+"|'#[\w:.-]+'|#[\w:.-]+)\s*\)/gi,'local-svg-fragment');
+ // Permit only a rebuilt, locally embedded SVG on profile tile cosmetics.
+ // Every other data URL and all external CSS URLs remain prohibited.
+ const urlToken=/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi,approved=new Set();
+ if(tileImages)s=s.replace(urlToken,(full,dq,sq,bare)=>{
+  const raw=dq??sq??bare??'';
+  if(!/^data:/i.test(raw))return full;
+  const safe='url("'+safeTileSvgData(raw)+'")';
+  approved.add(safe);return safe;
+ });
+ const inspected=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(urlToken,(full,dq,sq,bare)=>approved.has(full)||/^#[\w:.-]+$/.test(dq??sq??bare??'')?'local-svg-resource':full);
  if(/[\\<]/.test(s)||/(?:url\s*\(|image\s*\(|image-set\s*\(|@import\b|@font-face\b|@namespace\b|@property\b|@document\b|expression\s*\(|javascript\s*:|:host\b|::slotted\b|::part\b|position\s*:\s*fixed\b)/i.test(inspected))throw Error('CSS contains an unsupported external resource, global selector or fixed positioning.');
  return s;
 }
@@ -69,8 +77,43 @@ const svgNS='http://www.w3.org/2000/svg';
 const svgAllowed=new Set('svg g path circle ellipse rect line polyline polygon defs linearGradient radialGradient stop clipPath mask pattern filter feGaussianBlur feDropShadow feColorMatrix feBlend feComposite feOffset feFlood feMerge feMergeNode feTurbulence feDisplacementMap feMorphology feComponentTransfer feFuncR feFuncG feFuncB feFuncA symbol use text tspan textPath title desc'.split(' '));
 const svgAttrs=new Set('viewBox preserveAspectRatio version x y x1 y1 x2 y2 cx cy r rx ry width height d points pathLength transform opacity fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset clip-path clip-rule mask filter color vector-effect paint-order display visibility overflow gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity color-interpolation color-interpolation-filters fx fy fr patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits filterUnits primitiveUnits in in2 result stdDeviation dx dy mode operator k1 k2 k3 k4 type values flood-color flood-opacity baseFrequency numOctaves seed stitchTiles scale xChannelSelector yChannelSelector radius edgeMode slope intercept amplitude exponent tableValues font-family font-size font-weight font-style text-anchor dominant-baseline alignment-baseline letter-spacing textLength lengthAdjust rotate startOffset method spacing'.split(' '));
 const safeSvgValue=value=>!/[\\<]/.test(value)&&!/url\s*\(|(?:javascript|data|https?)\s*:/i.test(value.replace(/url\(\s*(?:"#[\w:.-]+"|'#[\w:.-]+'|#[\w:.-]+)\s*\)/gi,'local-svg-fragment'));
+// An embedded SVG is parsed as inert XML, then rebuilt from the same
+// restricted shape/attribute allowlist as inline cosmetic SVG. Never return
+// the supplied XML verbatim or permit network references, scripts or embeds.
+function safeTileSvgData(uri){
+ const match=/^data:image\/svg\+xml(?:;charset=utf-8)?(;base64)?,([\s\S]*)$/i.exec(uri);
+ if(!match||uri.length>50000)throw Error('Tile images in CSS must be small, self-contained SVG data URLs.');
+ let source;
+ try{source=match[1]?new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0))):decodeURIComponent(match[2]);}
+ catch{throw Error('The embedded SVG image is not valid UTF-8.');}
+ if(source.length>20000||/<!DOCTYPE|<!ENTITY/i.test(source))throw Error('Embedded SVG is too large or contains an unsupported document declaration.');
+ const doc=new DOMParser().parseFromString(source,'image/svg+xml'),svg=doc.documentElement;
+ if(svg.namespaceURI!==svgNS||svg.localName!=='svg'||doc.querySelector('parsererror'))throw Error('The embedded SVG is not valid XML.');
+ let count=0;
+ function copy(n,depth=0){
+  if(++count>500||depth>20)throw Error('Embedded SVG is too complex.');
+  if(n.nodeType===3||n.nodeType===4)return document.createTextNode(n.textContent);
+  if(n.nodeType===8)return null;
+  if(n.nodeType!==1||n.namespaceURI!==svgNS||!svgAllowed.has(n.localName))throw Error('Embedded SVG contains an unsupported element.');
+  const el=document.createElementNS(svgNS,n.localName);
+  for(const a of n.attributes){
+   if(a.name==='xmlns'||a.name==='xmlns:xlink')continue;
+   if(a.name==='style'){
+    // A data image never imports fonts or other resources.
+    if(/@import/i.test(a.value))throw Error('External SVG styles are not allowed.');
+    el.style.cssText=cssSafe(a.value,'cards');continue;
+   }
+   if(a.localName==='href'&&/^#[\w:.-]+$/.test(a.value)){el.setAttribute('href',a.value);continue;}
+   if((svgAttrs.has(a.name)&&safeSvgValue(a.value))||safeAttrs.has(a.name)){el.setAttribute(a.name,a.value.slice(0,20000));continue;}
+   throw Error('Embedded SVG contains an unsupported attribute or external reference: '+a.name+'.');
+  }
+  for(const child of n.childNodes){const safe=copy(child,depth+1);if(safe)el.append(safe);}
+  return el;
+ }
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy(svg)));
+}
 function buildTemplate(row,strict=false){
- const kind=row.category,raw=String(row.style_html||'');
+ const kind=row.category,raw=String(row.style_html||''),tileImages=kind==='cards'&&tileCode(row);
  if(raw.length>20000)throw Error('HTML is too long.');
  const t=document.createElement('template');t.innerHTML=raw;
  const out=document.createDocumentFragment(),fonts=new Set(),styles=[];
@@ -95,7 +138,7 @@ function buildTemplate(row,strict=false){
   if(tag==='IMG'&&kind!=='notifications'){if(strict)throw Error('Images in code templates are supported as notification avatar/frame slots. Use inline SVG for coded decorations and the image fields for avatar frames.');return;}
   const el=isSvg?document.createElementNS(svgNS,n.localName):document.createElement(tag.toLowerCase());
   for(const a of n.attributes){
-   if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts);continue;}
+   if(a.name==='style'){el.style.cssText=cssSafe(a.value,kind,fonts,tileImages);continue;}
    if(isSvg){
     if(a.name==='xmlns'||a.name==='xmlns:xlink')continue;
     if(a.localName==='href'){
@@ -113,7 +156,7 @@ function buildTemplate(row,strict=false){
   dest.append(el);
  }
  for(const n of t.content.childNodes)copy(n,out,0);
- const css=cssSafe([...styles,row.style_css||''].join('\n'),kind,fonts);
+ const css=cssSafe([...styles,row.style_css||''].join('\n'),kind,fonts,tileImages);
  if(/font-family\s*:[^;{}]*Berkshire\s+Swash/i.test(css))fonts.add('https://fonts.googleapis.com/css2?family=Berkshire+Swash&display=swap');
  return {fragment:out,css,fonts};
 }
@@ -164,16 +207,50 @@ function renderCode(host,row,kind,content=''){
  let css=tpl.css;
  if(tile)css=css.replace(/(-?(?:\d+(?:\.\d+)?|\.\d+))((?:[dsl]?v[wh])|vmin|vmax)\b/gi,(_,n,u)=>n+({vw:'cqw',dvw:'cqw',svw:'cqw',lvw:'cqw',vh:'cqh',dvh:'cqh',svh:'cqh',lvh:'cqh',vmin:'cqmin',vmax:'cqmax'}[u.toLowerCase()]||u));
  if(css&&!css.includes('{'))css=selector+'{'+css+'}';
+ if(tile)css=tileScopedCss(css);
  // Style remains inside this shadow root. Explicit stacking isolates effects
  // with z-index:-1 from the opaque page background.
- style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
+ style.textContent=(kind==='nameplates'?'.rt-nameplate{display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow:visible;overflow-wrap:anywhere;} h1,h2,h3,h4,h5,h6,p{margin:0;font:inherit;}':selector+'{display:block;position:absolute;inset:0;box-sizing:border-box;border-radius:inherit;overflow:'+(kind==='cards'?'visible':'hidden')+';isolation:isolate;z-index:0;}')+'\n'+(kind==='cards'||kind==='effects'?selector+'>svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;}':'')+(tile?' .rt-profile-tile-scope,.rt-profile-tile-bundle,.rt-profile-tile-group{position:absolute;inset:0;display:block;margin:0;padding:0;overflow:visible;border-radius:inherit;} .rt-profile-tile{width:100%;height:100%;} .rt-tile-index-placeholder{display:none!important;}':'')+'\n'+css+'\n*{pointer-events:none!important;}'+(host.dataset.notificationName==='true'?' .rt-nameplate,.rt-nameplate *{color:#f18cb9!important;}':'');
  const inner=document.createElement('span');inner.className=selector.slice(1)+(tile?' rt-profile-'+host.dataset.tileType+(host.dataset.tileType==='stat'?' stat':' rank-box'):kind==='cards'?' rt-profile-card':'');
  if(tile)for(const m of tpl.fragment.querySelectorAll('[data-rt-slot="profile-tiles"]'))m.remove();
- if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias)inner.classList.add(alias[1]);}
+ if(!tpl.fragment.children.length){const alias=css.match(/(?:^|})\s*\.([a-zA-Z_][\w-]*)(?:\s*::(?:before|after))?\s*\{/);if(alias&&(!tile||!/^(?:rt-profile-|rt-bundle-|profile-style-|stat(?:-card|-grid)?$|rank-|medals-box$)/.test(alias[1])))inner.classList.add(alias[1]);}
  if(kind==='nameplates')nameMarkup(tpl.fragment,content);
  else if(content)inner.append(document.createTextNode(content));
  inner.append(tpl.fragment);
- root.append(style,inner);
+ if(tile)root.append(style,tileScope(host,inner,css));else root.append(style,inner);
+}
+// Legacy profile CSS runs in a miniature copy of the tile's selector context,
+// never against the real profile DOM. CSSOM rewrites the body theme selector
+// to the local scope without rewriting data URLs or declaration strings.
+function tileScopedCss(css){
+ if(!css||!/\bbody\b/i.test(css))return css;
+ try{
+  const sheet=new CSSStyleSheet();sheet.replaceSync(css);
+  function visit(rules){for(const rule of rules){
+   if(typeof rule.selectorText==='string')rule.selectorText=rule.selectorText.replace(/(^|,\s*)body(?=[.#:\[\s>+~]|$)/gi,'$1.rt-profile-tile-scope');
+   if(rule.cssRules)visit(rule.cssRules);
+  }}
+  visit(sheet.cssRules);
+  return [...sheet.cssRules].map(r=>r.cssText).join('\n');
+ }catch{return css;}
+}
+function tileScope(host,inner,css){
+ const scope=document.createElement('div');scope.className='rt-profile-tile-scope';
+ for(const c of document.body.classList)if(c.startsWith('profile-style-'))scope.classList.add(c);
+ const bundle=document.createElement('div');bundle.className='rt-profile-tile-bundle';
+ for(const m of css.matchAll(/\.((?:rt-bundle-)[a-zA-Z0-9_-]+)/g))bundle.classList.add(m[1]);
+ const group=document.createElement('div'),isStat=host.dataset.tileType==='stat';
+ group.className='rt-profile-tile-group '+(isStat?'stat-grid':'rank-row');
+ if(isStat)inner.classList.add('stat-card');
+ else{inner.id='eventMedalsBox';inner.classList.add('medals-box');}
+ // Hidden sibling shells preserve :nth-child(), :nth-last-child() and
+ // variation rules while the real tile stays completely independent.
+ const index=Math.max(1,Number(host.dataset.tileIndex)||1),count=Math.min(20,Math.max(index,Number(host.dataset.tileCount)||1));
+ for(let i=1;i<=count;i++){
+  if(i===index)group.append(inner);
+  else{const dummy=document.createElement('span');dummy.className='rt-tile-index-placeholder '+(isStat?'stat-card stat':'rank-box');dummy.hidden=true;group.append(dummy);}
+ }
+ bundle.append(group);scope.append(bundle);return scope;
 }
 function decorateName(target,row){
  if(!target)return;
@@ -197,7 +274,8 @@ function frameStyles(){
  const sheet=document.createElement('style');
  sheet.textContent=`
   [data-rt-framed="true"]{overflow:visible!important;isolation:isolate;}
-  .stat-grid:has([data-rt-shop-layer="profile-tile"]){overflow:visible!important;}
+  .stat-grid:has([data-rt-shop-layer="profile-tile"]){overflow:visible!important;row-gap:max(9px,.7vw)!important;}
+  .rt-cos-preview-stats:has([data-rt-shop-layer="profile-tile"]){row-gap:9px;}
   [data-rt-shop-layer="profile-tile"]{margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;pointer-events:none!important;}
   [data-rt-frame-art="true"]#profilePanel>.profile-main,[data-rt-frame-art="true"]#profilePanel>.profile-side{position:relative;z-index:1;}
   [data-rt-shop-layer="cards"]{position:absolute!important;inset:calc(-1 * var(--rt-frame-outset,clamp(5px,1vw,10px)))!important;display:block!important;pointer-events:none!important;overflow:visible!important;contain:layout style!important;container-type:size;z-index:3!important;border-radius:inherit;--rt-frame-band:clamp(10px,min(5cqw,10cqh),28px);}
@@ -263,11 +341,14 @@ function decorateTiles(target,row){
  for(const node of slots){
   const current=[...node.children].find(n=>n.dataset.rtShopLayer==='profile-tile');
   if(!tileCode(row)){current?.remove();continue;}
-  const sig=JSON.stringify([row.style_html,row.style_css]);
+  const type=node.matches('.rank-box,.rt-cos-preview-awards')?'awards':'stat';
+  const peers=type==='stat'?[...node.parentElement.children].filter(n=>n.matches('.stat,.rt-cos-preview-stats>span')):[node];
+  const index=Math.max(1,peers.indexOf(node)+1),count=peers.length;
+  const sig=JSON.stringify([row.style_html,row.style_css,type,index,count,[...document.body.classList].filter(c=>c.startsWith('profile-style-')).join(' ')]);
   if(current?.dataset.rtShopSignature===sig)continue;
   const layer=makeLayer(node,'profile-tile');
-  layer.dataset.rtShopSignature=sig;layer.dataset.tileType=node.matches('.rank-box,.rt-cos-preview-awards')?'awards':'stat';
-  Object.assign(layer.style,{inset:'-5px 0 auto',height:'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
+  layer.dataset.rtShopSignature=sig;layer.dataset.tileType=type;layer.dataset.tileIndex=String(index);layer.dataset.tileCount=String(count);
+  Object.assign(layer.style,{inset:'0 0 auto',height:'clamp(12px,30%,22px)',overflow:'visible',contain:'layout style',containerType:'size',zIndex:'4',borderRadius:'inherit'});
   renderCode(layer,row,'cards');
  }
 }
@@ -488,6 +569,7 @@ function schedule(){clearTimeout(timer);timer=setTimeout(scan,60);}
 function refresh(){cache.clear();schedule();}
 function start(){
  schedule();
+ new MutationObserver(()=>schedule()).observe(document.body,{attributes:true,attributeFilter:['class']});
  new MutationObserver(records=>{
   for(const r of records){
    if(r.type==='attributes'){schedule();return;}
