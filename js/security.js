@@ -2000,7 +2000,7 @@
       const tag=String(value.tag||'').trim().replace(/^#/,'').toLowerCase();
       if(!/^\S{2,26}$/u.test(tag)||tag.includes('#'))fail(400);
       const body={tag,enabled:value.enabled!==false,priority:Math.max(-10000,Math.min(10000,Number(value.priority)||0)),bio_color:value.bio_color||null,updated_at:new Date().toISOString()};
-      for(const field of ['card_code','bio_code','title_code','author_code'])body[field]=String(value[field]||'');
+      for(const field of ['card_code','bio_code','title_code','author_code','stats_code','banner_code'])if(Object.hasOwn(value,field))body[field]=String(value[field]||'');
       const rows=await db('rt_character_tag_styles'+(oldTag?'?tag=eq.'+enc(oldTag):''),oldTag?'PATCH':'POST',body);
       return first(rows);
     },
@@ -2418,6 +2418,6 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-tag-preview2',root).href;document.head.append(cosmetics);}
-  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec25-tag-preview2',root).href;document.head.append(tags);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-tag-stat-banner1',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec25-tag-stat-banner1',root).href;document.head.append(tags);}
 })();

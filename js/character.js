@@ -266,6 +266,8 @@ function renderBanner() {
 function renderHeroTags() {
   const row = document.getElementById('heroTagsRow');
   row.innerHTML = '';
+  RT.markCharacterTag?.(document.getElementById('heroStatsCard'),BOT_DATA,'stats');
+  RT.markCharacterTag?.(document.getElementById('heroBannerTrim'),BOT_DATA,'banner');
   const allTags = BOT_DATA.tags || [];
   const limit = showAllTags ? allTags.length : 7;
 

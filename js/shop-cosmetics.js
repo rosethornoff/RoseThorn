@@ -901,26 +901,39 @@ function start(){
  function installTagOverflowStyles(){
   if(document.getElementById('rt-tag-overflow-style'))return;const el=document.createElement('style');el.id='rt-tag-overflow-style';el.textContent='[data-rt-tag-overflow] > :is(.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-topbar){border-top-left-radius:inherit;border-top-right-radius:inherit;} [data-rt-tag-overflow] > :is(.bot-info,.char-card-info,.preview-info,.card-fs-body){border-bottom-left-radius:inherit;border-bottom-right-radius:inherit;}';document.head.append(el);
  }
- const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor']};
- const visualProperty=/^(?:background(?:-color|-image|-size|-position|-repeat|-clip|-origin|-blend-mode)?|border(?:-(?:top|right|bottom|left|block|inline))?(?:-color|-style|-width|-radius)?|border-(?:top-left|top-right|bottom-left|bottom-right)-radius|border-image(?:-source|-slice|-width|-outset|-repeat)?|box-shadow|outline(?:-color|-style|-width|-offset)?|color|text-shadow|font(?:-family|-size|-style|-weight|-variant|-stretch)?|letter-spacing|text-transform|--(?:card-bg|bot-fill|bot-ink|bio-bg))$/i;
+ const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor'],stats:['.rt-tag-stats','.hero-stats-card','#heroStatsCard'],banner:['.rt-tag-banner-edge','.rt-banner-trim','#heroBannerTrim']};
+ const visualProperty=/^(?:background(?:-color|-image|-size|-position|-repeat|-clip|-origin|-blend-mode)?|border(?:-(?:top|right|bottom|left|block|inline))?(?:-color|-style|-width|-radius)?|border-(?:top-left|top-right|bottom-left|bottom-right)-radius|border-image(?:-source|-slice|-width|-outset|-repeat)?|box-shadow|outline(?:-color|-style|-width|-offset)?|color|text-shadow|font(?:-family|-size|-style|-weight|-variant|-stretch)?|letter-spacing|text-transform|--(?:card-bg|bot-fill|bot-ink|bio-bg|rt-banner-edge-height|rt-banner-edge-offset))$/i;
  function compileTag(code,slot){
   code=String(code||'').trim();const signature=slot+'\n'+code;
   if(tagCompiled.has(signature))return tagCompiled.get(signature);
   if(code.length>30000)throw Error('Code must be under 30,000 characters.');
-  const tpl=buildTemplate({category:slot==='card'||slot==='bio'?'effects':'banner-text',...splitCode(code)},true);
-  const selector=tagAliases[slot][0],aliases=tagAliases[slot],decor=slot==='card'||slot==='bio';
+  const decor=['card','bio','stats','banner'].includes(slot);
+  const tpl=buildTemplate({category:decor?'effects':'banner-text',...splitCode(code)},true);
+  const selector=tagAliases[slot][0],aliases=tagAliases[slot];
   let css=tpl.css.trim();if(css&&!css.includes('{'))css=selector+'{'+css+'}';
   const sheet=new CSSStyleSheet();sheet.replaceSync(css);
-  const declarations=[];
+  const declarations=[],childDeclarations=[];
+  // Allow visual styles on explicitly known statistics elements, never arbitrary page selectors.
+  function statSelector(raw){
+   if(slot!=='stats')return null;
+   let value=raw.trim();
+   for(const alias of aliases){if(value.startsWith(alias+' ')||value.startsWith(alias+'>')){value=value.slice(alias.length).trim().replace(/^>\s*/,'');break;}}
+   return /^(?:\.stat-(?:cell(?:\:nth-child\([123]\))?|icon|value|label)|#stat(?:Messages|Chats|Favorites|FavIcon|FavBtn))$/.test(value)?value:null;
+  }
   function walk(rules,conditions=[]){
    const parts=[];
    for(const rule of rules){
     if(rule.type===1){
      const selects=rule.selectorText.split(',').map(x=>x.trim());
      const root=selects.filter(x=>aliases.includes(x)||x===selector+':root'||x===':root');
-     if(decor&&root.length){
-      for(const prop of Array.from(rule.style))if(visualProperty.test(prop))declarations.push({prop,value:rule.style.getPropertyValue(prop),conditions});
-      const rest=selects.filter(x=>!root.includes(x));
+     const realChildren=selects.map(x=>[x,statSelector(x)]).filter(x=>x[1]);
+     if(decor&&(root.length||realChildren.length)){
+      for(const prop of Array.from(rule.style))if(visualProperty.test(prop)){
+       const entry={prop,value:rule.style.getPropertyValue(prop),conditions};
+       if(root.length)declarations.push(entry);
+       for(const [,child] of realChildren)childDeclarations.push({...entry,selector:child});
+      }
+      const rest=selects.filter(x=>!root.includes(x)&&!realChildren.some(([original])=>original===x));
       if(rest.length)parts.push(rest.join(',')+'{'+rule.style.cssText+'}');
      }else parts.push(rule.cssText);
     }else if(rule.type===4||rule.type===12){
@@ -931,7 +944,7 @@ function start(){
    return parts.join('\n');
   }
   const isolated=walk(sheet.cssRules);
-  const out={...tpl,css:isolated,declarations,signature,decor};
+  const out={...tpl,css:isolated,declarations,childDeclarations,signature,decor};
   if(tagCompiled.size>=64)tagCompiled.delete(tagCompiled.keys().next().value);
   tagCompiled.set(signature,out);return out;
  }
@@ -943,23 +956,26 @@ function start(){
   }else old.host?.remove();
   if(old.overflowFlag)delete target.dataset.rtTagOverflow;
   if(old.bioColored)delete target.dataset.rtTagBioColored;
-  for(const [prop,entry] of old.originals||[]){
-   if(target.style.getPropertyValue(prop)!==entry.applied)continue;
-   if(entry.value)target.style.setProperty(prop,entry.value,entry.priority);else target.style.removeProperty(prop);
-  }
+  function restore(node,map){for(const [prop,entry] of map||[]){
+   if(node.style.getPropertyValue(prop)!==entry.applied)continue;
+   if(entry.value)node.style.setProperty(prop,entry.value,entry.priority);else node.style.removeProperty(prop);
+  }}
+  restore(target,old.originals);for(const [node,map] of old.children||[])restore(node,map);
   tagSlots.delete(target);
  }
  function renderTagSlot(target,code,slot,options={}){
   if(!target)return;
   const raw=String(code||'').trim(),old=tagSlots.get(target);
   const signature=JSON.stringify([slot,raw,!!options.colorOverride,options.color||'',!!options.editorBio]);
-  if(old?.signature===signature&&(!old.host||old.host.parentNode===target)&&[...old.originals].every(([prop,entry])=>target.style.getPropertyValue(prop)===entry.applied))return;
+  const intact=(node,map)=>[...map].every(([prop,entry])=>node.style.getPropertyValue(prop)===entry.applied);
+  if(old?.signature===signature&&(!old.host||old.host.parentNode===target)&&intact(target,old.originals)&&[...(old.children||[])].every(([node,map])=>target.contains(node)&&intact(node,map)))return;
   clearTagSlot(target);
   if(!raw&&!options.color)return;
-  const originals=new Map(),state={signature,originals};
-  function property(prop,value){
-   if(!originals.has(prop))originals.set(prop,{value:target.style.getPropertyValue(prop),priority:target.style.getPropertyPriority(prop)});
-   target.style.setProperty(prop,value,'important');originals.get(prop).applied=target.style.getPropertyValue(prop);
+  const originals=new Map(),children=new Map(),state={signature,originals,children};
+  function property(prop,value,node=target){
+   let map=originals;if(node!==target){if(!children.has(node))children.set(node,new Map());map=children.get(node);}
+   if(!map.has(prop))map.set(prop,{value:node.style.getPropertyValue(prop),priority:node.style.getPropertyPriority(prop)});
+   node.style.setProperty(prop,value,'important');map.get(prop).applied=node.style.getPropertyValue(prop);
   }
   try{
    const tpl=compileTag(raw,slot);
@@ -968,6 +984,9 @@ function start(){
     for(const entry of tpl.declarations){
      if(options.colorOverride&&slot==='bio'&&/^(?:background|color$|--bio-bg)/i.test(entry.prop))continue;
      if(entry.conditions.every(c=>c.kind==='media'?matchMedia(c.query).matches:CSS.supports(c.query)))property(entry.prop,entry.value);
+    }
+    for(const entry of tpl.childDeclarations){
+     if(entry.conditions.every(c=>c.kind==='media'?matchMedia(c.query).matches:CSS.supports(c.query)))for(const node of target.querySelectorAll(entry.selector))property(entry.prop,entry.value,node);
     }
     if(options.color&&slot==='bio'&&!options.colorOverride){
      property('--bio-bg',options.color);
@@ -980,7 +999,7 @@ function start(){
    }
    const inner=document.createElement('span');
    inner.className=tagAliases[slot].filter(x=>x.startsWith('.')).map(x=>x.slice(1)).join(' ');
-   if(slot==='bio')inner.id='bioCard';
+   if(slot==='bio')inner.id='bioCard';else if(slot==='stats')inner.id='heroStatsCard';else if(slot==='banner')inner.id='heroBannerTrim';
    const fragment=tpl.fragment.cloneNode(true);
    const originalsImg=tpl.fragment.querySelectorAll('img');
    [...fragment.querySelectorAll('img')].forEach((img,i)=>{const url=tileImageSources.get(originalsImg[i]);if(url){img.referrerPolicy='no-referrer';img.src=url;}});
@@ -988,7 +1007,7 @@ function start(){
     // Full HTML card templates often contain a sample content wrapper plus a perimeter layer.
     // Fit a single outer article/card shell onto the real card instead of giving it a zero-height flow box.
     const nodes=[...fragment.children];
-    if(nodes.length===1&&nodes[0].matches('article,.rt-char-card,.rt-card-garland-wrap,[data-slot="card"],[data-rt-slot="card"],[data-slot="bio"],[data-rt-slot="bio"]')){
+    if(nodes.length===1&&nodes[0].matches(['article','.rt-char-card','.rt-card-garland-wrap',...tagAliases[slot], '[data-slot="'+slot+'"]','[data-rt-slot="'+slot+'"]'].join(','))){
      const shell=nodes[0];shell.dataset.rtTagTemplateRoot='true';
      for(const placeholder of shell.querySelectorAll('.rt-char-card__inner,[data-slot="content"],[data-rt-slot="content"]')){
       if(!placeholder.children.length&&/^(?:\.{3}|…|\{\{\s*content\s*\}\})?$/.test(placeholder.textContent.trim()))placeholder.remove();
@@ -1009,7 +1028,7 @@ function start(){
      if(!/auto|scroll/.test(computed.overflowX+' '+computed.overflowY)){
       installTagOverflowStyles();property('overflow','visible');target.dataset.rtTagOverflow='true';state.overflowFlag=true;
      }
-     host.style.cssText='display:block;position:absolute;inset:-20px;z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:0;';
+     host.style.cssText='display:block;position:absolute;inset:'+(slot==='banner'?'-20px 0':'-20px')+';z-index:3;overflow:hidden;pointer-events:none;contain:layout paint style;container-type:size;border-radius:0;';
      target.append(host);
     }else{
      host.style.cssText='display:inline-block;max-inline-size:100%;position:relative;vertical-align:baseline;pointer-events:none;overflow:visible;contain:layout style;';
@@ -1017,7 +1036,7 @@ function start(){
      target.replaceChildren(accessible,host);
     }
     const root=host.attachShadow({mode:'open'}),style=document.createElement('style');
-    const base=tpl.decor?'position:absolute;inset:20px;display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;overflow:visible;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
+    const base=tpl.decor?'position:absolute;inset:'+(slot==='banner'?'20px 0':'20px')+';display:block;box-sizing:border-box;border-radius:inherit;isolation:isolate;overflow:visible;':'display:inline-block;max-width:100%;font:inherit;color:inherit;position:relative;overflow-wrap:anywhere;';
     style.textContent=':where('+tagAliases[slot][0]+'){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} ' +tpl.css+'\n'+(tpl.decor?'[data-rt-tag-template-root]{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;display:block!important;box-sizing:border-box!important;}':'')+'\n*{pointer-events:none!important;}';
     if(tpl.decor){inner.style.borderRadius=getComputedStyle(target).borderRadius;}
     root.append(style,inner);

@@ -3,15 +3,15 @@
 'use strict';
 if(window.RTCharacterThemes)return;
 const marker='[data-rt-character-theme]',storageKey='rt-character-tag-editor-v1';
-const fields=['card_code','bio_code','title_code','author_code'];
-const slots={card_code:'card',bio_code:'bio',title_code:'title',author_code:'author'};
+const fields=['card_code','bio_code','title_code','author_code','stats_code','banner_code'];
+const slots={card_code:'card',bio_code:'bio',title_code:'title',author_code:'author',stats_code:'stats',banner_code:'banner'};
 const normalize=v=>String(v||'').trim().replace(/^#+/,'').trim().replace(/\s+/gu,'_').toLowerCase();
 const byPriority=(a,b)=>(Number(b.priority)||0)-(Number(a.priority)||0)||String(a.tag).localeCompare(String(b.tag));
 let rows=[],staff=false,editor=null,button=null,formState=null,scheduled=false,loadError=false,savePending=false,cachedOwner='';
 const bioOriginal=new WeakMap();
 const mounted=new WeakMap();
 const getCosmetics=()=>window.RTCosmetics;
-const empty=()=>({tag:'',card_code:'',bio_code:'',title_code:'',author_code:'',bio_color:null,priority:0,enabled:true});
+const empty=()=>({tag:'',card_code:'',bio_code:'',title_code:'',author_code:'',stats_code:'',banner_code:'',bio_color:null,priority:0,enabled:true});
 const defaultState=()=>({open:false,oldTag:null,preview:true,all:false,draft:empty(),position:null});
 function readState(){
  try{const item=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(item?.owner===cachedOwner&&item?.state?.draft)return {...defaultState(),...item.state,draft:{...empty(),...item.state.draft}};}catch{}
@@ -45,10 +45,14 @@ function themeNode(target,list){
  let info;try{info=JSON.parse(target.dataset.rtCharacterTheme);}catch{return;}
  const editorPreview=target.dataset.rtTagEditorPreview==='true';
  const row=pick(info.tags,list,editorPreview),prev=mounted.get(target);
- const sig=JSON.stringify([info,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color]);
+ const sig=JSON.stringify([info,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color,row?.stats_code,row?.banner_code]);
  // New card descendants can be mounted before the shared script arrives.
  if(prev?.sig===sig)return;
  mounted.set(target,{sig});
+ if(info.kind==='stats'||info.kind==='banner'){
+  const field=info.kind==='stats'?'stats_code':'banner_code';
+  engine.renderTagSlot(target,row?.[field],info.kind);return;
+ }
  if(info.kind==='bio'){
   engine.clearTagSlot(target);clearBioColor(target);
   const legacyColor=String(info.color||'').toUpperCase();
@@ -163,7 +167,7 @@ function createEditor(){
   make('div',{class:'rt-tag-editor-row'},[label('Priority',input('priority',{type:'number',min:'-10000',max:'10000',step:'1'})),check('enabled','Published')]),
   label('Default bio color (optional)',input('bio_color',{placeholder:'#182A44',maxlength:'7'})),
   make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS and inline SVG. The highest priority matching tag wins. The author can override the default bio color.'}));
- const labels={card_code:['Character card — all pages','.rt-tag-card { border: 1px solid gold; box-shadow: 0 0 14px #cba35a66; }'],bio_code:['Bio decoration','.rt-tag-bio { border: 1px solid gold; }'],title_code:['Character name','.rt-tag-title { color: gold; font-family: Georgia; }'],author_code:['Author nickname','.rt-tag-author { color: #ffc0dc; font-family: Georgia; }']};
+ const labels={card_code:['Character card — all pages','.rt-tag-card { border: 1px solid gold; box-shadow: 0 0 14px #cba35a66; }'],bio_code:['Bio decoration','.rt-tag-bio { border: 1px solid gold; }'],title_code:['Character name','.rt-tag-title { color: gold; font-family: Georgia; }'],author_code:['Author nickname','.rt-tag-author { color: #ffc0dc; font-family: Georgia; }'],stats_code:['Character statistics','.rt-tag-stats { border: 1px solid gold; box-shadow: 0 0 12px #fae09466; }\n.rt-tag-stats .stat-value { color: gold; }'],banner_code:['Bottom banner decoration','.rt-tag-banner-edge { --rt-banner-edge-height: 36px; --rt-banner-edge-offset: 0px; background: repeating-linear-gradient(90deg, transparent 0 20px, #f8d895 21px 24px, transparent 25px 42px); }']};
  for(const field of fields){
   const [title,example]=labels[field],area=make('textarea',{'data-field':field,'aria-label':title,placeholder:example,spellcheck:'false',maxlength:'30000'});
   const details=make('details',{},[make('summary',{text:title}),area]);if(field==='card_code')details.open=true;body.append(details);
