@@ -482,7 +482,12 @@ function applyCardColor(save = true, exactHexOverride = null) {
   // Sync color across sidebar Card Preview, Bio Live Result, and Fullscreen Bot Card
   applyColorTokensToTarget(previewCard, hex, isLightBg, 'card');
   applyColorTokensToTarget(cardFsShell, hex, isLightBg, 'card');
-  applyColorTokensToTarget(tagBioFrame, hex, isLightBg, 'bio');
+  // The actual card preview follows the tag; the Bio authoring pane stays undecorated.
+  const tagRule=selectedTagBioRule();
+  const baseHex=state.tagBioBase&&hexToRgb(state.tagBioBase)&&state.tagBioBase.toUpperCase()!==tagRule?.bio_color?.toUpperCase()?state.tagBioBase:DEFAULT_CARD_BG;
+  const editorHex=!state.tagBioOverride&&(tagRule||state.tagBioBase)?baseHex:hex;
+  const editorRgb=hexToRgb(editorHex);
+  applyColorTokensToTarget(tagBioFrame, editorHex, getRelativeLuminance(...editorRgb)>0.36, 'bio');
   applyColorTokensToTarget(fsBioContent, hex, isLightBg, 'bio');
 
   hexSwatch.style.background = hex;
@@ -713,7 +718,7 @@ function formatTagDisplay(tag) {
   return `#${tag}`;
 }
 
-function formatTagMarkup(tag){const core=findCoreTag(tag);return RosethornTagVisual.label(core?.name||tag,core?.emoji);}
+function formatTagMarkup(tag){const core=findCoreTag(tag);return RosethornTagVisual.label(core?.name||tag,core?.emoji||findExistingSiteTag(tag)?.emoji);}
 
 function openTagsDropdown() {
   tagsControlWrap.classList.add('is-open');
@@ -1180,7 +1185,7 @@ removeAvatarBtn.addEventListener('click', () => {
 // =========================================================================
 function syncCharacterTagPreview(){
   const data={tags:state.tags,cardColor:state.cardBgHex,tagBioOverride:state.tagBioOverride};
-  for(const [target,kind] of [[previewCard,'card'],[cardFsShell,'card'],[tagBioFrame,'bio'],[fsBioContent,'bio']]){
+  for(const [target,kind] of [[previewCard,'card'],[cardFsShell,'card'],[fsBioContent,'bio']]){
     if(!target)continue;target.dataset.rtTagEditorPreview='true';RT.markCharacterTag?.(target,data,kind);
   }
   window.RTCharacterThemes?.refresh();
@@ -1690,13 +1695,8 @@ document.querySelectorAll('.macro-chip[data-copy]').forEach(btn => {
 // INITIAL MESSAGES (MULTI-TAB + MARKDOWN PREVIEW)
 // =========================================================================
 function renderMarkdown(text) {
-  if (!text.trim()) return '<span style="color:var(--sage);font-style:italic;">Nothing written yet...</span>';
-  return text
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`(.+?)`/g, '<code>$1</code>')
-    .replace(/\n/g, '<br>');
+  const html=RT.messageMarkdown(text);
+  return html||'<span style="color:var(--sage);font-style:italic;">Nothing written yet...</span>';
 }
 
 function renderMessageTabs() {

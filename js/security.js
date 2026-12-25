@@ -892,6 +892,63 @@
     return /data-rt-bio-(?:scope|rules|class|id|name|for)\s*=/.test(value)?cleanBio(value,{source:true}):value;
   }
 
+
+  // Janitor-style reference comments are private to the display layer, not removed from prompts or storage.
+  function visibleMessage(value){
+    const text=String(value??'').replace(/\r\n?/g,'\n');
+    const marker=/(?:^[\t ]*|[\t ])\[\/\/\][\t ]*\\?:[\t ]*#[\t ]*\(/gm;
+    let cursor=0,match,result='';
+    while((match=marker.exec(text))){
+      result+=text.slice(cursor,match.index);
+      let i=marker.lastIndex,depth=1;
+      for(;i<text.length&&depth;i++){
+        if(text[i]==='\\'&&i+1<text.length){i++;continue;}
+        if(text[i]==='(')depth++;else if(text[i]===')')depth--;
+      }
+      if(depth){cursor=text.length;break;} // incomplete streaming/truncated comment
+      const end=/^[\t ]*(?:\n|$)/.exec(text.slice(i));
+      if(end){i+=end[0].length;if(match.index>0&&text[match.index-1]!=='\n'&&end[0].endsWith('\n'))result+='\n';}
+      cursor=i;marker.lastIndex=i;
+    }
+    return (result+text.slice(cursor)).replace(/^[\t ]*\[\/\/\](?:[\t ]*\\?:[\t ]*#?[\t ]*)?$/gm,'');
+  }
+  function messageMarkdown(value,options={}){
+    const text=visibleMessage(value);
+    const escape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    function inline(s){
+      return s.split(/(\x60[^\x60\n]+\x60)/g).map(part=>{
+        if(part.startsWith('\x60')&&part.endsWith('\x60')&&part.length>2)return '<code>'+escape(part.slice(1,-1))+'</code>';
+        let html=escape(part)
+          .replace(/\*\*\*([^*\n]+)\*\*\*/g,'<strong><em>$1</em></strong>')
+          .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+          .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
+          .replace(/(^|[\s(])__([^_\n]+)__(?=$|[\s.,!?;:)])/g,'$1<strong>$2</strong>')
+          .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,!?;:)])/g,'$1<em>$2</em>')
+          .replace(/~~([^~\n]+)~~/g,'<s>$1</s>');
+        if(options.dialogue)html=html.replace(/(«[^»]+»|"[^"\n]+")/g,'<span class="chat-dialogue">$1</span>');
+        return html;
+      }).join('');
+    }
+    const result=[],paragraph=[],items=[];let list='',fence=null;
+    function flushParagraph(){if(paragraph.length){result.push('<p class="rt-chat-paragraph">'+paragraph.map(inline).join('<br>')+'</p>');paragraph.length=0;}}
+    function flushList(){if(list){result.push('<'+list+'>'+items.map(x=>'<li>'+inline(x)+'</li>').join('')+'</'+list+'>');items.length=0;list='';}}
+    for(const line of text.split('\n')){
+      if(fence!==null){if(/^\s*\x60{3,}\s*$/.test(line)){result.push('<pre><code>'+escape(fence.join('\n'))+'</code></pre>');fence=null;}else fence.push(line);continue;}
+      if(/^\s*\x60{3,}/.test(line)){flushParagraph();flushList();fence=[];continue;}
+      if(!line.trim()){flushParagraph();flushList();continue;}
+      const bullet=/^\s*([-+*]|\d+[.)])\s+(.+)$/.exec(line);
+      const heading=/^\s*(#{1,6})\s+(.+)$/.exec(line),quote=/^\s*>\s?(.*)$/.exec(line);
+      if(bullet){flushParagraph();const type=/^\d/.test(bullet[1])?'ol':'ul';if(list!==type){flushList();list=type;}items.push(bullet[2]);continue;}
+      flushList();
+      if(/^\s*(?:\*{3,}|-{3,}|_{3,})\s*$/.test(line)){flushParagraph();result.push('<hr>');continue;}
+      if(heading){flushParagraph();const n=heading[1].length;result.push('<h'+n+'>'+inline(heading[2])+'</h'+n+'>');continue;}
+      if(quote){flushParagraph();result.push('<blockquote>'+inline(quote[1])+'</blockquote>');continue;}
+      paragraph.push(line);
+    }
+    if(fence!==null)result.push('<pre><code>'+escape(fence.join('\n'))+'</code></pre>');
+    flushParagraph();flushList();return result.join('');
+  }
+
   let questionSequence=0;
   function ask(title,body,accept,cancel='Cancel'){
     return new Promise(resolve=>{
@@ -995,7 +1052,7 @@
   }
   function cardBio(c,cls){
     const color=/^#[0-9a-f]{6}$/i.test(c.cardColor)?c.cardColor:'';
-    return '<div class="rt-bio rt-excerpt '+cls+'" data-bio-color="'+color+'" tabindex="0" aria-label="Preview bio">'+(c.bioHtml?cleanBio(c.bioHtml):String(c.description||'').replaceAll('&','&amp;').replaceAll('<','&lt;'))+'</div>';
+    return '<div class="rt-bio rt-excerpt '+cls+'" data-bio-color="'+color+'" tabindex="0" aria-label="Preview bio">'+(c.bioHtml?cleanBio(visibleMessage(c.bioHtml)):visibleMessage(c.description).replaceAll('&','&amp;').replaceAll('<','&lt;'))+'</div>';
   }
 
   function rich(raw,bio=false){
@@ -1026,7 +1083,7 @@
     const bioHtml=cleanBio(c.bio_html);
     t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     t.content.querySelectorAll('style').forEach(node=>node.remove());
-    const description=Array.from(t.content.textContent.replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
+    const description=Array.from(visibleMessage(t.content.textContent).replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,messagesCount:c.scheduled_messages||0,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
@@ -2001,6 +2058,7 @@
       if(!/^\S{2,26}$/u.test(tag)||tag.includes('#'))fail(400);
       const body={tag,enabled:value.enabled!==false,priority:Math.max(-10000,Math.min(10000,Number(value.priority)||0)),bio_color:value.bio_color||null,updated_at:new Date().toISOString()};
       for(const field of ['card_code','bio_code','title_code','author_code','stats_code','banner_code'])if(Object.hasOwn(value,field))body[field]=String(value[field]||'');
+      if(Object.hasOwn(value,'tag_icon'))body.tag_icon=window.RTCosmetics.sanitizeTagIcon(value.tag_icon)||null;
       const rows=await db('rt_character_tag_styles'+(oldTag?'?tag=eq.'+enc(oldTag):''),oldTag?'PATCH':'POST',body);
       return first(rows);
     },
@@ -2344,7 +2402,7 @@
       ? db('post_comment_likes','POST',{comment_id:uuid(id)})
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,bioSource,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:async()=>{
       await ready;if(!session||preview)fail(403);
       return db('notifications?user_id=eq.'+uuid(session.id)+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});
@@ -2418,6 +2476,6 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec25-tag-images1',root).href;document.head.append(cosmetics);}
-  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec25-tag-images1',root).href;document.head.append(tags);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec26-ledger-tag1',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-ledger-tag1',root).href;document.head.append(tags);}
 })();

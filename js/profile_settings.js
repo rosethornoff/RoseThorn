@@ -324,8 +324,7 @@
 
       const tagsHtml = creator.coreTags.length > 0
         ? `<div class="creator-core-tags" aria-label="Creator core tags">${creator.coreTags.map((tag,i) => {
-            const emojiPart = RosethornTagVisual.pov(tag.name)||(tag.emoji ? `<span>${escapeHtml(tag.emoji)}</span>` : '');
-            return `<span class="creator-core-tag"${i>=4?' data-extra-tag hidden':''}>${emojiPart}<span>${escapeHtml(tag.name)} ${tag.usageCount||''}</span></span>`;
+            return `<span class="creator-core-tag"${i>=4?' data-extra-tag hidden':''}>${RosethornTagVisual.label(tag.name,tag.emoji)}<span>${tag.usageCount||''}</span></span>`;
           }).join('')}${creator.coreTags.length>4?`<button type="button" class="creator-more-tags" data-more-creator-tags aria-label="Show more tags" aria-expanded="false"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12H20M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>`
         : '';
 
@@ -1204,7 +1203,7 @@
       showToast('Type DELETE in capital letters to confirm');
       return;
     }
-    if(!await RT.ask('Confirm account deletion?','You have 30 days to cancel through support. Once deleted, your account and its data cannot be recovered.','Confirm deletion'))return;
+    if(!await RT.ask('Confirm account deletion?','You have 30 days to cancel through support. Once deleted, your account and its data cannot be recovered.','Request permanent deletion'))return;
     const submit=e.target.querySelector('button[type=submit]');
     submit.disabled=true;
     try{

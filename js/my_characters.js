@@ -153,7 +153,7 @@ function updatePrivacyCounts() {
 
 function renderTagFilters() {
   selectedTagsRow.innerHTML = [...selectedTags].map(t =>
-    `<span class="selected-tag-chip">#${escapeHtml(t)} <button type="button" data-remove-tag="${escapeHtml(t)}" aria-label="Remove tag">×</button></span>`
+    `<span class="selected-tag-chip">${RosethornTagVisual.label(t)} <button type="button" data-remove-tag="${escapeHtml(t)}" aria-label="Remove tag">×</button></span>`
   ).join('');
 
   selectedTagsRow.querySelectorAll('[data-remove-tag]').forEach(btn => {
@@ -280,7 +280,7 @@ function renderCharacters() {
       ? `<img src="${escapeHtml(c.avatarUrl)}" alt="${escapeHtml(c.name)}" loading="lazy" />`
       : `<span class="char-card-monogram">${escapeHtml(initial)}</span>`;
 
-    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">${RosethornTagVisual.pov(t)?RosethornTagVisual.label(t,c.emojis?.[t]):`${escapeHtml(c.emojis?.[t]||"🏷️")} ${escapeHtml(RosethornTagVisual.normalize(t))}`} </span>`).join('');
+    const tagsHtml = c.tags.slice(0, 6).map(t => `<span class="char-tag">${RosethornTagVisual.label(t,c.emojis?.[t])}</span>`).join('');
 
     card.innerHTML = `
       <div class="char-card-top">
@@ -334,34 +334,21 @@ document.getElementById('closeDeleteModal').addEventListener('click', closeDelet
 document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
 deleteModal.addEventListener('click', e => { if (e.target === deleteModal) closeDeleteModal(); });
 
-document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-  if (!pendingDeleteTarget) return;
-  const target = pendingDeleteTarget;
-  closeDeleteModal();
-
-  if (target.isLocalDraft) {
-    try {
-      const list = JSON.parse(localStorage.getItem(DRAFTS_STORAGE_KEY) || '[]');
-      const next = list.filter(item => String(item.id) !== target.id);
-      localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(next));
-    } catch (_) {}
-  } else {
-    try {
-      await fetch(API.endpoints.characterById(target.id), {
-        method: 'DELETE',
-        headers: API.headers,
-        credentials: 'include'
-      });
-    } catch (err) {
-      console.info('Delete API not connected yet:', err);
+document.getElementById('confirmDeleteBtn').addEventListener('click',async e=>{
+  if(!pendingDeleteTarget)return;
+  const target=pendingDeleteTarget,button=e.currentTarget;button.disabled=true;
+  try{
+    if(target.isLocalDraft){
+      const list=JSON.parse(localStorage.getItem(DRAFTS_STORAGE_KEY)||'[]');
+      localStorage.setItem(DRAFTS_STORAGE_KEY,JSON.stringify(list.filter(item=>String(item.id)!==String(target.id))));
+    }else{
+      const response=await fetch(API.endpoints.characterById(target.id),{method:'DELETE',headers:API.headers,credentials:'include'});
+      if(!response.ok)throw Error('Delete failed');
     }
-  }
-
-  allCharacters = allCharacters.filter(c => c.id !== target.id);
-  updatePrivacyCounts();
-  renderTagFilters();
-  renderCharacters();
-  showToast(`Deleted "${target.name}"`);
+    closeDeleteModal();
+    allCharacters=allCharacters.filter(c=>c.id!==target.id);updatePrivacyCounts();renderTagFilters();renderCharacters();showToast('Deleted "'+target.name+'"');
+  }catch{showToast('Could not delete character. Please try again.');}
+  finally{button.disabled=false;}
 });
 
 // Filter Events

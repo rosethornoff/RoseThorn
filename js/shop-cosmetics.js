@@ -126,6 +126,18 @@ function tileImageUrl(value){
  if(!/^https:\/\/[^\s"'<>\\]+$/i.test(raw)||raw.length>2048)return '';
  try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
 }
+
+function sanitizeTagIcon(value){
+ const raw=String(value??'').trim();
+ if(!raw)return '';
+ if(/^(?:<\?xml[^?]*\?>\s*)?<svg[\s>]/i.test(raw))return safeTileSvgData('data:image/svg+xml,'+encodeURIComponent(raw));
+ if(/^data:image\/svg\+xml(?:;charset=utf-8)?(?:;base64)?,/i.test(raw))return safeTileSvgData(raw);
+ if(/^data:image\/png;base64,[a-z0-9+/]+={0,2}$/i.test(raw)&&raw.length<=100000)return raw;
+ const https=tileImageUrl(raw);if(https)return https;
+ if(Array.from(raw).length<=16&&!/[\s<>&]/u.test(raw)&&!/[a-z0-9]/i.test(raw.replace(/[0-9]\uFE0F?\u20E3/g,'')))return raw;
+ throw Error('Use an emoji, a direct HTTPS image URL, a PNG file or inline SVG.');
+}
+
 function buildTemplate(row,strict=false){
  const kind=row.category,tileImages=kind==='cards'&&tileCode(row),effect=kind==='effects',tagImages=row.tag_images===true;
  let raw=String(row.style_html||''),rowCss=String(row.style_css||'');
@@ -835,7 +847,7 @@ async function scan(){
  }finally{running=false;if(again){again=false;schedule();}}
 }
 function schedule(){clearTimeout(timer);timer=setTimeout(scan,60);}
-function refresh(){cache.clear();schedule();}
+function refresh(){for(const entry of cache.values())entry.expires=0;schedule();}
 function start(){
  schedule();
  new MutationObserver(()=>schedule()).observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -1061,6 +1073,6 @@ function start(){
    tagSlots.set(target,state);
   }catch(e){tagSlots.set(target,state);clearTagSlot(target);console.warn('Character tag style skipped:',e.message);}
  }
-window.RTCosmetics={validateTagCode,renderTagSlot,clearTagSlot,validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh,validateBannerText,renderBannerText};
+window.RTCosmetics={sanitizeTagIcon,validateTagCode,renderTagSlot,clearTagSlot,validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh,validateBannerText,renderBannerText};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

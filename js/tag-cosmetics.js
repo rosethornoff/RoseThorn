@@ -11,7 +11,7 @@ let rows=[],staff=false,editor=null,button=null,formState=null,scheduled=false,l
 const bioOriginal=new WeakMap();
 const mounted=new WeakMap();
 const getCosmetics=()=>window.RTCosmetics;
-const empty=()=>({tag:'',card_code:'',bio_code:'',title_code:'',author_code:'',stats_code:'',banner_code:'',bio_color:null,priority:0,enabled:true});
+const empty=()=>({tag:'',tag_icon:'',card_code:'',bio_code:'',title_code:'',author_code:'',stats_code:'',banner_code:'',bio_color:null,priority:0,enabled:true});
 const defaultState=()=>({open:false,oldTag:null,preview:true,all:false,draft:empty(),position:null});
 function readState(){
  try{const item=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(item?.owner===cachedOwner&&item?.state?.draft)return {...defaultState(),...item.state,draft:{...empty(),...item.state.draft}};}catch{}
@@ -22,6 +22,7 @@ function themedRows(){
  const active=rows.filter(r=>r.enabled!==false);
  if(staff&&formState?.open&&formState.preview&&normalize(formState.draft.tag)){
   const draft={...formState.draft,tag:normalize(formState.draft.tag),enabled:true};
+  try{draft.tag_icon=getCosmetics()?.sanitizeTagIcon(draft.tag_icon)||'';}catch{draft.tag_icon='';}
   return [draft,...active.filter(r=>r.tag!==formState.oldTag&&r.tag!==draft.tag)].sort(byPriority);
  }
  return active.sort(byPriority);
@@ -69,8 +70,9 @@ function themeNode(target,list){
  engine.renderTagSlot(author,row?.author_code,'author');
 }
 function reconcile(){
- scheduled=false;if(!getCosmetics()?.renderTagSlot)return;
- const list=themedRows();document.querySelectorAll(marker).forEach(n=>themeNode(n,list));
+ scheduled=false;const list=themedRows();window.RosethornTagVisual?.setIcons(list);
+ if(!getCosmetics()?.renderTagSlot)return;
+ document.querySelectorAll(marker).forEach(n=>themeNode(n,list));
 }
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(reconcile);}}
 function refresh(){
@@ -106,14 +108,41 @@ function renderEditor(){
  const select=editor.querySelector('[data-field=existing]');select.replaceChildren(make('option',{value:'',text:'+ New tag style'}));
  for(const row of rows.slice().sort(byPriority))select.append(make('option',{value:row.tag,text:'#'+row.tag+(row.enabled?'':' · Draft')}));
  select.value=formState.oldTag||'';
- for(const key of ['tag','priority','bio_color',...fields]){
+ for(const key of ['tag','tag_icon','priority','bio_color',...fields]){
   const el=editor.querySelector('[data-field="'+key+'"]');el.value=draft[key]??'';
  }
+ renderIconPreview();
  for(const key of ['enabled','preview','all'])editor.querySelector('[data-field="'+key+'"]').checked=key==='enabled'?draft.enabled!==false:!!formState[key];
  editor.querySelector('[data-action=delete]').disabled=!formState.oldTag||savePending;
  editor.querySelector('[data-action=save]').disabled=savePending||loadError;
  if(loadError)status('Could not load tag styles. Reopen or refresh the page before saving.');
  if(formState.position)place(formState.position.x,formState.position.y);
+}
+function renderIconPreview(){
+ const node=editor?.querySelector('[data-tag-icon-preview]');if(!node)return;
+ node.replaceChildren();
+ try{
+  const icon=getCosmetics()?.sanitizeTagIcon(formState.draft.tag_icon);
+  if(!icon){node.textContent='#'+(normalize(formState.draft.tag)||'tag');return;}
+  if(/^(?:https:|data:image\/)/i.test(icon)){const img=make('img',{src:icon,alt:'',width:'22',height:'22',referrerpolicy:'no-referrer'});img.style.cssText='object-fit:contain;vertical-align:middle;flex:0 0 22px';node.append(img);}
+  else node.append(icon);
+  node.append(' '+(normalize(formState.draft.tag)||'tag'));
+ }catch{node.textContent='Invalid icon';}
+}
+async function loadTagIcon(file){
+ if(!file)return;
+ if(file.size>2*1024*1024)throw Error('Choose a PNG or SVG up to 2 MB.');
+ if(file.type==='image/svg+xml'||/\.svg$/i.test(file.name))return getCosmetics().sanitizeTagIcon(await file.text());
+ if(file.type!=='image/png'&&!/\.png$/i.test(file.name))throw Error('Choose a PNG or SVG file.');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('Invalid PNG.');
+  const ratio=Math.min(1,96/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  return getCosmetics().sanitizeTagIcon(canvas.toDataURL('image/png'));
+ }finally{URL.revokeObjectURL(url);}
 }
 function status(text){const node=editor?.querySelector('.rt-tag-editor-status');if(node)node.textContent=text;}
 function place(x,y){
@@ -131,7 +160,7 @@ function validate(){
  if(draft.bio_color&&!/^#[0-9a-f]{6}$/i.test(draft.bio_color))throw Error('Bio color must be a #RRGGBB hex color or empty.');
  if(!getCosmetics()?.validateTagCode)throw Error('Cosmetics engine is still loading.');
  for(const field of fields){try{getCosmetics().validateTagCode(draft[field],slots[field]);}catch(e){throw Error(field.replace('_code','')+': '+e.message);}}
- return {...draft,tag,bio_color:draft.bio_color||null,priority:Math.max(-10000,Math.min(10000,Math.trunc(Number(draft.priority)||0)))};
+ return {...draft,tag,tag_icon:getCosmetics().sanitizeTagIcon(draft.tag_icon)||null,bio_color:draft.bio_color||null,priority:Math.max(-10000,Math.min(10000,Math.trunc(Number(draft.priority)||0)))};
 }
 async function save(){
  if(savePending||loadError)return;
@@ -163,7 +192,14 @@ function createEditor(){
  const label=(title,el)=>make('label',{class:'rt-tag-editor-label'},[make('span',{text:title}),el]);
  const input=(key,opts={})=>make('input',{'data-field':key,...opts});
  const check=(key,title)=>make('label',{class:'rt-tag-editor-row'},[input(key,{type:'checkbox'}),make('span',{text:title})]);
+ const iconField=make('textarea',{'data-field':'tag_icon','aria-label':'Tag icon',placeholder:'🎄, https://…/icon.png or <svg>…</svg>',maxlength:'100000',spellcheck:'false',rows:'2',style:'min-height:54px;max-height:100px'});
+ const iconFile=make('input',{type:'file',accept:'image/png,image/svg+xml,.png,.svg','aria-label':'Upload PNG or SVG icon'});
+ const iconPreview=make('span',{'data-tag-icon-preview':'true',class:'rt-tag-editor-row'});
+ const clearIcon=make('button',{type:'button',text:'Clear icon'});
+ iconFile.addEventListener('change',async()=>{const file=iconFile.files[0];iconFile.value='';if(!file)return;try{formState.draft.tag_icon=await loadTagIcon(file);iconField.value=formState.draft.tag_icon;renderIconPreview();persist();status('Unsaved icon · preview is local.');schedule();}catch(e){status(e.message);}});
+ clearIcon.addEventListener('click',()=>{iconField.value='';formState.draft.tag_icon='';persist();renderIconPreview();schedule();});
  body.append(label('Hashtag',input('tag',{placeholder:'#MidnightHearth',maxlength:'27'})),
+  label('Tag icon (emoji / PNG / SVG)',iconField),make('div',{class:'rt-tag-editor-row'},[iconFile,clearIcon]),iconPreview,
   make('div',{class:'rt-tag-editor-row'},[label('Priority',input('priority',{type:'number',min:'-10000',max:'10000',step:'1'})),check('enabled','Published')]),
   label('Default bio color (optional)',input('bio_color',{placeholder:'#182A44',maxlength:'7'})),
   make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS, inline SVG and HTTPS images/GIFs (img or CSS url). The highest priority matching tag wins. The author can override the default bio color.'}));
@@ -182,7 +218,7 @@ function createEditor(){
   const field=e.target.dataset.field;if(!field||field==='existing')return;
   if(field==='preview'||field==='all')formState[field]=e.target.checked;
   else formState.draft[field]=field==='enabled'?e.target.checked:field==='priority'?Number(e.target.value)||0:e.target.value;
-  persist();status('Unsaved changes · preview is local.');
+  persist();if(field==='tag'||field==='tag_icon')renderIconPreview();status('Unsaved changes · preview is local.');
   // Debounce compilation while pasting or typing CSS.
   clearTimeout(editor._tagTimer);editor._tagTimer=setTimeout(()=>{if(fields.includes(field)&&formState.preview){try{getCosmetics()?.validateTagCode?.(formState.draft[field],slots[field]);}catch(error){status(field.replace('_code','')+': '+error.message);}}schedule();},130);
  });

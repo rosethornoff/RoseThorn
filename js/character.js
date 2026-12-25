@@ -242,7 +242,6 @@ function renderBanner() {
     document.getElementById('heroCreatorAvatar').replaceChildren(pic);
   }
   document.getElementById('heroAvatarMonogram').textContent = initial;
-  document.getElementById('lightboxTitle').textContent = BOT_DATA.name;
   const delName = document.getElementById('deleteCharName');
   if (delName) delName.textContent = BOT_DATA.name;
   const editLink = document.getElementById('editCharacterLink');
@@ -251,7 +250,6 @@ function renderBanner() {
       ? `create_character.html?draft=${encodeURIComponent(BOT_DATA.id)}`
       : (BOT_DATA.id ? `create_character.html?id=${encodeURIComponent(BOT_DATA.id)}` : 'create_character.html');
   }
-  document.getElementById('lightboxMonogram').textContent = initial;
 
   const heroAvatarImg = document.getElementById('heroAvatarImg');
   const lightboxImg = document.getElementById('lightboxImg');
@@ -261,12 +259,11 @@ function renderBanner() {
     document.getElementById('heroAvatarMonogram').style.display = 'none';
     lightboxImg.src = BOT_DATA.avatarUrl;
     lightboxImg.style.display = 'block';
-    document.getElementById('lightboxMonogram').style.display = 'none';
   } else {
     heroAvatarImg.classList.remove('visible');
     document.getElementById('heroAvatarMonogram').style.display = 'block';
     lightboxImg.style.display = 'none';
-    document.getElementById('lightboxMonogram').style.display = 'block';
+    lightboxImg.removeAttribute('src');
   }
 }
 
@@ -325,16 +322,16 @@ function renderBioAndDefinition() {
   document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
 
   // Definition contents
-  document.getElementById('defScenarioBody').innerHTML = RT.cleanBio(BOT_DATA.definition.scenario || '<p><em>Empty</em></p>');
+  renderPersonality(BOT_DATA.definition.scenario,'defScenarioBody');
   renderPersonality(BOT_DATA.definition.personality);
-  document.getElementById('defExamplesBody').innerHTML = RT.cleanBio(BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>');
+  document.getElementById('defExamplesBody').innerHTML = RT.cleanBio(RT.visibleMessage(BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>'));
   renderGreetings();
   updateDefinitionTokenUI();
 }
 
 // Format only the display copy. The editor, prompts and exports keep the source.
-function renderPersonality(source) {
-  const box = document.getElementById('defPersonalityBody');
+function renderPersonality(source,id='defPersonalityBody') {
+  const box = document.getElementById(id);
   const template = document.createElement('template');
   template.innerHTML = RT.cleanBio(source || '<em>Empty</em>');
   if (!template.content.querySelector('br,p,div') && !/[\n\r`]|^\s*(?:#|>|[-*_])/.test(template.content.textContent)) {
@@ -438,7 +435,9 @@ function renderGreetings() {
     });
     switcher.appendChild(btn);
   });
-  document.getElementById('defGreetingContent').innerHTML = RT.cleanBio((BOT_DATA.definition.greetings || [])[activeGreetingIdx] || '');
+  const source=RT.visibleMessage((BOT_DATA.definition.greetings || [])[activeGreetingIdx] || '');
+  // Keep existing explicitly formatted greetings; plain text receives Markdown.
+  document.getElementById('defGreetingContent').innerHTML=/<\/?(?:p|div|br|em|i|b|strong|ul|ol|li|blockquote|h[1-6]|span|img|table|svg)\b/i.test(source)?RT.cleanBio(source):RT.messageMarkdown(source);
 }
 
 // =========================================================================
@@ -1468,7 +1467,16 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async e =>
     btn.disabled = false;
   }
 });
-document.getElementById('heroAvatarBtn').addEventListener('click', () => openModal('avatarLightboxModal'));
+const avatarLightbox=document.getElementById('avatarLightboxModal');
+avatarLightbox.addEventListener('click',closeModals);
+document.getElementById('heroAvatarBtn').addEventListener('click',async()=>{
+  if(!BOT_DATA.avatarUrl)return;
+  const id=BOT_DATA.id,img=document.getElementById('lightboxImg');
+  img.src=BOT_DATA.avatarUrl;openModal('avatarLightboxModal');avatarLightbox.focus();
+  if(!BOT_DATA.isLocalDraft&&id){
+    try{const original=await RT.originalAvatar(id);if(original&&original!==img.src){const full=new Image();full.src=original;await full.decode();if(id===BOT_DATA.id&&avatarLightbox.classList.contains('open'))img.src=original;}}catch{}
+  }
+});
 const continueChat=document.getElementById('continueChat');
 let continueRequest=0;
 async function refreshContinueChat(){

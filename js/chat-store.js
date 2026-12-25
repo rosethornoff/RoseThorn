@@ -185,7 +185,7 @@ window.RosethornChats = (() => {
     }
     if(op==='branches'){
       const parents=new Set(c.messages.map(m=>m.parent_id));
-      return c.messages.filter(m=>!parents.has(m.id)).reverse().slice(args.offset,args.offset+40).map(m=>({...m,preview:m.content.slice(0,150)}));
+      return c.messages.filter(m=>!parents.has(m.id)).reverse().slice(args.offset,args.offset+40).map(m=>({...m,preview:RT.visibleMessage(m.content).slice(0,150)}));
     }
     if(['turn','reroll','edit'].includes(op)&&args.key&&c.messages.some(m=>m.client_message_id===args.key))return {head:c.head,ids:[]};
     if(args.head!==c.head)throw Error('Reload the chat.');

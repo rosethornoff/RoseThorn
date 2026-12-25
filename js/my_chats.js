@@ -118,7 +118,7 @@ const API = window.ROSETHORN_API || {
         characterAvatar: raw.character_avatar || ch.avatar || raw.characterAvatar || 'https://i.postimg.cc/qvBGm0Y6/2.png',
         characterStatus: raw.character_status || (ch.is_deleted ? 'deleted' : (ch.is_public === false ? 'unpublished' : 'public')),
         title: raw.title || '',
-        lastMessage: raw.last_message || raw.summary || raw.lastMessage || '',
+        lastMessage: RT.visibleMessage(raw.last_message || raw.summary || raw.lastMessage || '').trim(),
         updatedAt: raw.updated_at || raw.last_message_at || raw.created_at || new Date().toISOString(),
         messageCount: Number(raw.message_count ?? raw.messages_count ?? 0),
         personaName: raw.persona_name || raw.persona?.name || 'User',
@@ -471,16 +471,6 @@ const API = window.ROSETHORN_API || {
           </div>
           <div class="setting-card">
             <div class="setting-info">
-              <h4>Confirm before deleting chats</h4>
-              <p>Ask for confirmation before permanently removing a chat.</p>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="setConfirmDelete" ${settings.confirmDelete ? 'checked' : ''} />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="setting-card">
-            <div class="setting-info">
               <h4>Default sort order</h4>
               <p>Choose how characters and chats are ordered by default.</p>
             </div>
@@ -497,7 +487,7 @@ const API = window.ROSETHORN_API || {
       const saveSettings = async () => {
         settings.showContinue = document.getElementById('setShowContinue').checked;
         settings.showPreviews = document.getElementById('setShowPreviews').checked;
-        settings.confirmDelete = document.getElementById('setConfirmDelete').checked;
+        settings.confirmDelete = true;
         settings.defaultSort = document.getElementById('setDefaultSort').value;
         sortMode = settings.defaultSort;
         chatSortSelect.value = sortMode;
@@ -510,7 +500,7 @@ const API = window.ROSETHORN_API || {
         }).catch(()=>window.showToast('Settings not saved. Reload to sync changes.'));
       };
 
-      ['setShowContinue', 'setShowPreviews', 'setConfirmDelete', 'setDefaultSort']
+      ['setShowContinue', 'setShowPreviews', 'setDefaultSort']
         .forEach(id => document.getElementById(id).addEventListener('change', saveSettings));
     }
 
@@ -632,6 +622,7 @@ else if (activeView === 'settings') {
         pendingDelete = { type: 'folder', id: f.id };
         document.getElementById('confirmModalTitle').textContent = `Delete "${f.name}"?`;
         document.getElementById('confirmModalText').textContent = 'Chats inside this folder will not be deleted — they will stay in All Chats.';
+        document.getElementById('confirmDeleteBtn').textContent='Delete folder';
         openModal('confirmModal');
       }
     });
@@ -676,14 +667,11 @@ else if (activeView === 'settings') {
       const delChatBtn = e.target.closest('[data-delete-chat]');
       if (delChatBtn) {
         const id = delChatBtn.dataset.deleteChat;
-        if (!settings.confirmDelete) {
-          await performDeleteChat(id);
-        } else {
-          pendingDelete = { type: 'chat', id };
-          document.getElementById('confirmModalTitle').textContent = 'Delete chat?';
-          document.getElementById('confirmModalText').textContent = 'This conversation will be permanently deleted.';
-          openModal('confirmModal');
-        }
+        pendingDelete = { type: 'chat', id };
+        document.getElementById('confirmModalTitle').textContent = 'Delete chat?';
+        document.getElementById('confirmModalText').textContent = 'This conversation and its messages will be permanently deleted. This cannot be undone.';
+        document.getElementById('confirmDeleteBtn').textContent='Delete permanently';
+        openModal('confirmModal');
       }
     });
 
@@ -713,22 +701,9 @@ else if (activeView === 'settings') {
     });
 
     async function performDeleteChat(id) {
-      const local = window.RosethornChats.isLocal(id);
-      if (local) {
-        try {
-          window.RosethornChats.deleteLocal(id);
-        } catch {
-          window.showToast('Could not delete chat.');
-          return;
-        }
-      }
-      allChats = allChats.filter(c => c.id !== id);
-      renderActiveView();
-      window.showToast('Chat deleted');
-      if (local) return;
-      try {
-        await fetch(API.endpoints.chatById(id), { method: 'DELETE', credentials: 'include', headers: API.headers });
-      } catch {}
+      try{await window.RosethornChats.removeChat(id);}
+      catch{window.showToast('Could not delete chat. Please try again.');return;}
+      allChats=allChats.filter(c=>c.id!==id);renderActiveView();window.showToast('Chat deleted');
     }
 
     document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {

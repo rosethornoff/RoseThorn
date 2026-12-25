@@ -221,13 +221,29 @@
         const action=document.getElementById(id);
         if(action)action.disabled=notificationBusy||!notifications.length;
       }
-      listEl.innerHTML = '';
       if (!visible.length) {
         listEl.innerHTML = `<div class="rt-notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
         return;
       }
 
-      visible.forEach(item => {
+      // Keep unchanged notification nodes and their animated cosmetic Shadow DOM.
+      const existing=new Map([...listEl.children].filter(n=>n._rtNoticeKey).map(n=>[n._rtNoticeKey,n]));
+      const ordered=[];
+      visible.forEach((item,index) => {
+        const key=item.id?'id:'+item.id:'row:'+index+':'+String(item.text||'');
+        const signature=JSON.stringify({...item,unread:undefined,time:undefined});
+        let row=existing.get(key);
+        if(row&&row._rtNoticeSignature===signature){
+          row._rtNoticeItem=item;
+          const btn=row.querySelector('.rt-notif-item');
+          btn.classList.toggle('is-unread',!!item.unread);
+          const time=btn.querySelector('.rt-notif-item-time');if(time&&time.textContent!==String(item.time||''))time.textContent=item.time||'';
+          const dot=btn.querySelector('.rt-notif-unread-dot');
+          if(item.unread&&!dot){const next=document.createElement('span');next.className='rt-notif-unread-dot';next.setAttribute('aria-label','Unread');btn.append(next);}
+          else if(!item.unread&&dot)dot.remove();
+          const remove=row.querySelector('.rt-notif-delete');if(remove)remove.disabled=notificationBusy;
+          ordered.push(row);return;
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `rt-notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' rt-notif-character' : ''}`;
@@ -242,6 +258,7 @@
           ${item.unread ? '<span class="rt-notif-unread-dot" aria-label="Unread"></span>' : ''}
         `;
         btn.addEventListener('click', async () => {
+          const item=row._rtNoticeItem;
           if(item.id)await RT.read(item.id).catch(()=>{});
           if(item.targetCosmetics){location.href='profile.html?customize=cosmetics';return;}
           if(item.targetShop){
@@ -262,16 +279,20 @@
             window.location.href = `profile.html?user=${encodeURIComponent(item.targetAuthor)}`;
           }
         });
-        const row=document.createElement('div');
+        row=document.createElement('div');
+        row._rtNoticeKey=key;row._rtNoticeSignature=signature;row._rtNoticeItem=item;
         row.className='rt-notif-row';
         row.appendChild(btn);
         if(item.id){
-          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',item));
+          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',row._rtNoticeItem));
           remove.disabled=notificationBusy;
           row.appendChild(remove);
         }
-        listEl.appendChild(row);
+        ordered.push(row);
       });
+      const keep=new Set(ordered);
+      for(const child of [...listEl.children])if(!keep.has(child))child.remove();
+      ordered.forEach((row,index)=>{if(listEl.children[index]!==row)listEl.insertBefore(row,listEl.children[index]||null);});
       listEl.scrollTop=scrollTop;
     }
 

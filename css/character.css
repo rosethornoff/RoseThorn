@@ -2232,9 +2232,8 @@ html body [data-ui="div-margin-top"] { margin-top:14px; padding-top:12px; border
 html body [data-ui="btn-min-height-2"] { min-height:36px; padding:0 15px; font-size:12.5px; }
 #lorebookEntriesList { display:flex; flex-direction:column; gap:10px; font-size:13px; }
 html body [data-ui="modal-text-align"] { text-align:center; width:min(440px, 100%); }
-#lightboxStage { width:100%; aspect-ratio:1/1; border-radius:18px; overflow:hidden; background:#141918; display:grid; place-items:center; border:1px solid var(--line); }
-#lightboxMonogram { font-family:Georgia,serif; font-style:italic; font-size:110px; color:rgba(247,230,238,.82); }
-#lightboxImg { width:100%; height:100%; object-fit:cover; display:none; }
+#avatarLightboxModal{padding:0;cursor:zoom-out;overflow:hidden;background:rgba(0,0,0,.88);backdrop-filter:blur(5px);outline:none}
+#lightboxImg{width:auto;height:auto;max-width:100vw;max-height:100vh;max-height:100dvh;object-fit:contain;display:none;cursor:zoom-out;border:0;border-radius:0;box-shadow:none;background:transparent}
 html body [data-ui="p-margin-2"] { margin:0 0 18px; font-size:13.5px; color:var(--muted); }
 #deleteCharName { color:var(--text); }
 html body [data-ui="div-display-2"] { display:flex; justify-content:flex-end; gap:10px; }
@@ -2258,27 +2257,27 @@ html body [data-ui="div-display-4"] { display:flex; justify-content:flex-end; ga
 #heroCreatorAvatar img{display:block;min-width:0;min-height:0}
 
 /* Read-only Personality panel */
-#defPersonalityBody {overflow-wrap:anywhere}
-#defPersonalityBody .persona-heading {
+:is(#defPersonalityBody,#defScenarioBody) {overflow-wrap:anywhere}
+:is(#defPersonalityBody,#defScenarioBody) .persona-heading {
   width:100%;max-width:100%;box-sizing:border-box;
   background:linear-gradient(90deg,rgba(255,47,135,.025) 0px,rgba(255,47,135,.13) 18px);
   border:0;border-radius:0 24px 24px 0;color:#ff94c2;
   margin:.85em 0 .45em;padding:.35em 1.4em .35em 1.2em;
   font-weight:750;letter-spacing:.045em;text-transform:uppercase;
 }
-#defPersonalityBody ul {list-style:disc outside;margin:.35em 0;padding-left:1.35em}
-#defPersonalityBody li::marker {color:#ff94c2}
-#defPersonalityBody code {
+:is(#defPersonalityBody,#defScenarioBody) ul {list-style:disc outside;margin:.35em 0;padding-left:1.35em}
+:is(#defPersonalityBody,#defScenarioBody) li::marker {color:#ff94c2}
+:is(#defPersonalityBody,#defScenarioBody) code {
   color:#ffb1d3;background:rgba(255,47,135,.16);border:1px solid rgba(255,90,160,.28);
   border-radius:4px;padding:.08em .38em;font: .93em ui-monospace,monospace;
   box-decoration-break:clone;-webkit-box-decoration-break:clone;
 }
-#defPersonalityBody blockquote {
+:is(#defPersonalityBody,#defScenarioBody) blockquote {
   margin:.6em 0;padding:.6em 1em;color:#ffdaeb;font-style:italic;
   border-left:3px solid #ee619e99;background:rgba(255,47,135,.08);border-radius:0 5px 5px 0;
 }
-#defPersonalityBody blockquote blockquote {margin:0}
-#defPersonalityBody hr {border:0;height:1px;background:rgba(255,148,194,.35);margin:1em 0}
+:is(#defPersonalityBody,#defScenarioBody) blockquote blockquote {margin:0}
+:is(#defPersonalityBody,#defScenarioBody) hr {border:0;height:1px;background:rgba(255,148,194,.35);margin:1em 0}
 
 #staffPersonalityBtn {display:none}
 html.rt-staff #staffPersonalityBtn:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;color:#ffacd0;background:#ff559811;border:1px solid #ff85b74d}
@@ -2360,11 +2359,11 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 }
 
 /* Keep Markdown heading levels visually distinct without changing their text. */
-#defPersonalityBody .persona-heading[data-level="quote"]{width:100%}
-#defPersonalityBody .persona-heading[data-level="1"]{width:86%}
-#defPersonalityBody .persona-heading[data-level="2"]{width:72%}
-#defPersonalityBody .persona-heading[data-level="3"]{width:64%}
-@media(max-width:480px){#defPersonalityBody .persona-heading[data-level="1"]{width:88%}#defPersonalityBody .persona-heading[data-level="2"]{width:76%}#defPersonalityBody .persona-heading[data-level="3"]{width:68%}}
+:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="quote"]{width:100%}
+:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="1"]{width:86%}
+:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="2"]{width:72%}
+:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="3"]{width:64%}
+@media(max-width:480px){:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="1"]{width:88%}:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="2"]{width:76%}:is(#defPersonalityBody,#defScenarioBody) .persona-heading[data-level="3"]{width:68%}}
 
 
 .hero-tag[href]{text-decoration:none;color:inherit;cursor:pointer}.hero-tag[href]:hover,.hero-tag[href]:focus-visible{border-color:var(--rose,#ff8fbe);color:var(--rose,#ff8fbe)}

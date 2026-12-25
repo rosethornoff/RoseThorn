@@ -88,7 +88,7 @@
     for(const row of messages.querySelectorAll('.rt-live-message'))if(!rows.includes(row))row.remove();
     for(const item of items){
       item.labelNode.textContent=item.label;
-      item.bodyNode.textContent=personaText(item.content);
+      item.bodyNode.textContent=personaText(RT.visibleMessage(item.content));
       if(item.row.parentNode!==messages)messages.append(item.row);
     }
     chatState.hidden=messages.childElementCount>0;
@@ -217,7 +217,7 @@
       async function more(){
         const rows=await store.history(chatId,'branches',{offset});
         for(const row of rows){
-          const label=(row.id===activeChat.head?'✓ ':'')+new Date(row.created_at).toLocaleString()+' · '+row.role+' — '+row.preview;
+          const label=(row.id===activeChat.head?'✓ ':'')+new Date(row.created_at).toLocaleString()+' · '+row.role+' — '+RT.visibleMessage(row.preview);
           d.append(button(label,async()=>{d.close();await select(row.id)}));
         }
         offset+=rows.length;
@@ -296,7 +296,7 @@
     tools.hidden=true;header.append(tools,more);
     const copyBtn=icon('copy','Copy message',null);
     copyBtn.onclick=async()=>{
-      try{await navigator.clipboard.writeText(m.content);}
+      try{await navigator.clipboard.writeText(RT.visibleMessage(m.content));}
       catch{
         const ta=document.createElement('textarea');
         ta.value=m.content;ta.style.position='fixed';ta.style.opacity='0';
@@ -352,12 +352,14 @@
   async function renderMessages(history) {
     const version=++renderVersion;
     get('older').hidden=!history[0]?.parent_id;
-    const displayed=await ChatTools.transform(history,'display').catch(()=>history.map(m=>m.content));
+    const displayHistory=history.map(m=>({...m,content:RT.visibleMessage(m.content)}));
+    const displayed=await ChatTools.transform(displayHistory,'display').catch(()=>displayHistory.map(m=>m.content));
     if(version!==renderVersion)return;
     const fragment = document.createDocumentFragment();
     for (const [i,message] of history.entries()) {
-      const content = displayed[i] ?? message.content;
-      if (typeof content !== 'string' || !content.trim()) continue;
+      const transformed=displayed[i]??displayHistory[i].content;
+      if(typeof transformed!=='string'||(!transformed.trim()&&!message.content?.trim()))continue;
+      const content=RT.visibleMessage(transformed);
       const user = message.role === 'user';
       const row = document.createElement('li');
       row.className = user ? 'message user' : 'message';
@@ -366,24 +368,11 @@
       author.textContent = user ? (message.persona_name || 'User') : characterName;
       const body = document.createElement('div');
       body.className = 'message-body';
-      const escaped = content
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      if(content!==message.content && /<[a-z][^>]*>/i.test(content)){
+      if(transformed!==displayHistory[i].content && /<[a-z][^>]*>/i.test(content)){
         body.classList.add('rt-regex-body');
         body.innerHTML=RT.cleanBio(content);
         for(const img of body.querySelectorAll('img'))img.referrerPolicy='no-referrer';
-      }else {
-        // Use actual paragraph and line-break nodes, not whitespace-only formatting;
-        // browser page translation can normalize whitespace inside a single text node.
-        body.innerHTML=escaped.replace(/\r\n?/g,'\n').split(/\n[\t ]*\n/).map(paragraph=>
-          '<p class="rt-chat-paragraph">'+paragraph
-            .replace(/`([^`]+)`/g,'<code>$1</code>')
-            .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
-            .replace(/\*([^*]+)\*/g,'<em>$1</em>')
-            .replace(/(«[^»]+»|"[^"]+")/g,'<span class="chat-dialogue">$1</span>')
-            .replace(/\n/g,'<br>')+'</p>'
-        ).join('');
-      }
+      }else body.innerHTML=RT.messageMarkdown(content,{dialogue:true});
       // Replace macros after formatting/sanitizing: names are plain text, never HTML.
       const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{
         acceptNode:node=>node.parentElement?.closest('style,script')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT
@@ -705,7 +694,7 @@
     results.replaceChildren();
     for(const row of sessions){
       const title=sessionTitle(row);
-      if(![title,row.preview].join(' ').toLowerCase().includes(query))continue;
+      if(![title,RT.visibleMessage(row.preview)].join(' ').toLowerCase().includes(query))continue;
       const card=document.createElement('article');
       if(row.id===chatId)card.setAttribute('aria-current','true');
       function node(tag,cls,value){
@@ -732,13 +721,13 @@
       action('export','Export JSONL',()=>downloadSession(row,'jsonl'));
       action('text','Download TXT',()=>downloadSession(row,'txt'));
       action('trash','Delete chat',async()=>{
-        if(!await RT.ask('Delete chat','Permanently delete “'+title+'” and all its messages?','Delete'))return;
+        if(!await RT.ask('Delete chat','Permanently delete “'+title+'” and all its messages?','Delete permanently'))return;
         await store.removeChat(row.id);
         sessions=sessions.filter(c=>c.id!==row.id);
         if(row.id===chatId)location.replace(sessions.length?store.href(sessions[0].id,returnOrigin):store.backHref(returnOrigin));
         else renderSessions();
       });
-      node('div','historyPreview',row.preview||'No messages yet');
+      node('div','historyPreview',RT.visibleMessage(row.preview).trim()||'No messages yet');
       results.append(card);
     }
     if(!results.childElementCount)results.textContent=query?'No matching chats.':'No chats yet.';
