@@ -399,11 +399,14 @@ function syncCatalogActions(){
 function renderCard(item) {
   const action=catalogAction(item);
   const wished = state.wishlist.includes(item.id);
+  const fullCover=!!item.image_url||hasEffectPresentation(item);
+  const coverImage=item.image_url?'<img src="'+escapeHtml(item.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'';
   return `
-    <article class="rt-card rt-shop-product" data-id="${item.id}">
+    <article class="rt-card rt-shop-product ${fullCover?'has-product-cover':''}" data-id="${item.id}">
+      ${fullCover?'<div class="rt-product-cover" aria-hidden="true">'+coverImage+'</div>':''}
       <button type="button" class="rt-product-open" data-preview="${item.id}" aria-haspopup="dialog" aria-label="Preview ${escapeHtml(item.name)}"></button>
       <div class="rt-card-preview" data-slot="card-preview-${item.id}">
-        ${item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url ? `<img class="rt-card-image" src="${escapeHtml(item.image_url || item.asset_url || item.avatar_square_url || item.avatar_round_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+        ${!fullCover&&(item.asset_url || item.avatar_square_url || item.avatar_round_url) ? `<img class="rt-card-image" src="${escapeHtml(item.asset_url || item.avatar_square_url || item.avatar_round_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       </div>
       <button type="button" class="rt-card-heart rt-product-wish ${wished ? 'is-saved' : ''}" data-wish="${item.id}" aria-pressed="${wished}" aria-label="${wished ? 'Remove from wishlist' : 'Add to wishlist'}" title="${wished ? 'Remove from wishlist' : 'Add to wishlist'}">${heartIcon}</button>
       <div class="rt-card-body">
@@ -574,16 +577,8 @@ function renderSections() {
   for(const card of sectionsEl.querySelectorAll('.rt-shop-product')){
     const item=SHOP_CATALOG.find(row=>row.id===card.dataset.id);
     if(!item)continue;
-    const target=card.querySelector('.rt-card-preview');
-    if(drawEffectPresentation(target,item)||!item.image_url)continue;
-    const img=target.querySelector('.rt-card-image');
-    if(!img)continue;
-    const fitPresentation=()=>{
-      if(!img.naturalWidth||!img.naturalHeight)return;
-      const ratio=img.naturalWidth/img.naturalHeight;
-      img.classList.toggle('is-wide-presentation',ratio>=1.2&&ratio<=1.6);
-    };
-    if(img.complete)fitPresentation();else img.addEventListener('load',fitPresentation,{once:true});
+    const target=card.querySelector('.rt-product-cover')||card.querySelector('.rt-card-preview');
+    drawEffectPresentation(target,item);
   }
 }
 

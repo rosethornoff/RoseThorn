@@ -1565,25 +1565,34 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 .rt-banner-bundle-option input{flex:none;accent-color:#ed2d7d;}
 .rt-banner-bundle-option span{overflow-wrap:anywhere;min-width:0;}
 
-/* Wide (including 4:3) presentation media fills the cover without stretching
-   individual pixels. Keep square and transparent frame assets contained. */
-.rt-shop-product .rt-card-preview>.rt-card-image.is-wide-presentation{
-  padding:0;
-  object-fit:cover;
-  object-position:center;
-  mask-image:linear-gradient(to bottom,#000 0%,#000 73%,rgba(0,0,0,.78) 85%,transparent 100%);
+
+/* Presentation images are full-bleed across the whole catalog card.
+   A feathered blur sits behind the text, not on the artwork above it. */
+.rt-shop-product>.rt-product-cover{
+  position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none;
 }
-.rt-shop-product .rt-card-preview>.rt-effect-presentation-stage{
-  mask-image:linear-gradient(to bottom,#000 0%,#000 73%,rgba(0,0,0,.78) 85%,transparent 100%);
+.rt-shop-product>.rt-product-cover>img{
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
 }
-.rt-shop-product .rt-card-preview:has(>.rt-card-image.is-wide-presentation,>.rt-effect-presentation-stage):not(:has(>.rt-hover-preview))::after{
-  content:"";
-  position:absolute;
-  inset:auto 0 0;
-  height:24%;
-  pointer-events:none;
-  z-index:1;
-  backdrop-filter:blur(3px);
-  -webkit-backdrop-filter:blur(3px);
-  mask-image:linear-gradient(to bottom,transparent,#000);
+.rt-shop-product>.rt-product-cover>.rt-effect-presentation-stage{
+  position:absolute;inset:0;width:100%;height:100%;mask-image:none;
+}
+.rt-shop-product>.rt-product-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,transparent 42%,rgba(5,12,10,.06) 57%,rgba(5,12,10,.3) 76%,rgba(5,12,10,.58) 100%);
+}
+.rt-shop-product.has-product-cover .rt-card-preview{z-index:1;}
+.rt-shop-product.has-product-cover .rt-card-body{position:relative;}
+.rt-shop-product.has-product-cover:not(:has(.rt-hover-preview)) .rt-card-body::before{
+  content:"";position:absolute;inset:-38px 0 0;z-index:1;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,rgba(8,16,13,.10) 60%,rgba(8,16,13,.23));
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.18) 22%,rgba(0,0,0,.8) 50%,#000 76%);
+}
+.rt-shop-product.has-product-cover:not(:has(.rt-hover-preview)) :is(.rt-card-title,.rt-card-price){
+  position:relative;z-index:2;color:#fff4f8;text-shadow:0 1px 5px #000b,0 1px 2px #0008;
+}
+.rt-shop-product.has-product-cover:has(.rt-hover-preview)>.rt-product-cover{visibility:hidden;}
+@media(max-width:680px){
+  .rt-shop-product.has-product-cover:not(:has(.rt-hover-preview)) .rt-card-body::before{inset:-28px 0 0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
 }
