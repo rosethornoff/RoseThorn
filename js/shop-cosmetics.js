@@ -852,7 +852,17 @@ function start(){
  function bannerTextTemplate(code){
   const raw=String(code||'');
   if(raw.length>30000)throw Error('Banner text code is too long.');
-  return buildTemplate({category:'banner-text',...splitCode(raw)},true);
+  const tpl=buildTemplate({category:'banner-text',...splitCode(raw)},true);
+  // Dropped link/style metadata must not leave newlines at the edges of
+  // visible banner markup (each newline was rendered as a full text line).
+  for(const [edge,pattern] of [['firstChild',/^[\t\n\f\r ]+/],['lastChild',/[\t\n\f\r ]+$/]]){
+   while(tpl.fragment[edge]?.nodeType===3){
+    const node=tpl.fragment[edge],text=node.textContent.replace(pattern,'');
+    if(!text){node.remove();continue;}
+    node.textContent=text;break;
+   }
+  }
+  return tpl;
  }
  function validateBannerText(code){bannerTextTemplate(code);return true;}
  function renderBannerText(target,code,text,slot){
@@ -880,7 +890,7 @@ function start(){
    const accessible=document.createElement('span');accessible.textContent=content||inner.textContent;
    accessible.style.cssText='position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;';
    const shadow=host.attachShadow({mode:'open'}),style=document.createElement('style');
-   style.textContent=':where(.rt-banner-text){display:block;position:relative;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:pre-line;} :where(.rt-banner-text,.rt-banner-text h1,.rt-banner-text h2,.rt-banner-text h3,.rt-banner-text h4,.rt-banner-text h5,.rt-banner-text h6,.rt-banner-text p){margin:0;font:inherit;color:inherit;} :where(.rt-banner-text svg){max-width:100%;height:auto;}'+'\n'+css+'\n*{pointer-events:none!important;}';
+   style.textContent=':where(.rt-banner-text){display:block;position:relative;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:'+(hasMarkup?'normal':'pre-line')+';} :where(.rt-banner-text,.rt-banner-text h1,.rt-banner-text h2,.rt-banner-text h3,.rt-banner-text h4,.rt-banner-text h5,.rt-banner-text h6,.rt-banner-text p){margin:0;font:inherit;color:inherit;} :where(.rt-banner-text svg){max-width:100%;height:auto;}'+'\n'+css+'\n*{pointer-events:none!important;}';
    shadow.append(style,inner);target.replaceChildren(accessible,host);return true;
   }catch{return false;}
  }
