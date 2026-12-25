@@ -1621,3 +1621,14 @@ button.rt-banner-product:hover,button.rt-banner-product:focus-visible{background
 .rt-manage-bundle-root.is-parent-active{border-color:rgba(255,64,141,.45);}
 .rt-manage-product-children .rt-manage-item.rt-manage-component{padding-left:10px;border-left:1px solid var(--rt-border);}
 .rt-manage-product-children .rt-manage-item.is-selected{border-color:#ff408d;}
+
+/* Isolated per-slide title and description customization. */
+.rt-banner-code-details{border:1px solid var(--rt-border);border-radius:10px;background:rgba(5,14,10,.26);padding:10px 12px;min-width:0;}
+.rt-banner-code-details>summary{cursor:pointer;font-size:13px;font-weight:650;}
+.rt-banner-code-fields{display:grid;gap:8px;min-width:0;padding-top:12px;}
+.rt-banner-code-fields small{font-size:12px;color:var(--rt-muted);line-height:1.55;overflow-wrap:anywhere;}
+.rt-banner-code-fields textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;font-size:12px!important;line-height:1.5;}
+#bannerCodeStatus:empty{display:none;}
+#bannerCodeStatus{margin:0;color:#ff98b9;}
+.rt-banner-draft-copy>strong:has([data-rt-banner-text]){display:block;}
+#bannerDraftDescription[hidden],#heroDescription[hidden]{display:none!important;}

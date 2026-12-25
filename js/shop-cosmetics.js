@@ -846,6 +846,44 @@ function start(){
  window.addEventListener('rt-avatar-frame-changed',refresh);window.addEventListener('rt-shop-equipped-changed',refresh);
  window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});setInterval(()=>{if(!document.hidden)schedule();},60000);
 }
-window.RTCosmetics={validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh};
+
+ // Banner text runs inside its own decorative shadow root. The saved
+ // plain title/description remains available to the menu and as a fallback.
+ function bannerTextTemplate(code){
+  const raw=String(code||'');
+  if(raw.length>30000)throw Error('Banner text code is too long.');
+  return buildTemplate({category:'banner-text',...splitCode(raw)},true);
+ }
+ function validateBannerText(code){bannerTextTemplate(code);return true;}
+ function renderBannerText(target,code,text,slot){
+  if(!String(code||'').trim())return false;
+  try{
+   const tpl=bannerTextTemplate(code);
+   const name=slot==='description'?'description':'title',selector='.rt-banner-'+name;
+   const content=String(text||'');
+   for(const node of tpl.fragment.querySelectorAll('[data-slot="'+name+'"],[data-slot="text"],[data-rt-slot="'+name+'"],[data-rt-slot="text"]'))node.textContent=content;
+   const walker=document.createTreeWalker(tpl.fragment,NodeFilter.SHOW_TEXT);let node;
+   while(node=walker.nextNode())node.textContent=node.textContent.replace(/\{\{\s*(?:title|description|text)\s*\}\}/gi,()=>content);
+   const hasMarkup=tpl.fragment.children.length>0;
+   const inner=document.createElement(hasMarkup?'div':name==='title'?'h1':'p');inner.className='rt-banner-text rt-banner-'+name;
+   if(!tpl.fragment.textContent.trim()&&!tpl.fragment.querySelector('svg')){
+    const leaf=tpl.fragment.children.length===1&&!tpl.fragment.children[0].children.length?tpl.fragment.children[0]:null;
+    if(leaf)leaf.textContent=content;else inner.textContent=content;
+   }
+   inner.append(tpl.fragment);
+   let css=tpl.css;if(css&&!css.includes('{'))css=selector+'{'+css+'}';
+   for(const font of tpl.fonts)loadFont(font);
+   const host=document.createElement('span');host.style.cssText='display:block;position:relative;max-width:100%;min-width:0;isolation:isolate;contain:layout paint style;overflow:clip;overflow-clip-margin:12px;pointer-events:none;';
+   host.dataset.rtBannerText=name;host.inert=true;
+   // The original heading/description remains in the accessibility tree.
+   host.setAttribute('aria-hidden','true');
+   const accessible=document.createElement('span');accessible.textContent=content||inner.textContent;
+   accessible.style.cssText='position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;';
+   const shadow=host.attachShadow({mode:'open'}),style=document.createElement('style');
+   style.textContent=':where(.rt-banner-text){display:block;position:relative;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:pre-line;} :where(.rt-banner-text,.rt-banner-text h1,.rt-banner-text h2,.rt-banner-text h3,.rt-banner-text h4,.rt-banner-text h5,.rt-banner-text h6,.rt-banner-text p){margin:0;font:inherit;color:inherit;} :where(.rt-banner-text svg){max-width:100%;height:auto;}'+'\n'+css+'\n*{pointer-events:none!important;}';
+   shadow.append(style,inner);target.replaceChildren(accessible,host);return true;
+  }catch{return false;}
+ }
+window.RTCosmetics={validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh,validateBannerText,renderBannerText};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

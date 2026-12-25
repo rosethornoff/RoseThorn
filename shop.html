@@ -14,15 +14,15 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-notice-frame9">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-grouped18">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-banner-text1">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
-  <script defer src="js/security.js?v=dec25-fx20"></script>
+  <script defer src="js/security.js?v=dec25-banner-text1"></script>
   <script defer src="js/header-menu.js?v=dec25-notice-frame9"></script>
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
-  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-fx20"></script>
-  <script defer src="js/shop.js?v=dec25-grouped19"></script>
+  <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-banner-text1"></script>
+  <script defer src="js/shop.js?v=dec25-banner-text1"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -101,6 +101,17 @@
           <input id="bannerTitleInput" maxlength="120" type="text" required placeholder="Collection name">
           <label for="bannerDescriptionInput">Description</label>
           <textarea id="bannerDescriptionInput" maxlength="1000" rows="3" placeholder="Describe the collection"></textarea>
+          <details class="rt-banner-code-details" id="bannerCodeDetails">
+            <summary>Customize title and description with code</summary>
+            <div class="rt-banner-code-fields">
+              <small>HTML, CSS or inline SVG. Use <code>{{title}}</code> and <code>{{description}}</code> to insert the title or description above. CSS targets: <code>.rt-banner-title</code> and <code>.rt-banner-description</code>.</small>
+              <label for="bannerTitleCode">Title code</label>
+              <textarea id="bannerTitleCode" rows="6" maxlength="30000" spellcheck="false" placeholder=".rt-banner-title { color: #ffe2a5; text-shadow: 0 0 8px #dca158; }"></textarea>
+              <label for="bannerDescriptionCode">Description code</label>
+              <textarea id="bannerDescriptionCode" rows="6" maxlength="30000" spellcheck="false" placeholder=".rt-banner-description { font-style: italic; }"></textarea>
+              <p class="rt-card-desc" id="bannerCodeStatus" role="status" aria-live="polite"></p>
+            </div>
+          </details>
           <label for="bannerImageUrl">Banner background</label>
           <input id="bannerImageUrl" type="url" maxlength="2048" placeholder="https://…">
           <input id="bannerImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload banner background">

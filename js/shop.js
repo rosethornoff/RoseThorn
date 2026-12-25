@@ -1471,6 +1471,7 @@ const defaultBanner={id:'default',title:'Custom Cosmetics',description:'Find you
 let bannerSlides=[],bannerIndex=0,bannerRequest=0;
 const shopHero=getField('shopHero'),heroProducts=getField('heroProducts'),bannerDialog=getField('manageBannerDialog'),bannerForm=getField('bannerSlideForm');
 const bannerTitleInput=getField('bannerTitleInput'),bannerDescriptionInput=getField('bannerDescriptionInput'),bannerImageUrl=getField('bannerImageUrl'),bannerImageFile=getField('bannerImageFile'),bannerBundleChoices=getField('bannerBundleSelect'),bannerOrderInput=getField('bannerOrderInput'),bannerPublishedInput=getField('bannerPublishedInput'),bannerStatus=getField('bannerFormStatus');
+const bannerTitleCode=getField('bannerTitleCode'),bannerDescriptionCode=getField('bannerDescriptionCode'),bannerCodeStatus=getField('bannerCodeStatus');
 let bannerAdminSlides=[],bannerAdminCatalog=[],bannerSelectedIds=[],bannerEditId=null,bannerFile=null,bannerFilePreview='',bannerBusy=false,bannerReady=false;
 function slideBundleIds(slide){
   const ids=Array.isArray(slide?.bundle_ids)&&slide.bundle_ids.length?slide.bundle_ids:[slide?.bundle_id];
@@ -1506,13 +1507,32 @@ function drawBannerProducts(el,bundleIds,catalog,interactive=true){
   }
   el.scrollLeft=scroll;
 }
+function renderBannerCopy(slide,title,description){
+  const titleText=slide.title||'Collection name',descriptionText=slide.description||'';
+  if(!window.RTCosmetics?.renderBannerText(title,slide.title_code,titleText,'title')){
+    if(titleText===defaultBanner.title){const em=document.createElement('em');em.textContent='Cosmetics';title.replaceChildren('Custom ',em);}else title.textContent=titleText;
+  }
+  const customDescription=window.RTCosmetics?.renderBannerText(description,slide.description_code,descriptionText,'description');
+  if(!customDescription)description.textContent=descriptionText;
+  description.hidden=!descriptionText&&!customDescription;
+}
+function bannerCodeDraft(){
+  return {title_code:bannerTitleCode.value.trim(),description_code:bannerDescriptionCode.value.trim()};
+}
+function validateBannerCodes(codes){
+  for(const [key,label] of [['title_code','Title'],['description_code','Description']]){
+    try{if(codes[key])RTCosmetics.validateBannerText(codes[key]);}catch(err){throw Error(label+': '+err.message);}
+  }
+}
+function refreshBannerDraftCopy(){
+  const codes=bannerCodeDraft();
+  try{validateBannerCodes(codes);bannerCodeStatus.textContent='';}catch(err){bannerCodeStatus.textContent=err.message;}
+  renderBannerCopy({title:bannerTitleInput.value.trim(),description:bannerDescriptionInput.value.trim(),...codes},getField('bannerDraftTitle'),getField('bannerDraftDescription'));
+}
 function renderShopBanner(){
   const slides=bannerSlides.length?bannerSlides:[defaultBanner];
   bannerIndex=Math.max(0,Math.min(bannerIndex,slides.length-1));
-  const slide=slides[bannerIndex],title=getField('shopTitle');
-  if(slide.title===defaultBanner.title){const em=document.createElement('em');em.textContent='Cosmetics';title.replaceChildren('Custom ',em);}else title.textContent=slide.title;
-  getField('heroDescription').textContent=slide.description||'';
-  getField('heroDescription').hidden=!slide.description;
+  const slide=slides[bannerIndex];renderBannerCopy(slide,getField('shopTitle'),getField('heroDescription'));
   const url=safeUrl(slide.image_url);setBannerImage(getField('heroBackground'),url);shopHero.classList.toggle('has-banner-image',!!url);
   drawBannerProducts(heroProducts,slideBundleIds(slide),SHOP_CATALOG);
   const nav=getField('heroCarouselNav');nav.hidden=slides.length<2;
@@ -1551,8 +1571,7 @@ function renderBannerEditorList(){
 }
 function refreshBannerDraft(renderItems=true){
   setBannerImage(getField('bannerDraftImage'),bannerFilePreview||safeUrl(bannerImageUrl.value.trim()));
-  getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';
-  getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();
+  refreshBannerDraftCopy();
   if(renderItems)drawBannerProducts(getField('bannerDraftProducts'),bannerSelectedIds,bannerAdminCatalog,false);
 }
 const bannerBundleSearch=getField('bannerBundleSearch'),bannerBundleToggle=getField('bannerBundleToggle'),bannerBundlePicker=getField('bannerBundlePicker');
@@ -1627,6 +1646,7 @@ bannerDialog.addEventListener('close',()=>setBannerBundleMenu(false));
 function editBannerSlide(slide=null){
   clearBannerFile();bannerEditId=slide?.id||null;
   bannerTitleInput.value=slide?.title||'';bannerDescriptionInput.value=slide?.description||'';bannerImageUrl.value=slide?.image_url||'';
+  bannerTitleCode.value=slide?.title_code||'';bannerDescriptionCode.value=slide?.description_code||'';getField('bannerCodeDetails').open=!!(bannerTitleCode.value||bannerDescriptionCode.value);
   bannerOrderInput.value=String(slide?.sort_order??Math.min(9999,bannerAdminSlides.length?Math.max(...bannerAdminSlides.map(r=>r.sort_order))+1:0));
   bannerPublishedInput.checked=slide?!!slide.published:true;
   bannerSelectedIds=slideBundleIds(slide);bannerBundleSearch.value='';setBannerBundleMenu(false);renderBannerSelectedBundles();renderBannerBundleChoices();
@@ -1658,15 +1678,16 @@ bannerImageFile.addEventListener('change',()=>{
   if(bannerFilePreview)URL.revokeObjectURL(bannerFilePreview);bannerFile=file;bannerFilePreview=URL.createObjectURL(file);bannerImageUrl.value='';bannerStatus.textContent='';refreshBannerDraft(false);
 });
 bannerImageUrl.addEventListener('input',()=>{clearBannerFile();refreshBannerDraft(false);});
-for(const el of [bannerTitleInput,bannerDescriptionInput])el.addEventListener('input',()=>{getField('bannerDraftTitle').textContent=bannerTitleInput.value.trim()||'Collection name';getField('bannerDraftDescription').textContent=bannerDescriptionInput.value.trim();});
+for(const el of [bannerTitleInput,bannerDescriptionInput,bannerTitleCode,bannerDescriptionCode])el.addEventListener('input',refreshBannerDraftCopy);
 bannerForm.addEventListener('submit',async e=>{
   e.preventDefault();if(bannerBusy||!bannerReady||!shopModerator)return;
   let url=bannerImageUrl.value.trim();const title=bannerTitleInput.value.trim(),sortOrder=bannerOrderInput.valueAsNumber;
   if(!title||!Number.isInteger(sortOrder)||sortOrder<0||sortOrder>9999||(!bannerFile&&url&&!safeUrl(url))){bannerStatus.textContent='Enter a title, valid slide order and HTTPS image URL.';return;}
+  const codes=bannerCodeDraft();try{validateBannerCodes(codes);}catch(err){bannerStatus.textContent=err.message;getField('bannerCodeDetails').open=true;return;}
   setBannerBusy(true);bannerStatus.textContent='Saving slide…';
   try{
     if(bannerFile){bannerStatus.textContent='Uploading background…';url=await RT.uploadShopImage(bannerFile);}
-    const saved=await RT.saveShopBannerSlide(bannerEditId,{title,description:bannerDescriptionInput.value.trim(),image_url:url,bundle_ids:bannerSelectedIds.slice(),sort_order:sortOrder,published:bannerPublishedInput.checked});
+    const saved=await RT.saveShopBannerSlide(bannerEditId,{title,description:bannerDescriptionInput.value.trim(),...codes,image_url:url,bundle_ids:bannerSelectedIds.slice(),sort_order:sortOrder,published:bannerPublishedInput.checked});
     bannerAdminSlides=[...bannerAdminSlides.filter(r=>r.id!==saved.id),saved];editBannerSlide(saved);bannerStatus.textContent='Slide saved.';await refreshShopBanner();
   }catch(err){console.error(err);bannerStatus.textContent='Could not save slide. Check access and image link, then try again.';}
   finally{setBannerBusy(false);}
