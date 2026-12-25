@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/header-menu.css?v=dec25-notice-frame9">
   <link rel="stylesheet" href="css/site-layout.css?v=dec23-prompt-pov1">
   <link rel="stylesheet" href="css/access.css?v=dec20-fixes1">
-  <link rel="stylesheet" href="css/shop.css?v=dec25-banner-text1">
+  <link rel="stylesheet" href="css/shop.css?v=dec25-banner-arrows1">
   <script src="js/common.js"></script>
   <script defer src="js/db-config.js?v=turnstile-1"></script>
   <script defer src="js/security.js?v=dec25-banner-gap2"></script>
@@ -22,7 +22,7 @@
   <script defer src="js/site-layout.js?v=frost20"></script>
   <script defer src="js/access.js?v=public-bio1"></script>
   <script defer id="rtShopCosmeticsScript" src="js/shop-cosmetics.js?v=dec25-banner-gap2"></script>
-  <script defer src="js/shop.js?v=dec25-banner-text1"></script>
+  <script defer src="js/shop.js?v=dec25-banner-arrows1"></script>
 </head>
 <body class="rt-shop-page">
   <header class="site-header">
@@ -64,14 +64,10 @@
         <p id="heroDescription">Find your style and preview decorations for your avatar, profile and nameplate before unlocking them.</p>
         <div class="rt-banner-products" id="heroProducts" aria-label="Collection products" hidden></div>
       </div>
-      <div class="rt-hero-cta">
-        <button type="button" class="rt-btn rt-btn-primary" id="heroInspectBtn">Browse cosmetics <span aria-hidden="true">→</span></button>
-        <button type="button" class="rt-btn rt-btn-ghost rt-tryon-btn" id="myTryOnBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> My Try-On</button>
-      </div>
       <div class="rt-banner-nav" id="heroCarouselNav" aria-label="Banner slides" hidden>
-        <button type="button" id="heroPrevSlide" class="rt-icon-btn" aria-label="Previous collection">‹</button>
+        <button type="button" id="heroPrevSlide" class="rt-banner-arrow" aria-label="Previous collection"><svg viewBox="-4.5 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g transform="translate(11 0) scale(-1 1)"><path transform="translate(-249 -6519)" d="M249.365851,6538.70769 L249.365851,6538.70769 C249.770764,6539.09744 250.426289,6539.09744 250.830166,6538.70769 L259.393407,6530.44413 C260.202198,6529.66364 260.202198,6528.39747 259.393407,6527.61699 L250.768031,6519.29246 C250.367261,6518.90671 249.720021,6518.90172 249.314072,6519.28247 L249.314072,6519.28247 C248.899839,6519.67121 248.894661,6520.31179 249.302681,6520.70653 L257.196934,6528.32352 C257.601847,6528.71426 257.601847,6529.34685 257.196934,6529.73759 L249.365851,6537.29462 C248.960938,6537.68437 248.960938,6538.31795 249.365851,6538.70769"/></g></svg></button>
         <div class="rt-banner-dots" id="heroSlideDots"></div>
-        <button type="button" id="heroNextSlide" class="rt-icon-btn" aria-label="Next collection">›</button>
+        <button type="button" id="heroNextSlide" class="rt-banner-arrow" aria-label="Next collection"><svg viewBox="-4.5 0 20 20" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g><path transform="translate(-249 -6519)" d="M249.365851,6538.70769 L249.365851,6538.70769 C249.770764,6539.09744 250.426289,6539.09744 250.830166,6538.70769 L259.393407,6530.44413 C260.202198,6529.66364 260.202198,6528.39747 259.393407,6527.61699 L250.768031,6519.29246 C250.367261,6518.90671 249.720021,6518.90172 249.314072,6519.28247 L249.314072,6519.28247 C248.899839,6519.67121 248.894661,6520.31179 249.302681,6520.70653 L257.196934,6528.32352 C257.601847,6528.71426 257.601847,6529.34685 257.196934,6529.73759 L249.365851,6537.29462 C248.960938,6537.68437 248.960938,6538.31795 249.365851,6538.70769"/></g></svg></button>
       </div>
     </section>
     <div class="rt-catalog-controls">

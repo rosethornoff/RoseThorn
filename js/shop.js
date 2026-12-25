@@ -699,7 +699,6 @@ function openMyTryOn() {
   applyCosmeticToStage(null,null);
   if(!previewDialog.open)previewDialog.showModal();
 }
-document.getElementById('myTryOnBtn').addEventListener('click',openMyTryOn);
 document.getElementById('tryOnProduct').addEventListener('change',e=>{
   if(modalMode!=='tryon')return;
   modalItem=SHOP_CATALOG.find(item=>item.id===e.target.value)||null;
@@ -835,9 +834,6 @@ giftSend.addEventListener('click',async()=>{
  try{await RT.shopAcquire(item.id,recipient.id);giftDialog.close();showToast('Gift granted. No Thorns were spent.');await refreshAvatarInventory();}
  catch{giftStatus.textContent='Could not give this product. Check moderator access and try again.';}
  finally{giftBusy=false;giftSearch.disabled=false;syncGiftAction();}
-});
-document.getElementById('heroInspectBtn').addEventListener('click', () => {
-  document.querySelector('.rt-catalog-controls').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
 sectionsEl.addEventListener('click', e => {
