@@ -1334,6 +1334,27 @@ downloadBtn.addEventListener('click',()=>{
   formats.hidden=!formats.hidden;
   if(!formats.hidden){formats.focus();try{formats.showPicker()}catch{}}
 });
+function embedCardMetadata(png,payload){
+  const encoder=new TextEncoder();
+  const word=n=>{const v=new DataView(new ArrayBuffer(4));v.setUint32(0,n);return v.buffer};
+  const textChunk=(key,card)=>{
+    const raw=encoder.encode(JSON.stringify(card));
+    let binary='';
+    for(let i=0;i<raw.length;i+=8192)binary+=String.fromCharCode(...raw.subarray(i,i+8192));
+    const chunk=encoder.encode('tEXt'+key+'\0'+btoa(binary));
+    let crc=-1;
+    for(const byte of chunk){
+      crc^=byte;
+      for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+    }
+    return [word(chunk.length-4),chunk,word(~crc)];
+  };
+  // Explicitly declare the PNG itself as the main icon in CCv3.
+  const data={...payload.data,assets:[{type:'icon',uri:'ccdefault:',name:'main',ext:'png'}],group_only_greetings:[]};
+  if(data.character_book)data.character_book={...data.character_book,entries:data.character_book.entries.map(entry=>({...entry,use_regex:!!entry.use_regex}))};
+  const v3={...payload,spec:'chara_card_v3',spec_version:'3.0',data};
+  return new Blob([png.slice(0,-12),...textChunk('chara',payload),...textChunk('ccv3',v3),png.slice(-12)],{type:'image/png'});
+}
 async function cardPNG(payload){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   const toPNG=()=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?.size?resolve(blob):reject(Error('PNG encoding failed.')),'image/png'));
@@ -1360,17 +1381,7 @@ async function cardPNG(payload){
     ctx.font='bold 44px Georgia';ctx.fillStyle='#ff9bc6';ctx.textAlign='center';ctx.fillText(payload.name,300,400,540);
     png=await toPNG();
   }
-  const encoder=new TextEncoder(),raw=encoder.encode(JSON.stringify(payload));
-  let binary='';
-  for(let i=0;i<raw.length;i+=8192)binary+=String.fromCharCode(...raw.subarray(i,i+8192));
-  const chunk=encoder.encode('tEXtchara\0'+btoa(binary));
-  let crc=-1;
-  for(const byte of chunk){
-    crc^=byte;
-    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
-  }
-  const word=n=>{const v=new DataView(new ArrayBuffer(4));v.setUint32(0,n);return v.buffer};
-  return new Blob([png.slice(0,-12),word(chunk.length-4),chunk,word(~crc),png.slice(-12)],{type:'image/png'});
+  return embedCardMetadata(png,payload);
 }
 formats.addEventListener('change',async()=>{
   const format=formats.value;formats.selectedIndex=0;formats.hidden=true;
