@@ -963,8 +963,37 @@ function start(){
   tagCompiled.set(signature,out);return out;
  }
  function validateTagCode(code,slot){if(String(code||'').trim())compileTag(code,slot);return true;}
+ // A template's media wrapper represents the actual avatar area, not an empty
+ // decoration div. Keep it aligned across the feed, profile, My Characters,
+ // and both editor card previews.
+ const tagMediaSelector='[data-rt-tag-media-anchor],.char-card-media,.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-avatar';
+ function tagMediaBox(media,parent){
+  const m=media.getBoundingClientRect(),p=parent.getBoundingClientRect();
+  if(!m.width||!m.height||!p.width||!p.height)return null;
+  const sx=p.width/(parent.offsetWidth||p.width),sy=p.height/(parent.offsetHeight||p.height);
+  return {left:(m.left-p.left)/sx-(parent.clientLeft||0),top:(m.top-p.top)/sy-(parent.clientTop||0),width:m.width/sx,height:m.height/sy};
+ }
+ function bindTagMedia(target,inner,state){
+  const anchors=[...inner.querySelectorAll('.rt-char-card__media,.rt-tag-card__media,[data-slot="media"],[data-rt-slot="media"],.char-card-media,.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-avatar')];
+  if(!anchors.length)return;
+  const media=target.querySelector(tagMediaSelector);
+  if(!media)return;
+  for(const node of anchors){
+   for(const [prop,value] of Object.entries({position:'absolute',inset:'auto',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'}))node.style.setProperty(prop,value,'important');
+  }
+  const sync=()=>{
+   if(!target.isConnected){state.mediaObserver?.disconnect();return;}
+   for(const node of anchors){
+    const box=tagMediaBox(media,node.offsetParent||inner);if(!box)continue;
+    for(const [prop,value] of Object.entries(box))node.style.setProperty(prop,value+'px','important');
+   }
+  };
+  sync();
+  if(window.ResizeObserver){state.mediaObserver=new ResizeObserver(sync);state.mediaObserver.observe(target);state.mediaObserver.observe(media);}
+ }
  function clearTagSlot(target){
   if(!target)return;const old=tagSlots.get(target);if(!old)return;
+  old.mediaObserver?.disconnect();
   if(old.text!==undefined&&old.host?.parentNode===target){
    target.replaceChildren(document.createTextNode(old.text));
   }else old.host?.remove();
@@ -1069,6 +1098,7 @@ function start(){
     style.textContent=':where('+tagAliases[slot][0]+'){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} ' +tpl.css+'\n'+(tpl.decor?'[data-rt-tag-template-root]{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;display:block!important;box-sizing:border-box!important;}':'')+'\n*{pointer-events:none!important;}';
     if(tpl.decor){inner.style.borderRadius=getComputedStyle(target).borderRadius;}
     root.append(style,inner);
+    if(slot==='card'&&tpl.decor)bindTagMedia(target,inner,state);
    }
    tagSlots.set(target,state);
   }catch(e){tagSlots.set(target,state);clearTagSlot(target);console.warn('Character tag style skipped:',e.message);}
