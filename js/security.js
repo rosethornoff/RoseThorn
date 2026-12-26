@@ -2439,7 +2439,7 @@
     },
     gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',
     approvedGifs:(offset=0)=>db('rt_approved_gifs?select=id,name,src&active=eq.true&order=created_at.desc,id.desc&limit=60&offset='+Math.max(0,Number(offset)||0)),
-    isApprovedGif:async src=>typeof src==='string'&&src.startsWith(base+'/storage/v1/object/public/approved-gifs/')&&(await db('rt_approved_gifs?select=id&active=eq.true&src=eq.'+encodeURIComponent(src)+'&limit=1')).length>0,
+    isApprovedGif:async src=>typeof src==='string'&&/^https:\/\//i.test(src)&&(await db('rt_approved_gifs?select=id&active=eq.true&src=eq.'+encodeURIComponent(src)+'&limit=1')).length>0,
     async addApprovedGif(file){
       await ready;if(preview||!session||!await RT.isAdmin())fail(403);
       if(!file?.size||file.size>5242880||!/^GIF8[79]a$/.test(new TextDecoder().decode(await file.slice(0,6).arrayBuffer())))throw Error('Choose a GIF file up to 5 MB.');
@@ -2449,6 +2449,21 @@
       return db('rt_approved_gifs','POST',{id,name:(file.name||'GIF').replace(/\.gif$/i,'').trim().slice(0,120)||'GIF'});
     },
     async removeApprovedGif(id){await ready;if(preview||!session||!await RT.isAdmin())fail(403);return db('rt_approved_gifs?id=eq.'+uuid(id),'PATCH',{active:false});},
+    async addApprovedGifLink(value){
+      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
+      let url;try{url=new URL(String(value).trim());}catch{throw Error('Use a direct HTTPS .gif link.');}
+      if(url.protocol!=='https:'||url.username||url.password||!/\.gif$/i.test(url.pathname)||url.href.length>2048||/[\s<>"']/.test(url.href))throw Error('Use a direct HTTPS .gif link.');
+      let name=url.pathname.split('/').pop();try{name=decodeURIComponent(name);}catch{}
+      return db('rt_approved_gifs','POST',{id:crypto.randomUUID(),name:(name.replace(/\.gif$/i,'').trim().slice(0,120)||'GIF'),external_src:url.href});
+    },
+    async approvedGifFavorites(){
+      await ready;if(!session||preview)return [];
+      return allRows('rt_approved_gif_favorites?select=gif_id,rt_approved_gifs!inner(id,name,src)&rt_approved_gifs.active=eq.true&order=created_at.asc,gif_id.asc');
+    },
+    async setApprovedGifFavorite(id,selected){
+      await ready;if(!session||preview)fail(403);
+      return selected?db('rt_approved_gif_favorites','POST',{gif_id:uuid(id)}):db('rt_approved_gif_favorites?gif_id=eq.'+uuid(id),'DELETE');
+    },
     gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
     saveGif:async src=>{checkImageSize(src);if(!image(src))fail(400);const rows=await db('rt_saved_gifs?select=key&limit=30');if(rows.length>=30)throw Error('Maximum 30 saved GIFs. Remove one before saving another.');return db('rt_saved_gifs?select=key','POST',{src});},
     forgetGif:key=>db('rt_saved_gifs?key=eq.'+encodeURIComponent(key),'DELETE'),
