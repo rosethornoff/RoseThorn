@@ -2365,6 +2365,7 @@
     medalCatalog:()=>db('award_catalog?select=code,title,image_url&order=title'),
     awardCatalogPage:()=>allRows('award_catalog?select=code,title,image_url,description,category_id,sort_order&order=sort_order.asc,title.asc,code.asc'),
     awardCategories:()=>allRows('award_categories?select=id,title,sort_order&order=sort_order.asc,title.asc,id.asc'),
+    awardOwnershipPercent:code=>rpc('rt_award_ownership_percent',{p_code:String(code)}),
     async saveAwardCatalog(oldCode,value){
       if(!await RT.canAward())fail(403);
       const code=String(oldCode||value.code||'').trim(),title=String(value.title||'').trim(),description=String(value.description||''),sort_order=Number(value.sort_order),category_id=value.category_id?uuid(value.category_id):null;

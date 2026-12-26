@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
-  let awards=[],categories=[],active='',staff=false,editingAward=null,editingCategory=null,detail=null,imageDraft='',imageRead=0;
+  let awards=[],categories=[],active='',staff=false,editingAward=null,editingCategory=null,detail=null,imageDraft='',imageRead=0,ownershipRequest=0;
   const tabs=$('awardTabs'),groups=$('awardGroups'),status=$('awardsStatus'),search=$('awardSearch');
   const awardEditor=$('awardEditor'),categoryEditor=$('categoryEditor'),detailDialog=$('awardDetail');
   function node(tag,cls,content){
@@ -52,7 +52,16 @@
   function openDetail(a){
     detail=a;$('detailTitle').textContent=a.title;$('detailDescription').textContent=a.description||'';
     $('detailDescription').hidden=!a.description;showImage($('detailImage'),a.image_url);$('detailEdit').hidden=!staff;
+    const request=++ownershipRequest,ownership=$('detailOwnership');
+    ownership.textContent='Loading statistics…';
     detailDialog.showModal();
+    RT.awardOwnershipPercent(a.code).then(value=>{
+      if(request!==ownershipRequest||!detailDialog.open)return;
+      const percent=value===null?NaN:Number(value);
+      if(!Number.isFinite(percent)||percent<0||percent>100){ownership.textContent='Statistics unavailable';return;}
+      const formatted=percent>0&&percent<.01?'<0.01':percent.toLocaleString('en-US',{maximumFractionDigits:2});
+      ownership.textContent='Owned by '+formatted+'% of users';
+    }).catch(()=>{if(request===ownershipRequest&&detailDialog.open)ownership.textContent='Statistics unavailable';});
   }
   function openAward(a=null){
     if(!staff)return;
