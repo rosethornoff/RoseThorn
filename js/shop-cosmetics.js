@@ -915,7 +915,7 @@ function start(){
  function installTagOverflowStyles(){
   if(document.getElementById('rt-tag-overflow-style'))return;const el=document.createElement('style');el.id='rt-tag-overflow-style';el.textContent='[data-rt-tag-overflow] > :is(.bot-cover,.bot-art,.char-card-cover,.char-cover,.preview-cover,.card-fs-topbar){border-top-left-radius:inherit;border-top-right-radius:inherit;} [data-rt-tag-overflow] > :is(.bot-info,.char-card-info,.preview-info,.card-fs-body){border-bottom-left-radius:inherit;border-bottom-right-radius:inherit;}';document.head.append(el);
  }
- const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.rt-bio-box','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title','.hero-char-name','#heroCharName'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor','#heroCreatorName'],stats:['.rt-tag-stats','.hero-stats-card','.rt-stat-card','.rt-stats-card','#heroStatsCard'],banner:['.rt-tag-banner-edge','.rt-banner-trim','#heroBannerTrim']};
+ const tagAliases={card:['.rt-tag-card','.bot-card','.char-card','.rt-char-card','.preview-card','.card-fs-shell'],bio:['.rt-tag-bio','#bioCard','.rt-bio-box','.rt-bio-card','.bio-card','.bio-live-preview','.card-fs-bio'],title:['.rt-tag-title','.bot-title','.char-card-name','.preview-name','.card-fs-title','.hero-char-name','#heroCharName'],author:['.rt-tag-author','.bot-author-btn','.rt-tag-author-label','.preview-author','#fsMetaAuthor','#heroCreatorName'],stats:['.rt-tag-stats','.hero-stats-card','.rt-stat-card','.rt-stats-card','#heroStatsCard'],banner:['.rt-tag-banner-edge','.rt-banner-trim','#heroBannerTrim']};
  const visualProperty=/^(?:background(?:-color|-image|-size|-position|-repeat|-clip|-origin|-blend-mode)?|border(?:-(?:top|right|bottom|left|block|inline))?(?:-color|-style|-width|-radius)?|border-(?:top-left|top-right|bottom-left|bottom-right)-radius|border-image(?:-source|-slice|-width|-outset|-repeat)?|box-shadow|outline(?:-color|-style|-width|-offset)?|color|text-shadow|font(?:-family|-size|-style|-weight|-variant|-stretch)?|letter-spacing|text-transform|--(?:card-bg|bot-fill|bot-ink|bio-bg|rt-banner-edge-height|rt-banner-edge-offset))$/i;
  function compileTag(code,slot){
   code=String(code||'').trim();const signature=slot+'\n'+code;
@@ -995,9 +995,9 @@ function start(){
  // children need the real slot's dimensions. Explicitly positioned/ sized
  // ornaments keep their own geometry (e.g. a banner's bottom strip).
  const tagShellElement=/^(?:DIV|SECTION|ASIDE|ARTICLE|HEADER|FOOTER|MAIN|SPAN|FIGURE)$/;
- function fitTagTemplateRoots(inner,state){
+ function fitTagTemplateRoots(inner,state,onFit){
   const candidates=[...inner.children].filter(node=>tagShellElement.test(node.tagName)&&!node.dataset.rtTagTemplateRoot);
-  if(!candidates.length)return;
+  if(!candidates.length){onFit?.();return;}
   const sync=()=>{
    if(!inner.isConnected){state.rootObserver?.disconnect();return;}
    if(!inner.offsetWidth||!inner.offsetHeight)return;
@@ -1007,10 +1007,24 @@ function start(){
     const edge=['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);
     if(node.offsetHeight<=edge+1)node.dataset.rtTagTemplateRoot='true';
    }
-   state.rootObserver?.disconnect();
+   state.rootObserver?.disconnect();onFit?.();
   };
   if(inner.offsetWidth&&inner.offsetHeight)sync();
   else if(window.ResizeObserver){state.rootObserver=new ResizeObserver(sync);state.rootObserver.observe(inner);}
+ }
+ // A full-size bio template is a frame, not another opaque bio. Move its
+ // own background behind the real text, leaving independently positioned decals intact.
+ function promoteBioBackground(inner,property,allow){
+  for(const node of inner.children){
+   if(!node.dataset.rtTagTemplateRoot)continue;
+   const css=getComputedStyle(node);
+   if(allow&&(css.backgroundImage!=='none'||!['transparent','rgba(0, 0, 0, 0)'].includes(css.backgroundColor))){
+    for(const key of ['background-color','background-image','background-size','background-repeat','background-position','background-origin','background-clip','background-blend-mode']){
+     const value=css.getPropertyValue(key);if(value)property(key,value);
+    }
+   }
+   node.style.setProperty('background','transparent','important');
+  }
  }
  function clearTagSlot(target){
   if(!target)return;const old=tagSlots.get(target);if(!old)return;
@@ -1042,20 +1056,22 @@ function start(){
    node.style.setProperty(prop,value,'important');map.get(prop).applied=node.style.getPropertyValue(prop);
   }
   try{
-   const tpl=compileTag(raw,slot);
+   const tpl=compileTag(raw,slot),bioColor=slot==='bio'&&!options.colorOverride?window.RT?.tagBioColor?.(options.color):null;
    for(const font of tpl.fonts)loadFont(font);
    if(tpl.decor){
     for(const entry of tpl.declarations){
-     if(options.colorOverride&&slot==='bio'&&/^(?:background|color$|--bio-bg)/i.test(entry.prop))continue;
+     if(slot==='bio'&&(options.colorOverride||bioColor)&&/^(?:background|color$|--bio-bg)/i.test(entry.prop))continue;
      if(entry.conditions.every(c=>c.kind==='media'?matchMedia(c.query).matches:CSS.supports(c.query)))property(entry.prop,entry.value);
     }
     for(const entry of tpl.childDeclarations){
      if(entry.conditions.every(c=>c.kind==='media'?matchMedia(c.query).matches:CSS.supports(c.query)))for(const node of target.querySelectorAll(entry.selector))property(entry.prop,entry.value,node);
     }
-    if(options.color&&slot==='bio'&&!options.colorOverride){
-     property('--bio-bg',options.color);
+    if(bioColor){
+     property('--bio-bg',bioColor.hex);property('background-color',bioColor.hex);
+     property('background-image',bioColor.gradient?bioColor.value:'none');
+     if(bioColor.gradient){property('background-size','cover');property('background-repeat','no-repeat');}
      if(options.editorBio){
-      const a=options.color.slice(1).match(/../g).map(v=>parseInt(v,16)/255),light=(.299*a[0]+.587*a[1]+.114*a[2])>.58;
+      const light=bioColor.light;
       property('--bio-fg',light?'#0D1412':'#F7E6EE');property('--bio-muted',light?'rgba(13,20,18,.72)':'rgba(247,230,238,.78)');property('--bio-link',light?'#C81362':'#FF8FBE');
       target.dataset.rtTagBioColored='true';state.bioColored=true;
      }
@@ -1074,7 +1090,7 @@ function start(){
     // display the sample content ("…", "...", {{content}}) over the actual data.
     const nodes=[...fragment.children],shell=nodes.length===1?nodes[0]:null;
     const sample=/^(?:\.{3}|…|\{\{\s*(?:content|stats|bio|card)\s*\}\})$/i;
-    const contentSlots='.rt-char-card__inner,.rt-stat-card__inner,.rt-stats-card__inner,.rt-bio-box__inner,.rt-tag-bio__inner,[data-slot="content"],[data-rt-slot="content"]';
+    const contentSlots='.rt-char-card__inner,.rt-stat-card__inner,.rt-stats-card__inner,.rt-bio-box__inner,.rt-bio-card__inner,.rt-tag-bio__inner,[data-slot="content"],[data-rt-slot="content"]';
     const samples=[];
     const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT);let sampleNode;
     while(sampleNode=walker.nextNode())if(sample.test(sampleNode.textContent.trim()))samples.push(sampleNode);
@@ -1125,7 +1141,7 @@ function start(){
     style.textContent=':where([data-rt-tag-geometry]){'+base+'} :where(h1,h2,h3,h4,h5,h6,p){margin:0;font:inherit;} :where(svg){max-width:100%;'+(tpl.decor?'width:100%;height:100%;':'height:auto;')+'} ' +tpl.css+'\n'+(tpl.decor?'[data-rt-tag-template-root]{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;display:block!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;}':'')+'\n*{pointer-events:none!important;}';
     if(tpl.decor){inner.style.borderRadius=getComputedStyle(target).borderRadius;}
     root.append(style,inner);
-    if(tpl.decor)fitTagTemplateRoots(inner,state);
+    if(tpl.decor)fitTagTemplateRoots(inner,state,slot==='bio'?()=>promoteBioBackground(inner,property,!options.colorOverride&&!bioColor):undefined);
     if(slot==='card'&&tpl.decor)bindTagMedia(target,inner,state);
    }
    tagSlots.set(target,state);

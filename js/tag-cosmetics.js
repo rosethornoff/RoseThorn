@@ -37,16 +37,12 @@ function clearBioColor(target){
  target.classList.toggle('is-light-bio',prior.light);
  bioOriginal.delete(target);
 }
-function luminance(hex){
- const a=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
- return .299*a[0]+.587*a[1]+.114*a[2];
-}
 function themeNode(target,list){
  const engine=getCosmetics();if(!engine?.renderTagSlot)return;
  let info;try{info=JSON.parse(target.dataset.rtCharacterTheme);}catch{return;}
- const editorPreview=target.dataset.rtTagEditorPreview==='true';
+ const editorPreview=target.dataset.rtTagEditorPreview==='true',colorOnly=target.dataset.rtTagBioColorOnly==='true';
  const row=pick(info.tags,list,editorPreview),prev=mounted.get(target);
- const sig=JSON.stringify([info,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color,row?.stats_code,row?.banner_code]);
+ const sig=JSON.stringify([info,colorOnly,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color,row?.stats_code,row?.banner_code]);
  // New card descendants can be mounted before the shared script arrives.
  if(prev?.sig===sig)return;
  mounted.set(target,{sig});
@@ -58,9 +54,9 @@ function themeNode(target,list){
   engine.clearTagSlot(target);clearBioColor(target);
   const legacyColor=String(info.color||'').toUpperCase();
   const override=info.override===true||(info.override===undefined&&legacyColor&&legacyColor!=='#122D23'&&legacyColor!=='#131F1B');
-  const color=/^#[0-9a-f]{6}$/i.test(row?.bio_color)?row.bio_color:'';
-  if(row&&color&&!override){bioOriginal.set(target,{light:target.classList.contains('is-light-bio')});target.classList.toggle('is-light-bio',luminance(color)>.58);}
-  engine.renderTagSlot(target,row?.bio_code,'bio',{color,colorOverride:!!override,editorBio:editorPreview});
+  const background=RT.tagBioColor(row?.bio_color),color=background?.value||'';
+  if(row&&background&&!override){bioOriginal.set(target,{light:target.classList.contains('is-light-bio')});target.classList.toggle('is-light-bio',background.light);}
+  engine.renderTagSlot(target,colorOnly?'':row?.bio_code,'bio',{color,colorOverride:!!override,editorBio:editorPreview});
   return;
  }
  engine.renderTagSlot(target,row?.card_code,'card');
@@ -157,10 +153,10 @@ function choose(tag){
 function validate(){
  const draft=formState.draft,tag=normalize(draft.tag);
  if(!/^\S{2,26}$/u.test(tag)||tag.includes('#'))throw Error('Use a hashtag of 2–26 characters, without spaces.');
- if(draft.bio_color&&!/^#[0-9a-f]{6}$/i.test(draft.bio_color))throw Error('Bio color must be a #RRGGBB hex color or empty.');
+ const background=RT.tagBioColor(draft.bio_color);if(String(draft.bio_color??'').trim()&&!background)throw Error('Bio color must be #RRGGBB or a CSS gradient with at least two HEX color stops.');
  if(!getCosmetics()?.validateTagCode)throw Error('Cosmetics engine is still loading.');
  for(const field of fields){try{getCosmetics().validateTagCode(draft[field],slots[field]);}catch(e){throw Error(field.replace('_code','')+': '+e.message);}}
- return {...draft,tag,tag_icon:getCosmetics().sanitizeTagIcon(draft.tag_icon)||null,bio_color:draft.bio_color||null,priority:Math.max(-10000,Math.min(10000,Math.trunc(Number(draft.priority)||0)))};
+ return {...draft,tag,tag_icon:getCosmetics().sanitizeTagIcon(draft.tag_icon)||null,bio_color:background?.value||null,priority:Math.max(-10000,Math.min(10000,Math.trunc(Number(draft.priority)||0)))};
 }
 async function save(){
  if(savePending||loadError)return;
@@ -201,8 +197,8 @@ function createEditor(){
  body.append(label('Hashtag',input('tag',{placeholder:'#MidnightHearth',maxlength:'27'})),
   label('Tag icon (emoji / PNG / SVG)',iconField),make('div',{class:'rt-tag-editor-row'},[iconFile,clearIcon]),iconPreview,
   make('div',{class:'rt-tag-editor-row'},[label('Priority',input('priority',{type:'number',min:'-10000',max:'10000',step:'1'})),check('enabled','Published')]),
-  label('Default bio color (optional)',input('bio_color',{placeholder:'#182A44',maxlength:'7'})),
-  make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS, inline SVG and HTTPS images/GIFs (img or CSS url). The highest priority matching tag wins. The author can override the default bio color.'}));
+  label('Default bio color (optional)',input('bio_color',{placeholder:'#182A44 or linear-gradient(180deg, #233B9A, #4BA8FF)',maxlength:'1000',spellcheck:'false'})),
+  make('p',{class:'rt-tag-editor-note',text:'Use HTML, CSS, inline SVG and HTTPS images/GIFs (img or CSS url). The highest priority matching tag wins. Default bio accepts HEX or a CSS gradient with HEX stops. The author can override it.'}));
  const labels={card_code:['Character card — all pages','.rt-tag-card { border: 1px solid gold; box-shadow: 0 0 14px #cba35a66; }'],bio_code:['Bio decoration','.rt-tag-bio { border: 1px solid gold; }'],title_code:['Character name','.rt-tag-title { color: gold; font-family: Georgia; }'],author_code:['Author nickname','.rt-tag-author { color: #ffc0dc; font-family: Georgia; }'],stats_code:['Character statistics','.rt-tag-stats { border: 1px solid gold; box-shadow: 0 0 12px #fae09466; }\n.rt-tag-stats .stat-value { color: gold; }'],banner_code:['Bottom banner decoration','.rt-tag-banner-edge { --rt-banner-edge-height: 36px; --rt-banner-edge-offset: 0px; background: repeating-linear-gradient(90deg, transparent 0 20px, #f8d895 21px 24px, transparent 25px 42px); }']};
  for(const field of fields){
   const [title,example]=labels[field],area=make('textarea',{'data-field':field,'aria-label':title,placeholder:example,spellcheck:'false',maxlength:'30000'});

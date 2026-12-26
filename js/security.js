@@ -2067,7 +2067,19 @@
     return {name,title:name,description:String(book.description??''),scan_depth:scanDepth,entries};
   }
 
-  window.RT={saveItem:writeLibrary,libraryReady,exportLorebook,
+  // Accept a single CSS gradient with hexadecimal stops, never URLs, variables or nested functions.
+  function tagBioColor(value){
+    const raw=String(value??'').trim();
+    if(!raw||raw.length>1000)return null;
+    const solid=/^#[0-9a-f]{6}$/i.test(raw);
+    if(!solid&&(!/^(?:repeating-)?(?:linear|radial|conic)-gradient\([#a-z0-9.,%+\s-]+\)$/i.test(raw)||!CSS.supports('background-image',raw)))return null;
+    const stops=(raw.match(/#(?:[\da-f]{6}|[\da-f]{3})(?![\da-f])/gi)||[]).map(hex=>hex.length===4?'#'+[...hex.slice(1)].map(c=>c+c).join(''):hex);
+    if(stops.length<(solid?1:2))return null;
+    const lights=stops.map(hex=>{const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255);return .299*r+.587*g+.114*b;});
+    return {value:raw,hex:stops[0].toUpperCase(),gradient:!solid,light:lights.reduce((a,b)=>a+b,0)/lights.length>.58};
+  }
+
+  window.RT={saveItem:writeLibrary,libraryReady,exportLorebook,tagBioColor,
     markCharacterTag(target,c,kind='card'){
       if(!target||!c)return;
       target.dataset.rtCharacterTheme=JSON.stringify({kind,tags:Array.isArray(c.tags)?c.tags:[],color:c.cardColor||'',override:c.tagBioOverride??c.editorLayout?.tagBioOverride});
@@ -2080,7 +2092,8 @@
       await ready;if(preview||!session||!await RT.isAdmin())fail(403);
       const tag=String(value.tag||'').trim().replace(/^#/,'').toLowerCase();
       if(!/^\S{2,26}$/u.test(tag)||tag.includes('#'))fail(400);
-      const body={tag,enabled:value.enabled!==false,priority:Math.max(-10000,Math.min(10000,Number(value.priority)||0)),bio_color:value.bio_color||null,updated_at:new Date().toISOString()};
+      const bio=tagBioColor(value.bio_color);if(String(value.bio_color??'').trim()&&!bio)fail(400);
+      const body={tag,enabled:value.enabled!==false,priority:Math.max(-10000,Math.min(10000,Number(value.priority)||0)),bio_color:bio?.value||null,updated_at:new Date().toISOString()};
       for(const field of ['card_code','bio_code','title_code','author_code','stats_code','banner_code'])if(Object.hasOwn(value,field))body[field]=String(value[field]||'');
       if(Object.hasOwn(value,'tag_icon'))body.tag_icon=window.RTCosmetics.sanitizeTagIcon(value.tag_icon)||null;
       const rows=await db('rt_character_tag_styles'+(oldTag?'?tag=eq.'+enc(oldTag):''),oldTag?'PATCH':'POST',body);
@@ -2511,7 +2524,7 @@ if(Routes.path.endsWith('/index.html')){
   const root=new URL('./',location.href);
   const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec26-frame-fit1',root).href;document.head.append(cosmetics);}
-  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-ledger-tag1',root).href;document.head.append(tags);}
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec26-bio-gradient1',root).href;document.head.append(cosmetics);}
+  if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-bio-gradient1',root).href;document.head.append(tags);}
   if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec26-emoji1',root).href;document.head.append(emoji);}
 })();

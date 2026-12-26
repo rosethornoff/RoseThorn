@@ -83,14 +83,16 @@ const tagBioKey=v=>String(v||'').trim().replace(/^#/,'').toLowerCase();
 function selectedTagBioRule(){
   const keys=new Set(state.tags.map(tagBioKey));
   const rule=tagBioRules.find(r=>keys.has(r.tag));
-  return rule&&/^#[0-9a-f]{6}$/i.test(rule.bio_color||'')?rule:null;
+  return rule&&RT.tagBioColor(rule.bio_color)?rule:null;
 }
 function syncTagBioColor(){
   if(state.tagBioOverride)return;
   const rule=selectedTagBioRule();
   if(rule){
     if(!state.tagBioBase)state.tagBioBase=state.cardBgHex;
-    if(state.cardBgHex.toUpperCase()!==rule.bio_color.toUpperCase())selectHexColor(rule.bio_color,false);
+    const hex=RT.tagBioColor(rule.bio_color).hex;
+    if(state.cardBgHex.toUpperCase()!==hex)selectHexColor(hex,false);
+    else syncCharacterTagPreview();
   }else if(state.tagBioBase){
     const base=state.tagBioBase;state.tagBioBase='';selectHexColor(base,false);
   }
@@ -545,7 +547,7 @@ hexInput.addEventListener('input', () => {
 
 document.getElementById('resetColorBtn').addEventListener('click', () => {
   const rule=selectedTagBioRule();
-  if(rule){state.tagBioOverride=false;state.tagBioBase=DEFAULT_CARD_BG;selectHexColor(rule.bio_color,false);saveDraft();showToast('Bio color reset to tag default');}
+  if(rule){state.tagBioOverride=false;state.tagBioBase=DEFAULT_CARD_BG;selectHexColor(RT.tagBioColor(rule.bio_color).hex,false);saveDraft();showToast('Bio color reset to tag default');}
   else{selectHexColor(DEFAULT_CARD_BG);showToast('Card & Bio color reset to Rosethorn Emerald');}
 });
 
@@ -1181,7 +1183,8 @@ removeAvatarBtn.addEventListener('click', () => {
 // =========================================================================
 function syncCharacterTagPreview(){
   const data={tags:state.tags,cardColor:state.cardBgHex,tagBioOverride:state.tagBioOverride};
-  for(const [target,kind] of [[previewCard,'card'],[cardFsShell,'card'],[fsBioContent,'bio']]){
+  tagBioFrame.dataset.rtTagBioColorOnly='true';
+  for(const [target,kind] of [[previewCard,'card'],[cardFsShell,'card'],[fsBioContent,'bio'],[tagBioFrame,'bio']]){
     if(!target)continue;target.dataset.rtTagEditorPreview='true';RT.markCharacterTag?.(target,data,kind);
   }
   window.RTCharacterThemes?.refresh();
