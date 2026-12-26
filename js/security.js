@@ -1389,12 +1389,14 @@
       }
       if(path==='/chats'&&method==='POST'){
         const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
-        const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)))[0]||{}:{};
+        const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)+'&user_id=eq.'+uuid(uid)))[0]||{}:{};
+        const localPersonaId=!b.persona_id&&typeof b.settings?.localPersonaId==='string'&&b.settings.localPersonaId.trim()&&typeof b.persona_name==='string'&&b.persona_name.trim()?b.settings.localPersonaId:null;
+        if(!persona.id&&!localPersonaId)fail(422);
         const openings=chatOpenings(c.character_definitions);
         const chosen=Math.max(0,openings.findIndex(g=>g.index===Number(b.greeting_index||0)));
         const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.chat_name?.trim()||c.name,
-          character_avatar:image(c.avatar_url),settings:{localPersonaId:b.settings?.localPersonaId||null},persona_id:persona.id,persona_name:persona.name||b.persona_name||'User',
-          persona_avatar:image(persona.avatar_url||b.persona_avatar),persona_description:persona.description||b.persona_description,greeting_index:openings[chosen]?.index||0}));
+          character_avatar:image(c.avatar_url),settings:{localPersonaId:persona.id?null:localPersonaId},persona_id:persona.id||null,persona_name:persona.id?persona.name:b.persona_name.trim(),
+          persona_avatar:image(persona.id?persona.avatar_url:b.persona_avatar),persona_description:(persona.id?persona.description:b.persona_description)||'',greeting_index:openings[chosen]?.index||0}));
         if(openings.length){
           const root=first(await db('messages','POST',{chat_id:chat.id,role:'assistant',content:openings[0].content}));
           await addOpeningSwipes(chat.id,root.id,openings.slice(1).map(g=>g.content),chosen);
@@ -1407,6 +1409,7 @@
       const filter='chats?id=eq.'+cid+'&user_id=eq.'+uuid(uid);
       if(method==='DELETE')return first(await db(filter,'DELETE'));
       if(method==='PATCH'&&path==='/chats/'+cid){
+        if('persona_id' in b&&!b.persona_id&&!(typeof b.settings?.localPersonaId==='string'&&b.settings.localPersonaId.trim()&&typeof b.persona_name==='string'&&b.persona_name.trim()))fail(422);
         const patch={};
         for(const k of ['persona_id','persona_name','persona_description','persona_avatar','settings','summary_text','folder_id','title']){
           if(k in b)patch[k]=b[k];

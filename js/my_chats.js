@@ -24,12 +24,14 @@ const API = window.ROSETHORN_API || {
       btn.disabled=true;
       try{
         const s=window.RosethornChats;
+        const people=await s.personas(),persona=people.find(p=>p.isDefault)||people[0];
+        if(!persona){btn.disabled=false;if(await RT.ask('Create a persona?','Create your own persona before starting a new chat.','Create persona'))location.assign('my_personas.html');return;}
         let character={id:item.characterId};
         if(s.isLocal(item.id)){
           const local=await s.open(item.id);
           character={...local.character,id:item.characterId,name:item.characterName,isLocalDraft:true};
         }
-        location.assign(s.href(await s.start(character,null,0)));
+        location.assign(s.href(await s.start(character,persona,0)));
       }catch{btn.disabled=false;btn.textContent='Retry new chat'}
     });
     let folders = [];

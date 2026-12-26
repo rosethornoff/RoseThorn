@@ -586,11 +586,11 @@
       (!chat.persona_name || chat.persona_name === 'User');
   }
 
-  function currentPersona(chat, people, user) {
+  function currentPersona(chat, people) {
     if (chat.persona_id) return people.find(p=>p.id===chat.persona_id && !p.local);
     const key=chat.settings?.localPersonaId;
     if (key) return people.find(p=>p.local && p.id===key);
-    if (isAccount(chat)) return user;
+    if (isAccount(chat)) return null;
     const matches=people.filter(p=>p.name===chat.persona_name);
     return matches.find(p=>(p.avatar||'')===(chat.persona_avatar||'') &&
       (p.desc||'')===(chat.persona_description||'')) || (matches.length===1 ? matches[0] : null);
@@ -605,16 +605,16 @@
     list.textContent='Loading…';panel.hidden=true;dialog.showModal();
     const people=await store.personas();
     if(!dialog.open || version!==pickerVersion)return;
-    const user={id:null,name:'User',avatar:accountAvatar};
-    const current=currentPersona(activeChat,people,user);
-    const options=[user,...people];
-    if(!current)options.push({name:personaName,avatar:activeChat.persona_avatar});
-    const original=current||options.at(-1);
+    const manage=dialog.querySelector('a[href="my_personas.html"]');
+    if(manage)manage.textContent=people.length?'Manage personas':'＋ Create persona';
+    if(!people.length){list.textContent='No personas yet. Create your own persona to use in chats.';panel.hidden=true;return;}
+    const options=people;
+    const original=currentPersona(activeChat,people)||null;
     let selected=original;
     function select(person){
       selected=person;
       options.forEach((p,i)=>list.children[i].setAttribute('aria-pressed',String(p===person)));
-      panel.hidden=person===original;
+      panel.hidden=!person||person===original;
       notice.textContent=panel.hidden?'':'Switch to '+person.name+'? Previous messages will keep their original names and avatars.';
     }
     list.replaceChildren();
@@ -633,7 +633,7 @@
     select(original);
     cancel.onclick=()=>{if(!submitting)select(original)};
     apply.onclick=async()=>{
-      if(submitting||selected===original)return;
+      if(submitting||!selected||selected===original)return;
       submitting=true;apply.disabled=cancel.disabled=true;
       try{
         const patch=store.personaFields(selected,activeChat.settings);

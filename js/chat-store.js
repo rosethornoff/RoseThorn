@@ -83,15 +83,15 @@ window.RosethornChats = (() => {
         rows = data.personas || data.data || data;
       }
     } catch {}
-    const local = !Array.isArray(rows) || !rows.length;
+    const local = !Array.isArray(rows);
     if (local) {
       try { rows = JSON.parse(localStorage.getItem('rosethorn_personas_v1:' + window.RT.owner())); }
       catch { return []; }
     }
     if (!Array.isArray(rows)) return [];
-    return rows.filter(p => p?.id != null).map(p => ({
+    return rows.filter(p => p?.id != null && typeof p.name==='string' && p.name.trim()).map(p => ({
       id: String(p.id), local,
-      name: p.name || 'Persona', pronouns: p.pronouns || '',
+      name: p.name.trim(), pronouns: p.pronouns || '',
       avatar: p.avatar || p.avatarUrl || p.avatar_url || '',
       desc: p.appearance || p.description || p.desc || '',
       isDefault: Boolean(p.isDefault ?? p.is_default)
@@ -100,19 +100,22 @@ window.RosethornChats = (() => {
 
   // Local personas live only in this browser. Save their snapshot without a foreign key.
   function personaFields(p, settings = {}) {
+    const id=String(p?.id??'').trim(),name=typeof p?.name==='string'?p.name.trim():'';
+    if(!id||!name||(!p.local&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))throw Object.assign(new Error('Create or choose a persona first.'),{status:422,code:'PERSONA_REQUIRED'});
     return {
       settings: { ...settings, localPersonaId: p?.local ? String(p.id) : null },
-      persona_id: !p?.local && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(p?.id) ? p.id : null,
-      persona_name: p?.name || 'User',
+      persona_id: p.local ? null : id,
+      persona_name: name,
       persona_avatar: p?.avatar || p?.avatarUrl || p?.avatar_url || '',
       persona_description: p?.appearance || p?.description || p?.desc || ''
     };
   }
 
   async function start(character, persona, greetingIndex) {
+    const fields=personaFields(persona);
     if (!character.isLocalDraft) {
       const data = await request(endpoints.createChat(), 'POST', {
-        character_id: character.id, greeting_index: greetingIndex, ...personaFields(persona)
+        character_id: character.id, greeting_index: greetingIndex, ...fields
       });
       const id = idOf(data?.chat || data?.data || data || {});
       if (id == null || id === '') throw new Error('Chat ID missing.');
