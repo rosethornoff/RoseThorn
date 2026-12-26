@@ -1,45 +1,16 @@
-// Shared by character reviews and feed discussions.
-window.commentGif = function(form, mount, notify){
-  const box=document.createElement('div');
-  box.className='rt-gif-picker';
-  box.innerHTML='<button type="button" aria-expanded="false">GIF</button><div hidden><button type="button">Add GIF</button><div class="rt-gif-grid"></div></div><button hidden type="button" title="Remove GIF"><img alt="Selected GIF"> ×</button>';
+// Shared character and post comments: approved gallery only.
+window.commentGif=function(form,mount,notify){
+  const box=document.createElement('div');box.className='rt-gif-picker';
+  box.innerHTML='<button type="button" aria-expanded="false">GIF</button><button hidden type="button" title="Remove GIF"><img alt="Selected GIF"> ×</button>';
   mount.before(box);
-  const [toggle,upload,remove]=box.querySelectorAll('button'), panel=box.children[1],grid=box.querySelector('.rt-gif-grid'),preview=remove.firstChild;
-  let src='',busy=false;
-  function select(url){
-    src=url;
-    if(src)preview.src=src;else preview.removeAttribute('src');
-    remove.hidden=!src;
-    panel.hidden=true;
-    toggle.setAttribute('aria-expanded','false');
-  }
+  const [toggle,remove]=box.querySelectorAll('button'),preview=remove.firstChild;
+  let src='';
+  function select(url){src=url;remove.hidden=!src;if(src)preview.src=src;else preview.removeAttribute('src');}
+  toggle.onclick=()=>RTGifGallery.open(toggle,select);
   remove.onclick=()=>select('');
-  toggle.onclick=async()=>{
-    panel.hidden=!panel.hidden;
-    toggle.setAttribute('aria-expanded',String(!panel.hidden));
-    if(panel.hidden)return;
-    grid.textContent='Loading…';
-    try{
-      const rows=await RT.gifs();
-      grid.textContent=rows.length?'':'No saved GIFs · up to 30 saved, 5 MB each';
-      for(const row of rows){
-        if(!/^(https:\/\/|data:image\/gif;base64,)/i.test(row.src))continue;
-        const b=document.createElement('button'),pic=new Image();
-        b.type='button';pic.alt='Choose GIF';pic.loading='lazy';pic.src=row.src;
-        b.append(pic);b.onclick=()=>select(row.src);grid.append(b);
-      }
-    }catch{grid.textContent='Cannot load saved GIFs'}
-  };
-  async function attach(f){
-    if(!f||busy)return;
-    if(f.type!=='image/gif'||f.size>5242880)return notify('Choose a GIF up to 5 MB.');
-    busy=true;
-    try{select(await RT.prepareImage(f,900))}catch{notify('Cannot read GIF')}finally{busy=false}
-  }
-  upload.onclick=()=>window.RTEditorMedia.pickImage({gif:true,apply:select});
   form.addEventListener('paste',e=>{
     const f=window.RTEditorMedia?.clipboardImage(e)||e.clipboardData?.files[0];
-    if(f?.type==='image/gif'){e.preventDefault();attach(f)}
+    if(f&&(f.type==='image/gif'||/\.gif$/i.test(f.name||''))){e.preventDefault();notify('Choose GIFs from the approved gallery.');RTGifGallery.open(toggle,select);}
   });
-  return {get value(){return src},get busy(){return busy},clear:()=>select(''),box};
+  return {get value(){return src},get busy(){return false},clear:()=>select(''),box};
 };

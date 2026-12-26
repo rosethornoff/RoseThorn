@@ -2398,37 +2398,7 @@ const emojiExpressionPanel = document.getElementById('emojiExpressionPanel');
 const gifExpressionPanel = document.getElementById('gifExpressionPanel');
 let emojiPickerLoadPromise = null;
 let commentEmojiClickBound = false;
-let gifItems=[],gifRequest=0;
-// Older versions used a shared browser collection. Only copy it on request.
-try{
-  const legacy=JSON.parse(localStorage.getItem('rosethorn_user_gifs_v1')||'[]')
-    .filter(src=>typeof src==='string'&&/^data:image\/gif;base64,R0lGOD/i.test(src)&&src.length<=6990530);
-  if(legacy.length){
-    const copy=document.createElement('button');
-    copy.type='button';copy.className='gif-tool-button';copy.textContent='Import browser GIFs';
-    document.getElementById('commentGifAdd').before(copy);
-    copy.onclick=async()=>{
-      if(!await RT.ask('Import browser GIFs?', 'Copy '+legacy.length+' GIFs saved in this browser to your account? On a shared device these may belong to another user.', 'Import'))return;
-      copy.disabled=true;
-      let failed=0;
-      for(const src of legacy){
-        try{await RT.saveGif(src)}catch(error){if(error.status!==409)failed++}
-      }
-      if(!failed)copy.remove();else copy.disabled=false;
-      showToast(failed?'Some GIFs could not be copied':'GIFs imported');
-      await refreshGifs();
-    };
-  }
-}catch{}
-async function refreshGifs(){
-  const request=++gifRequest;
-  try{
-    const rows=await RT.gifs();
-    if(request!==gifRequest)return;
-    gifItems=rows.filter(row=>safeUrl(row.src));
-    renderUserGifLibrary();
-  }catch{showToast('Could not load saved GIFs')}
-}
+function refreshGifs(){if(!commentEmojiPicker.hidden&&!gifExpressionPanel.hidden)renderUserGifLibrary();}
 async function rememberGif(src){
   try{
     await RT.saveGif(src);
@@ -2487,7 +2457,6 @@ function setExpressionTab(tab) {
   gifExpressionPanel.hidden = isEmoji;
   if (!isEmoji) {
     refreshGifs();
-    renderUserGifLibrary();
   }
 }
 
@@ -2503,8 +2472,9 @@ async function openCommentEmoji(button) {
   activeCommentInput = input;
   activeCommentForm = form;
   const rect = button.getBoundingClientRect();
-  const pickerWidth = Math.min(392, window.innerWidth - 16);
-  const pickerHeight = Math.min(500, window.innerHeight * .78);
+  const pickerWidth = Math.min(310, window.innerWidth - 16);
+  const pickerHeight = Math.min(350, window.innerHeight * .78);
+  commentEmojiPicker.style.width=pickerWidth+'px';commentEmojiPicker.style.height=pickerHeight+'px';
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - pickerWidth - 8));
   const top = rect.bottom + pickerHeight + 12 > window.innerHeight
     ? Math.max(8, rect.top - pickerHeight - 8)
@@ -2533,31 +2503,7 @@ function insertCommentEmoji(emoji) {
   input.focus();
 }
 
-function renderUserGifLibrary() {
-  const results = document.getElementById('gifResults');
-  const saved = gifItems.map(item=>item.src);
-  if (!saved.length) {
-    results.innerHTML = `<div class="gif-picker-empty"><span class="gif-empty-icon">▧</span><strong>Your GIF collection is empty</strong><p>Upload a GIF from your gallery or paste one directly from your clipboard.</p></div>`;
-    return;
-  }
-  results.innerHTML = saved.map((url, idx) => `
-    <div class="gif-result" role="button" tabindex="0" data-gif-url="${escapeHTML(url)}" aria-label="Attach saved GIF">
-      <img src="${escapeHTML(url)}" alt="Saved GIF" loading="lazy" />
-      <button type="button" class="gif-result-del" data-del-user-gif="${idx}" aria-label="Remove saved GIF" title="Remove">×</button>
-      <span>GIF</span>
-    </div>
-  `).join('');
-  results.querySelectorAll('[data-del-user-gif]').forEach(btn => {
-    btn.addEventListener('click', event => {
-      event.stopPropagation();
-      const item=gifItems[Number(btn.dataset.delUserGif)];
-      RT.forgetGif(item.key).then(refreshGifs).catch(()=>showToast('Could not remove GIF'));
-    });
-  });
-  results.querySelectorAll('[data-gif-url]').forEach(card => {
-    card.addEventListener('click', () => selectCommentGif(card.dataset.gifUrl, false));
-  });
-}
+function renderUserGifLibrary(){const results=document.getElementById('gifResults');results.style.display='block';const form=activeCommentForm,input=activeCommentInput;RTGifGallery.mount(results,src=>selectCommentGif(src,false,form,input));}
 
 function selectCommentGif(url, shouldSave = true, form=activeCommentForm, refocus=activeCommentInput) {
   if (!form?.isConnected) return;
@@ -2580,17 +2526,6 @@ function selectCommentGif(url, shouldSave = true, form=activeCommentForm, refocu
   refocus?.focus();
 }
 
-function addLocalCommentGif(file,form=activeCommentForm,refocus=activeCommentInput) {
-  if (!file || !form) return;
-  const isGif = file.cardSource?.type==='image/gif'||file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
-  if (!isGif) { showToast('Choose a GIF file.'); return; }
-  if (file.size > 5 * 1024 * 1024) { showToast('Maximum GIF size is 5 MB.'); return; }
-  const reader = new FileReader();
-  reader.onload = () => selectCommentGif(String(reader.result || ''), true,form,refocus);
-  reader.onerror = () => showToast('Could not read this GIF.');
-  reader.readAsDataURL(file.cardSource?.type==="image/gif"?file.cardSource:file);
-}
-
 document.querySelectorAll('[data-expression-tab]').forEach(button => button.addEventListener('click', async () => {
   const tab = button.dataset.expressionTab;
   setExpressionTab(tab);
@@ -2602,13 +2537,11 @@ document.querySelectorAll('[data-expression-tab]').forEach(button => button.addE
 document.getElementById('closeCommentEmoji').addEventListener('click', closeCommentEmoji);
 
 
-document.getElementById('commentGifAdd').addEventListener('click',()=>{const form=activeCommentForm,input=activeCommentInput;window.RTEditorMedia.pickImage({gif:true,apply:src=>selectCommentGif(src,true,form,input)})});
-
-document.addEventListener('paste', event => {
-  const targetForm=event.target.closest?.('form'),form=targetForm?.elements?.gifUrl?targetForm:(!commentEmojiPicker.hidden&&!gifExpressionPanel.hidden?activeCommentForm:null);
-  if(!form)return;
-  const gifFile = [...(event.clipboardData?.files||[]),...[...(event.clipboardData?.items || [])].map(item => item.kind === 'file' ? item.getAsFile() : null)].find(file => file && (file.cardSource?.type==='image/gif'||file.type === 'image/gif' || /\.gif$/i.test(file.name || '')));
-  if (gifFile) { event.preventDefault(); addLocalCommentGif(gifFile,form,form.querySelector('[name=comment]')||activeCommentInput); }
+document.addEventListener('paste',event=>{
+  const form=event.target.closest?.('form');
+  if(!form?.elements?.gifUrl)return;
+  const f=window.RTEditorMedia?.clipboardImage(event)||event.clipboardData?.files[0];
+  if(f&&(f.type==='image/gif'||/\.gif$/i.test(f.name||''))){event.preventDefault();showToast('Choose GIFs from the approved gallery.');const button=form.querySelector('[data-open-comment-emoji]');if(button&&commentEmojiPicker.hidden)openCommentEmoji(button);}
 });
 document.addEventListener('pointerdown', event => {
   if (!commentEmojiPicker.hidden && !event.target.closest('#commentEmojiPicker,.rt-editor-media-dialog') && !event.target.closest('[data-open-comment-emoji]')) closeCommentEmoji();

@@ -2383,6 +2383,17 @@
       return rpc('rt_thread',{cid,action,item,value_text});
     },
     gifButtons:id=>'<div class="gif-actions"><button type="button" data-post-gif="save">♡ Save GIF</button><button type="button" data-post-gif="report" data-post="'+uuid(id)+'">Report GIF</button></div>',
+    approvedGifs:(offset=0)=>db('rt_approved_gifs?select=id,name,src&active=eq.true&order=created_at.desc,id.desc&limit=60&offset='+Math.max(0,Number(offset)||0)),
+    isApprovedGif:async src=>typeof src==='string'&&src.startsWith(base+'/storage/v1/object/public/approved-gifs/')&&(await db('rt_approved_gifs?select=id&active=eq.true&src=eq.'+encodeURIComponent(src)+'&limit=1')).length>0,
+    async addApprovedGif(file){
+      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
+      if(!file?.size||file.size>5242880||!/^GIF8[79]a$/.test(new TextDecoder().decode(await file.slice(0,6).arrayBuffer())))throw Error('Choose a GIF file up to 5 MB.');
+      const id=crypto.randomUUID(),access=await token();
+      const response=await send(base+'/storage/v1/object/approved-gifs/'+id+'.gif',{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':'image/gif','x-upsert':'false'},body:file,credentials:'omit',redirect:'error',cache:'no-store'});
+      if(!response.ok)fail(response.status);
+      return db('rt_approved_gifs','POST',{id,name:(file.name||'GIF').replace(/\.gif$/i,'').trim().slice(0,120)||'GIF'});
+    },
+    async removeApprovedGif(id){await ready;if(preview||!session||!await RT.isAdmin())fail(403);return db('rt_approved_gifs?id=eq.'+uuid(id),'PATCH',{active:false});},
     gifs:()=>db('rt_saved_gifs?select=key,src&order=created_at.desc&limit=30'),
     saveGif:async src=>{checkImageSize(src);if(!image(src))fail(400);const rows=await db('rt_saved_gifs?select=key&limit=30');if(rows.length>=30)throw Error('Maximum 30 saved GIFs. Remove one before saving another.');return db('rt_saved_gifs?select=key','POST',{src});},
     forgetGif:key=>db('rt_saved_gifs?key=eq.'+encodeURIComponent(key),'DELETE'),
