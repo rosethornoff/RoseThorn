@@ -20,17 +20,30 @@
   <script defer src="js/security.js?v=dec26-emoji1"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=dec26-stop1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=dec26-stop1"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=dec26-reason1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=sync45"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec26-stop1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec26-reason1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/rich.css?v=dec26-scrollpov1">
   <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
   <script src="js/gif-playback.js?v=dec20-media-favorites-mod1"></script>
+<style>
+#sendStatus{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+.turn-copy>.rt-reasoning{display:block;width:fit-content;max-width:100%;margin:7px 0 9px;color:var(--canvas-ink,#f7d6e6)}
+.rt-reasoning[open]{width:100%;background:rgba(13,25,20,.78);border:1px solid rgba(255,143,190,.27);border-radius:11px}
+.rt-reasoning-summary{display:flex;align-items:center;gap:12px;width:fit-content;max-width:100%;list-style:none;padding:7px 12px;border:1px solid rgba(255,143,190,.32);background:rgba(13,25,20,.86);color:#eac8dc;border-radius:9px;font-size:12px;font-weight:650;cursor:pointer}
+.rt-reasoning-summary::-webkit-details-marker{display:none}
+.rt-reasoning-summary::after{content:'';display:block;width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin:0 2px 3px auto}
+.rt-reasoning[open]>.rt-reasoning-summary{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid rgba(255,143,190,.22);border-radius:10px 10px 0 0;background:transparent}
+.rt-reasoning[open]>.rt-reasoning-summary::after{transform:rotate(225deg);margin-top:4px}
+.rt-reasoning-content{padding:10px 12px;max-height:min(350px,45dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;color:#e3c9d6}
+.rt-reasoning-content p{margin:0 0 8px}.rt-reasoning-content p:last-child{margin:0}
+.rt-live-message .message-body[hidden],.rt-live-message .rt-live-label[hidden]{display:none!important}
+</style>
 </head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>

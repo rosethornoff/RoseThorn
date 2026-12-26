@@ -224,7 +224,7 @@
   }
   function syncOptions(){
     return pulling??=pull().catch(()=>{
-      el('sendStatus').textContent='Chat settings could not sync. Reconnect and reload.';
+      providerNotice('warning','Chat settings could not sync. Reconnect and reload.');
     }).finally(()=>{pulling=null});
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)ready.then(syncOptions)});
@@ -243,7 +243,7 @@
   }
   for(const [key,title,values] of [['reasoning_effort','Reasoning effort',['low','medium','high']],['showReasoning','Show provider reasoning',['on','off']],['verbosity','Verbosity',['low','medium','high']]]){
     const label=document.createElement('label');label.textContent=title;
-    const select=document.createElement('select');select.id=key;select.add(new Option(key==='showReasoning'?'Off by default':'Provider default',''));
+    const select=document.createElement('select');select.id=key;select.add(new Option(key==='showReasoning'?'On by default':'Provider default',''));
     for(const value of values)select.add(new Option(value,value));label.append(select);el('advancedFields').append(label);
   }
   const parameters=['temperature','maxTokens',...Object.keys(tuning),'reasoning_effort','verbosity','delivery','mergeSystem','logitBias'];
@@ -1020,7 +1020,7 @@ let activeColorPop = null;
       const chosen=await chooseReply(answers).catch(()=>answers[0]);
       return answers.indexOf(chosen);
     },
-    reasoningVisible:()=>saved.showReasoning==='on',
+    reasoningVisible:()=>saved.showReasoning!=='off',
     async reply(chat,content,utility=false,onChunk=null,signal=null){
       let idleTimer,timedOut=false;
       const controller=new AbortController();
@@ -1034,20 +1034,34 @@ let activeColorPop = null;
       try{
       const notes=[],started=performance.now();let tokens;
       function capture(i,item){
-        if(saved.showReasoning!=='on'||utility)return;
-        const note=item?.reasoning_content??item?.reasoning??item?.reasoning_summary;
-        if(typeof note==='string')notes[i]=(notes[i]||'')+note;
+        if(saved.showReasoning==='off'||utility)return;
+        const value=item?.reasoning_content??item?.reasoning??item?.reasoning_summary??item?.reasoning_details;
+        const note=typeof value==='string'?value:Array.isArray(value)?value.map(x=>typeof x==='string'?x:x?.text||x?.summary||'').join(''):value?.text||value?.summary||'';
+        if(typeof note==='string'&&note)notes[i]=((notes[i]||'')+note).slice(0,32000);
       }
       await ready;
       check();
       if(!saved.proxyEnabled)throw Error('Connect and save a proxy first.');
+      // Only separate reasoning explicitly returned by the provider, including a leading <think> block.
+      const separate=(value,streaming=false)=>{
+        const raw=typeof value==='string'?value:'';
+        const tag=raw.match(/^\s*<(think|reasoning)>/i);
+        if(!tag){
+          if(streaming&&/^\s*<\/?[a-z]*$/i.test(raw)&&['<think>','<reasoning>'].some(t=>t.startsWith(raw.trim().toLowerCase())))return {text:'',note:'',thinking:true};
+          return {text:raw,note:'',thinking:false};
+        }
+        const rest=raw.slice(tag[0].length),end=new RegExp('</'+tag[1]+'>','i').exec(rest);
+        return end?{text:rest.slice(end.index+end[0].length).trimStart(),note:rest.slice(0,end.index).trim(),thinking:false}:{text:'',note:rest.replace(/<\/?[a-z]*$/i,'').trim(),thinking:streaming};
+      };
+      const getNote=(i,parsed)=>saved.showReasoning==='off'||utility?'':[notes[i],parsed.note].filter(Boolean).join('\n\n').slice(0,32000);
       const finish=values=>{
-        const choices=values.filter(x=>typeof x==='string'&&x.trim());
+        const parsed=values.map(v=>separate(v)),texts=parsed.map(x=>x.text);
+        const choices=texts.filter(x=>typeof x==='string'&&x.trim());
         if(!choices.length)throw Error('Empty response.');
         if(utility)return choices[0];
-        choices.stats=values.flatMap((v,i)=>typeof v==='string'&&v.trim()?[{
+        choices.stats=texts.flatMap((v,i)=>typeof v==='string'&&v.trim()?[{
           ms:Math.round(performance.now()-started),tokens:choices.length===1?tokens:undefined,
-          note:notes[i]?.slice(0,32000)||undefined
+          note:getNote(i,parsed[i])||undefined
         }]:[]);
         return choices;
       };
@@ -1188,7 +1202,10 @@ let activeColorPop = null;
                 const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
                 if(choice.finish_reason)completed.add(index);
               }
-              if(!utility && alternatives[0])onChunk?.(alternatives[0]);
+              if(!utility){
+                const parsed=separate(alternatives[0],true),note=getNote(0,parsed);
+                if(parsed.text||note||parsed.thinking)onChunk?.(parsed.text,note,!parsed.text&&(!!note||parsed.thinking));
+              }
               // Some compatible endpoints leave the SSE connection open after
               // delivering every choice. A finish reason marks a complete answer.
               if(completed.size>=expected)finished=true;

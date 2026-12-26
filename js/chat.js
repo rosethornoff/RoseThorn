@@ -31,6 +31,7 @@
   const draft = get('draft');
   const send = get('send');
   const sendStatus = get('sendStatus');
+  const providerAlert=(message,level='warning')=>window.dispatchEvent(new CustomEvent('rt-provider-notice',{detail:{level,message}}));
   let characterName,accountAvatar='';
   const providerBanner=document.createElement('aside');
   providerBanner.className='rt-provider-notice';providerBanner.hidden=true;
@@ -89,6 +90,13 @@
   });
   let renderVersion=0;
 
+  function reasoningBlock(text='',thinking=false){
+    const details=document.createElement('details'),summary=document.createElement('summary'),label=document.createElement('span'),content=document.createElement('div');
+    details.className='rt-reasoning';summary.className='rt-reasoning-summary';label.textContent=thinking?'Thinking…':'Thought for some time';
+    content.className='rt-reasoning-content';content.innerHTML=RT.messageMarkdown(text,{dialogue:false});
+    summary.append(label);details.append(summary,content);
+    return {details,label,content};
+  }
   // In-flight turns live in the conversation, not in the composer/status bar.
   function liveRow(item){
     const row=document.createElement('li');
@@ -114,6 +122,14 @@
     for(const row of messages.querySelectorAll('.rt-live-message'))if(!rows.includes(row))row.remove();
     for(const item of items){
       item.labelNode.textContent=item.label;
+      const showNote=!!item.note&&window.RosethornProxy.reasoningVisible();
+      item.labelNode.hidden=showNote;
+      if(showNote){
+        if(!item.reasoning){item.reasoning=reasoningBlock('',item.thinking);item.bodyNode.before(item.reasoning.details);}
+        item.reasoning.label.textContent=item.thinking?'Thinking…':'Thought for some time';
+        item.reasoning.content.textContent=item.note;
+      }else if(item.reasoning){item.reasoning.details.remove();item.reasoning=null;}
+      item.bodyNode.hidden=!!item.thinking&&!item.content;
       item.bodyNode.textContent=personaText(RT.visibleMessage(item.content));
       if(item.row.parentNode!==messages)messages.append(item.row);
     }
@@ -148,7 +164,8 @@
         RosethornProxy.enabled(),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Could not load the provider settings. Check the connection and try again.')),45000)})
       ]);
-    }finally{clearTimeout(timer);}
+    }catch(error){providerAlert(error.message||'Could not load provider settings.','error');throw error;}
+    finally{clearTimeout(timer);}
   }
 
   async function generateReply(target,knownEnabled){
@@ -172,7 +189,7 @@
     const updateStatus=()=>{sendStatus.textContent='Generating reply… '+Math.floor((Date.now()-started)/1000)+'s'};
     updateStatus();const ticker=setInterval(updateStatus,1000);
     try{
-      if(!(knownEnabled??await Promise.race([providerEnabled(),cancelled])))throw Error('Connect and save a proxy first.');
+      if(!(knownEnabled??await Promise.race([providerEnabled(),cancelled]))){providerAlert('Connect and save a proxy first.');throw Error('Connect and save a proxy first.');}
       if(signal.aborted)throw signal.reason||stopped();
       await Promise.race([store.generate(activeChat,attempt,target,{
         enabled:true,signal,
@@ -180,9 +197,9 @@
           finishGeneration(controller);clearInterval(ticker);
           sendStatus.textContent='Saving reply…';
         },
-        onChunk(text){
+        onChunk(text,note='',thinking=false){
           if(signal.aborted||generation!==controller||!liveTurn?.bot)return;
-          liveTurn.bot.content=text;
+          liveTurn.bot.content=text;liveTurn.bot.note=note;liveTurn.bot.thinking=thinking;
           paintLive();
         },
         async onSaved(result,answers){
@@ -431,8 +448,7 @@
       const controls=actions(message,header);
       copy.append(header);
       if(!user&&stats?.note&&RosethornProxy.reasoningVisible()){
-        const details=document.createElement('details'),label=document.createElement('summary');
-        details.className='turn-note';label.textContent='Reasoning';details.append(label,document.createTextNode(stats.note));copy.append(details);
+        copy.append(reasoningBlock(stats.note).details);
       }
       copy.append(body,controls);
       row.append(copy);selectable(row,message);
@@ -544,7 +560,7 @@
       if(await providerEnabled()){
         await generateReply(activeChat.head,true);
       }else{
-        sendStatus.textContent='Message sent. Connect a provider to generate a reply.';
+        providerAlert('Message sent. Connect a provider to generate a reply.');
       }
     } catch (error) {
       liveTurn=null;paintLive();
@@ -792,7 +808,7 @@
     if(action==='new-chat')return newSession();
     if(action==='all-chats')return showSessions();
     if(selecting)return;
-    if(!await window.RosethornProxy.enabled()){sendStatus.textContent='Connect a provider in Chat settings and save your selection first.';return;}
+    if(!await window.RosethornProxy.enabled()){providerAlert('Connect a provider in Chat settings and save your selection first.');return;}
     if(action==='improve'&&!draft.value.trim()){sendStatus.textContent='Write a draft first.';draft.focus();return;}
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{
