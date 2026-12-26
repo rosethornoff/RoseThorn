@@ -42,7 +42,8 @@ function themeNode(target,list){
  let info;try{info=JSON.parse(target.dataset.rtCharacterTheme);}catch{return;}
  const editorPreview=target.dataset.rtTagEditorPreview==='true',colorOnly=target.dataset.rtTagBioColorOnly==='true';
  const row=pick(info.tags,list,editorPreview),prev=mounted.get(target);
- const sig=JSON.stringify([info,colorOnly,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color,row?.stats_code,row?.banner_code]);
+  const draftPreview=staff&&formState?.open&&formState.preview&&row&&row.tag===normalize(formState.draft.tag)&&(editorPreview||formState.all||(Array.isArray(info.tags)&&info.tags.some(tag=>normalize(tag)===row.tag)));
+ const sig=JSON.stringify([info,colorOnly,!!draftPreview,row?.tag,row?.card_code,row?.bio_code,row?.title_code,row?.author_code,row?.bio_color,row?.stats_code,row?.banner_code]);
  // New card descendants can be mounted before the shared script arrives.
  if(prev?.sig===sig)return;
  mounted.set(target,{sig});
@@ -53,7 +54,7 @@ function themeNode(target,list){
  if(info.kind==='bio'){
   engine.clearTagSlot(target);clearBioColor(target);
   const legacyColor=String(info.color||'').toUpperCase();
-  const override=info.override===true||(info.override===undefined&&legacyColor&&legacyColor!=='#122D23'&&legacyColor!=='#131F1B');
+  const override=!draftPreview&&(info.override===true||(info.override===undefined&&legacyColor&&legacyColor!=='#122D23'&&legacyColor!=='#131F1B'));
   const background=RT.tagBioColor(row?.bio_color),color=background?.value||'';
   if(row&&background&&!override){bioOriginal.set(target,{light:target.classList.contains('is-light-bio')});target.classList.toggle('is-light-bio',background.light);}
   engine.renderTagSlot(target,colorOnly?'':row?.bio_code,'bio',{color,colorOverride:!!override,editorBio:editorPreview});
