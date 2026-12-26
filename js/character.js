@@ -129,10 +129,22 @@ function escapeHtml(str = '') {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function stripHtml(html = '') {
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
-  return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+// Definition fields are authored as raw text. Only the rich-text creator bio
+// needs conversion, preserving its paragraphs and line breaks.
+function exportBioText(html=''){
+  const template=document.createElement('template');template.innerHTML=String(html??'');
+  template.content.querySelectorAll('style,script,template,noscript').forEach(n=>n.remove());
+  for(const br of template.content.querySelectorAll('br'))br.replaceWith(document.createTextNode('\n'));
+  for(const block of template.content.querySelectorAll('p,div,section,article,blockquote,pre,li,h1,h2,h3,h4,h5,h6,ul,ol,tr'))block.append(document.createTextNode('\n'));
+  return template.content.textContent.replace(/\r\n?/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function exportCardFields(bot){
+  const def=bot.definition||{},raw=value=>typeof value==='string'?value:'';
+  const greetings=Array.isArray(def.greetings)?def.greetings.filter(g=>typeof g==='string'&&g.trim()):[];
+  // RoseThorn has a single full Definition; never repeat it as a summary.
+  return {name:bot.chatName||bot.name||'Character',description:raw(def.personality),personality:'',
+    scenario:raw(def.scenario),first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),
+    mes_example:raw(def.examples),first_messages:greetings,example_dialogs:raw(def.examples)};
 }
 
 // Use the original definition and the currently selected opening, just like the editor.
@@ -1324,16 +1336,30 @@ downloadBtn.addEventListener('click',()=>{
 });
 async function cardPNG(payload){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  if(BOT_DATA.avatarUrl){
-    const img=new Image();img.crossOrigin='anonymous';img.src=BOT_DATA.isLocalDraft?BOT_DATA.avatarUrl:await RT.originalAvatar(BOT_DATA.id)||BOT_DATA.avatarUrl;await img.decode();
-    const scale=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-  }else{
+  const toPNG=()=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?.size?resolve(blob):reject(Error('PNG encoding failed.')),'image/png'));
+  let original='',originalFailed=false,png;
+  // Fetch the original even when the display thumbnail is missing; use the
+  // thumbnail as a fallback if the original cannot be decoded or drawn.
+  if(!BOT_DATA.isLocalDraft&&BOT_DATA.id)try{original=await RT.originalAvatar(BOT_DATA.id);}catch{originalFailed=true;}
+  const candidates=[...new Set([original,BOT_DATA.avatarUrl].filter(Boolean))];
+  for(const src of candidates){
+    try{
+      const img=new Image();
+      if(/^https?:\/\//i.test(src))img.crossOrigin='anonymous';
+      img.referrerPolicy='no-referrer';img.src=src;await img.decode();
+      if(!img.naturalWidth||!img.naturalHeight)throw Error('Empty avatar.');
+      const scale=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      png=await toPNG();break;
+    }catch{/* Try another real avatar source before failing the export. */}
+  }
+  if(!png){
+    if(candidates.length||originalFailed)throw Error('Could not export the character avatar.');
     canvas.width=600;canvas.height=800;ctx.fillStyle='#102a21';ctx.fillRect(0,0,600,800);
     ctx.font='bold 44px Georgia';ctx.fillStyle='#ff9bc6';ctx.textAlign='center';ctx.fillText(payload.name,300,400,540);
+    png=await toPNG();
   }
-  const png=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
   const encoder=new TextEncoder(),raw=encoder.encode(JSON.stringify(payload));
   let binary='';
   for(let i=0;i<raw.length;i+=8192)binary+=String.fromCharCode(...raw.subarray(i,i+8192));
@@ -1350,18 +1376,8 @@ formats.addEventListener('change',async()=>{
   const format=formats.value;formats.selectedIndex=0;formats.hidden=true;
   if(!format||RT.owner()==='guest')return;
   if (!BOT_DATA.settings.allowDownload) return;
-  const def = BOT_DATA.definition || {};
-  const greetings = Array.isArray(def.greetings)
-    ? def.greetings.map(g => stripHtml(g)).filter(Boolean)
-    : [];
-  const cardPayload = {
-    name: BOT_DATA.chatName || BOT_DATA.name || 'Character',
-    scenario: stripHtml(def.scenario || ''),
-    personality: stripHtml(def.personality || ''),
-    first_messages: greetings,
-    example_dialogs: stripHtml(def.examples || '')
-  };
-  const data={...cardPayload,description:cardPayload.personality,first_mes:greetings[0]||'',alternate_greetings:greetings.slice(1),mes_example:cardPayload.example_dialogs,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:stripHtml(BOT_DATA.bioHtml||''),system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{rosethorn:{title:BOT_DATA.name,bio:BOT_DATA.bioHtml,color:BOT_DATA.cardColor,rating:BOT_DATA.ratingType,soundtrack:BOT_DATA.soundtrack}}};
+  const cardPayload=exportCardFields(BOT_DATA);
+  const data={...cardPayload,tags:BOT_DATA.tags||[],creator:BOT_DATA.author,creator_notes:exportBioText(BOT_DATA.bioHtml||''),system_prompt:'',post_history_instructions:'',character_version:'1',extensions:{rosethorn:{title:BOT_DATA.name,bio:BOT_DATA.bioHtml,color:BOT_DATA.cardColor,rating:BOT_DATA.ratingType,soundtrack:BOT_DATA.soundtrack}}};
   if(BOT_DATA.lorebooks===null)return showToast('Could not load linked lorebooks. Reload before downloading.');
   const books=(BOT_DATA.lorebooks||[]).filter(book=>book.type!=='advanced'&&(book.isOwner||book.allowCopyDownload)&&Array.isArray(book.entries));
   if(books.length){
