@@ -2279,3 +2279,26 @@ window.addEventListener('load', () => {
   }
 });
 
+
+// Keep actions sticky only when the entire sidebar fits below the header.
+// On short viewports or when author/lorebook controls expand, let the page scroll it.
+(function initAdaptiveSidebar(){
+  const sidebar=document.querySelector('.side-column');
+  const header=document.querySelector('.site-header');
+  if(!sidebar)return;
+  const sync=()=>{
+    const top=Math.max(90,Math.ceil(header?.getBoundingClientRect().height||0)+16);
+    const viewport=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
+    const height=sidebar.getBoundingClientRect().height;
+    sidebar.style.setProperty('--sidebar-sticky-top',top+'px');
+    sidebar.classList.toggle('is-sticky-fit',height>0&&height<=viewport-top-16);
+  };
+  sync();
+  if(window.ResizeObserver){
+    const observer=new ResizeObserver(sync);
+    observer.observe(sidebar);
+    if(header)observer.observe(header);
+  }
+  window.addEventListener('resize',sync,{passive:true});
+  window.visualViewport?.addEventListener('resize',sync,{passive:true});
+})();
