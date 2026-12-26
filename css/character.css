@@ -2377,4 +2377,5 @@ html.rt-staff #staffPersonalityBtn:hover {background:#ff559825}
 
 /* Keep custom hero nameplates responsive without changing their text or badge layout. */
 .hero-char-name{min-width:0;max-width:100%;overflow-wrap:anywhere;}
-#heroCreatorName{overflow-wrap:anywhere;}
+#heroCreatorLink > span:has(> #heroCreatorName){display:inline-flex;align-items:center;gap:4px;min-width:0;}
+#heroCreatorName{display:inline-flex;align-items:center;min-width:0;max-width:100%;overflow-wrap:anywhere;}
