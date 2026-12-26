@@ -98,21 +98,33 @@ function defaultStarterCode(title) {
 
 function normalizeLorebookEntry(raw, idx = 0) {
   const words = (...values) => values.map(value => [value].flat().map(v=>String(v ?? '').trim()).filter(Boolean).join(', ')).find(Boolean) || '';
+  const rt=raw.extensions?.rosethorn||{};
   const kw = words(raw.keywords, raw.keysRaw, raw.key, raw.keys);
   const sec = words(raw.secondaryKeys, raw.keysecondary, raw.secondary_keys);
+  const order=Number(raw.order ?? raw.insertion_order ?? (100 - idx));
   return {
-    id: String(raw.id || ('ent_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
-    title: String(raw.title || raw.comment || raw.name || ''),
+    id: String(rt.id || raw.id || ('ent_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6))),
+    title: String(raw.title ?? raw.comment ?? raw.name ?? ''),
     keywords: kw,
     secondaryKeys: sec,
-    content: String(raw.content || ''),
-    tag: String(raw.tag || raw.category || ''),
+    content: String(raw.content ?? ''),
+    tag: String(raw.tag ?? raw.category ?? rt.tag ?? ''),
     active: Boolean(raw.active ?? raw.enabled ?? !raw.disable),
     constant: Boolean(raw.constant),
-    caseSensitive: Boolean(raw.caseSensitive || raw.case_sensitive),
-    wholeWords: Boolean(raw.wholeWords || raw.match_whole_words),
-    order: Number(raw.order ?? raw.insertion_order ?? (100 - idx))
+    caseSensitive: Boolean(raw.caseSensitive ?? raw.case_sensitive ?? raw.extensions?.case_sensitive),
+    wholeWords: Boolean(raw.wholeWords ?? raw.matchWholeWords ?? raw.match_whole_words ?? raw.extensions?.match_whole_words ?? rt.wholeWords),
+    order: Number.isFinite(order)?order:100-idx
   };
+}
+
+function lorebookEntriesFromJson(parsed) {
+  const book=parsed?.data?.character_book??parsed?.character_book??parsed;
+  const source=Array.isArray(book)?book:book?.entries;
+  if(!source||typeof source!=='object')throw Error('Missing lorebook entries');
+  const arr=Array.isArray(source)?source:Object.values(source);
+  if(arr.some(entry=>!entry||typeof entry!=='object'||Array.isArray(entry)))throw Error('Invalid lorebook entry');
+  if(!Array.isArray(source)&&arr.every(entry=>Number.isFinite(entry.displayIndex)))arr.sort((a,b)=>a.displayIndex-b.displayIndex);
+  return arr;
 }
 
 function normalizeScript(raw, idx = 0) {
@@ -371,11 +383,11 @@ function renderLorebookEditor() {
 
   if (lbViewMode === 'json') {
     priorityNotice.style.display = 'none';
-    const jsonPayload = JSON.stringify({ entries: currentScript.entries }, null, 2);
+    const jsonPayload = JSON.stringify(RT.exportLorebook(currentScript), null, 2);
     mount.innerHTML = `
       <div class="lb-json-box">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span style="font-size:12.5px; color:var(--sage);">Edit raw Lorebook JSON directly (auto-syncs with Visual &amp; Cards views).</span>
+          <span style="font-size:12.5px; color:var(--sage);">Edit SillyTavern-compatible Lorebook entries (auto-syncs with Visual &amp; Cards views).</span>
           <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">Export JSON</button>
         </div>
         <textarea id="lbRawJsonEditor" class="lb-json-textarea" spellcheck="false">${escapeHtml(jsonPayload)}</textarea>
@@ -557,19 +569,12 @@ async function handleImportedFiles(fileList) {
     if (file.name.toLowerCase().endsWith('.json')) {
       try {
         const parsed = JSON.parse(text);
-        let rawItems = [];
-        if (Array.isArray(parsed)) {
-          rawItems = parsed;
-        } else if (parsed && Array.isArray(parsed.entries)) {
-          rawItems = parsed.entries;
-        } else if (parsed && parsed.entries && typeof parsed.entries === 'object') {
-          rawItems = Object.values(parsed.entries);
+        const items=lorebookEntriesFromJson(parsed).map((item,i)=>normalizeLorebookEntry(item,currentScript.entries.length+i));
+        const ids=new Set(currentScript.entries.map(entry=>entry.id));
+        for(const entry of items){
+          if(ids.has(entry.id))entry.id=crypto.randomUUID();
+          ids.add(entry.id);currentScript.entries.push(entry);added++;
         }
-        rawItems.forEach((item, i) => {
-          const ent = normalizeLorebookEntry(item, currentScript.entries.length + i);
-          currentScript.entries.push(ent);
-          added++;
-        });
       } catch {
         window.showToast(`Invalid JSON in ${file.name}`);
       }
@@ -629,7 +634,7 @@ lbEntriesMount.addEventListener('click', e => {
   if (!currentScript) return;
 
   if (e.target.id === 'exportJsonBtn') {
-    const blob = new Blob([JSON.stringify({ title: currentScript.title, entries: currentScript.entries }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(RT.exportLorebook(currentScript), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${(currentScript.title || 'lorebook').replace(/[^a-z0-9_-]+/gi, '_')}.json`;
@@ -743,7 +748,7 @@ lbEntriesMount.addEventListener('input', e => {
   if (e.target.id === 'lbRawJsonEditor') {
     try {
       const parsed = JSON.parse(e.target.value);
-      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.entries) ? parsed.entries : Object.values(parsed.entries || {}));
+      const arr = lorebookEntriesFromJson(parsed);
       currentScript.entries = arr.map((x, i) => normalizeLorebookEntry(x, i));
       setUnsaved(true);
       updateLorebookChecksAndStats();

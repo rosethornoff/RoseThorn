@@ -74,26 +74,7 @@ function defaultStarterCode(title) {
 }
 
 function formatLorebookSourceJson(script) {
-  const entries = (script.entries || []).map((e, i) => {
-    const keysRaw = String(e.keywords || e.keysRaw || e.key || '');
-    const keyArr = keysRaw.split(',').map(k => k.trim()).filter(Boolean);
-    const obj = {
-      title: String(e.title || e.comment || ''),
-      category: e.tag || 'general',
-      content: String(e.content || ''),
-      enabled: e.active !== undefined ? Boolean(e.active) : true,
-      id: String(e.id || `entry_${i + 1}`),
-      key: keyArr,
-      keysRaw,
-      minMessages: Number(e.minMessages ?? 0),
-      priority: Number(e.priority ?? Math.max(1, 10 - i)),
-      probability: Number(e.probability ?? 100)
-    };
-    if (e.constant) obj.constant = true;
-    if (e.secondaryKeys) obj.secondaryKeys = String(e.secondaryKeys);
-    return obj;
-  });
-  return JSON.stringify(entries, null, 2);
+  return JSON.stringify(RT.exportLorebook(script), null, 2);
 }
 
 function highlightJsonLine(line) {

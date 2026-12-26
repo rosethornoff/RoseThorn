@@ -2045,7 +2045,29 @@
   window.addEventListener('online',flushLibrary);
   window.addEventListener('pageshow',e=>{if(e.persisted)flushLibrary()});
 
-  window.RT={saveItem:writeLibrary,libraryReady,
+  // Standalone SillyTavern World Info format, shared by source view and editor.
+  function exportLorebook(book){
+    const words=value=>(Array.isArray(value)?value:String(value??'').split(',')).map(v=>String(v??'').trim()).filter(Boolean);
+    const number=(value,fallback)=>value!=null&&Number.isFinite(Number(value))?Number(value):fallback;
+    const name=String(book.title||'Lorebook'),scanDepth=Math.max(1,Math.min(100,number(book.depth??book.settings?.depth,3)));
+    const entries=Object.fromEntries((book.entries||[]).map((entry,index)=>{
+      const key=words(entry.keywords??entry.keysRaw??entry.key??entry.keys);
+      const keysecondary=words(entry.secondaryKeys??entry.keysecondary??entry.secondary_keys);
+      const comment=String(entry.title??entry.comment??entry.name??'');
+      return [index,{
+        uid:index,key,keysecondary,comment,content:String(entry.content??''),
+        constant:!!entry.constant,selective:keysecondary.length>0,selectiveLogic:0,addMemo:!!comment,
+        order:number(entry.order??entry.insertion_order,100-index),displayIndex:index,position:0,
+        disable:!(entry.active??entry.enabled??!entry.disable),probability:100,useProbability:true,
+        scanDepth,caseSensitive:!!(entry.caseSensitive??entry.case_sensitive),
+        matchWholeWords:!!(entry.wholeWords??entry.matchWholeWords??entry.match_whole_words),
+        extensions:{rosethorn:{id:String(entry.id??''),tag:String(entry.tag??entry.category??'')}}
+      }];
+    }));
+    return {name,title:name,description:String(book.description??''),scan_depth:scanDepth,entries};
+  }
+
+  window.RT={saveItem:writeLibrary,libraryReady,exportLorebook,
     markCharacterTag(target,c,kind='card'){
       if(!target||!c)return;
       target.dataset.rtCharacterTheme=JSON.stringify({kind,tags:Array.isArray(c.tags)?c.tags:[],color:c.cardColor||'',override:c.tagBioOverride??c.editorLayout?.tagBioOverride});
