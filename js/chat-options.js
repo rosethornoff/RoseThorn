@@ -1021,8 +1021,12 @@ let activeColorPop = null;
       return answers.indexOf(chosen);
     },
     reasoningVisible:()=>saved.showReasoning==='on',
-    async reply(chat,content,utility=false,onChunk=null){
-      let idleTimer,controller,timedOut=false;
+    async reply(chat,content,utility=false,onChunk=null,signal=null){
+      let idleTimer,timedOut=false;
+      const controller=new AbortController();
+      const cancel=()=>controller.abort(signal?.reason);
+      const check=()=>{if(signal?.aborted)throw signal.reason||new DOMException('Generation stopped.','AbortError');};
+      if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
       const armTimeout=()=>{
         clearTimeout(idleTimer);
         idleTimer=setTimeout(()=>{timedOut=true;controller?.abort()},180000);
@@ -1035,6 +1039,7 @@ let activeColorPop = null;
         if(typeof note==='string')notes[i]=(notes[i]||'')+note;
       }
       await ready;
+      check();
       if(!saved.proxyEnabled)throw Error('Connect and save a proxy first.');
       const finish=values=>{
         const choices=values.filter(x=>typeof x==='string'&&x.trim());
@@ -1090,6 +1095,7 @@ let activeColorPop = null;
       const history=(chat.messages||[]).map(m=>({role:m.role,content:String(m.content??m.text??'')}));
       const tail=[{role:'user',content}];
       const processed=await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
+      check();
       history.forEach((m,i)=>m.content=processed[i]);
       if(!utility)tail[0].content=processed.at(-1);
       if(!utility && p.mode==='prompt' && p.prefill)tail.push({role:'assistant',content:p.prefill});
@@ -1132,17 +1138,17 @@ let activeColorPop = null;
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
       const checked=new URL(p.endpoint);
       if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
-      controller=new AbortController();
       const submit=()=>{
-        armTimeout();
+        check();armTimeout();
         if(protectedContext)return RT.protectedChatReply({chatId:chat.id,endpoint:checked.href,providerKey:p.apiKey||'',request:body,contextBudget:Number(p.context)||16384,historyIndices,mergeSystem:p.mergeSystem==='on'},controller.signal);
         return fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:controller.signal});
       };
       let response;
       try{response=await submit()}catch{throw Object.assign(Error('Could not reach the provider. Check the network and HTTPS endpoint.'),{providerLevel:'error'})}
-      armTimeout();
+      check();armTimeout();
       if(response.status===400||response.status===422){
         const info=(await response.clone().json().catch(()=>({})))?.error?.message||'';
+        check();
         if(/unsupported|not supported|not permitted|unknown parameter/i.test(info)){
           const rejected=Object.keys(body).filter(k=>!['model','messages'].includes(k)&&info.includes(k));
           if(rejected.length){
@@ -1164,6 +1170,7 @@ let activeColorPop = null;
         try{
           while(!finished){
             const {value,done}=await reader.read();
+            check();
             if(value)armTimeout();
             buffer+=(value||'')+(done?'\n':'');
             const lines=buffer.split('\n');buffer=lines.pop();
@@ -1189,9 +1196,10 @@ let activeColorPop = null;
             if(done)break;
           }
         }finally{reader.cancel().catch(()=>{});}
-        return finish(alternatives);
+        check();return finish(alternatives);
       }
       const payload=await response.json();
+      check();
       if(payload.error)throw providerError(Number(payload.error.code)||0,payload.error.message);
       tokens=payload.usage?.completion_tokens;
       return finish((payload.choices||[]).map((choice,i)=>{
@@ -1201,10 +1209,11 @@ let activeColorPop = null;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));
       }catch(error){
+        check();
         if(timedOut)error=Object.assign(Error('The provider stopped responding. Try generating the reply again.'),{providerLevel:'warning'});
         providerNotice(error.providerLevel||'error',error.message||'The provider could not complete this request.');
         throw error;
-      }finally{clearTimeout(idleTimer);}
+      }finally{clearTimeout(idleTimer);signal?.removeEventListener('abort',cancel);}
     }
   };
 

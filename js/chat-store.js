@@ -243,20 +243,27 @@ window.RosethornChats = (() => {
   }
 
   async function generate(chat,pending,target,hooks={}){
-    const proxy=RosethornProxy;
+    const proxy=RosethornProxy,signal=hooks.signal;
+    const check=()=>{if(signal?.aborted)throw signal.reason||new DOMException('Generation stopped.','AbortError');};
+    check();
     const enabled=hooks.enabled??await proxy.enabled();
+    check();
     if(target&&!enabled)throw Error('Connect and save a proxy first.');
     if(!pending.answers){
       if(enabled){
         const ctx=await context(chat,target);
+        check();
         const previous=target?ctx.messages.pop():null;
         const opening=previous?.role==='assistant'&&!previous.parent_id;
         if(previous?.role==='assistant'&&!opening)ctx.messages.push(previous);
         if(opening)ctx.summary_text='';
         const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.role==='assistant'?'Continue in character.':previous?.content??pending.content;
-        pending.answers=await proxy.reply(ctx,content,false,hooks.onChunk);
+        pending.answers=await proxy.reply(ctx,content,false,hooks.onChunk,signal);
       }else pending.answers=[];
     }
+    check();
+    // Once persistence begins the reply is no longer generating and cannot be cancelled.
+    hooks.onCommit?.();
     const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers,stats:pending.answers.stats});
     // Publish the saved response before a choice dialog or another network read.
     await hooks.onSaved?.(result,pending.answers,target);
