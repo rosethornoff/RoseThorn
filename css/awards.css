@@ -1,4 +1,4 @@
-.awards-hero{min-height:180px;margin-bottom:24px;padding:32px;display:flex;align-items:center}
+.awards-hero{min-height:180px;margin-bottom:24px;padding:32px;display:flex;align-items:center;background:linear-gradient(90deg,rgba(16,6,13,.78) 0%,rgba(16,6,13,.42) 55%,rgba(16,6,13,.18) 100%),url("https://i.postimg.cc/gkVxdpLv/aab40c5c-01df-46c0-b8fa-61215e167944(1).webp") center / cover no-repeat}
 .awards-hero .hero-title{margin:0 0 8px}
 .awards-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:26px}
 .awards-tabs{margin:0;gap:8px}
