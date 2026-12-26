@@ -2087,14 +2087,13 @@ a { color: inherit; text-decoration: none; }
 
 .persona-option {
   width: 100%;
-  padding: 12px 14px;
+  padding: 0;
   border-radius: 14px;
   border: 1px solid var(--line);
   background: rgba(8, 15, 13, .55);
   color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: block;
+  min-width: 0;
   text-align: left;
   margin-bottom: 9px;
   transition: .16s ease;
@@ -2104,6 +2103,56 @@ a { color: inherit; text-decoration: none; }
   border-color: var(--pink);
   background: rgba(255, 47, 135, .12);
 }
+
+.persona-option-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.persona-option-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.persona-option-name {
+  font-weight: 700;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.persona-option-name span {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--sage);
+}
+.persona-desc-toggle {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-right: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--rose);
+  font-size: 15px;
+}
+.persona-desc-toggle:hover { border-color: var(--pink); }
+.persona-option-description {
+  padding: 0 14px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.persona-option-description[hidden] { display: none; }
 
 /* Footer */
 .footer {

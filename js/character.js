@@ -963,16 +963,17 @@ function renderPersonas() {
   showPersonaAvatar(document.getElementById('activePersonaAvatar'), active);
   document.getElementById('activePersonaName').textContent = active.pronouns ? `${active.name} (${active.pronouns})` : active.name;
 
-  PERSONAS.forEach(p => {
+  PERSONAS.forEach((p, index) => {
+    const card = document.createElement('div');
+    card.className = `persona-option ${p.id === activePersonaId ? 'active' : ''}`;
+    const row = document.createElement('div');
+    row.className = 'persona-option-row';
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `persona-option ${p.id === activePersonaId ? 'active' : ''}`;
+    btn.className = 'persona-option-select';
     btn.innerHTML = `
       <div class="persona-avatar"></div>
-      <div>
-        <div style="font-weight:700; font-size:14px;">${escapeHtml(p.name)} <span style="font-weight:400; color:var(--sage); font-size:12px;">(${escapeHtml(p.pronouns)})</span></div>
-        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(p.desc)}</div>
-      </div>
+      <div class="persona-option-name">${escapeHtml(p.name)} ${p.pronouns ? `<span>(${escapeHtml(p.pronouns)})</span>` : ''}</div>
     `;
     showPersonaAvatar(btn.querySelector('.persona-avatar'), p);
     btn.addEventListener('click', () => {
@@ -981,7 +982,33 @@ function renderPersonas() {
       closeModals();
       showToast(`Playing as ${p.name}`);
     });
-    list.appendChild(btn);
+    row.appendChild(btn);
+    card.appendChild(row);
+    if (String(p.desc || '').trim()) {
+      const description = document.createElement('div');
+      description.className = 'persona-option-description';
+      description.id = `personaDescription-${index}`;
+      description.textContent = p.desc;
+      description.hidden = true;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'persona-desc-toggle';
+      toggle.textContent = '▾';
+      toggle.setAttribute('aria-controls', description.id);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-label', 'Show description');
+      toggle.title = 'Show description';
+      toggle.addEventListener('click', () => {
+        description.hidden = !description.hidden;
+        toggle.setAttribute('aria-expanded', String(!description.hidden));
+        toggle.textContent = description.hidden ? '▾' : '▴';
+        toggle.title = description.hidden ? 'Show description' : 'Hide description';
+        toggle.setAttribute('aria-label', toggle.title);
+      });
+      row.appendChild(toggle);
+      card.appendChild(description);
+    }
+    list.appendChild(card);
   });
 }
 
