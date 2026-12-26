@@ -36,7 +36,7 @@
       for(const award of matches){
         const card=node('article','award-card'),open=button('','award-card-open',()=>openDetail(award));
         const art=node('div','award-art'),img=node('img');img.alt='';img.loading='lazy';img.decoding='async';showImage(img,award.image_url);art.append(img);
-        open.append(art,node('span','award-card-title',award.title));if(award.description)open.append(node('span','award-card-description',award.description));card.append(open);
+        open.append(art,node('span','award-card-title',award.title));card.append(open);
         if(staff)card.append(button('Edit','award-button award-card-edit',()=>openAward(award)));
         grid.append(card);
       }
