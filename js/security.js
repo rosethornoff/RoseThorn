@@ -2363,6 +2363,25 @@
       return !preview&&await RT.isAdmin();
     },
     medalCatalog:()=>db('award_catalog?select=code,title,image_url&order=title'),
+    awardCatalogPage:()=>allRows('award_catalog?select=code,title,image_url,description,category_id,sort_order&order=sort_order.asc,title.asc,code.asc'),
+    awardCategories:()=>allRows('award_categories?select=id,title,sort_order&order=sort_order.asc,title.asc,id.asc'),
+    async saveAwardCatalog(oldCode,value){
+      if(!await RT.canAward())fail(403);
+      const code=String(oldCode||value.code||'').trim(),title=String(value.title||'').trim(),description=String(value.description||''),sort_order=Number(value.sort_order),category_id=value.category_id?uuid(value.category_id):null;
+      let image_url=image(String(value.image_url||'').trim());
+      if(!/^[A-Za-z0-9_-]{1,100}$/.test(code)||!title||title.length>160||description.length>12000||!Number.isSafeInteger(sort_order)||Math.abs(sort_order)>2147483647||!image_url)fail(400);
+      checkImageSize(image_url);
+      if(/^data:image\//i.test(image_url)&&image_url.length>700000)fail(413);
+      const body={title,description,image_url,category_id,sort_order};
+      return oldCode?db('award_catalog?code=eq.'+enc(oldCode),'PATCH',body):db('award_catalog','POST',{code,...body});
+    },
+    async saveAwardCategory(id,value){
+      if(!await RT.canAward())fail(403);
+      const title=String(value.title||'').trim(),sort_order=Number(value.sort_order);
+      if(!title||title.length>80||!Number.isSafeInteger(sort_order)||Math.abs(sort_order)>2147483647)fail(400);
+      const body={title,sort_order};
+      return id?db('award_categories?id=eq.'+uuid(id),'PATCH',body):db('award_categories','POST',body);
+    },
     grantMedal:async(recipient,code)=>{
       if(preview||!await RT.canAward())fail(403);
       const filter='profile_awards?recipient=eq.'+uuid(recipient)+'&code=eq.'+enc(code)+'&poll_id=is.null&revoked_at=not.is.null';

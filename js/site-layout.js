@@ -1,3 +1,10 @@
+// Awards is a real catalog page, including on legacy footers.
+document.querySelectorAll('.rt-footer nav span,.rt-footer nav button').forEach(item=>{
+  if(item.textContent.trim()!=='Awards')return;
+  const link=document.createElement('a');
+  link.href='awards.html';link.textContent='Awards';
+  item.replaceWith(link);
+});
 const footerDialog = document.createElement('dialog');
 footerDialog.className = 'footer-dialog';
 footerDialog.setAttribute('aria-labelledby', 'footerDialogTitle');

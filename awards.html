@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="js/routes.js?v=dec26-awards1"></script>
+  <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
+  <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Discover Rosethorn awards." />
+  <title>Awards — Rosethorn</title>
+  <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
+  <link rel="stylesheet" href="css/awards.css?v=1">
+  <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
+  <script src="js/common.js"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
+  <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/rich.css?v=dec26-scrollpov1">
+  <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
+  <script src="js/gif-playback.js?v=bloom11"></script>
+</head>
+<body class="rt-polls rt-awards">
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="./">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="feed.html">Feed</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div><a class="guest-login" href="./?auth=login">Log In</a>
+      </div>
+    </div>
+  </header>
+  <main class="container polls-page awards-page">
+    <section class="polls-hero awards-hero">
+      <div class="hero-content">
+        <h1 class="hero-title">Awards</h1>
+        <p class="hero-sub">Discover the badges and achievements of Rosethorn.</p>
+      </div>
+    </section>
+    <div class="awards-toolbar">
+      <nav class="polls-filters awards-tabs" id="awardTabs" aria-label="Award categories"></nav>
+      <div class="awards-actions">
+        <input id="awardSearch" type="search" aria-label="Search awards" placeholder="Search awards…">
+        <button id="editAwardTab" type="button" class="award-button" hidden>Edit tab</button>
+        <button id="addAwardTab" type="button" class="award-button" hidden>+ Add tab</button>
+        <button id="addAward" type="button" class="award-button award-primary" hidden>+ Add award</button>
+      </div>
+    </div>
+    <p id="awardsStatus" role="status">Loading awards…</p>
+    <div id="awardGroups"></div>
+  </main>
+
+  <dialog id="awardDetail" class="award-dialog">
+    <button class="award-close" aria-label="Close" type="button" data-close>×</button>
+    <img id="detailImage" alt="">
+    <h2 id="detailTitle"></h2>
+    <p id="detailDescription"></p>
+    <button id="detailEdit" class="award-button" type="button" hidden>Edit award</button>
+  </dialog>
+  <dialog id="awardEditor" class="award-dialog award-edit-dialog">
+    <button class="award-close" aria-label="Close" type="button" data-close>×</button>
+    <h2 id="awardEditorTitle"></h2>
+    <form id="awardForm">
+      <label>Title<input id="awardTitle" maxlength="160" required></label>
+      <label>Code<input id="awardCode" maxlength="100" pattern="[A-Za-z0-9_\-]+" required></label>
+      <label>Category<select id="awardCategory" data-native-select="true"></select></label>
+      <label>Description<textarea id="awardDescription" rows="6" maxlength="12000"></textarea></label>
+      <label>Image URL<input id="awardImageUrl" type="url" placeholder="https://…" maxlength="2048"></label>
+      <label>Or upload image (up to 512 KB)<input id="awardImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+      <img id="awardImagePreview" alt="Award image preview" hidden>
+      <label>Order<input id="awardOrder" type="number" step="1" value="0" required></label>
+      <p class="award-error" id="awardError" role="alert"></p>
+      <button class="award-button award-primary" type="submit">Save award</button>
+    </form>
+  </dialog>
+  <dialog id="categoryEditor" class="award-dialog award-edit-dialog">
+    <button class="award-close" aria-label="Close" type="button" data-close>×</button>
+    <h2 id="categoryEditorTitle"></h2>
+    <form id="categoryForm">
+      <label>Tab name<input id="categoryTitle" maxlength="80" required></label>
+      <label>Order<input id="categoryOrder" type="number" step="1" value="0" required></label>
+      <p class="award-error" id="categoryError" role="alert"></p>
+      <button class="award-button award-primary" type="submit">Save tab</button>
+    </form>
+  </dialog>
+  <script src="js/db-config.js"></script>
+  <script src="js/security.js?v=dec26-awards1"></script>
+  <script src="js/header-menu.js?v=dec26-ledger-tag1"></script>
+  <script src="js/awards.js?v=1"></script>
+
+  <footer class="rt-footer">
+    <a class="brand" href="./" aria-label="Rosethorn home">
+      <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+      <span class="brand-name">Rose<span>thorn</span></span>
+    </a>
+    <nav aria-label="Footer">
+      
+      <a href="awards.html" aria-current="page">Awards</a>
+      <button data-footer="Community">Community</button>
+      <span>Privacy</span>
+      <button data-footer="Support">Support</button>
+    </nav>
+  </footer>
+  <script src="js/site-layout.js?v=dec26-awards1"></script>
+  <script defer src="js/access.js?v=public-bio1"></script>
+</body>
+</html>
