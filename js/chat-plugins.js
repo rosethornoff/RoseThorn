@@ -120,7 +120,6 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
 
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
   field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
-  field(p,'Extra request parameters (JSON)','params','area');
   const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI chat'));
   const grid=el('div');grid.className='plugin-refs';refs.append(grid);
   for(let i=0;i<6;i++){
@@ -146,7 +145,6 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(next.images){
    if(!next.api||!/^https:\/\//i.test(next.url)||!next.model&&next.api!=='custom')throw Error('Choose an API, HTTPS endpoint and model.');
    const u=new URL(next.url);if(u.username||u.password)throw Error('Use the key field.');
-   if(next.params){const obj=JSON.parse(next.params);if(!obj||Array.isArray(obj)||typeof obj!=='object')throw Error('Expected a JSON object.')}
   }
   localStorage.setItem(prefix,JSON.stringify(next));sessionStorage.setItem(prefix+':key',key);
   cfg=next;secret=key;refresh();
@@ -197,20 +195,20 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  draw();
  async function image(prompt){
-  const {api,url,model,ratio,resolution,params}=cfg;
+  const {api,url,model,ratio,resolution}=cfg;
   if(!api||!url)throw Error('Configure Image generation first.');
-  const extra=JSON.parse(params||'{}'),headers={'Content-Type':'application/json'};
+  const headers={'Content-Type':'application/json'};
   if(secret)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?secret:'Bearer '+secret;
 
   const [w,h]=({'1:1':[1024,1024],'3:4':[768,1024],'4:3':[1024,768],'16:9':[1536,864],'9:16':[864,1536]})[ratio]||[1024,1024];
-  let payload={model,prompt,...(ratio?{size:w+'x'+h}:{}),...extra};
+  let payload={model,prompt,...(ratio?{size:w+'x'+h}:{})};
   if(api==='gemini'){
    const imageConfig={...(ratio?{aspectRatio:ratio}:{}),...(resolution?{imageSize:resolution}:{})};
-   payload={contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig},...extra};
+   payload={contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig}};
   }else if(api==='novelai'){
-   payload={action:'generate',model,input:prompt,...extra,parameters:{width:w,height:h,n_samples:1,...extra.parameters}};
-  }else if(api==='custom')payload={model,prompt,...(ratio?{aspect_ratio:ratio}:{}),...extra};
-  else if(/\/chat\/completions(?:\?|$)/i.test(url))payload={model,messages:[{role:'user',content:prompt}],...extra};
+   payload={action:'generate',model,input:prompt,parameters:{width:w,height:h,n_samples:1}};
+  }else if(api==='custom')payload={model,prompt,...(ratio?{aspect_ratio:ratio}:{})};
+  else if(/\/chat\/completions(?:\?|$)/i.test(url))payload={model,messages:[{role:'user',content:prompt}]};
   const partsList=api==='gemini'?payload.contents?.[0]?.parts:null;
   const chatMsg=api==='openai'?payload.messages?.[0]:null;
   if(partsList||chatMsg)for(let i=0;i<6;i++){
