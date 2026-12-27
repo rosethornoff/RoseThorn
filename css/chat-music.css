@@ -3,7 +3,8 @@
 #musicButton {margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 #musicButton:not([hidden]) + #appearanceButton {margin-left:0}
 #musicButton[aria-expanded="true"] {box-shadow:0 0 0 2px #ffc5df}
-#musicButton.has-player svg {fill:currentColor}
+#musicButton svg {width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;transform:none}
+#musicButton svg path,#musicButton svg ellipse {fill:none;stroke:currentColor}
 #musicPanel {
   position:absolute; top:calc(100% + 3px); right:max(12px,calc((100vw - 880px)/2));
   width:min(392px,100% - 24px); max-height:calc(100dvh - 92px);
