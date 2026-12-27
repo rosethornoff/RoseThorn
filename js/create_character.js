@@ -555,7 +555,7 @@ document.getElementById('resetColorBtn').addEventListener('click', () => {
 // FULLSCREEN BOT CARD PREVIEW
 // =========================================================================
 function syncFullscreenCard() {
-  const nameVal = state.name.trim() || 'Preview';
+  const nameVal = state.name.trim();
   const chatVal = state.chatName.trim();
 
   window.RTCosmetics?.clearTagSlot?.(fsCardTitle);
@@ -1192,7 +1192,8 @@ function syncCharacterTagPreview(){
 function syncNamePreview() {
   const val = state.name.trim();
   window.RTCosmetics?.clearTagSlot?.(previewName);
-  previewName.textContent = val || 'Preview';
+  previewName.textContent = val;
+  previewName.hidden=!val;
   previewMonogram.textContent = (val[0] || 'R').toUpperCase();
   syncCharacterTagPreview();
 }
@@ -1603,6 +1604,15 @@ function renderMusicPreview(save = true) {
 
   const parsed = parseMusicEmbed(url);
   currentMusicParsed = parsed;
+  const hasTag=state.tags.some(t=>/^#?music(ofthorns)?$/i.test(t));
+  if(parsed&&!hasTag){
+    if(state.tags.length<MAX_TAGS){
+      state.tags.push('MusicOfThorns');state.autoMusicTag=true;renderTags();
+    }else if(save)showToast('Remove a tag to make room for MusicOfThorns.',true);
+  }else if(!parsed&&state.autoMusicTag){
+    state.tags=state.tags.filter(t=>!/^#?music(ofthorns)?$/i.test(t));
+    state.autoMusicTag=false;renderTags();
+  }
 
   if (parsed) {
     setActiveMusicPlatform(parsed.platform);
@@ -2081,6 +2091,10 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
     }
     tagInput.value='';
   }
+  if(parseMusicEmbed(state.musicUrl)&&!state.tags.some(t=>/^#?music(ofthorns)?$/i.test(t))){
+    if(state.tags.length>=MAX_TAGS)return showToast('Remove a tag to make room for MusicOfThorns.',true);
+    state.tags.push('MusicOfThorns');renderTags();
+  }
   // Persist current Personality & editor box heights before saving/updating
   const editorLayout = {...getEditorLayoutPayload(),tagBioOverride:!!state.tagBioOverride,tagBioBase:state.tagBioBase||''};
   saveEditorLayout();
@@ -2109,6 +2123,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
       url: state.musicUrl.trim(),
       volume: state.musicVolume
     } : null,
+    scriptChanges:scriptChanges(),
     importedLorebooks:state.importedLorebooks||[],
     definition: {
       personality: state.personality,
@@ -2180,7 +2195,45 @@ document.addEventListener('keydown', e => {
 // =========================================================================
 // INITIALIZE UI
 // =========================================================================
+const bookList=document.getElementById('bookList'),bookSearch=document.getElementById('bookSearch'),bookRetry=document.getElementById('bookRetry');
+let libraryRows=null;
+function scriptChanges(){
+  const changes={add:[],remove:[]};
+  for(const [id,on] of Object.entries(state.scriptEdits||{}))changes[on?'add':'remove'].push(id);
+  return changes;
+}
+function drawLibrary(){
+  if(!libraryRows)return;
+  const query=bookSearch.value.trim().toLowerCase();
+  bookList.replaceChildren();
+  let count=0;
+  for(const row of libraryRows){
+    const checked=state.scriptEdits?.[row.id]??row.linked;
+    if(checked)count++;
+    const type=row.script_type==='advanced'?'Script':'Lorebook';
+    if(!(row.name+' '+type).toLowerCase().includes(query))continue;
+    const label=document.createElement('label'),box=document.createElement('input'),badge=document.createElement('small');
+    box.type='checkbox';box.checked=checked;badge.textContent=type;
+    box.onchange=()=>{
+      state.scriptEdits??={};
+      if(box.checked===row.linked)delete state.scriptEdits[row.id];else state.scriptEdits[row.id]=box.checked;
+      count+=box.checked?1:-1;
+      document.getElementById('bookCount').textContent=count+' linked';
+      saveDraft();
+    };
+    label.append(box,document.createTextNode(row.name||'Untitled'),badge);bookList.append(label);
+  }
+  document.getElementById('bookCount').textContent=count+' linked';
+  if(!bookList.childElementCount)bookList.textContent=libraryRows.length?'No matches':'Your library is empty.';
+}
+async function loadLibrary(){
+  bookRetry.hidden=true;bookList.textContent='Loading…';
+  try{libraryRows=await RT.creatorLibrary(editingCharId);drawLibrary()}
+  catch{bookList.textContent='Could not load your library.';bookRetry.hidden=false}
+}
+bookSearch.oninput=drawLibrary;bookRetry.onclick=loadLibrary;
 function hydrateUI() {
+  drawLibrary();
   isRestoring = true;
 
   charNameInput.value = state.name;
@@ -2240,6 +2293,7 @@ loadSiteTagsLocal();
     await loadDraft();
     try{tagBioRules=await RT.characterTagStyles();}catch{} 
     hydrateUI();
+    loadLibrary();
     draftReady=true;
     btn.disabled=false;
   }finally{if(form)form.inert=false;}

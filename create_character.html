@@ -21,7 +21,19 @@
   <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
   <script defer src="js/editor-media.js?v=dec24-repair2"></script>
   <script src="js/gif-playback.js?v=dec20-media-favorites-mod1"></script>
-</head>
+<style>
+#previewName[hidden],#bookRetry[hidden]{display:none!important}
+#previewName[hidden]+#previewAuthor{margin:0 auto 0 0;text-align:left}
+#bookPanel{padding:18px 22px}
+#bookPanel summary{cursor:pointer;font-weight:700}
+#bookCount{float:right}
+#bookSearch{box-sizing:border-box;width:100%;margin:16px 0 8px;padding:10px;background:#081712;color:inherit;border:1px solid #ffffff30;border-radius:10px}
+#bookList{max-height:255px;overflow:auto;scrollbar-width:thin;scrollbar-color:#ad2159 transparent}
+#bookList label{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
+#bookList label:has(:checked){background:#ff36861a}
+#bookList input{accent-color:#ed247a;width:17px;height:17px;flex:none}
+#bookList small{margin-left:auto;color:#a6c8bc}
+</style></head>
 <body class="">
   <!-- ================= STICKY HEADER ================= -->
   <header class="site-header">
@@ -81,7 +93,7 @@
             </div>
             <div class="preview-info">
               <div class="preview-title-row">
-                <h3 class="preview-name" id="previewName">Preview</h3>
+                <h3 class="preview-name" id="previewName" hidden></h3>
                 <span class="preview-author" id="previewAuthor">@user</span>
               </div>
               <div class="preview-bio-excerpt rt-bio" id="previewBioExcerpt"></div>
@@ -496,6 +508,14 @@
         </div>
       </section>
 
+      <section class="editor-section" id="bookPanel">
+        <details>
+          <summary>Lorebooks &amp; Scripts <span class="token-pill" id="bookCount"></span></summary>
+          <input type="search" class="input" placeholder="Search your library…" aria-label="Search lorebooks and scripts" id="bookSearch">
+          <div id="bookList"></div>
+          <button type="button" class="btn btn-secondary" hidden id="bookRetry">Retry</button>
+        </details>
+      </section>
       <!-- ================= BOTTOM ACTION BAR ================= -->
       <div class="submit-bar">
         <div class="token-summary">
@@ -572,14 +592,14 @@
 
   <script src="js/core-tags.js?v=dec26-scrollpov1"></script>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=dec26-bio-gradient1"></script>
+  <script src="js/security.js?v=dec27-library1"></script>
   <script src="js/bio-preview.js?v=dec27-preview-frame1"></script>
   <script src="js/header-menu.js?v=dec26-ledger-tag1"></script>
   <!-- Optional SoundCloud Widget API for direct Play/Pause & Volume control -->
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
   <script src="js/editor-drafts.js?v=dec21-draft1"></script>
-  <script type="application/json" data-member-src="js/create_character.js?v=dec26-bio-gradient1"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=dec27-library1"></script>
 
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

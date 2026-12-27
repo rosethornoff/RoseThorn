@@ -2082,7 +2082,19 @@
     return {value:raw,hex:stops[0].toUpperCase(),gradient:!solid,light:lights.reduce((a,b)=>a+b,0)/lights.length>.58};
   }
 
-  window.RT={saveItem:writeLibrary,libraryReady,exportLorebook,tagBioColor,
+  window.RT={
+    chatLorebooks:id=>rpc('rt_linked_lorebooks',{cid:uuid(id)}),
+    async creatorLibrary(id){
+      await ready;
+      const owner=uuid(window.RT.owner());
+      const [rows,links]=await Promise.all([
+        allRows('scripts?select=id,name,script_type&user_id=eq.'+owner+'&order=name,id'),
+        id?allRows('character_scripts?select=script_id&character_id=eq.'+uuid(id)+'&user_id=eq.'+owner+'&order=script_id'):[]
+      ]);
+      const selected=new Set(links.map(l=>l.script_id));
+      return rows.map(r=>({...r,linked:selected.has(r.id)}));
+    },
+    saveItem:writeLibrary,libraryReady,exportLorebook,tagBioColor,
     markCharacterTag(target,c,kind='card'){
       if(!target||!c)return;
       target.dataset.rtCharacterTheme=JSON.stringify({kind,tags:Array.isArray(c.tags)?c.tags:[],color:c.cardColor||'',override:c.tagBioOverride??c.editorLayout?.tagBioOverride});

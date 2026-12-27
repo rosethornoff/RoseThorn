@@ -1034,6 +1034,31 @@ let activeColorPop = null;
     if(reason==='length'||reason==='max_tokens')providerNotice('warning','The provider reached its output limit. The reply may be incomplete.');
     if(reason==='content_filter'||reason==='safety')providerNotice('warning','The provider filtered part or all of the reply.');
   };
+function activeLore(books,turns){
+  const found=[];
+  const words=value=>[value].flat().flatMap(v=>String(v??'').split(',')).map(x=>x.trim()).filter(Boolean);
+  for(const book of books){
+    if(book.type!=='lorebook'||!Array.isArray(book.entries))continue;
+    const text=turns.slice(-Math.max(1,Math.min(100,Number(book.depth)||3))).join('\n');
+    const lower=text.toLowerCase();
+    for(const entry of book.entries){
+      if(!entry||!(entry.active??entry.enabled??!entry.disable)||typeof entry.content!=='string'||!entry.content.trim())continue;
+      const sensitive=entry.caseSensitive??entry.case_sensitive;
+      const hay=sensitive?text:lower;
+      const matches=key=>{
+        const k=sensitive?key:key.toLowerCase();
+        if(!(entry.wholeWords??entry.match_whole_words))return hay.includes(k);
+        for(let i=hay.indexOf(k);i>=0;i=hay.indexOf(k,i+1)){
+          if(!/[\p{L}\p{N}_]$/u.test(hay.slice(0,i))&&!/^[\p{L}\p{N}_]/u.test(hay.slice(i+k.length)))return true;
+        }
+        return false;
+      };
+      const extra=words(entry.secondaryKeys??entry.keysecondary??entry.secondary_keys);
+      if(entry.constant||(words(entry.keywords??entry.keys??entry.key).some(matches)&&(!extra.length||extra.some(matches))))found.push(entry);
+    }
+  }
+  return found.sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0)).map(e=>e.content.trim());
+}
   function blockConnection(base,id){
     if(!id)return base;
     const profile=base.profiles?.find(x=>x.id===id);
@@ -1103,7 +1128,16 @@ let activeColorPop = null;
       const character=chat.character_name||chat.character?.name||'Character';
       const rawContext=chat.character_context;
       const availableDefinition={...(chat.character?.definition||{}),...(Array.isArray(rawContext)?rawContext[0]:rawContext)};
-      const protectedContext=!utility&&!!chat.character_id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chat.id||'')&&(chat.character_context_hidden===true||(!Object.keys(availableDefinition).length&&chat.character_context_hidden!==false));
+      let protectedContext=!utility&&!!chat.character_id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chat.id||'')&&(chat.character_context_hidden===true||(!Object.keys(availableDefinition).length&&chat.character_context_hidden!==false));
+      let books=[];
+      if(!utility&&!protectedContext&&/^[a-f0-9-]{36}$/i.test(chat.character_id||'')){
+        books=await RT.chatLorebooks(chat.character_id);
+        check();
+        if(books.some(b=>b.type==='lorebook'&&!Array.isArray(b.entries))){
+          if(!/^[a-f0-9-]{36}$/i.test(chat.id||''))throw Error('Private lorebooks require a saved chat.');
+          protectedContext=true;
+        }
+      }
       const definition=protectedContext?{}:availableDefinition;
       const characterFields=[
         ['Character personality',definition.personality],
@@ -1148,6 +1182,11 @@ let activeColorPop = null;
       history.forEach((m,i)=>m.content=processed[i]);
       if(!utility)tail[0].content=processed.at(-1);
       if(!utility && p.mode==='prompt' && p.prefill)tail.push({role:'assistant',content:p.prefill});
+      if(!protectedContext&&books.length){
+        for(const text of activeLore(books,[...history,tail[0]].map(m=>m.content))){
+          intro.push({role:'system',content:'World context: '+expand(text)});
+        }
+      }
       const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(b.content||markerText[b.identifier])})).filter(m=>m.content);
       if(history.length){
         const cost=m=>Math.ceil(m.content.length/3)+4;
