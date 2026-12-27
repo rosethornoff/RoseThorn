@@ -24,7 +24,8 @@
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec26-persona-required1"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec27-blocks1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -44,7 +45,20 @@
 .rt-reasoning-content p{margin:0 0 8px}.rt-reasoning-content p:last-child{margin:0}
 .rt-live-message .message-body[hidden],.rt-live-message .rt-live-label[hidden]{display:none!important}
 </style>
-</head>
+<style>
+#pluginsPanel details,.rt-plugin-results details,.rt-plugin-editor{background:#10241e;color:#f7e6ee;border:1px solid #ffffff25;border-radius:12px;padding:12px;margin:8px 0}
+#pluginsPanel summary,.rt-plugin-results summary{color:#ff9ac4;cursor:pointer;font-weight:600}
+#pluginsPanel fieldset,.rt-plugin-editor fieldset{border:1px solid #ffffff26;border-radius:10px;min-width:0;margin:10px 0;padding:10px}
+:is(#pluginsPanel,.rt-plugin-editor) label{display:block;margin:10px 0;font-size:13px}
+:is(#pluginsPanel,.rt-plugin-editor) :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;box-sizing:border-box;background:#091913;color:inherit;padding:9px;border:1px solid #ffffff30;border-radius:8px;margin-top:5px}
+:is(#pluginsPanel,.rt-plugin-editor) input[type=checkbox]{width:auto;accent-color:#ff408e;margin-right:8px}
+:is(#pluginsPanel,.rt-plugin-editor) textarea{min-height:84px;resize:vertical}
+:is(#pluginsPanel,.rt-plugin-editor,.rt-plugin-results) button{padding:7px 10px;background:#351a28;border:1px solid #ff85ab50;color:#ffe7f1;border-radius:9px;margin:5px 5px 0 0}
+dialog.rt-plugin-editor{margin:auto;width:min(480px,90vw);max-height:80dvh;overflow:auto}
+.rt-plugin-editor::backdrop{background:#0009}
+.rt-plugin-results{overflow-wrap:anywhere;white-space:pre-wrap}
+.rt-plugin-results>img{display:block;max-width:100%;max-height:65vh;border-radius:12px;margin-top:10px}
+</style></head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
 <div class="chat-wallpaper-dim" id="chatWallpaperDim" aria-hidden="true"></div>
@@ -151,7 +165,7 @@
     <header><h2 id="dialogTitle"></h2><button class="rt-preview-toggle" type="button" id="previewChatStyle" hidden>Preview</button><button type="button" id="closeOptions" aria-label="Close">×</button></header>
     <div class="options-scroll">
       <nav id="chatTabs" aria-label="Chat settings"><button type="button" data-tab-page="proxy">Proxy</button><button type="button" data-tab-page="regex">Regex</button><button type="button" data-tab-page="memory">Chat memory</button><button type="button" data-tab-page="plugins">Plugins</button></nav>
-      <section id="pluginsPanel" hidden><p>No plugins installed.</p></section>
+      <section id="pluginsPanel" hidden></section>
       <section id="regexPanel" hidden></section>
       <section id="memoryPanel" hidden>
         <label>Context &amp; summary<textarea id="chatMemory" maxlength="60000" rows="9" placeholder="Important events, relationships and facts to remember…"></textarea></label>

@@ -52,7 +52,7 @@
   const account=fetch('/api/auth/me').then(r=>r.json()).then(data=>accountAvatar=data.user?.avatarUrl||'').catch(()=>'');
   let personaName;
   const personaText=value=>String(value??'').replace(/\{\{\s*user\s*\}\}/gi,()=>personaName||'You');
-  let activeChat, characterAvatar;
+  let activeChat, characterAvatar, plugins;
   function portrait(node, name, url) {
     node.replaceChildren();const letter=document.createElement('span');letter.textContent=(name||'?').slice(0,1);node.append(letter);
     if(url) {
@@ -219,6 +219,7 @@
           }
           paintLive();
           sendStatus.textContent='Reply received.';
+          if(index>=0)plugins?.saved(activeChat.messages.find(m=>m.id===result.head));
         }
       }),cancelled]);
     }catch(error){
@@ -408,6 +409,7 @@
     const displayed=await ChatTools.transform(displayHistory,'display').catch(()=>displayHistory.map(m=>m.content));
     if(version!==renderVersion)return;
     const fragment = document.createDocumentFragment();
+    plugins?.reset();
     for (const [i,message] of history.entries()) {
       const transformed=displayed[i]??displayHistory[i].content;
       if(typeof transformed!=='string'||(!transformed.trim()&&!message.content?.trim()))continue;
@@ -451,6 +453,7 @@
         copy.append(reasoningBlock(stats.note).details);
       }
       copy.append(body,controls);
+      plugins?.mount(message,body,header.querySelector('.turn-tools'));
       row.append(copy);selectable(row,message);
       fragment.append(row);
     }
@@ -470,6 +473,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
+      plugins??=window.createChatPlugins?.({chatId,context:()=>store.context(activeChat),refresh:()=>renderMessages(activeChat.messages||[]),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
       syncBack(chat);
       await ChatTools.sync();
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
