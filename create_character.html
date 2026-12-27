@@ -28,7 +28,7 @@
 #bookPanel .field-label{display:block}
 #bookPicker{position:relative;margin-top:10px}
 #bookToggle{position:absolute;right:0;top:0;height:100%;width:40px;border:0;background:transparent;color:#ff93b9;font-size:20px;cursor:pointer}
-#bookToggle[aria-expanded=true]{transform:rotate(180deg)}
+
 #bookMenu[hidden]{display:none!important}
 #bookMenu{position:fixed;inset:auto;margin:0;box-sizing:border-box;z-index:10000;border:1px solid #ffffff36;border-radius:12px;padding:6px;background:#10241e;color:#f8eaf0;box-shadow:0 12px 32px #0008;overflow:auto}
 #linkedBooks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
@@ -41,6 +41,10 @@
 #bookList label:has(:checked){background:#ff36861a}
 #bookList input{accent-color:#ed247a;width:17px;height:17px;flex:none}
 #bookList small{margin-left:auto;color:#a6c8bc}
+</style><style>
+#bookToggle{display:grid;place-items:center;padding:0;line-height:0;margin:0}
+#bookToggle>svg{display:block;pointer-events:none}
+#bookToggle[aria-expanded=true]>svg{transform:scaleY(-1)}
 </style></head>
 <body class="">
   <!-- ================= STICKY HEADER ================= -->
@@ -520,7 +524,7 @@
         <label for="bookSearch" class="field-label">Lorebooks &amp; Scripts <span class="token-pill" id="bookCount"></span></label>
         <div id="bookPicker">
           <input type="search" autocomplete="off" placeholder="Search by name…" id="bookSearch" aria-controls="bookMenu" aria-expanded="false">
-          <button type="button" id="bookToggle" aria-label="Toggle library" aria-controls="bookMenu" aria-expanded="false">⌄</button>
+          <button type="button" id="bookToggle" aria-label="Toggle library" aria-controls="bookMenu" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 32 1024 1024" fill="currentColor" aria-hidden="true"><path d="M900.309333 337.024a36.266667 36.266667 0 0 0-51.285333 0L512 674.048 174.976 337.024a36.266667 36.266667 0 0 0-51.285333 51.285333l362.666666 362.666667a36.266667 36.266667 0 0 0 51.285334 0l362.666666-362.666667a36.266667 36.266667 0 0 0 0-51.285333z"/></svg></button>
         </div>
         <div id="bookMenu" popover="manual" hidden>
           <div id="bookList"></div>
