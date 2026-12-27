@@ -1,6 +1,23 @@
 window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
  const btn=(title,fn)=>{const b=el('button',title);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alertError(e.message)}finally{b.disabled=false}};return b};
+ function pluginDialog(title,action,initial){
+  return new Promise(resolve=>{
+   const d=el('dialog'),f=el('form'),heading=el('h3',title),actions=el('div');
+   d.className='rt-plugin-editor';d.setAttribute('aria-label',title);
+   d.style.width='min(380px,90vw)';heading.style.margin='0 0 16px';
+   actions.style.cssText='display:flex;justify-content:flex-end;gap:6px;margin-top:16px';
+   f.append(heading);let input;
+   if(initial!==undefined){
+    input=el('input');input.value=initial;input.required=true;input.pattern='.*\\S.*';input.setAttribute('aria-label',title);f.append(input);
+   }
+   if(action!=='OK')actions.append(btn('Cancel',()=>d.close()));
+   const ok=el('button',action);ok.type='submit';ok.style.background='#ad2159';actions.append(ok);
+   f.onsubmit=e=>{e.preventDefault();d.close('ok')};
+   d.onclose=()=>{d.remove();resolve(d.returnValue==='ok'?(input?input.value.trim():true):null)};
+   f.append(actions);d.append(f);document.body.append(d);d.showModal();if(input){input.focus();input.select()}
+  })
+ }
  const panel=document.getElementById('pluginsPanel'),form=document.getElementById('optionsForm');
  const prefix='rt.plugins.v1:'+RT.owner()+':'+chatId;
  let cfg=JSON.parse(localStorage.getItem(prefix)||'{"blocks":[]}');
@@ -62,7 +79,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   };
   row.oninput=update;row.onchange=update;update();
   controls.append(btn('↑',()=>{if(row.previousElementSibling)list.insertBefore(row,row.previousElementSibling)}),btn('↓',()=>{if(row.nextElementSibling)list.insertBefore(row.nextElementSibling,row)}),
-   btn('Export',()=>download(val(inputs.name)||'block',row.read())),btn('Prompt',()=>download(val(inputs.name)||'prompt',val(inputs.prompt))),btn('Remove',()=>{if(confirm('Remove this block?'))row.remove()}))
+   btn('Export',()=>download(val(inputs.name)||'block',row.read())),btn('Prompt',()=>download(val(inputs.name)||'prompt',val(inputs.prompt))),btn('Remove',async()=>{if(await pluginDialog('Remove this block?','Remove'))row.remove()}))
  }
  function snapshot(){sets[current].blocks=[...list.children].map(r=>r.read());return sets[current]}
  function presets(a){
@@ -80,11 +97,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     imported.push({set:!!array,name:String(data.name||f.name.replace(/\.json$/i,'')),blocks})
    }
    snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else sets[current].blocks.push(...x.blocks)}show()
-  }catch(e){alert(e.message)}finally{file.value=''}};
-  a.append(pick,file,btn('New preset',()=>{const name=prompt('Preset name')?.trim();if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
-   btn('Rename',()=>{const name=prompt('Preset name',sets[current].name)?.trim();if(name){snapshot().name=name;show()}}),
+  }catch(e){await pluginDialog(e.message,'OK')}finally{file.value=''}};
+  a.append(pick,file,btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
+   btn('Rename',async()=>{const name=await pluginDialog('Preset name','Rename',sets[current].name);if(name){snapshot().name=name;show()}}),
    btn('Import JSON',()=>file.click()),btn('Export preset',()=>download(sets[current].name,snapshot())),
-   btn('Delete preset',()=>{if(confirm('Delete this preset?')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),list,btn('+ Add block',()=>add()));show()
+   btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),list,btn('+ Add block',()=>add()));show()
  }
  function draw(){
   panel.replaceChildren();
