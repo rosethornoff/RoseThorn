@@ -16,22 +16,82 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  const val=n=>n.type==='checkbox'?n.checked:n.value.trim();
  let list;
+ let sets,current;
+ const types=['generated','accumulation','rewrite','template'];
+ function normalize(b){
+  if(!b||typeof b!=='object'||Array.isArray(b))throw Error('Invalid block');
+  const type=String(b.type||b.blockType||'generated').toLowerCase().replace('injectable','generated');
+  if(!types.includes(type)||b.script)throw Error('Unsupported block type. Scripts cannot run here.');
+  const prompt=b.prompt??b.blockPrompt??b.content??'',name=b.name??b.blockName??'';
+  if(typeof name!=='string'||typeof prompt!=='string')throw Error('Expected text fields.');
+  return {id:crypto.randomUUID(),type,name,prompt,enabled:b.enabled!==false&&!b.disabled,
+   template:String(b.template||b.blockTemplate||''),trigger:['manual','keyword','periodic'].includes(b.trigger)?b.trigger:'periodic',
+   period:Math.max(1,Math.floor(+b.period||1)),keyword:String(b.keyword||''),hide:!!(b.hide||b.hideFromDisplay),inject:!!b.inject,
+   role:['system','assistant','user'].includes(b.role)?b.role:'system',count:Math.max(0,Math.floor(+(b.count??10)||0)),extra:String(b.extra||''),previous:!!b.previous,regex:!!b.regex}
+ }
+ function download(name,value){
+  const a=el('a');a.download=name+(typeof value==='string'?'.txt':'.json');
+  a.href=URL.createObjectURL(new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
  function add(b={}){
-  const row=el('fieldset');row.dataset.id=b.id||crypto.randomUUID();
-  row.enabled=field(row,'Enabled',null,'checkbox',b.enabled!==false);
-  row.titleInput=field(row,'Name',null,'text',b.name);
-  row.prompt=field(row,'Prompt',null,'area',b.prompt);
-  row.image=field(row,'Use output as image prompt',null,'checkbox',b.image);
-  row.append(btn('Remove',()=>row.remove()));list.append(row);
+  const row=el('details'),head=el('summary'),title=el('span'),controls=el('div'),id=b.id||crypto.randomUUID();
+  head.append(title);row.append(head,controls);list.append(row);row.open=!b.id;
+  const inputs={};
+  function f(label,k,type='text',fallback=''){return inputs[k]=field(row,label,null,type,b[k]??fallback)}
+  f('Enabled','enabled','checkbox',true);f('Block name','name');
+  f('Type','type',[['generated','Generated'],['accumulation','Accumulate'],['rewrite','Rewrite · display only'],['template','Template · no API']],'generated');
+  f('Block prompt','prompt','area');
+  f('Output template · {{output}}','template','area').placeholder='<image>{{output}}</image>';
+  f('Run','trigger',[['periodic','Every N character replies'],['keyword','Keyword in reply'],['manual','Manual only']],'periodic');
+  f('Period','period','number',1);inputs.period.min=1;
+  f('Keywords · comma separated','keyword');
+  const advanced=el('details');advanced.append(el('summary','Context & display'));row.append(advanced);
+  f('Recent messages · 0 for none','count','number',10).min=0;
+  f('Extra context','extra','area');
+  f('Include previous result','previous','checkbox',false);
+  f('Apply display regex','regex','checkbox',false);
+  f('Hide result in chat','hide','checkbox',false);
+  f('Inject latest result into next replies','inject','checkbox',false);
+  f('Injection role','role',[['system','System'],['user','User'],['assistant','Assistant']],'system');
+  for(const k of ['count','extra','previous','regex','hide','inject','role'])advanced.append(inputs[k].parentElement);
+  row.read=()=>({id,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.type==='number'?Number(n.value):val(n)]))});
+  const update=()=>{
+   const v=row.read();title.textContent=(v.enabled?'':'Off · ')+(v.name||'New block')+' · '+v.type;
+   for(const [k,show] of Object.entries({period:v.trigger==='periodic',keyword:v.trigger==='keyword',role:v.inject,previous:v.type!=='accumulation',count:v.type!=='template',extra:v.type!=='template'}))inputs[k].parentElement.hidden=!show;
+   inputs.prompt.placeholder=v.type==='template'?'{{message}} · {{previous}} · {{block:name}}':'{{char}} · {{user}} · {{message}} · {{previous}} · {{block:name}}'
+  };
+  row.oninput=update;row.onchange=update;update();
+  controls.append(btn('↑',()=>{if(row.previousElementSibling)list.insertBefore(row,row.previousElementSibling)}),btn('↓',()=>{if(row.nextElementSibling)list.insertBefore(row.nextElementSibling,row)}),
+   btn('Export',()=>download(val(inputs.name)||'block',row.read())),btn('Prompt',()=>download(val(inputs.name)||'prompt',val(inputs.prompt))),btn('Remove',()=>{if(confirm('Remove this block?'))row.remove()}))
+ }
+ function snapshot(){sets[current].blocks=[...list.children].map(r=>r.read());return sets[current]}
+ function presets(a){
+  sets=structuredClone(cfg.sets||[{name:'Default',blocks:cfg.blocks}]);current=cfg.current||0;
+  const pick=el('select');pick.setAttribute('aria-label','Block preset');list=el('div');list.className='rt-block-list';
+  const show=()=>{pick.replaceChildren();sets.forEach((v,i)=>pick.add(new Option(v.name,i)));pick.value=current;list.replaceChildren();sets[current].blocks.forEach(add)};
+  pick.onchange=()=>{snapshot();current=Number(pick.value);show()};
+  const file=el('input');file.type='file';file.accept='.json';file.multiple=true;file.hidden=true;
+  file.onchange=async()=>{try{
+   const imported=[];
+   for(const f of file.files){
+    const data=JSON.parse(await f.text()),array=Array.isArray(data)?data:data.blocks;
+    const blocks=(array||[data]).map(normalize);
+    if(blocks.some(b=>!b.name||!b.prompt))throw Error('Missing block name or prompt.');
+    imported.push({set:!!array,name:String(data.name||f.name.replace(/\.json$/i,'')),blocks})
+   }
+   snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else sets[current].blocks.push(...x.blocks)}show()
+  }catch(e){alert(e.message)}finally{file.value=''}};
+  a.append(pick,file,btn('New preset',()=>{const name=prompt('Preset name')?.trim();if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
+   btn('Rename',()=>{const name=prompt('Preset name',sets[current].name)?.trim();if(name){snapshot().name=name;show()}}),
+   btn('Import JSON',()=>file.click()),btn('Export preset',()=>download(sets[current].name,snapshot())),
+   btn('Delete preset',()=>{if(confirm('Delete this preset?')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),list,btn('+ Add block',()=>add()));show()
  }
  function draw(){
   panel.replaceChildren();
   const a=box('External blocks');
   field(a,'Enable external blocks','ext','checkbox');
 
-  a.append(el('small','Uses your chat connection. Each enabled block sends a separate request. Use {{message}} for the selected reply.'));
-  list=el('div');a.append(list);cfg.blocks.forEach(add);
-  a.append(btn('+ Add block',()=>add()));
+  presets(a);
   const p=box('Image generation');
   field(p,'Enable images','images','checkbox');
   field(p,'Also use external blocks','link','checkbox');
@@ -40,7 +100,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   field(p,'Full HTTPS generation endpoint','url');
   field(p,'API key · this tab only','secret','password',secret).autocomplete='off';
   field(p,'Model','model');
-  field(p,'Style / extra instructions','style','area');
+
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
   field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
   field(p,'Extra request parameters (JSON)','params','area');
@@ -62,8 +122,10 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  function save(){
   const next=Object.fromEntries(Object.entries(fields).map(([k,n])=>[k,val(n)]));
   const key=next.secret;delete next.secret;
-  next.blocks=[...list.children].map(r=>({id:r.dataset.id,enabled:r.enabled.checked,name:val(r.titleInput),prompt:val(r.prompt),image:r.image.checked}));
-  if(next.blocks.some(b=>!b.name||!b.prompt))throw Error('Enter a name and prompt for each block.');
+  next.blocks=snapshot().blocks;next.sets=sets;next.current=current;
+  for(const set of sets)for(const b of set.blocks){
+   if(!b.name||!b.prompt||b.trigger==='keyword'&&!b.keyword||!Number.isInteger(b.period)||b.period<1||!Number.isInteger(b.count)||b.count<0)throw Error('Check block fields in '+set.name);
+  }
   if(next.images){
    if(!next.api||!/^https:\/\//i.test(next.url)||!next.model&&next.api!=='custom')throw Error('Choose an API, HTTPS endpoint and model.');
    const u=new URL(next.url);if(u.username||u.password)throw Error('Use the key field.');
@@ -118,11 +180,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  draw();
  async function image(prompt){
-  const {api,url,model,style,ratio,resolution,params}=cfg;
+  const {api,url,model,ratio,resolution,params}=cfg;
   if(!api||!url)throw Error('Configure Image generation first.');
   const extra=JSON.parse(params||'{}'),headers={'Content-Type':'application/json'};
   if(secret)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?secret:'Bearer '+secret;
-  prompt=[prompt,style].filter(Boolean).join('\n');
+
   const [w,h]=({'1:1':[1024,1024],'3:4':[768,1024],'4:3':[1024,768],'16:9':[1536,864],'9:16':[864,1536]})[ratio]||[1024,1024];
   let payload={model,prompt,...(ratio?{size:w+'x'+h}:{}),...extra};
   if(api==='gemini'){
@@ -155,12 +217,30 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(/^https:\/\//i.test(src))return src;
   const raw=atob(src.replace(/^data:image\/[\w.+-]+;base64,/,''));return new Blob([Uint8Array.from(raw,x=>x.charCodeAt(0))],{type:inline?.mimeType||'image/png'})
  }
- const views=new Map();
+ const views=new Map(),bodies=new Map();
+ function eligible(b,m,n){
+  if(!b.enabled||b.trigger==='manual')return false;
+  if(b.trigger==='keyword')return b.keyword.split(',').map(x=>x.trim().toLowerCase()).some(k=>k&&m.content.toLowerCase().includes(k));
+  return n%(b.period||1)===0
+ }
+ async function previous(messages,b){
+  for(let i=messages.length-1;i>=0;i--){
+   const item=messages[i];if(item.role!=='assistant'||!item.id)continue;
+   const value=(await state(item)).blocks[b.id]?.text;if(value)return value
+  }
+  return ''
+ }
+ window.rtBlockInjections=async messages=>{
+  const out=[];if(cfg.ext)for(const b of cfg.blocks)if(b.enabled&&b.inject){
+   const text=await previous(messages,b);if(text)out.push({role:b.role||'system',content:text})
+  }
+  return out
+ };
  function sources(m,v){
   const all=prompts(m.content);
   if(cfg.ext&&cfg.link)for(const b of cfg.blocks)if(b.enabled){
    const t=v.blocks[b.id]?.text||'',tags=prompts(t);
-   all.push(...(tags.length?tags:b.image&&t.trim()?[t.trim()]:[]))
+   all.push(...tags)
   }
   if(v.manual)all.push(v.manual);
   return [...new Set(all)]
@@ -169,9 +249,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   const root=views.get(m.id);if(!root)return;
   for(const img of root.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
   root.replaceChildren();
+  const body=bodies.get(m.id);if(body)body.hidden=false;
   if(cfg.ext)for(const b of cfg.blocks){
-   const t=v.blocks[b.id]?.text;if(!b.enabled||!t)continue;
-   const d=el('details');d.append(el('summary',b.name));const body=el('div');body.innerHTML=RT.cleanBio(t);d.append(body);root.append(d)
+   const t=v.blocks[b.id]?.text;if(!b.enabled||!t||b.hide)continue;
+   if(b.type==='rewrite'&&body){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageMarkdown(t,{dialogue:true});root.append(replacement);continue}
+   const d=el('details');d.append(el('summary',b.name));const output=el('div');output.innerHTML=RT.cleanBio(t);d.append(output);root.append(d)
   }
   if(cfg.images)for(const p of sources(m,v)){
    const src=v.pictures['p:'+p];
@@ -189,12 +271,18 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    for(const b of blocks){
     if(!cfg.ext)break;
     try{
-     if(!await RosethornProxy.enabled())throw Error('Connect a chat provider first.');
-     const ctx=await context(),idx=ctx.messages.findIndex(x=>x.id===m.id);
+     if(b.type!=='template'&&!await RosethornProxy.enabled())throw Error('Connect a chat provider first.');
+     const ctx={...await context()},idx=ctx.messages.findIndex(x=>x.id===m.id);
      ctx.messages=idx>=0?ctx.messages.slice(0,idx+1):[m];
      const prompt=v.blocks[b.id]?.prompt||b.prompt;
-     const task=expand(prompt.replaceAll('{{message}}',()=>RT.visibleMessage(m.content)));
-     const text=await RosethornProxy.reply(ctx,task,'extblock');
+     const old=b.previous||b.type==='accumulation'||prompt.includes('{{previous}}')?await previous(ctx.messages.slice(0,-1),b):'';
+     const fill=str=>expand(str.replace(/\{\{(message|previous|block:([^}]+))\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name)?.id]?.text||'':k.toLowerCase()==='previous'?old:RT.visibleMessage(m.content)));
+     ctx.messages=b.count===0?[]:ctx.messages.slice(-(b.count??10));
+     const task=[b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
+     let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock');
+     if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
+     if(b.template)text=fill(b.template).replace(/\{\{(?:output|prompt)\}\}/gi,()=>text);
+     if(b.type==='accumulation'&&old)text=old+'\n'+text;
      v.blocks[b.id]={prompt,text};await record(m.id,v);repaint(m,v)
     }catch(e){alertError(b.name+' · '+e.message)}
    }
@@ -231,7 +319,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   d.append(btn('Close',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal()
  }
  return {
-  reset(){for(const r of views.values())for(const img of r.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);views.clear()},
+  reset(){for(const r of views.values())for(const img of r.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);views.clear();bodies.clear()},
   mount(m,body,tools){
    if(m.role!=='assistant'||!cfg.ext&&!cfg.images)return;
    if(cfg.ext){
@@ -239,12 +327,16 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';tools.prepend(b)
    }
    if(cfg.images)tools.append(btn('Image',()=>edit(m,true)));
-   const root=el('div');root.className='rt-plugin-results';root.hidden=true;body.after(root);views.set(m.id,root);
+   const root=el('div');root.className='rt-plugin-results';root.hidden=true;body.after(root);views.set(m.id,root);bodies.set(m.id,body);
    state(m).then(v=>repaint(m,v)).catch(e=>alertError(e.message))
   },
-  saved(m){
+  async saved(m){
    if(!m||m.role!=='assistant'||busy.has(m.id))return;
-   const blocks=cfg.ext?cfg.blocks.filter(b=>b.enabled):[];
+   let n=1;
+   if(cfg.ext&&cfg.blocks.some(b=>b.period>1)){
+    try{const ctx=await context();n=ctx.messages.filter(x=>x.role==='assistant').length||1}catch(e){alertError(e.message);return}
+   }
+   const blocks=cfg.ext?cfg.blocks.filter(b=>eligible(b,m,n)):[];
    if(blocks.length||cfg.images&&cfg.autoImage)run(m,blocks,[],true).catch(e=>alertError(e.message))
   }
  }

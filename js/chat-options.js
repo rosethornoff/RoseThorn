@@ -1101,6 +1101,7 @@ let activeColorPop = null;
       }
       const system = utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
       const intro=[{role:'system',content:system},...instructions];
+      if(!utility&&window.rtBlockInjections)intro.push(...await window.rtBlockInjections(chat.messages||[]));
       const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
       if(persona)intro.push({role:'system',content:'Player persona: '+persona});
       if(chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
