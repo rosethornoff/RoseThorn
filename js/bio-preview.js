@@ -285,7 +285,7 @@
   function setup(){
     const preview=document.getElementById('bioLivePreview'),editor=document.getElementById('bioHtmlEditor');
     if(!preview||!editor)return null;
-    const head=preview.parentElement.querySelector('.bio-pane-head');
+    const head=(preview.closest('.bio-pane')||preview.parentElement).querySelector('.bio-pane-head');
     if(!head)return null;
     const button=document.createElement('button');
     button.type='button';button.className='rt-bio-inspect-toggle';button.title='Select element to find its HTML';
