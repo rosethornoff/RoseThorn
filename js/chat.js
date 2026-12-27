@@ -536,7 +536,8 @@
       badge('#'+(message.num||i+1),'Message number');
       const stats=message.stats;
       if(!user){
-        badge((stats?.tokens||'≈'+Math.ceil(message.content.length/3))+' tok','Response tokens');
+        const exact=Number.isSafeInteger(stats?.tokens)&&stats.tokens>=0;
+        badge((exact?stats.tokens:'≈'+Math.ceil(message.content.length/3))+' tok',exact?'Output tokens reported by the provider (may include reasoning tokens)':'Estimated tokens from message text; the tokenizer varies by model');
         if(stats?.ms!=null)badge((stats.ms/1000).toFixed(1)+' s','Generation time');
       }
       const copy=document.createElement('div');copy.className='turn-copy';

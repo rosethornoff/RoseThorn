@@ -1089,7 +1089,13 @@ function activeLore(books,turns){
         idleTimer=setTimeout(()=>{timedOut=true;controller?.abort()},180000);
       };
       try{
-      const notes=[],started=performance.now();let tokens;
+      const notes=[],started=performance.now(),choiceTokens=[];let tokens;
+      const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+      const readUsage=(usage,choice)=>{
+        const count=usage?.completion_tokens;
+        if(!validCount(count))return;
+        if(choice==null)tokens=count;else choiceTokens[choice]=count;
+      };
       function capture(i,item){
         if(saved.showReasoning==='off'||utility)return;
         const value=item?.reasoning_content??item?.reasoning??item?.reasoning_summary??item?.reasoning_details;
@@ -1119,7 +1125,7 @@ function activeLore(books,turns){
         if(!choices.length)throw Error('Empty response.');
         if(utility)return choices[0];
         choices.stats=texts.flatMap((v,i)=>typeof v==='string'&&v.trim()?[{
-          ms:Math.round(performance.now()-started),tokens:choices.length===1?tokens:undefined,
+          ms:Math.round(performance.now()-started),tokens:choiceTokens[i]??(values.length===1&&Number(body.n||1)===1?tokens:undefined),
           note:getNote(i,parsed[i])||undefined
         }]:[]);
         return choices;
@@ -1220,7 +1226,10 @@ function activeLore(books,turns){
       }
       if(!protectedContext&&p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
       if(!utility && Number(p.alternatives)>1)body.n=Number(p.alternatives);
-      if(p.delivery==='stream'&&!utility&&!protectedContext)body.stream=true;
+      if(p.delivery==='stream'&&!utility&&!protectedContext){
+        body.stream=true;
+        body.stream_options={include_usage:true};
+      }
       const headers={'Content-Type':'application/json'};
       if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
       if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;
@@ -1235,16 +1244,18 @@ function activeLore(books,turns){
       try{response=await submit()}catch{throw Object.assign(Error('Could not reach the provider. Check the network and HTTPS endpoint.'),{providerLevel:'error'})}
       check();armTimeout();
       if(response.status===400||response.status===422){
-        const info=(await response.clone().json().catch(()=>({})))?.error?.message||'';
+        const errorData=await response.clone().json().catch(()=>({}));
+        const info=JSON.stringify(errorData?.error??errorData);
         check();
-        if(/unsupported|not supported|not permitted|unknown parameter/i.test(info)){
-          const rejected=Object.keys(body).filter(k=>!['model','messages'].includes(k)&&info.includes(k));
-          if(rejected.length){
-            if(rejected.includes('max_tokens')&&info.includes('max_completion_tokens'))body.max_completion_tokens=body.max_tokens;
-            for(const k of rejected)delete body[k];
-            providerNotice('info','The provider rejected unsupported parameters. Retrying with compatible settings.');
-            response=await submit();
-          }
+        const rejected= /unsupported|not supported|not permitted|unknown (?:parameter|field)|unrecognized|unexpected|extra (?:inputs?|fields?)|not allowed|does not support/i.test(info)
+          ?Object.keys(body).filter(k=>!['model','messages'].includes(k)&&new RegExp('(?:^|[^a-zA-Z0-9_])'+k+'(?:$|[^a-zA-Z0-9_])','i').test(info)):[];
+        if(body.stream_options&&(/\b(?:stream_options|include_usage)\b/i.test(info))&&!rejected.includes('stream_options'))rejected.push('stream_options');
+        if(rejected.length){
+          if(rejected.includes('max_tokens')&&info.includes('max_completion_tokens'))body.max_completion_tokens=body.max_tokens;
+          for(const k of rejected)delete body[k];
+          if(!body.stream)delete body.stream_options;
+          providerNotice('info','The provider rejected unsupported parameters. Retrying with compatible settings.');
+          response=await submit();
         }
       }
       if(!response.ok){
@@ -1253,11 +1264,23 @@ function activeLore(books,turns){
       }
       if(body.stream && response.headers.get('content-type')?.includes('text/event-stream')){
         const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
-        let buffer='',finished=false;const alternatives=[],completed=new Set();
+        let buffer='',finished=false,completeAt=null;const alternatives=[],completed=new Set();
         const expected=Math.max(1,Number(body.n)||1);
+        // Usage may arrive in a separate chunk after all choices have finished.
+        // Bound the drain for compatible endpoints that never close their stream.
+        const readNext=async()=>{
+          if(completeAt===null)return reader.read();
+          const remaining=completeAt+3000-performance.now();
+          if(remaining<=0)return null;
+          let timer;
+          try{return await Promise.race([reader.read(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),remaining)})]);}
+          finally{clearTimeout(timer);}
+        };
         try{
           while(!finished){
-            const {value,done}=await reader.read();
+            const frame=await readNext();
+            if(frame===null)break;
+            const {value,done}=frame;
             check();
             if(value)armTimeout();
             buffer+=(value||'')+(done?'\n':'');
@@ -1269,20 +1292,18 @@ function activeLore(books,turns){
               if(!data)continue;
               const chunk=JSON.parse(data);
               if(chunk.error)throw providerError(Number(chunk.error.code)||0,chunk.error.message);
-              tokens=chunk.usage?.completion_tokens??tokens;
+              readUsage(chunk.usage);
               for(const choice of chunk.choices||[]){
                 capture(choice.index||0,choice.delta);
-                 notifyFinish(choice.finish_reason);
-                const index=choice.index||0;alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
+                notifyFinish(choice.finish_reason);
+                const index=choice.index||0;readUsage(choice.usage,index);alternatives[index]=(alternatives[index]||'')+(choice.delta?.content||'');
                 if(choice.finish_reason)completed.add(index);
               }
               if(!utility){
                 const parsed=separate(alternatives[0],true),note=getNote(0,parsed);
                 if(parsed.text||note||parsed.thinking)onChunk?.(parsed.text,note,!parsed.text&&(!!note||parsed.thinking));
               }
-              // Some compatible endpoints leave the SSE connection open after
-              // delivering every choice. A finish reason marks a complete answer.
-              if(completed.size>=expected)finished=true;
+              if(completed.size>=expected&&completeAt===null)completeAt=performance.now();
             }
             if(done)break;
           }
@@ -1292,10 +1313,11 @@ function activeLore(books,turns){
       const payload=await response.json();
       check();
       if(payload.error)throw providerError(Number(payload.error.code)||0,payload.error.message);
-      tokens=payload.usage?.completion_tokens;
+      readUsage(payload.usage);
       return finish((payload.choices||[]).map((choice,i)=>{
         notifyFinish(choice.finish_reason);
         capture(i,choice.message);
+        readUsage(choice.usage,i);
         const text=choice.message?.content??choice.text;
         return Array.isArray(text)?text.map(item=>item.text||'').join(''):text;
       }));
