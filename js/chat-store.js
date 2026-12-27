@@ -184,7 +184,7 @@ window.RosethornChats = (() => {
       }
       let num=0;for(let m=target||nodes.get(c.head);m;m=nodes.get(m.parent_id))num++;
       messages.forEach((m,i)=>m.num=num-messages.length+i+1);
-      return {messages,head:c.head,memory:memory??c.summary_text??''};
+      return {messages,head:c.head,memory:memory??((!args.target||args.target===c.head)?c.summary_text:'')??''};
     }
     if(op==='branches'){
       const parents=new Set(c.messages.map(m=>m.parent_id));
@@ -209,8 +209,10 @@ window.RosethornChats = (() => {
     let revision, revisedMemory;
     if(op==='revise'){
       if(target.content!==args.original||!args.text.trim())throw Error('Message changed. Reload the chat.');
+      if(args.regenerate&&(target.role!=='assistant'||target.id!==c.head||!target.parent_id))throw Error('Only the last generated reply can be regenerated.');
       target.content=args.text;
-      if(target.stats)delete target.stats.tokens;
+      if(args.regenerate)target.stats={...args.stats};
+      else if(target.stats){delete target.stats.tokens;delete target.stats.note;}
       revision=newId();
       const children=new Map();
       for(const row of c.messages){
@@ -271,6 +273,7 @@ window.RosethornChats = (() => {
     const check=()=>{if(signal?.aborted)throw signal.reason||new DOMException('Generation stopped.','AbortError');};
     check();
     const origin=chat.messages?.find(m=>m.id===target);
+    if(hooks.replace&&(!origin||origin.role!=='assistant'||origin.id!==chat.head||!origin.parent_id))throw Error('Only the last generated reply can be regenerated.');
     if(origin?.role==='assistant'&&!origin.parent_id)throw Error('Only author-written openings are available.');
     const enabled=hooks.enabled??await proxy.enabled();
     check();
@@ -287,6 +290,19 @@ window.RosethornChats = (() => {
       }else pending.answers=[];
     }
     check();
+    if(hooks.replace){
+      if(!pending.answers.length)throw Error('The provider returned no reply.');
+      if(pending.choice==null)pending.choice=pending.answers.length>1?await proxy.pick(pending.answers):0;
+      check();
+      const index=Number.isInteger(pending.choice)&&pending.choice>=0&&pending.choice<pending.answers.length?pending.choice:0;
+      const content=pending.answers[index],stats=pending.answers.stats?.[index]||{};
+      if(typeof content!=='string'||!content.trim())throw Error('The provider returned no reply.');
+      hooks.onCommit?.();
+      const saved=await history(chat.id,'revise',{head:chat.head,target,original:origin.content,text:content,regenerate:true,stats});
+      const result={...saved,replaced:true,content,stats};
+      await hooks.onSaved?.(result,pending.answers,target);
+      return result;
+    }
     // Once persistence begins the reply is no longer generating and cannot be cancelled.
     hooks.onCommit?.();
     const result=await history(chat.id,target?'reroll':'turn',{head:chat.head,key:pending.id,text:pending.content,target,answers:pending.answers,stats:pending.answers.stats});
