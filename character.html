@@ -458,6 +458,16 @@
         <button type="button" class="modal-close" data-close-modal aria-label="Close">×</button>
       </div>
       <div id="personaList"></div>
+      <form id="quickPersona" hidden>
+        <div style="display:grid;gap:12px">
+          <label>Name <input class="modal-input" name="personaName" required autocomplete="off"></label>
+          <label>Pronouns <input class="modal-input" name="pronouns" placeholder="Optional"></label>
+          <label>Description <textarea class="modal-input" rows="4" name="description" placeholder="Optional"></textarea></label>
+          <label>Avatar <input class="modal-input" name="avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <span role="status" style="color:var(--rose)"></span>
+          <button type="submit" class="btn btn-primary">Create &amp; select</button>
+        </div>
+      </form>
       <div data-ui="div-margin-top">
         <a href="my_personas.html" class="btn btn-secondary" data-ui="btn-min-height-2">Manage Personas →</a>
       </div>
@@ -645,7 +655,7 @@
   <script src="https://w.soundcloud.com/player/api.js" async></script>
 
   <script src="js/core-tags.js?v=dec26-scrollpov1"></script>
-  <script src="js/character.js?v=dec26-persona-collapse1"></script>
+  <script src="js/character.js?v=dec27-inline-persona1"></script>
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
         <span class="brand-name">Rose<span>thorn</span></span>
