@@ -153,6 +153,7 @@
     let notifications = [];
     let notificationBusy = false;
     let notificationRevision = 0;
+    let inboxFetchSequence = 0;
     function setNotificationStatus(message){
       const el=document.getElementById('rtNotifStatus');
       if(el)el.textContent=message;
@@ -288,6 +289,8 @@
           remove.disabled=notificationBusy;
           row.appendChild(remove);
         }
+        // Paint cached cosmetics before a new row becomes visible.
+        try{window.RTCosmetics?.paintNotificationRow?.(row);}catch(error){console.warn('Notification cosmetic skipped:',error.message);}
         ordered.push(row);
       });
       const keep=new Set(ordered);
@@ -421,15 +424,33 @@
       } catch (_) {}
     }
 
+    async function prepareInboxCosmetics(items){
+      if(!items.some(n=>n.notificationOwner||n.avatarOwner))return;
+      if(!window.RTCosmetics?.prepareNotificationOwners){
+        const script=document.getElementById('rtShopCosmeticsScript');
+        if(script)await new Promise(resolve=>{
+          let timer;
+          const done=()=>{clearTimeout(timer);script.removeEventListener('load',done);script.removeEventListener('error',done);resolve();};
+          script.addEventListener('load',done,{once:true});script.addEventListener('error',done,{once:true});
+          timer=setTimeout(done,1500);
+        });
+      }
+      await window.RTCosmetics?.prepareNotificationOwners?.(items);
+    }
+
     async function refreshInbox(){
       if(!notifMount||document.hidden||RT.owner()==="guest"||notificationBusy)return;
-      const revision=notificationRevision,owner=RT.owner();
+      const revision=notificationRevision,owner=RT.owner(),sequence=++inboxFetchSequence;
       try {
         const nRes = await fetch(API.endpoints.notifications(), { headers: API.headers, credentials: 'include' });
         if (nRes.ok) {
           const nData = await nRes.json();
-          if(revision!==notificationRevision||notificationBusy||RT.owner()!==owner)return;
-          notifications = Array.isArray(nData) ? nData : (nData.notifications || nData.data || []);
+          const stale=()=>revision!==notificationRevision||notificationBusy||RT.owner()!==owner||sequence!==inboxFetchSequence;
+          if(stale())return;
+          const next=Array.isArray(nData) ? nData : (nData.notifications || nData.data || []);
+          try{await prepareInboxCosmetics(next);}catch(error){console.warn('Notification cosmetics unavailable:',error.message);}
+          if(stale())return;
+          notifications=next;
           renderNotifications();
         }
       } catch (_) {}

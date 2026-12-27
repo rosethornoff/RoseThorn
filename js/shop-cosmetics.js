@@ -795,12 +795,12 @@ function renderPreview(el,parts,profile,context){
  if(context==='profile-card'||context==='frame-only'){const page=document.createElement('div');page.className=context==='profile-card'?'rt-cos-profile-page':'rt-cos-frame-preview';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);paintPreviewBackground(page,bg,appearance);if(context==='profile-card')overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
 }
 const keyOf=v=>typeof v==='string'&&/^[a-z0-9_-]{1,96}$/i.test(v)?v.toLowerCase():'';
-const cache=new Map();let timer=0,running=false,again=false;
+const cache=new Map(),pendingEquipped=new Map();let timer=0,running=false,again=false;
 const selector='[data-rt-avatar-owner][data-rt-avatar-shape],[data-rt-profile-owner],[data-rt-name-owner],[data-rt-notification-owner]';
-function targets(){
+function targets(root=document){
  const map=new Map();
  function add(node,key,kind){if(!node||!key)return;map.set(node,{key,kind});}
- for(const n of document.querySelectorAll(selector)){
+ for(const n of root.querySelectorAll(selector)){
   const key=keyOf(n.dataset.rtAvatarOwner||n.dataset.rtProfileOwner||n.dataset.rtNameOwner||n.dataset.rtNotificationOwner);
   if(!key)continue;
   if(n.dataset.rtProfileOwner){if(n.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page'))add(n,key,'profile');continue;}
@@ -822,26 +822,44 @@ function targets(){
 }
 function paintTargets(map){
  for(const [node,{key,kind}] of map){
-  const record=cache.get(key)?.rows||new Map();
+  const record=cache.get(key)?.rows;
+  if(!record)continue;
   if(kind==='profile'){if(node.id==='profilePanel'&&document.documentElement.hasAttribute('data-profile-page')){overlay(node,record.get('cards'),'cards');let bg=document.getElementById('rtShopProfileEffect');if(!bg&&record.has('effects')){bg=document.createElement('div');bg.id='rtShopProfileEffect';bg.className='profile-fx-layer';bg.setAttribute('aria-hidden','true');document.body.style.isolation='isolate';const dim=document.getElementById('profileBgDimLayer');if(dim)dim.after(bg);else document.body.prepend(bg);}overlay(bg,record.get('effects'),'effects');}}
   else if(kind==='notifications')renderNotificationTemplate(node,record.get('notifications'));
   else if(kind==='nameplates')decorateName(node,record.get('nameplates'));
  }
 }
-async function scan(){
- if(running){again=true;return;}running=true;
- try{
-  const map=targets();const keys=[...new Set([...map.values()].map(x=>x.key))];const now=Date.now();
-  const missing=keys.filter(k=>!cache.has(k)||cache.get(k).expires<now);
-  paintTargets(map);
-  for(let offset=0;offset<missing.length;offset+=75){
-   const batch=missing.slice(offset,offset+75);
+async function ensureEquipped(keys){
+ const now=Date.now(),waiting=new Set(),missing=[];
+ for(const k of new Set(keys)){
+  if(pendingEquipped.has(k))waiting.add(pendingEquipped.get(k));
+  else if(!cache.has(k)||cache.get(k).expires<now)missing.push(k);
+ }
+ for(let offset=0;offset<missing.length;offset+=75){
+  const batch=missing.slice(offset,offset+75);
+  const request=Promise.resolve().then(async()=>{
    try{
-    const rows=await RT.shopPublicEquipped(batch);const found=new Map();
+    const rows=await RT.shopPublicEquipped(batch),found=new Map();
     for(const row of rows||[])for(const k of [keyOf(row.user_id),keyOf(row.username)].filter(Boolean)){if(!found.has(k))found.set(k,new Map());found.get(k).set(row.category,row);}
     for(const k of batch)cache.set(k,{rows:found.get(k)||new Map(),expires:Date.now()+60000});
    }catch{for(const k of batch)cache.set(k,{rows:cache.get(k)?.rows||new Map(),expires:Date.now()+10000});}
-  }
+   finally{for(const k of batch)pendingEquipped.delete(k);}
+  });
+  for(const k of batch)pendingEquipped.set(k,request);
+  waiting.add(request);
+ }
+ await Promise.all(waiting);
+}
+function prepareNotificationOwners(items){
+ return ensureEquipped(items.flatMap(item=>[keyOf(item.notificationOwner),keyOf(item.avatarOwner)]).filter(Boolean));
+}
+function paintNotificationRow(row){paintTargets(targets(row));}
+async function scan(){
+ if(running){again=true;return;}running=true;
+ try{
+  const map=targets(),keys=[...new Set([...map.values()].map(x=>x.key))];
+  paintTargets(map);
+  await ensureEquipped(keys);
   paintTargets(targets());
   if(cache.size>1000){const active=new Set(keys);for(const k of cache.keys())if(!active.has(k))cache.delete(k);}
  }finally{running=false;if(again){again=false;schedule();}}
@@ -1147,6 +1165,6 @@ function start(){
    tagSlots.set(target,state);
   }catch(e){tagSlots.set(target,state);clearTagSlot(target);console.warn('Character tag style skipped:',e.message);}
  }
-window.RTCosmetics={sanitizeTagIcon,validateTagCode,renderTagSlot,clearTagSlot,validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,refresh,validateBannerText,renderBannerText};
+window.RTCosmetics={sanitizeTagIcon,validateTagCode,renderTagSlot,clearTagSlot,validate,splitCode,readCardFrame,writeCardFrame,renderPreview,overlay,decorateName,renderNotificationTemplate,prepareNotificationOwners,paintNotificationRow,refresh,validateBannerText,renderBannerText};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
