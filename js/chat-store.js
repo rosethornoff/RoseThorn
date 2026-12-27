@@ -206,10 +206,30 @@ window.RosethornChats = (() => {
       for(const m of c.messages)m.parent_id=kept(m.parent_id);
     }
     if(op==='select')c.head=target.id;
+    let revision, revisedMemory;
     if(op==='revise'){
       if(target.content!==args.original||!args.text.trim())throw Error('Message changed. Reload the chat.');
       target.content=args.text;
       if(target.stats)delete target.stats.tokens;
+      revision=newId();
+      const children=new Map();
+      for(const row of c.messages){
+        const list=children.get(row.parent_id)||[];
+        list.push(row);children.set(row.parent_id,list);
+      }
+      const stack=[target],seen=new Set();
+      while(stack.length){
+        const row=stack.pop();
+        if(seen.has(row.id))continue;
+        seen.add(row.id);
+        delete row.memory;
+        row.stats={...row.stats,rt_context_revision:revision};
+        for(const child of children.get(row.id)||[])stack.push(child);
+      }
+      c.summary_text='';
+      for(let row=nodes.get(c.head);row;row=nodes.get(row.parent_id)){
+        if(row.memory!=null){revisedMemory=row.memory;break}
+      }
     }
     if(op==='edit'){
       c.head=append(target.role,args.text,target.parent_id,target);
@@ -227,12 +247,13 @@ window.RosethornChats = (() => {
     }
     c.updated_at=new Date().toISOString();c.message_count=countMessages(c.messages);
     c.last_message=c.messages.find(m=>m.id===c.head)?.content;
-    saveLocal(c);return {head:c.head,ids};
+    saveLocal(c);return {head:c.head,ids,...(revision?{revision,memory:revisedMemory??''}:{})};
   }
 
   async function context(chat,target=null){
-    const page=target?await history(chat.id,'read',{target,context:true}):null;
-    let messages=page?.messages||chat.messages;
+    // Always use persisted history, including for summaries and plugin requests.
+    const page=await history(chat.id,'read',{target:target||chat.head||undefined,context:true});
+    let messages=page.messages;
     const budget=RosethornProxy.budget();
     let size=messages.reduce((n,m)=>n+m.content.length,0);
     while(messages[0]?.parent_id&&(!budget||size<budget*3)){
@@ -242,7 +263,7 @@ window.RosethornChats = (() => {
       messages=prev.messages.concat(messages);
     }
     const substitute=text=>String(text??'').replace(/\{\{\s*user\s*\}\}/gi,()=>chat.persona_name||chat.persona?.name||'You');
-    return {...chat,messages:messages.map(m=>({...m,content:substitute(m.content)})),summary_text:page?.memory??chat.summary_text};
+    return {...chat,messages:messages.map(m=>({...m,rtSourceContent:m.content,content:substitute(m.content)})),summary_text:page.memory??''};
   }
 
   async function generate(chat,pending,target,hooks={}){

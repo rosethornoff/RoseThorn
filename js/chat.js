@@ -360,16 +360,33 @@
         if(input.value===m.content)return close();
         if(!input.value.trim())return;
         save.disabled=cancel.disabled=input.readOnly=true;
+        let result;
         try{
-          await store.history(chatId,'revise',{head:activeChat.head,target:m.id,original:m.content,text:input.value});
+          result=await store.history(chatId,'revise',{head:activeChat.head,target:m.id,original:m.content,text:input.value});
         }catch{
           sendStatus.textContent='Could not save. Check the connection or reload if the message changed.';
           save.disabled=cancel.disabled=input.readOnly=false;return;
         }
         m.content=input.value;
         if(m.stats)delete m.stats.tokens;
+        // A failed previous generation must not reuse a reply precomputed from old text.
+        replyRetry=null;pending=null;
+        activeChat.summary_text=result.memory??'';
+        if(result.revision){
+          const at=activeChat.messages.findIndex(row=>row.id===m.id);
+          for(const row of activeChat.messages.slice(at<0?activeChat.messages.length:at))
+            row.stats={...row.stats,rt_context_revision:result.revision};
+        }
         const top=conversation.scrollTop;
-        try{await renderMessages(activeChat.messages);conversation.scrollTop=top}finally{close()}
+        try{
+          // The save returned the authoritative revision and memory. Keep all loaded
+          // earlier messages visible, including history beyond the first page.
+          if(result.revision)await renderMessages(activeChat.messages);
+          else await refresh();
+          conversation.scrollTop=top;
+        }catch{
+          providerAlert('Message saved. Reload to refresh the conversation.','info');
+        }finally{close()}
       };
     });
   }
@@ -458,9 +475,11 @@
       const navKey=JSON.stringify([message.id===activeChat.head,message.swipes||[],message.parent_id]);
       const name=user?(message.persona_name||'User'):characterName;
       const faceUrl=user?message.persona_avatar:characterAvatar;
-      const signature=[content,transformed!==displayHistory[i].content,personaText(content),name,faceUrl,user,message.num||i+1,JSON.stringify(message.stats||{}),RosethornProxy.reasoningVisible()];
+      const signature=[content,transformed!==displayHistory[i].content,personaText(content),name,faceUrl,user,message.num||i+1,JSON.stringify([message.stats?.tokens,message.stats?.ms,message.stats?.note]),RosethornProxy.reasoningVisible()];
       const prior=oldRows.get(String(message.id));
+      const revision=message.stats?.rt_context_revision??null;
       if(prior&&prior.rtSignature?.every((value,n)=>value===signature[n])){
+        if(prior.rtContextRevision!==revision){pluginRefresh=true;prior.rtContextRevision=revision;}
         if(prior.rtNavKey!==navKey){
           prior.querySelector('.rt-turn-actions').replaceWith(replyActions(message));
           prior.rtNavKey=navKey;
@@ -470,7 +489,7 @@
       pluginRefresh=true;
       const row = document.createElement('li');
       row.dataset.messageId=message.id;
-      row.rtSignature=signature;row.rtNavKey=navKey;
+      row.rtSignature=signature;row.rtNavKey=navKey;row.rtContextRevision=revision;
       row.className = user ? 'message user' : 'message';
       const author = document.createElement('strong');
       author.className = 'message-meta';
@@ -966,6 +985,7 @@
       if(latest.updated_at===before.updated_at&&latest.head===before.head){
         await renderMessages(before.messages);return;
       }
+      replyRetry=null;
       activeChat=latest;personaName=latest.persona_name||'You';
       updatePersonaPortrait(personaName,latest.persona_avatar||(isAccount(latest)?accountAvatar:''));
       syncMemory();await renderMessages(latest.messages);syncBranches();

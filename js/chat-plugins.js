@@ -155,11 +155,21 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  async function record(id,data){
   db??=new Promise((res,rej)=>{const q=indexedDB.open('rt-chat-plugins',1);q.onupgradeneeded=()=>q.result.createObjectStore('results');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
   const d=await db;
+  const current=cache.get(id);
+  if(data?.source!==undefined&&current&&(current.source!==data.source||current.revision!==(data.revision??null)))throw Error('Message context changed. Generate the block again.');
   return new Promise((res,rej)=>{const t=d.transaction('results',data?'readwrite':'readonly'),s=t.objectStore('results'),k=prefix+':'+id,q=data?s.put(data,k):s.get(k);t.oncomplete=()=>res(q.result);t.onabort=()=>rej(t.error)});
  }
  function state(m){
-  if(!cache.has(m.id))cache.set(m.id,record(m.id).then(v=>v?.source===m.content?v:{source:m.content,blocks:{},pictures:{}}));
-  return cache.get(m.id)
+  const source=m.rtSourceContent??m.content,revision=m.stats?.rt_context_revision??null;
+  const cached=cache.get(m.id);
+  if(cached?.source===source&&cached.revision===revision)return cached.promise;
+  const promise=record(m.id).then(v=>{
+   if(v?.source===source&&(v.revision??null)===revision)return v;
+   // Context-dependent block output is invalid after an ancestor is edited.
+   return {source,revision,blocks:{},pictures:v?.source===source?v.pictures||{}:{},...(v?.source===source&&v.manual?{manual:v.manual}:{})}
+  });
+  cache.set(m.id,{source,revision,promise});
+  return promise
  }
  function prompts(text){
   const out=[];
@@ -269,7 +279,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   return [...new Set(all)]
  }
  function repaint(m,v){
-  const root=views.get(m.id);if(!root)return;
+  const root=views.get(m.id);if(!root||(root.rtContextRevision??null)!==(v.revision??null))return;
   for(const img of root.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
   root.replaceChildren();
   const body=bodies.get(m.id);if(body)body.hidden=false;
@@ -350,7 +360,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';tools.prepend(b)
    }
    if(cfg.images)tools.append(btn('Image',()=>edit(m,true)));
-   const root=el('div');root.className='rt-plugin-results';root.hidden=true;body.after(root);views.set(m.id,root);bodies.set(m.id,body);
+   const root=el('div');root.className='rt-plugin-results';root.rtContextRevision=m.stats?.rt_context_revision??null;root.hidden=true;body.after(root);views.set(m.id,root);bodies.set(m.id,body);
    state(m).then(v=>repaint(m,v)).catch(e=>alertError(e.message))
   },
   async saved(m){
