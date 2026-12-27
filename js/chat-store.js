@@ -249,18 +249,19 @@ window.RosethornChats = (() => {
     const proxy=RosethornProxy,signal=hooks.signal;
     const check=()=>{if(signal?.aborted)throw signal.reason||new DOMException('Generation stopped.','AbortError');};
     check();
+    const origin=chat.messages?.find(m=>m.id===target);
+    if(origin?.role==='assistant'&&!origin.parent_id)throw Error('Only author-written openings are available.');
     const enabled=hooks.enabled??await proxy.enabled();
     check();
     if(target&&!enabled)throw Error('Connect and save a proxy first.');
     if(!pending.answers){
       if(enabled){
-        const ctx=await context(chat,target);
+        // For a swipe, build the request from the parent of the old answer.
+        // This excludes the old answer and any branch-specific memory after it.
+        const ctx=await context(chat,origin?.role==='assistant'?origin.parent_id:target);
         check();
-        const previous=target?ctx.messages.pop():null;
-        const opening=previous?.role==='assistant'&&!previous.parent_id;
-        if(previous?.role==='assistant'&&!opening)ctx.messages.push(previous);
-        if(opening)ctx.summary_text='';
-        const content=opening?'Write a fresh opening message in character. Do not speak for the user.':previous?.role==='assistant'?'Continue in character.':previous?.content??pending.content;
+        const previous=target&&ctx.messages.at(-1)?.role==='user'?ctx.messages.pop():null;
+        const content=previous?.content??(target?'Continue in character.':pending.content);
         pending.answers=await proxy.reply(ctx,content,false,hooks.onChunk,signal);
       }else pending.answers=[];
     }

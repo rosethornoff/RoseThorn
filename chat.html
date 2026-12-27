@@ -18,14 +18,14 @@
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
   <script defer src="js/security.js?v=dec27-library1"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=dec26-persona-required1"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=dec27-swipe1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=dec27-library1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
   <script type="application/json" data-member-src="js/chat-plugins.js?v=8-select"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec27-portrait1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec27-mobile-swipe1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -83,6 +83,19 @@ dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-of
 #modelToggle{display:grid;place-items:center;padding:0;line-height:0;margin:0}
 #modelToggle>svg{display:block;pointer-events:none}
 #modelName[aria-expanded=true]+#modelToggle>svg{transform:scaleY(-1)}
+</style><style>
+#messages .rt-swipe-replaced{display:none!important}
+.composer-row {align-items:flex-end}
+.composer #draft {resize:none;box-sizing:border-box;max-height:none;min-height:0;overscroll-behavior:contain}
+.composer-row #personaPick {align-self:flex-end;height:var(--rt-composer-base,64px)}
+#toolsMenu #menuPersona{display:none}
+#toolsMenu #menuPersonaAvatar{margin-left:auto;width:32px;height:32px;border-radius:50%;flex:none;position:relative;padding:0;overflow:hidden}
+#toolsMenu #menuPersonaAvatar img{width:100%;height:100%;object-fit:cover}
+@media(max-width:600px){
+  .composer-row #personaPick{display:none!important}
+  #toolsMenu #menuPersona{display:flex;justify-content:space-between;gap:12px;padding-block:6px}
+}
+#toolsMenu:popover-open{overscroll-behavior:contain}
 </style></head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
@@ -162,7 +175,7 @@ dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-of
       </div>
     </form>
   </main>
-<div id="toolsMenu" popover><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="new-chat">New chat</button><button data-action="all-chats">All chats</button><button type="button" id="branches" hidden>Branches</button></div>
+<div id="toolsMenu" popover><button type="button" data-action="persona" id="menuPersona"><span>Persona</span><span id="menuPersonaAvatar" class="portrait" aria-hidden="true"></span></button><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="new-chat">New chat</button><button data-action="all-chats">All chats</button><button type="button" id="branches" hidden>Branches</button></div>
 <dialog id="allChats" aria-labelledby="historyTitle">
   <div class="historyTop">
     <h2 id="historyTitle">Chat history</h2>

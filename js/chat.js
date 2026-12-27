@@ -143,6 +143,9 @@
   function paintLive(forceScroll=false){
     const nearBottom=conversation.scrollHeight-conversation.scrollTop-conversation.clientHeight<140;
     const items=[liveTurn?.user,liveTurn?.bot].filter(Boolean);
+    const replaced=liveTurn?.bot?.replaceId;
+    for(const row of messages.children)if(row.dataset.messageId)
+      row.classList.toggle('rt-swipe-replaced',row.dataset.messageId===replaced);
     const rows=items.map(item=>item.row||liveRow(item));
     for(const row of messages.querySelectorAll('.rt-live-message'))if(!rows.includes(row))row.remove();
     for(const item of items){
@@ -155,8 +158,12 @@
         item.reasoning.content.textContent=item.note;
       }else if(item.reasoning){item.reasoning.details.remove();item.reasoning=null;}
       item.bodyNode.hidden=!!item.thinking&&!item.content;
-      item.bodyNode.textContent=personaText(RT.visibleMessage(item.content));
-      if(item.row.parentNode!==messages)messages.append(item.row);
+      const raw=personaText(RT.visibleMessage(item.content));
+      if(item.raw!==raw){item.bodyNode.textContent=raw;item.raw=raw}
+      if(item.row.parentNode!==messages){
+        const anchor=item.replaceId&&[...messages.children].find(r=>r.dataset.messageId===item.replaceId);
+        messages.insertBefore(item.row,anchor||null);
+      }
     }
     chatState.hidden=messages.childElementCount>0;
     if(forceScroll||nearBottom)conversation.scrollTop=conversation.scrollHeight;
@@ -196,6 +203,7 @@
   async function generateReply(target,knownEnabled){
     const origin=activeChat.messages.find(m=>m.id===target);
     if(!origin)throw Error('Message unavailable. Reload the conversation.');
+    if(origin.role==='assistant'&&!origin.parent_id)throw Error('Only author-written openings are available.');
     const base=origin.role==='user'?origin.id:origin.parent_id;
     const at=activeChat.messages.findIndex(m=>m.id===base);
     const prefix=base==null?[]:at>=0?activeChat.messages.slice(0,at+1):null;
@@ -208,7 +216,7 @@
     const controller=new AbortController(),signal=controller.signal;
     startGeneration(controller);
     const cancelled=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason||stopped()),{once:true}));
-    liveTurn={bot:{role:'assistant',content:'Waiting for the provider…',label:'Generating reply'}};
+    liveTurn={bot:{role:'assistant',content:'Waiting for the provider…',label:previous?'Generating alternative…':'Generating reply',replaceId:previous?.id}};
     paintLive(true);
     const started=Date.now();
     const updateStatus=()=>{sendStatus.textContent='Generating reply… '+Math.floor((Date.now()-started)/1000)+'s'};
@@ -367,7 +375,6 @@
   }
 
   function actions(m,header){
-    const bar=document.createElement('div');bar.className='rt-turn-actions';
     const tools=document.createElement('span');tools.className='turn-tools';
     const more=icon('more','Message actions',null);more.setAttribute('aria-expanded','false');
     more.onclick=()=>{tools.hidden=!tools.hidden;more.setAttribute('aria-expanded',String(!tools.hidden))};
@@ -384,7 +391,7 @@
       setTimeout(()=>{if(sendStatus.textContent==='Copied')sendStatus.textContent=''},1500);
     };
     tools.append(
-      icon('edit','Edit message',()=>revise(m,header,more,tools)),
+      icon('edit','Edit message',()=>revise(activeChat.messages.find(x=>x.id===m.id)||m,header,more,tools)),
       copyBtn,
       icon('branch','Create branch',async()=>{
         await store.history(chatId,'edit',{target:m.id,text:m.content,key:store.newId(),head:activeChat.head});await refresh();
@@ -400,6 +407,10 @@
         await store.history(chatId,'remove',{ids,head:activeChat.head});await refresh();
       })
     );
+    return replyActions(m);
+  }
+  function replyActions(m){
+    const bar=document.createElement('div');bar.className='rt-turn-actions';
     if(m.role==='user'&&m.id===activeChat.head){
       const gen=button('',async()=>{
         await generateReply(m.id);
@@ -416,31 +427,50 @@
         const b=button(direction<0?'‹':'›',async()=>{
           const next=ids[index+direction];
           if(next)return select(next);
-          await generateReply(m.parent_id||m.id);
+          if(m.parent_id)await generateReply(m.id);
         });
         b.title=label;b.setAttribute('aria-label',label);return b;
       };
-      if(index>0)group.append(arrow(-1,'Previous reply'));
-      group.append(count,arrow(1,index+1<ids.length?'Next reply':'Generate another reply'));
-      bar.append(group);
+      const opening=!m.parent_id;
+      if(index>0)group.append(arrow(-1,opening?'Previous opening':'Previous reply'));
+      if(ids.length>1||!opening)group.append(count);
+      if(index+1<ids.length||!opening)group.append(arrow(1,index+1<ids.length?(opening?'Next opening':'Next reply'):'Generate another reply'));
+      if(group.childElementCount)bar.append(group);
     }
     return bar;
   }
   document.addEventListener('chat-display-change',()=>{if(activeChat&&!editingMessage)renderMessages(activeChat.messages)});
-  async function renderMessages(history) {
+  async function renderMessages(history,refreshPlugins=false) {
     const version=++renderVersion;
+    const nearBottom=conversation.scrollHeight-conversation.scrollTop-conversation.clientHeight<140;
     get('older').hidden=!history[0]?.parent_id;
     const displayHistory=history.map(m=>({...m,content:RT.visibleMessage(m.content)}));
     const displayed=await ChatTools.transform(displayHistory,'display').catch(()=>displayHistory.map(m=>m.content));
     if(version!==renderVersion)return;
-    const fragment = document.createDocumentFragment();
-    plugins?.reset();
+    const oldRows=new Map([...messages.children].filter(row=>row.dataset.messageId).map(row=>[row.dataset.messageId,row]));
+    const rows=[];
+    let pluginRefresh=refreshPlugins;
     for (const [i,message] of history.entries()) {
       const transformed=displayed[i]??displayHistory[i].content;
       if(typeof transformed!=='string'||(!transformed.trim()&&!message.content?.trim()))continue;
       const content=RT.visibleMessage(transformed);
       const user = message.role === 'user';
+      const navKey=JSON.stringify([message.id===activeChat.head,message.swipes||[],message.parent_id]);
+      const name=user?(message.persona_name||'User'):characterName;
+      const faceUrl=user?message.persona_avatar:characterAvatar;
+      const signature=[content,transformed!==displayHistory[i].content,personaText(content),name,faceUrl,user,message.num||i+1,JSON.stringify(message.stats||{}),RosethornProxy.reasoningVisible()];
+      const prior=oldRows.get(String(message.id));
+      if(prior&&prior.rtSignature?.every((value,n)=>value===signature[n])){
+        if(prior.rtNavKey!==navKey){
+          prior.querySelector('.rt-turn-actions').replaceWith(replyActions(message));
+          prior.rtNavKey=navKey;
+        }
+        rows.push(prior);continue;
+      }
+      pluginRefresh=true;
       const row = document.createElement('li');
+      row.dataset.messageId=message.id;
+      row.rtSignature=signature;row.rtNavKey=navKey;
       row.className = user ? 'message user' : 'message';
       const author = document.createElement('strong');
       author.className = 'message-meta';
@@ -478,15 +508,36 @@
         copy.append(reasoningBlock(stats.note).details);
       }
       copy.append(body,controls);
-      plugins?.mount(message,body,header.querySelector('.turn-tools'));
       row.append(copy);selectable(row,message);
-      fragment.append(row);
+      rows.push(row);
     }
-    chatState.hidden = fragment.childElementCount > 0;
-    loadStatus.textContent = 'Send a message to begin.';
-    messages.replaceChildren(fragment);
-    paintLive(true);
-    conversation.scrollTop = conversation.scrollHeight;
+    const keep=new Set(rows);
+    if([...oldRows.values()].some(row=>!keep.has(row)))pluginRefresh=true;
+    if(pluginRefresh)plugins?.reset();
+    for(const row of oldRows.values())if(!keep.has(row))row.remove();
+    // Keep existing text nodes attached. Browser translators modify them in place.
+    let cursor=messages.firstElementChild;
+    for(const row of rows){
+      while(cursor?.classList.contains('rt-live-message'))cursor=cursor.nextElementSibling;
+      if(row===cursor)cursor=cursor.nextElementSibling;
+      else messages.insertBefore(row,cursor);
+    }
+    if(pluginRefresh&&plugins){
+      const byId=new Map(history.map(m=>[String(m.id),m]));
+      for(const row of rows){
+        const body=row.querySelector('.message-body'),tools=row.querySelector('.turn-tools');
+        row.querySelector('.rt-plugin-results')?.remove();
+        tools.querySelectorAll('.rt-plugin-action').forEach(n=>n.remove());
+        body.hidden=false;
+        const before=new Set(tools.children);
+        plugins.mount(byId.get(row.dataset.messageId),body,tools);
+        for(const child of tools.children)if(!before.has(child))child.classList.add('rt-plugin-action');
+      }
+    }
+    chatState.hidden = rows.length > 0;
+    if(loadStatus.textContent!=='Send a message to begin.'&&!rows.length)loadStatus.textContent='Send a message to begin.';
+    paintLive(nearBottom);
+    if(!oldRows.size||nearBottom)conversation.scrollTop=conversation.scrollHeight;
   }
 
   async function load() {
@@ -498,7 +549,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
-      plugins??=window.createChatPlugins?.({chatId,context:()=>store.context(activeChat),refresh:()=>renderMessages(activeChat.messages||[]),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
+      plugins??=window.createChatPlugins?.({chatId,context:()=>store.context(activeChat),refresh:()=>renderMessages(activeChat.messages||[],true),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
       syncBack(chat);
       await ChatTools.sync();
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
@@ -516,8 +567,8 @@
       document.title = characterName + ' · Rosethorn Chat';
       get('characterName').disabled=false;
       characterAvatar=chat.character_avatar || chat.characterAvatar || character.avatar || character.avatar_url || character.avatarUrl;
-      portrait(get('personaPick'),personaName,chat.persona_avatar || chat.persona?.avatar || (isAccount(chat) ? accountAvatar : ''));
-      composer.hidden = false;
+      updatePersonaPortrait(personaName,chat.persona_avatar || chat.persona?.avatar || (isAccount(chat) ? accountAvatar : ''));
+      composer.hidden = false;resizeDraft();
       await renderMessages(chat.messages);
       syncBranches();
     } catch (error) {
@@ -534,7 +585,33 @@
     }
   }
 
-  draft.addEventListener('input', () => { if(!generation)send.disabled = submitting || !draft.value.trim(); });
+  function resizeDraft(){
+    if(composer.hidden)return;
+    const atBottom=conversation.scrollHeight-conversation.scrollTop-conversation.clientHeight<140;
+    const cap=Math.max(80,Math.min(300,Math.round((window.visualViewport?.height||innerHeight)*.42)));
+    const style=getComputedStyle(draft);
+    const border=parseFloat(style.borderTopWidth)+parseFloat(style.borderBottomWidth);
+    const base=(parseFloat(style.lineHeight)||24)*draft.rows+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+border;
+    composer.style.setProperty('--rt-composer-base',Math.min(base,cap)+'px');
+    draft.style.height='auto';
+    const needed=draft.scrollHeight+border;
+    draft.style.height=Math.min(needed,cap)+'px';
+    draft.style.overflowY=needed>cap?'auto':'hidden';
+    placeToolsMenu();
+    if(atBottom)conversation.scrollTop=conversation.scrollHeight;
+  }
+  function placeToolsMenu(){
+    const menu=get('toolsMenu'),button=get('toolsButton');
+    if(!menu.matches(':popover-open'))return;
+    const r=button.getBoundingClientRect();
+    menu.style.bottom=Math.max(8,innerHeight-r.top+8)+'px';
+    menu.style.left=r.left+'px';
+    menu.style.maxHeight=Math.max(56,r.top-8)+'px';
+  }
+  get('toolsMenu').addEventListener('toggle',placeToolsMenu);
+  window.addEventListener('resize',resizeDraft);
+  window.visualViewport?.addEventListener('resize',resizeDraft);
+  draft.addEventListener('input', () => {resizeDraft();if(!generation)send.disabled = submitting || !draft.value.trim(); });
 
   const isTouchDevice = () =>
     window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -555,7 +632,7 @@
     const retry=Boolean(request.attempted);
     request.attempted=true;
     submitting=true;send.disabled=true;draft.readOnly=true;
-    draft.value='';
+    draft.value='';resizeDraft();
     liveTurn={user:{role:'user',label:'Sending…',content}};
     paintLive(true);
     sendStatus.textContent='Sending message…';
@@ -598,7 +675,7 @@
       if(saved){
         sendStatus.textContent='Message saved. '+reason+' Use Generate reply to retry if needed.';
       }else{
-        draft.value=content;
+        draft.value=content;resizeDraft();
         sendStatus.textContent='Message delivery was not confirmed. '+reason+' Retry sending the same message.';
       }
     } finally {
@@ -625,6 +702,14 @@
       (p.desc||'')===(chat.persona_description||'')) || (matches.length===1 ? matches[0] : null);
   }
 
+  function updatePersonaPortrait(name,url){
+    for(const id of ['personaPick','menuPersonaAvatar']){
+      const node=get(id),key=[name,url||''];
+      if(node.rtPortrait?.[0]===key[0]&&node.rtPortrait?.[1]===key[1])continue;
+      node.rtPortrait=key;portrait(node,name,url);
+    }
+    get('menuPersona').title=name||'Choose persona';
+  }
   let pickerVersion=0;
   get('personaPick').onclick=async()=>{
     if(submitting || !activeChat)return;
@@ -669,7 +754,7 @@
         await store.update(chatId,patch);
         Object.assign(activeChat,patch);
         personaName=patch.persona_name;
-        portrait(get('personaPick'),personaName,patch.persona_avatar);
+        updatePersonaPortrait(personaName,patch.persona_avatar);
         dialog.close();
         await renderMessages(activeChat.messages);
       }catch{notice.textContent='Could not switch persona. Please try again.'}
@@ -833,6 +918,7 @@
   get('toolsMenu').onclick=async event=>{
     const action=event.target.closest('[data-action]')?.dataset.action;if(!action||submitting)return;
     get('toolsMenu').hidePopover();
+    if(action==='persona')return get('personaPick').onclick();
     if(action==='new-chat')return newSession();
     if(action==='all-chats')return showSessions();
     if(selecting)return;
@@ -881,7 +967,7 @@
         await renderMessages(before.messages);return;
       }
       activeChat=latest;personaName=latest.persona_name||'You';
-      portrait(get('personaPick'),personaName,latest.persona_avatar||(isAccount(latest)?accountAvatar:''));
+      updatePersonaPortrait(personaName,latest.persona_avatar||(isAccount(latest)?accountAvatar:''));
       syncMemory();await renderMessages(latest.messages);syncBranches();
     }catch{sendStatus.textContent='Could not refresh chat. Reload to retry.'}
   });
