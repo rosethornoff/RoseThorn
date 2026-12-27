@@ -284,7 +284,7 @@ body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: #060d0a;
+  background: #000;
   opacity: var(--wall-dim, 0.35);
   display: none;
 }
@@ -1082,3 +1082,16 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 #promptSlots{font-size:12px;opacity:.72;font-weight:400;margin-left:6px}
 .rt-prompt-import { display:flex;justify-content:flex-end;margin:2px 0 8px; }
 .rt-prompt-import button {font:inherit;font-size:.8rem;padding:4px 9px;border-radius:8px;}
+
+.composer-row #personaPick {
+  align-self: stretch;
+  height: auto;
+  aspect-ratio: auto;
+  width: clamp(40px, 6vw, 52px);
+  flex: 0 0 clamp(40px, 6vw, 52px);
+  border-radius: 11px;
+  position: relative;
+}
+@media (max-width: 520px) {
+  #chatTabs:not([hidden]) button { flex: 1 1 45%; }
+}

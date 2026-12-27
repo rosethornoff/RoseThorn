@@ -36,7 +36,7 @@ window.ChatTools=(()=>{
    tab=name;
    for(const b of $('chatTabs').children)b.setAttribute('aria-pressed',String(b.dataset.tabPage===name));
    $('connection').hidden=$('instructions').hidden=name!=='proxy';
-   regex.hidden=name!=='regex';memory.hidden=name!=='memory';
+   regex.hidden=name!=='regex';memory.hidden=name!=='memory';$('pluginsPanel').hidden=name!=='plugins';
    $('optionsForm').noValidate=name!=='proxy';
    $('optionStatus').textContent='';
    $('chatTabs').parentElement.scrollTop=0;
@@ -157,13 +157,14 @@ window.ChatTools=(()=>{
    attach(get,save,refresh){chat=get;saveMemory=save;render=refresh},
    open(which){
      const hide=which!=='settings';$('chatTabs').hidden=hide;
-     if(hide){regex.hidden=memory.hidden=true;$('optionsForm').noValidate=false;return}
+     if(hide){regex.hidden=memory.hidden=$('pluginsPanel').hidden=true;$('optionsForm').noValidate=false;return}
      draft=structuredClone(config.rules);draw();switchTab('proxy');
      $('chatMemory').value=chat()?.summary_text||'';
      $('summaryPrompt').value=localStorage.getItem(promptKey())||defaultPrompt;
      $('memoryStatus').textContent='Uses your saved proxy and context budget. Review before saving.';
    },
    async save(){
+     if(tab==='plugins')return;
      if(tab==='memory'){
        if($('autoSummary').disabled)throw Error('Wait for the summary.');
        await saveMemory($('chatMemory').value);
