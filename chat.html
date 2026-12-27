@@ -24,7 +24,7 @@
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
-  <script type="application/json" data-member-src="js/chat-plugins.js?v=1"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=2"></script>
   <script type="application/json" data-member-src="js/chat.js?v=dec27-blocks1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
@@ -51,7 +51,13 @@
 #pluginsPanel fieldset,.rt-plugin-editor fieldset{border:1px solid #ffffff26;border-radius:10px;min-width:0;margin:10px 0;padding:10px}
 :is(#pluginsPanel,.rt-plugin-editor) label{display:block;margin:10px 0;font-size:13px}
 :is(#pluginsPanel,.rt-plugin-editor) :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;box-sizing:border-box;background:#091913;color:inherit;padding:9px;border:1px solid #ffffff30;border-radius:8px;margin-top:5px}
-:is(#pluginsPanel,.rt-plugin-editor) input[type=checkbox]{width:auto;accent-color:#ff408e;margin-right:8px}
+#pluginsPanel label:has(>input[type=checkbox]){display:flex;align-items:center;gap:9px;line-height:1.35}
+#pluginsPanel label>input[type=checkbox]{flex:0 0 46px;width:46px;height:26px;margin:0}
+#pluginsPanel .plugin-refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#pluginsPanel .plugin-refs fieldset{margin:0;padding:8px;min-width:0}
+#pluginsPanel .plugin-refs label{margin:0 0 6px}
+#pluginsPanel .plugin-refs input{min-width:0;max-width:100%;padding:6px;font-size:12px}
+#pluginsPanel .plugin-refs button{max-width:100%;font-size:12px;padding:5px 7px;white-space:normal}
 :is(#pluginsPanel,.rt-plugin-editor) textarea{min-height:84px;resize:vertical}
 :is(#pluginsPanel,.rt-plugin-editor,.rt-plugin-results) button{padding:7px 10px;background:#351a28;border:1px solid #ff85ab50;color:#ffe7f1;border-radius:9px;margin:5px 5px 0 0}
 dialog.rt-plugin-editor{margin:auto;width:min(480px,90vw);max-height:80dvh;overflow:auto}

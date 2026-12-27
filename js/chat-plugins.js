@@ -45,8 +45,9 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
   field(p,'Extra request parameters (JSON)','params','area');
   const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI chat'));
+  const grid=el('div');grid.className='plugin-refs';refs.append(grid);
   for(let i=0;i<6;i++){
-   const k='ref'+i,area=el('fieldset');refs.append(area);
+   const k='ref'+i,area=el('fieldset');grid.append(area);
    const name=field(area,['Character','Persona'][i]||'NPC '+(i-1),k,'text',cfg[k]);
    name.placeholder='Names, comma-separated';
    const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
@@ -57,7 +58,6 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    area.append(file,info,btn('Remove reference',async()=>{await record(k,{});file.value='';info.textContent=''}))
   }
   p.append(refs);
-  p.append(el('small','Preset tags: <image>prompt</image> or [IMG:GEN] with data-iig-instruction. Automatic requests may incur charges. Settings and results stay in this browser.'));
  }
  function save(){
   const next=Object.fromEntries(Object.entries(fields).map(([k,n])=>[k,val(n)]));
