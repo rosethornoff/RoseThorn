@@ -25,10 +25,18 @@
 #previewName[hidden],#bookRetry[hidden]{display:none!important}
 #previewName[hidden]+#previewAuthor{margin:0 auto 0 0;text-align:left}
 #bookPanel{padding:18px 22px}
-#bookPanel summary{cursor:pointer;font-weight:700}
+#bookPanel .field-label{display:block}
+#bookPicker{position:relative;margin-top:10px}
+#bookToggle{position:absolute;right:0;top:0;height:100%;width:40px;border:0;background:transparent;color:#ff93b9;font-size:20px;cursor:pointer}
+#bookToggle[aria-expanded=true]{transform:rotate(180deg)}
+#bookMenu[hidden]{display:none!important}
+#bookMenu{position:fixed;inset:auto;margin:0;box-sizing:border-box;z-index:10000;border:1px solid #ffffff36;border-radius:12px;padding:6px;background:#10241e;color:#f8eaf0;box-shadow:0 12px 32px #0008;overflow:auto}
+#linkedBooks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+#linkedBooks button{flex:none;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;margin-top:9px;border:1px solid #ef528960;background:#ef528914;color:#ffdce9;padding:5px 10px;border-radius:16px;cursor:pointer}
+#linkedBooks button:before{content:'×';margin-right:7px;color:#ff81ae}
 #bookCount{float:right}
-#bookSearch{box-sizing:border-box;width:100%;margin:16px 0 8px;padding:10px;background:#081712;color:inherit;border:1px solid #ffffff30;border-radius:10px}
-#bookList{max-height:255px;overflow:auto;scrollbar-width:thin;scrollbar-color:#ad2159 transparent}
+#bookSearch{box-sizing:border-box;width:100%;margin:0;padding:10px 40px 10px 10px;background:#081712;color:inherit;border:1px solid #ffffff30;border-radius:10px}
+#bookMenu{scrollbar-width:thin;scrollbar-color:#ad2159 transparent}
 #bookList label{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
 #bookList label:has(:checked){background:#ff36861a}
 #bookList input{accent-color:#ed247a;width:17px;height:17px;flex:none}
@@ -509,12 +517,16 @@
       </section>
 
       <section class="editor-section" id="bookPanel">
-        <details>
-          <summary>Lorebooks &amp; Scripts <span class="token-pill" id="bookCount"></span></summary>
-          <input type="search" class="input" placeholder="Search your library…" aria-label="Search lorebooks and scripts" id="bookSearch">
+        <label for="bookSearch" class="field-label">Lorebooks &amp; Scripts <span class="token-pill" id="bookCount"></span></label>
+        <div id="bookPicker">
+          <input type="search" autocomplete="off" placeholder="Search by name…" id="bookSearch" aria-controls="bookMenu" aria-expanded="false">
+          <button type="button" id="bookToggle" aria-label="Toggle library" aria-controls="bookMenu" aria-expanded="false">⌄</button>
+        </div>
+        <div id="bookMenu" popover="manual" hidden>
           <div id="bookList"></div>
           <button type="button" class="btn btn-secondary" hidden id="bookRetry">Retry</button>
-        </details>
+        </div>
+        <div id="linkedBooks"></div>
       </section>
       <!-- ================= BOTTOM ACTION BAR ================= -->
       <div class="submit-bar">
@@ -599,7 +611,7 @@
   <script src="https://w.soundcloud.com/player/api.js" async=""></script>
 
   <script src="js/editor-drafts.js?v=dec21-draft1"></script>
-  <script type="application/json" data-member-src="js/create_character.js?v=dec27-library1"></script>
+  <script type="application/json" data-member-src="js/create_character.js?v=dec27-bookpicker2"></script>
 
   <footer class="rt-footer"><a class="brand" href="./" aria-label="Rosethorn home">
         <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

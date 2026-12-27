@@ -2202,28 +2202,72 @@ function scriptChanges(){
   for(const [id,on] of Object.entries(state.scriptEdits||{}))changes[on?'add':'remove'].push(id);
   return changes;
 }
+const bookMenu=document.getElementById('bookMenu'),bookToggle=document.getElementById('bookToggle'),linkedBooks=document.getElementById('linkedBooks');
+const isLinked=row=>state.scriptEdits?.[row.id]??row.linked;
+function changeLink(row,on){
+  state.scriptEdits??={};
+  if(on===row.linked)delete state.scriptEdits[row.id];else state.scriptEdits[row.id]=on;
+  saveDraft();drawSelectedBooks();
+}
+function drawSelectedBooks(){
+  linkedBooks.replaceChildren();
+  for(const row of libraryRows.filter(isLinked)){
+    const chip=document.createElement('button');
+    chip.type='button';chip.textContent=row.name||'Untitled';
+    chip.title='Unlink '+chip.textContent;chip.setAttribute('aria-label',chip.title);
+    chip.onclick=()=>{changeLink(row,false);drawLibrary()};
+    linkedBooks.append(chip);
+  }
+  document.getElementById('bookCount').textContent=linkedBooks.childElementCount+' linked';
+}
+function positionLibrary(){
+  if(bookMenu.hidden)return;
+  const r=bookSearch.getBoundingClientRect(),below=innerHeight-r.bottom,above=r.top;
+  const up=below<215&&above>below;
+  Object.assign(bookMenu.style,{left:r.left+'px',width:r.width+'px',top:up?'auto':r.bottom+5+'px',
+    bottom:up?innerHeight-r.top+5+'px':'auto',maxHeight:Math.max(0,Math.min(210,(up?above:below)-14))+'px'});
+}
+function toggleLibrary(open){
+  if(open===!bookMenu.hidden)return;
+  if(open){
+    bookMenu.hidden=false;bookMenu.showPopover?.();positionLibrary();drawLibrary();
+  }else{
+    bookMenu.hidePopover?.();bookMenu.hidden=true;bookSearch.value='';
+  }
+  for(const el of [bookSearch,bookToggle])el.setAttribute('aria-expanded',String(open));
+}
+bookSearch.onclick=()=>toggleLibrary(true);
+bookToggle.onclick=()=>{toggleLibrary(bookMenu.hidden);bookSearch.focus()};
+const bookPanel=document.getElementById('bookPanel');
+for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>{
+  if(!bookPanel.contains(e.target))toggleLibrary(false);
+},true);
+bookPanel.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!bookMenu.hidden){
+    e.preventDefault();e.stopPropagation();toggleLibrary(false);bookSearch.focus();
+  }else if(e.target===bookSearch&&['ArrowDown','Enter'].includes(e.key)){
+    e.preventDefault();toggleLibrary(true);
+    const first=bookList.querySelector('input');
+    if(e.key==='Enter')first?.click();else first?.focus();
+  }
+});
+window.addEventListener('resize',positionLibrary);
+window.addEventListener('scroll',positionLibrary,true);
 function drawLibrary(){
   if(!libraryRows)return;
   const query=bookSearch.value.trim().toLowerCase();
   bookList.replaceChildren();
-  let count=0;
+  drawSelectedBooks();
+  if(bookMenu.hidden)return;
   for(const row of libraryRows){
-    const checked=state.scriptEdits?.[row.id]??row.linked;
-    if(checked)count++;
+    const checked=isLinked(row);
     const type=row.script_type==='advanced'?'Script':'Lorebook';
     if(!(row.name+' '+type).toLowerCase().includes(query))continue;
     const label=document.createElement('label'),box=document.createElement('input'),badge=document.createElement('small');
     box.type='checkbox';box.checked=checked;badge.textContent=type;
-    box.onchange=()=>{
-      state.scriptEdits??={};
-      if(box.checked===row.linked)delete state.scriptEdits[row.id];else state.scriptEdits[row.id]=box.checked;
-      count+=box.checked?1:-1;
-      document.getElementById('bookCount').textContent=count+' linked';
-      saveDraft();
-    };
+    box.onchange=()=>changeLink(row,box.checked);
     label.append(box,document.createTextNode(row.name||'Untitled'),badge);bookList.append(label);
   }
-  document.getElementById('bookCount').textContent=count+' linked';
   if(!bookList.childElementCount)bookList.textContent=libraryRows.length?'No matches':'Your library is empty.';
 }
 async function loadLibrary(){
@@ -2231,7 +2275,7 @@ async function loadLibrary(){
   try{libraryRows=await RT.creatorLibrary(editingCharId);drawLibrary()}
   catch{bookList.textContent='Could not load your library.';bookRetry.hidden=false}
 }
-bookSearch.oninput=drawLibrary;bookRetry.onclick=loadLibrary;
+bookSearch.oninput=()=>{if(bookMenu.hidden)toggleLibrary(true);else drawLibrary();bookMenu.scrollTop=0};bookRetry.onclick=loadLibrary;
 function hydrateUI() {
   drawLibrary();
   isRestoring = true;
