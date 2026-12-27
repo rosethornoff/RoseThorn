@@ -1,23 +1,7 @@
 window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
  const btn=(title,fn)=>{const b=el('button',title);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alertError(e.message)}finally{b.disabled=false}};return b};
- function pluginDialog(title,action,initial){
-  return new Promise(resolve=>{
-   const d=el('dialog'),f=el('form'),heading=el('h3',title),actions=el('div');
-   d.className='rt-plugin-editor';d.setAttribute('aria-label',title);
-   d.style.width='min(380px,90vw)';heading.style.margin='0 0 16px';
-   actions.style.cssText='display:flex;justify-content:flex-end;gap:6px;margin-top:16px';
-   f.append(heading);let input;
-   if(initial!==undefined){
-    input=el('input');input.value=initial;input.required=true;input.pattern='.*\\S.*';input.setAttribute('aria-label',title);f.append(input);
-   }
-   if(action!=='OK')actions.append(btn('Cancel',()=>d.close()));
-   const ok=el('button',action);ok.type='submit';ok.style.background='#ad2159';actions.append(ok);
-   f.onsubmit=e=>{e.preventDefault();d.close('ok')};
-   d.onclose=()=>{d.remove();resolve(d.returnValue==='ok'?(input?input.value.trim():true):null)};
-   f.append(actions);d.append(f);document.body.append(d);d.showModal();if(input){input.focus();input.select()}
-  })
- }
+ const pluginDialog=window.rtChatQuestion;
  const panel=document.getElementById('pluginsPanel'),form=document.getElementById('optionsForm');
  const prefix='rt.plugins.v1:'+RT.owner()+':'+chatId;
  let cfg=JSON.parse(localStorage.getItem(prefix)||'{"blocks":[]}');
@@ -25,7 +9,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const fields={},cache=new Map(),busy=new Set();
  const box=(label)=>{const d=el('details');d.open=true;d.append(el('summary',label));panel.append(d);return d};
  function field(parent,label,key,type='text',value=cfg[key]){
-  const l=el('label',label),n=el(type==='area'?'textarea':Array.isArray(type)?'select':'input');
+  const l=el(Array.isArray(type)?'div':'label',label),n=el(type==='area'?'textarea':Array.isArray(type)?'select':'input');
+  if(Array.isArray(type)){l.className="rt-select-field";n.setAttribute("aria-label",label)}
   if(Array.isArray(type))for(const [v,t] of type)n.add(new Option(t,v));
   else if(type!=='area')n.type=type;
   if(type==='checkbox'){n.checked=!!value;l.prepend(n)}else{n.value=value??'';l.append(n)}
@@ -98,10 +83,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    }
    snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else sets[current].blocks.push(...x.blocks)}show()
   }catch(e){await pluginDialog(e.message,'OK')}finally{file.value=''}};
-  a.append(picker,file,btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
+  const bar=el('div');bar.className='rt-preset-actions';
+  bar.append(btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
    btn('Rename',async()=>{const name=await pluginDialog('Preset name','Rename',sets[current].name);if(name){snapshot().name=name;show()}}),
    btn('Import JSON',()=>file.click()),btn('Export preset',()=>download(sets[current].name,snapshot())),
-   btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),list,btn('+ Add block',()=>add()));show()
+   btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),btn('+ Add block',()=>add()));a.append(picker,file,bar,list);show()
  }
  function draw(){
   panel.replaceChildren();
@@ -117,7 +103,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    if(selected&&!rows.some(r=>r.id===selected))profile.add(new Option('Unavailable profile',selected));
    profile.value=selected;window.RosethornCustomSelect?.sync(profile);
   }).catch(e=>alertError(e.message));
-  a.append(el('small','Save connections in Proxy. A separate profile receives the selected chat context and block prompt.'));
+  a.append(el('small','Save profiles in Proxy. The selected model receives the block prompt and chat context.'));
   presets(a);
   const p=box('Image generation');
   field(p,'Enable images','images','checkbox');

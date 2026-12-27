@@ -24,7 +24,7 @@
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
-  <script type="application/json" data-member-src="js/chat-plugins.js?v=7-dialog"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=8-select"></script>
   <script type="application/json" data-member-src="js/chat.js?v=dec27-dialog2"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
@@ -70,7 +70,16 @@ dialog.rt-chat-question button[type=submit]{background:#ad2159}
 dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-offset:1px}
 .rt-plugin-results{overflow-wrap:anywhere;white-space:pre-wrap}
 .rt-plugin-results>img{display:block;max-width:100%;max-height:65vh;border-radius:12px;margin-top:10px}
-</style><style>#pluginsPanel [hidden]{display:none!important}#pluginsPanel .rt-block-list>details{padding:9px;background:#0a1915}#pluginsPanel .rt-block-list summary{overflow-wrap:anywhere}#pluginsPanel .rt-block-list textarea{min-height:110px;resize:vertical}#pluginsPanel .rt-block-list button{font-size:12px;padding:5px 8px}#pluginsPanel select{max-width:100%}.turn-copy>.message-body[hidden]{display:none!important}</style></head>
+</style><style>#pluginsPanel details>small{display:block;line-height:1.4;margin:8px 0;color:#bdcdc7}
+#pluginsPanel .rt-preset-actions{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+#pluginsPanel .rt-preset-actions button{margin:0;padding:5px 8px;min-height:31px;font-size:12px;line-height:1.25}
+#pluginsPanel .rt-preset-actions button:nth-last-child(2){color:#ff9db7}
+#pluginsPanel .rt-preset-actions button:last-child{background:#a31e51}
+@media(max-width:570px){#pluginsPanel .rt-preset-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#pluginsPanel .rt-preset-actions button{padding:5px 2px;white-space:normal}}
+#pluginsPanel select.rt-csel-native,.rt-plugin-editor select.rt-csel-native{display:none!important}
+:is(#pluginsPanel,.rt-plugin-editor) .rt-select-field{margin:10px 0;font-size:13px}
+.rt-select-field>.rt-csel{display:block;width:100%;margin-top:5px}
+#pluginsPanel [hidden]{display:none!important}#pluginsPanel .rt-block-list>details{padding:9px;background:#0a1915}#pluginsPanel .rt-block-list summary{overflow-wrap:anywhere}#pluginsPanel .rt-block-list textarea{min-height:110px;resize:vertical}#pluginsPanel .rt-block-list button{font-size:12px;padding:5px 8px}#pluginsPanel select{max-width:100%}.turn-copy>.message-body[hidden]{display:none!important}</style></head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
 <div class="chat-wallpaper-dim" id="chatWallpaperDim" aria-hidden="true"></div>
