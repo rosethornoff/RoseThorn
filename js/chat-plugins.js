@@ -84,8 +84,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  function snapshot(){sets[current].blocks=[...list.children].map(r=>r.read());return sets[current]}
  function presets(a){
   sets=structuredClone(cfg.sets||[{name:'Default',blocks:cfg.blocks}]);current=cfg.current||0;
-  const pick=el('select');pick.setAttribute('aria-label','Block preset');list=el('div');list.className='rt-block-list';
-  const show=()=>{pick.replaceChildren();sets.forEach((v,i)=>pick.add(new Option(v.name,i)));pick.value=current;list.replaceChildren();sets[current].blocks.forEach(add)};
+  const picker=el('div'),pick=el('select');picker.append(pick);pick.setAttribute('aria-label','Block preset');list=el('div');list.className='rt-block-list';
+  const show=()=>{picker.style.display=sets.length===1&&sets[0].name==='Default'?'none':'';pick.replaceChildren();sets.forEach((v,i)=>pick.add(new Option(v.name,i)));pick.value=current;window.RosethornCustomSelect?.sync(pick);list.replaceChildren();sets[current].blocks.forEach(add)};
   pick.onchange=()=>{snapshot();current=Number(pick.value);show()};
   const file=el('input');file.type='file';file.accept='.json';file.multiple=true;file.hidden=true;
   file.onchange=async()=>{try{
@@ -98,7 +98,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    }
    snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else sets[current].blocks.push(...x.blocks)}show()
   }catch(e){await pluginDialog(e.message,'OK')}finally{file.value=''}};
-  a.append(pick,file,btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
+  a.append(picker,file,btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
    btn('Rename',async()=>{const name=await pluginDialog('Preset name','Rename',sets[current].name);if(name){snapshot().name=name;show()}}),
    btn('Import JSON',()=>file.click()),btn('Export preset',()=>download(sets[current].name,snapshot())),
    btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),list,btn('+ Add block',()=>add()));show()
@@ -108,6 +108,16 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   const a=box('External blocks');
   field(a,'Enable external blocks','ext','checkbox');
 
+  const profile=field(a,'Block proxy','blockProfile',[['','Use chat proxy']]);
+  if(cfg.blockProfile)profile.add(new Option('Saved profile · unavailable',cfg.blockProfile,true,true));
+  RosethornProxy.blockProfiles().then(rows=>{
+   const selected=profile.value;
+   profile.replaceChildren(new Option('Use chat proxy',''));
+   for(const r of rows)profile.add(new Option(r.name+' · '+(r.modelName||'No model'),r.id));
+   if(selected&&!rows.some(r=>r.id===selected))profile.add(new Option('Unavailable profile',selected));
+   profile.value=selected;window.RosethornCustomSelect?.sync(profile);
+  }).catch(e=>alertError(e.message));
+  a.append(el('small','Save connections in Proxy. A separate profile receives the selected chat context and block prompt.'));
   presets(a);
   const p=box('Image generation');
   field(p,'Enable images','images','checkbox');
@@ -120,12 +130,13 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
 
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
   field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
-  const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI chat'));
+  const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI'));
   const grid=el('div');grid.className='plugin-refs';refs.append(grid);
   for(let i=0;i<6;i++){
    const k='ref'+i,area=el('fieldset');grid.append(area);
    const name=field(area,['Character','Persona'][i]||'NPC '+(i-1),k,'text',cfg[k]);
    name.placeholder='Names, comma-separated';
+   field(area,'Always include','always'+i,'checkbox');
    const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
    const info=el('small');record(k).then(v=>info.textContent=v?.file?'Saved':'').catch(()=>{});
    file.onchange=async()=>{const f=file.files[0];if(!f)return;
@@ -211,23 +222,34 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   else if(/\/chat\/completions(?:\?|$)/i.test(url))payload={model,messages:[{role:'user',content:prompt}]};
   const partsList=api==='gemini'?payload.contents?.[0]?.parts:null;
   const chatMsg=api==='openai'?payload.messages?.[0]:null;
-  if(partsList||chatMsg)for(let i=0;i<6;i++){
+  const files=[];
+  for(let i=0;i<6;i++){
    const names=(cfg['ref'+i]||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
-   if(!names.some(n=>prompt.toLowerCase().includes(n)))continue;
+   if(!cfg['always'+i]&&!names.some(n=>prompt.toLowerCase().includes(n)))continue;
    const file=(await record('ref'+i))?.file;if(!file)continue;
+   if(!partsList&&!chatMsg){files.push(file);continue}
    const src=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(reader.error);reader.readAsDataURL(file)});
    if(partsList)partsList.push({inlineData:{mimeType:file.type,data:src.split(',')[1]}});
    else{if(typeof chatMsg.content==='string')chatMsg.content=[{type:'text',text:chatMsg.content}];chatMsg.content.push({type:'image_url',image_url:{url:src}})}
   }
-  const endpoint=url.replace(/\{model\}/g,encodeURIComponent(model));
-  const res=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(payload),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000)});
+  let endpoint=url.replace(/\{model\}/g,encodeURIComponent(model));
+  let body=JSON.stringify(payload);
+  if(files.length){
+   const u=new URL(endpoint);
+   if(api!=='openai'||! /\/images\/(generations|edits)\/?$/i.test(u.pathname))throw Error('This endpoint cannot send references. Choose Gemini, OpenAI chat or Images Edits.');
+   u.pathname=u.pathname.replace(/\/generations\/?$/i,'/edits');endpoint=u.href;
+   body=new FormData();delete headers['Content-Type'];
+   for(const [k,v] of Object.entries(payload))body.append(k,v);
+   files.forEach(file=>body.append(files.length===1?'image':'image[]',file,file.name));
+  }
+  const res=await fetch(endpoint,{method:'POST',headers,body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000)});
   if(!res.ok)throw Error('Image API · HTTP '+res.status);
   const type=res.headers.get('content-type')||'';
   if(type.startsWith('image/'))return res.blob();
   if(/zip/i.test(type)||api==='novelai'&&!type.includes('json'))return unzip(await res.arrayBuffer());
   const j=await res.json(),parts=j.candidates?.[0]?.content?.parts||[],msg=j.choices?.[0]?.message;
   const inline=parts.map(p=>p.inlineData||p.inline_data).find(p=>p?.data);
-  const src=inline?.data||j.data?.[0]?.b64_json||j.data?.[0]?.url||j.images?.[0]?.url||j.images?.[0]||j.image||j.url||msg?.images?.[0]?.image_url?.url||msg?.content?.match?.(/(?:https:\/\/|data:image\/)[^\s)"]+/)?.[0];
+  const src=inline?.data||j.data?.[0]?.b64_json||j.data?.[0]?.url||j.images?.[0]?.url||j.images?.[0]||j.image||j.url||msg?.images?.[0]?.image_url?.url||msg?.content?.find?.(part=>part.image_url)?.image_url?.url||msg?.content?.match?.(/(?:https:\/\/|data:image\/)[^\s)"]+/)?.[0];
   if(typeof src!=='string'||!src)throw Error('Image API returned no image.');
   if(/^https:\/\//i.test(src))return src;
   const raw=atob(src.replace(/^data:image\/[\w.+-]+;base64,/,''));return new Blob([Uint8Array.from(raw,x=>x.charCodeAt(0))],{type:inline?.mimeType||'image/png'})
@@ -286,7 +308,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    for(const b of blocks){
     if(!cfg.ext)break;
     try{
-     if(b.type!=='template'&&!await RosethornProxy.enabled())throw Error('Connect a chat provider first.');
+
      const ctx={...await context()},idx=ctx.messages.findIndex(x=>x.id===m.id);
      ctx.messages=idx>=0?ctx.messages.slice(0,idx+1):[m];
      const prompt=v.blocks[b.id]?.prompt||b.prompt;
@@ -294,7 +316,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
      const fill=str=>expand(str.replace(/\{\{(message|previous|block:([^}]+))\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name)?.id]?.text||'':k.toLowerCase()==='previous'?old:RT.visibleMessage(m.content)));
      ctx.messages=b.count===0?[]:ctx.messages.slice(-(b.count??10));
      const task=[b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
-     let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock');
+     let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile);
      if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
      if(b.template)text=fill(b.template).replace(/\{\{(?:output|prompt)\}\}/gi,()=>text);
      if(b.type==='accumulation'&&old)text=old+'\n'+text;

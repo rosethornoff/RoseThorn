@@ -1011,7 +1011,16 @@ let activeColorPop = null;
     if(reason==='length'||reason==='max_tokens')providerNotice('warning','The provider reached its output limit. The reply may be incomplete.');
     if(reason==='content_filter'||reason==='safety')providerNotice('warning','The provider filtered part or all of the reply.');
   };
+  function blockConnection(base,id){
+    if(!id)return base;
+    const profile=base.profiles?.find(x=>x.id===id);
+    if(!profile?.endpoint||!profile.modelName||!profile.proxyEnabled)throw Error('Connect and save the selected block profile in Proxy first.');
+    const result={...base,proxyEnabled:true};
+    for(const k of connectionFields)result[k]=profile[k]??'';
+    return result;
+  }
   window.RosethornProxy={
+    async blockProfiles(){await ready;await pulling;return (saved.profiles||[]).map(({id,name,modelName})=>({id,name,modelName}))},
     async enabled(){await ready;await pulling;return saved.proxyEnabled;},
     preset:()=>saved.selected||'default',
     budget:()=>Number(saved.context)||16384,
@@ -1021,7 +1030,7 @@ let activeColorPop = null;
       return answers.indexOf(chosen);
     },
     reasoningVisible:()=>saved.showReasoning!=='off',
-    async reply(chat,content,utility=false,onChunk=null,signal=null){
+    async reply(chat,content,utility=false,onChunk=null,signal=null,blockProfile=""){
       let idleTimer,timedOut=false;
       const controller=new AbortController();
       const cancel=()=>controller.abort(signal?.reason);
@@ -1041,7 +1050,9 @@ let activeColorPop = null;
       }
       await ready;
       check();
-      if(!saved.proxyEnabled)throw Error('Connect and save a proxy first.');
+      if(utility==='extblock')await pulling;
+      const p=utility==='extblock'?blockConnection(saved,blockProfile):saved;
+      if(!p.proxyEnabled)throw Error('Connect and save a proxy first.');
       // Only separate reasoning explicitly returned by the provider, including a leading <think> block.
       const separate=(value,streaming=false)=>{
         const raw=typeof value==='string'?value:'';
@@ -1065,8 +1076,7 @@ let activeColorPop = null;
         }]:[]);
         return choices;
       };
-      const p=saved;
-      const preset=p.library.find(item=>item.id===p.selected);
+      const preset=utility==='extblock'?null:p.library.find(item=>item.id===p.selected);
       const character=chat.character_name||chat.character?.name||'Character';
       const rawContext=chat.character_context;
       const availableDefinition={...(chat.character?.definition||{}),...(Array.isArray(rawContext)?rawContext[0]:rawContext)};
@@ -1095,6 +1105,7 @@ let activeColorPop = null;
       if(!utility&&!protectedContext&&!characterFields.some(([,value])=>typeof value==='string'&&value.trim())&&chat.character_id){
         providerNotice('warning','The character definition is unavailable for this chat. The provider will receive only accessible context.');
       }
+      if(utility==='extblock'){instructions=[];depthBlocks.length=0;}
       if(utility==='improve'||utility==='write'){
         instructions=enabled.filter(b=>b.trigger===utility&&!b.marker).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
         depthBlocks.length=0;
