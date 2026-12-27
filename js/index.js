@@ -1108,6 +1108,7 @@ let notifFilter = 'all';
 let notifications = [];
     let notificationBusy = false;
     let notificationRevision = 0;
+    let inboxFetchSequence = 0;
     function setNotificationStatus(message){
       const el=document.getElementById('notifStatus');
       if(el)el.textContent=message;
@@ -1178,13 +1179,29 @@ function renderNotifications() {
         const action=document.getElementById(id);
         if(action)action.disabled=notificationBusy||!notifications.length;
       }
-      notifList.innerHTML = '';
-  if (!visible.length) {
+   if (!visible.length) {
     notifList.innerHTML = `<div class="notif-empty">${notifFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}</div>`;
     return;
   }
 
-  visible.forEach(item => {
+  // Update existing rows in place so their custom Shadow DOM and animations survive.
+  const existing=new Map([...notifList.children].filter(n=>n._rtNoticeKey).map(n=>[n._rtNoticeKey,n]));
+  const ordered=[];
+  visible.forEach((item,index) => {
+    const key=item.id?'id:'+item.id:'row:'+index+':'+String(item.text||'');
+    const signature=JSON.stringify({...item,unread:undefined,time:undefined});
+    let row=existing.get(key);
+    if(row&&row._rtNoticeSignature===signature){
+      row._rtNoticeItem=item;
+      const btn=row.querySelector('.notif-item');
+      btn.classList.toggle('is-unread',!!item.unread);
+      const time=btn.querySelector('.notif-item-time');if(time&&time.textContent!==String(item.time||''))time.textContent=item.time||'';
+      const dot=btn.querySelector('.notif-unread-dot');
+      if(item.unread&&!dot){const next=document.createElement('span');next.className='notif-unread-dot';next.setAttribute('aria-label','Unread');btn.append(next);}
+      else if(!item.unread&&dot)dot.remove();
+      const remove=row.querySelector('.rt-notif-delete');if(remove)remove.disabled=notificationBusy;
+      ordered.push(row);return;
+    }
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `notif-item ${item.unread ? 'is-unread' : ''}${item.targetCharId&&item.avatar ? ' notif-character' : ''}`;
@@ -1199,6 +1216,7 @@ function renderNotifications() {
       ${item.unread ? '<span class="notif-unread-dot" aria-label="Unread"></span>' : ''}
     `;
     btn.addEventListener('click', async () => {
+          const item=row._rtNoticeItem;
           if(item.id)await RT.read(item.id).catch(()=>{});
           if(item.targetCosmetics){location.href='profile.html?customize=cosmetics';return;}
           if(item.targetShop){location.href='shop.html'+(item.shopProductId?'?product='+encodeURIComponent(item.shopProductId):'');return;}
@@ -1218,26 +1236,46 @@ function renderNotifications() {
         openAuthorProfile(item.targetAuthor);
       }
     });
-    const row=document.createElement('div');
+    row=document.createElement('div');
+        row._rtNoticeKey=key;row._rtNoticeSignature=signature;row._rtNoticeItem=item;
         row.className='rt-notif-row';
         row.appendChild(btn);
         if(item.id){
-          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',item));
+          const remove=RT.notificationDeleteButton(()=>mutateInbox('delete',row._rtNoticeItem));
           remove.disabled=notificationBusy;
           row.appendChild(remove);
         }
-        notifList.appendChild(row);
+        try{window.RTCosmetics?.paintNotificationRow?.(row);}catch(error){console.warn('Notification cosmetic skipped:',error.message);}
+        ordered.push(row);
       });
+      const keep=new Set(ordered);
+      for(const child of [...notifList.children])if(!keep.has(child))child.remove();
+      ordered.forEach((row,index)=>{if(notifList.children[index]!==row)notifList.insertBefore(row,notifList.children[index]||null);});
       notifList.scrollTop=scrollTop;
 }
 
+async function prepareInboxCosmetics(items){
+  if(!items.some(n=>n.notificationOwner||n.avatarOwner))return;
+  if(!window.RTCosmetics?.prepareNotificationOwners){
+    const script=document.getElementById('rtShopCosmeticsScript');
+    if(script)await new Promise(resolve=>{
+      let timer;
+      const done=()=>{clearTimeout(timer);script.removeEventListener('load',done);script.removeEventListener('error',done);resolve();};
+      script.addEventListener('load',done,{once:true});script.addEventListener('error',done,{once:true});
+      timer=setTimeout(done,1500);
+    });
+  }
+  await window.RTCosmetics?.prepareNotificationOwners?.(items);
+}
 async function refreshInbox(){
   if(!currentUser||document.hidden||notificationBusy)return;
-  const revision=notificationRevision,owner=RT.owner();
+  const revision=notificationRevision,owner=RT.owner(),sequence=++inboxFetchSequence;
+  const stale=()=>revision!==notificationRevision||notificationBusy||RT.owner()!==owner||sequence!==inboxFetchSequence;
   const data=await fetchNotificationsFromDB();
-  if(data&&revision===notificationRevision&&!notificationBusy&&RT.owner()===owner){
-    notifications=data;renderNotifications();
-  }
+  if(!data||stale())return;
+  try{await prepareInboxCosmetics(data);}catch(error){console.warn('Notification cosmetics unavailable:',error.message);}
+  if(stale())return;
+  notifications=data;renderNotifications();
 }
 setInterval(refreshInbox,30000);
 notifBtn.addEventListener('click', event => {
