@@ -53,11 +53,36 @@
   let personaName;
   const personaText=value=>String(value??'').replace(/\{\{\s*user\s*\}\}/gi,()=>personaName||'You');
   let activeChat, characterAvatar, plugins;
+  // Downsample large portraits once, keeping the original for animated images and small sources.
+  function smoothPersona(img) {
+    const src=img.getAttribute('src')||'';
+    if(/^(?:data:image\/(?:gif|apng)|blob:)|\.(?:gif|apng)(?:[?#]|$)/i.test(src))return;
+    if(/^data:image\/(?:webp|png);base64,/i.test(src)){
+      const start=src.indexOf(',')+1;
+      const header=atob(src.slice(start,start+512));
+      if(header.includes('acTL')||header.includes('ANIM'))return;
+    }
+    const scale=Math.max(2,window.devicePixelRatio||1);
+    const w=Math.ceil(img.clientWidth*scale),h=Math.ceil(img.clientHeight*scale);
+    const ratio=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+    if(!w||!h||ratio>=1)return;
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.ceil(img.naturalWidth*ratio);canvas.height=Math.ceil(img.naturalHeight*ratio);
+    if(canvas.width>2048||canvas.height>2048)return;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    canvas.setAttribute('aria-hidden','true');
+    canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:auto;pointer-events:none';
+    img.replaceWith(canvas);
+  }
   function portrait(node, name, url) {
     node.replaceChildren();const letter=document.createElement('span');letter.textContent=(name||'?').slice(0,1);node.append(letter);
     if(url) {
       const img=document.createElement('img'); img.alt=''; img.src=url;
-      img.onload=()=>letter.hidden=true;img.onerror=()=>img.remove(); node.append(img);
+      img.onload=()=>{letter.hidden=true;if(node.id==='personaPick')smoothPersona(img)};img.onerror=()=>img.remove(); node.append(img);
     }
   }
   let submitting = false;
