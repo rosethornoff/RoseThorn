@@ -764,9 +764,8 @@
       const open=node('button','historyName',title);
       open.onclick=()=>{if(!historyBusy)row.id===chatId?historyPopup.close():openSession(row.id)};
       action('edit','Rename chat',async()=>{
-        const value=prompt('Chat name (up to 100 characters)',title)?.trim();
+        const value=await window.rtChatQuestion('Rename chat','Save',title,100);
         if(!value||value===title)return;
-        if(value.length>100)return alert('Please use up to 100 characters.');
         await store.update(row.id,{title:value});row.title=value;renderSessions();
       });
       const size=row.bytes<1024?row.bytes+' B':row.bytes<1048576?(row.bytes/1024).toFixed(2)+' KB':(row.bytes/1048576).toFixed(2)+' MB';
@@ -800,7 +799,7 @@
       try{
         if(file.size>16*1024*1024)throw Error();
         items=parseHistory(await file.text(),/\.jsonl$/i.test(file.name));
-      }catch{return alert('Choose a valid JSON or JSONL chat with 1–10,000 messages, up to 16 MB.')}
+      }catch{return window.rtChatQuestion('Choose a valid JSON or JSONL chat with 1–10,000 messages, up to 16 MB.')}
       const title=file.name.replace(/\.jsonl?$/i,'').replace(/\s*-\s*\d{4}-\d\d-\d\d@.*$/,'').trim().slice(0,100)||characterName;
       openSession(localSession?store.forkLocal(chatId,title,items):await RT.importChat(chatId,title,items));
     });

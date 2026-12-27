@@ -20,12 +20,12 @@
   <script defer src="js/security.js?v=dec26-persona-required1"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=dec26-persona-required1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
-  <script type="application/json" data-member-src="js/chat-options.js?v=dec27-blockproxy1"></script>
+  <script type="application/json" data-member-src="js/chat-options.js?v=dec27-blockproxy2"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
-  <script type="application/json" data-member-src="js/chat-plugins.js?v=6"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec27-blocks1"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=7-dialog"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec27-dialog2"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -61,7 +61,13 @@
 :is(#pluginsPanel,.rt-plugin-editor) textarea{min-height:84px;resize:vertical}
 :is(#pluginsPanel,.rt-plugin-editor,.rt-plugin-results) button{padding:7px 10px;background:#351a28;border:1px solid #ff85ab50;color:#ffe7f1;border-radius:9px;margin:5px 5px 0 0}
 dialog.rt-plugin-editor{margin:auto;width:min(480px,90vw);max-height:80dvh;overflow:auto}
-.rt-plugin-editor::backdrop{background:#0009}
+.rt-plugin-editor::backdrop{background:#0009;backdrop-filter:blur(5px)}
+dialog.rt-chat-question,dialog.rt-plugin-editor:has(>form>h3){width:min(380px,90vw);box-sizing:border-box;padding:20px;border-radius:18px;box-shadow:0 18px 56px #0007;overflow-wrap:anywhere}
+.rt-chat-question h3{margin:0 0 16px}
+.rt-chat-question footer{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
+.rt-chat-question [role=alert]{color:#ff97bc;font-size:13px}
+dialog.rt-chat-question button[type=submit]{background:#ad2159}
+dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-offset:1px}
 .rt-plugin-results{overflow-wrap:anywhere;white-space:pre-wrap}
 .rt-plugin-results>img{display:block;max-width:100%;max-height:65vh;border-radius:12px;margin-top:10px}
 </style><style>#pluginsPanel [hidden]{display:none!important}#pluginsPanel .rt-block-list>details{padding:9px;background:#0a1915}#pluginsPanel .rt-block-list summary{overflow-wrap:anywhere}#pluginsPanel .rt-block-list textarea{min-height:110px;resize:vertical}#pluginsPanel .rt-block-list button{font-size:12px;padding:5px 8px}#pluginsPanel select{max-width:100%}.turn-copy>.message-body[hidden]{display:none!important}</style></head>

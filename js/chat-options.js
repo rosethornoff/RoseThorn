@@ -58,16 +58,39 @@
       delete entry.sealed;
     }
   }
-  function promptName(title){
+  window.rtChatQuestion=function(title,action='OK',initial,limit=70){
     return new Promise(resolve=>{
-      const d=document.createElement('dialog');d.className='rt-question';
-      d.innerHTML='<form method="dialog"><label><strong></strong><input required maxlength="70" autofocus autocomplete="off"></label><footer><button value="cancel" formnovalidate type="button">Cancel</button><button value="save">Save</button></footer></form>';
-      d.querySelector('strong').textContent=title;
-      d.querySelector('button').onclick=()=>d.close();
-      d.onclose=()=>{resolve(d.returnValue==='save'?d.querySelector('input').value.trim():null);d.remove()};
-      document.body.append(d);d.showModal();
+      const d=document.createElement('dialog');
+      d.className='rt-plugin-editor rt-chat-question';
+      d.setAttribute('aria-label',title);
+      d.innerHTML='<form novalidate><h3></h3><div role="alert"></div><footer><button type="button">Cancel</button><button type="submit"></button></footer></form>';
+      const form=d.firstChild,error=form.querySelector('[role=alert]');
+      form.querySelector('h3').textContent=title;
+      const cancel=form.querySelector('button');
+      if(action==='OK')cancel.remove();
+      else cancel.onclick=()=>d.close();
+      form.querySelector('[type=submit]').textContent=action;
+      let input;
+      if(initial!==undefined){
+        input=document.createElement('input');
+        input.value=initial;input.autocomplete='off';input.setAttribute('aria-label',title);
+        input.oninput=()=>error.textContent='';
+        error.before(input);
+      }
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(input&&(!input.value.trim()||input.value.trim().length>limit)){
+          error.textContent='Enter a name between 1 and '+limit+' characters.';
+          input.focus();return;
+        }
+        d.close('save');
+      };
+      d.onclose=()=>{d.remove();resolve(d.returnValue==='save'?(input?input.value.trim():true):null)};
+      document.body.append(d);d.showModal();if(input){input.focus();input.select()}
     });
-  }
+  };
+  const promptName=title=>window.rtChatQuestion(title,'Save','');
+  const askRemove=title=>window.rtChatQuestion(title,'Remove');
   async function initialize() {
     try {
       const res = await fetch(window.ROSETHORN_API.endpoints.me(), {credentials:'include'});
@@ -335,7 +358,7 @@
         preset.blocks.splice(i+1,0,copy);renderBlocks();
       });
       duplicate.classList.add('rt-block-duplicate');duplicate.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8H7.2C6.0799 8 5.51984 8 5.09202 8.21799C4.71569 8.40973 4.40973 8.71569 4.21799 9.09202C4 9.51984 4 10.0799 4 11.2V16.8C4 17.9201 4 18.4802 4.21799 18.908C4.40973 19.2843 4.71569 19.5903 5.09202 19.782C5.51984 20 6.0799 20 7.2 20H12.8C13.9201 20 14.4802 20 14.908 19.782C15.2843 19.5903 15.5903 19.2843 15.782 18.908C16 18.4802 16 17.9201 16 16.8V16M11.2 16H16.8C17.9201 16 18.4802 16 18.908 15.782C19.2843 15.5903 19.5903 15.2843 19.782 14.908C20 14.4802 20 13.9201 20 12.8V7.2C20 6.0799 20 5.51984 19.782 5.09202C19.5903 4.71569 19.2843 4.40973 18.908 4.21799C18.4802 4 17.9201 4 16.8 4H11.2C10.0799 4 9.51984 4 9.09202 4.21799C8.71569 4.40973 8.40973 4.71569 8.21799 5.09202C8 5.51984 8 6.07989 8 7.2V12.8C8 13.9201 8 14.4802 8.21799 14.908C8.40973 15.2843 8.71569 15.5903 9.09202 15.782C9.51984 16 10.0799 16 11.2 16Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const remove=control('×','Remove '+block.name,()=>{if(confirm('Remove '+block.name+'?')){preset.blocks.splice(i,1);renderBlocks();}});
+      const remove=control('×','Remove '+block.name,async()=>{if(await askRemove('Remove '+block.name+'?')){preset.blocks.splice(i,1);renderBlocks();}});
       row.append(handle,name,duplicate,remove,pencil,check);list.append(row);
     });
   }
@@ -905,7 +928,7 @@ let activeColorPop = null;
   }
   el('newPreset').onclick=createPreset;
   el('addBlock').onclick=async()=>{const p=currentPreset()||await createPreset();if(p){p.blocks.push({name:'New instruction',content:'',role:'system',enabled:true});el('blockSearch').value='';renderBlocks();}};
-  el('deletePreset').onclick=()=>{if(currentPreset()&&confirm('Remove this preset?')){editing.library=editing.library.filter(p=>p.id!==editing.selected);editing.selected='';choices();}};
+  el('deletePreset').onclick=async()=>{if(currentPreset()&&await askRemove('Remove this preset?')){editing.library=editing.library.filter(p=>p.id!==editing.selected);editing.selected='';choices();}};
   el('exportPreset').onclick=()=>{
     const p=currentPreset();if(!p)return;remember();
     const data={name:p.name,prompts:p.blocks,...p.params};
@@ -943,7 +966,7 @@ let activeColorPop = null;
     if(!['image/png','image/jpeg','image/webp'].includes(file.type)){el('optionStatus').textContent='Choose a PNG, JPEG or WebP image.';return;}
     editing.image=file;el('removeImage').disabled=false;apply(editing);
   };
-  el('removeImage').onclick=()=>{if(!confirm('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
+  el('removeImage').onclick=async()=>{if(!await askRemove('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
   el('optionsForm').onsubmit=async e=>{
     e.preventDefault();
     if(savingOptions)return;
