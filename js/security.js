@@ -1897,6 +1897,62 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
+  const characterPageSize=grid=>{
+    const columns=parseInt(getComputedStyle(grid).getPropertyValue('--rt-character-columns'),10);
+    return 6*(Number.isInteger(columns)&&columns>=1&&columns<=5?columns:5);
+  };
+  function jumpToCharacterPage(count,current,go){
+    const dialog=document.createElement('dialog');
+    dialog.className='rt-character-jump';dialog.setAttribute('aria-labelledby','rt-character-jump-title');
+    dialog.innerHTML='<form class="rt-character-jump-form"><header><strong id="rt-character-jump-title">Go to page</strong><button type="button" class="rt-character-jump-close" aria-label="Close">×</button></header><label>Enter a page number (1–'+count+'):<input type="number" inputmode="numeric" min="1" max="'+count+'" step="1" placeholder="1 – '+count+'" required></label><div class="rt-character-jump-actions"><button type="submit">Go to page</button><button type="button" class="rt-character-jump-cancel">Cancel</button></div></form>';
+    const form=dialog.querySelector('form'),input=dialog.querySelector('input');
+    const close=()=>dialog.close();
+    dialog.querySelector('.rt-character-jump-close').onclick=close;
+    dialog.querySelector('.rt-character-jump-cancel').onclick=close;
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}});
+    form.addEventListener('submit',e=>{e.preventDefault();const page=Number(input.value);if(!Number.isInteger(page)||page<1||page>count)return;close();if(page!==current)go(page);});
+    document.body.append(dialog);dialog.showModal();input.focus();
+  }
+  function characterPages(nav,total,current,size,go){
+    total=Math.max(0,Math.floor(total));
+    const count=Math.ceil(total/size);
+    current=Math.max(1,Math.min(current,Math.max(1,count)));
+    nav.classList.add('rt-pages','rt-character-pages');
+    nav.hidden=false;
+    nav.setAttribute('role','navigation');
+    nav.setAttribute('aria-label','Character pagination');
+    nav.replaceChildren();
+    if(count){
+      const controls=document.createElement('div');controls.className='rt-character-page-buttons';
+      const button=(label,n,description,active=false)=>{
+        const b=document.createElement('button');b.type='button';b.textContent=label;
+        b.setAttribute('aria-label',description);
+        b.disabled=n<1||n>count||active;
+        if(active)b.setAttribute('aria-current','page');
+        b.onclick=()=>{if(!b.disabled)go(n);};
+        controls.append(b);
+      };
+      button('‹',current-1,'Previous page');
+      const width=matchMedia('(max-width: 600px)').matches?3:5;
+      const start=Math.max(1,Math.min(current-Math.floor(width/2),count-width+1));
+      const end=Math.min(count,start+width-1);
+      const numbers=[...new Set([1,...Array.from({length:Math.max(0,end-start+1)},(_,i)=>start+i),count])].sort((a,b)=>a-b);
+      let last=0;
+      for(const n of numbers){
+        if(n>last+1){const dots=document.createElement('button');dots.type='button';dots.className='rt-character-page-gap';dots.textContent='…';dots.setAttribute('aria-label','Go to page');dots.onclick=()=>jumpToCharacterPage(count,current,go);controls.append(dots);}
+        button(String(n),n,'Page '+n,n===current);last=n;
+      }
+      button('›',current+1,'Next page');
+      nav.append(controls);
+    }
+    const summary=document.createElement('span');
+    summary.className='rt-character-count';
+    summary.textContent=new Intl.NumberFormat('en-US').format(total)+(total===1?' character':' characters');
+    summary.setAttribute('role','status');
+    nav.append(summary);
+    return current;
+  }
   function watchPublications(author,refresh){
     let last='',dirty=false,busy=false,day=new Date().toDateString(),release;
     const update=()=>{if(document.hidden)dirty=true;else{dirty=false;refresh()}};
@@ -2494,7 +2550,7 @@
       ? db('post_comment_likes','POST',{comment_id:uuid(id)})
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,characterPageSize,characterPages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:async()=>{
       await ready;if(!session||preview)fail(403);
       return db('notifications?user_id=eq.'+uuid(session.id)+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});

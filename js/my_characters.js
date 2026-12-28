@@ -8,7 +8,7 @@ const API = window.ROSETHORN_API || {
 };
 
 const DRAFTS_STORAGE_KEY = ('rosethorn_character_drafts_v1:' + window.RT.owner());
-const PAGE_SIZE = 12;
+let characterPageSize=0;
 
 let allCharacters = [];
 let selectedTags = new Set();
@@ -117,6 +117,7 @@ function loadLocalDrafts() {
 }
 
 function showSkeletons() {
+  paginationBar.hidden=true;
   gridEl.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton-card"></div>').join('');
 }
 
@@ -136,8 +137,9 @@ async function loadMyCharacters() {
   }
 
   const localDrafts = loadLocalDrafts();
+  dbItems=[...new Map(dbItems.map(c=>[c.id,c])).values()];
   const seenIds = new Set(dbItems.map(c => c.id));
-  allCharacters = [...dbItems, ...localDrafts.filter(d => !seenIds.has(d.id))];
+  allCharacters = [...dbItems,...localDrafts.filter(d=>{if(seenIds.has(d.id))return false;seenIds.add(d.id);return true;})];
 
   updatePrivacyCounts();
   renderTagFilters();
@@ -224,10 +226,11 @@ function renderCharacters() {
   const filtered = getFilteredCharacters();
   totalCharsBadge.textContent = `(${filtered.length})`;
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  if (currentPage > totalPages) currentPage = totalPages;
-
-  const slice = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const size=RT.characterPageSize(gridEl);
+  if(characterPageSize&&characterPageSize!==size)currentPage=Math.floor((currentPage-1)*characterPageSize/size)+1;
+  characterPageSize=size;
+  currentPage=RT.characterPages(paginationBar,filtered.length,currentPage,size,n=>{currentPage=n;renderCharacters();window.scrollTo({top:0,behavior:'smooth'});});
+  const slice=filtered.slice((currentPage-1)*size,currentPage*size);
 
   if (!slice.length) {
     const hasFilters = Boolean(filterSearch.value.trim() || privacyFilter !== 'all' || selectedTags.size);
@@ -241,7 +244,6 @@ function renderCharacters() {
 
       </div>
     `;
-    paginationBar.hidden = true;
     return;
   }
 
@@ -321,8 +323,8 @@ function renderCharacters() {
     gridEl.appendChild(card);
   });
 
-  RT.pages(paginationBar,filtered.length,currentPage,PAGE_SIZE,n=>{currentPage=n;renderCharacters();window.scrollTo({top:0,behavior:'smooth'});});
 }
+window.addEventListener('resize',()=>{if(characterPageSize&&RT.characterPageSize(gridEl)!==characterPageSize)renderCharacters();});
 
 // Delete Modal Handlers
 function closeDeleteModal() {

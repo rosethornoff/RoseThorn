@@ -406,6 +406,7 @@ function getSiteCoreFilterTags() {
 }
 
 let allProfileCharactersCache = [];
+let profileCharacterPage=1,profileCharacterSize=0,profileCharacterMatches=[];
 let selectedProfileTagIds = new Set();
 let profileCharSearchQuery = '';
 let profileTagsExpanded = false;
@@ -535,7 +536,8 @@ document.getElementById('characterSort')?.addEventListener('change', () => {
 
 function renderCharacters(characters, isFiltered = false,page=1) {
   if (!isFiltered) {
-    allProfileCharactersCache = Array.isArray(characters) ? characters.slice() : [];
+    allProfileCharactersCache = Array.isArray(characters) ? [...new Map(characters.filter(c=>c?.id).map(c=>[c.id,c])).values()] : [];
+    characters=allProfileCharactersCache;
     if (selectedProfileTagIds.size || profileCharSearchQuery.trim()) {
       characters = getFilteredSortedCharacters();
       isFiltered = true;
@@ -551,9 +553,18 @@ function renderCharacters(characters, isFiltered = false,page=1) {
   }
   let nav=document.getElementById('profilePages');
   if(!nav){nav=document.createElement('nav');nav.id='profilePages';grid.after(nav);}
+  if(currentProfile?.unavailable?.includes('characters')){
+    nav.hidden=true;profileCharacterSize=0;
+    document.getElementById('charactersTabCount').textContent=currentProfile.stats?.characters??'—';
+    grid.textContent='Could not load characters. Reload to retry.';return;
+  }
   const matches=characters;
-  RT.pages(nav,matches.length,page,24,n=>{renderCharacters(matches,true,n);grid.scrollIntoView({block:'start'});});
-  characters=matches.slice((page-1)*24,page*24);
+  profileCharacterMatches=matches;
+  const size=RT.characterPageSize(grid);
+  profileCharacterSize=size;
+  page=RT.characterPages(nav,matches.length,page,size,n=>{renderCharacters(profileCharacterMatches,true,n);grid.scrollIntoView({block:'start'});});
+  profileCharacterPage=page;
+  characters=matches.slice((page-1)*size,page*size);
   if (!characters.length) {
     const emptyTitle = (isFiltered && totalCount > 0) ? 'No matching characters' : 'No characters yet';
     const emptyCopy = (isFiltered && totalCount > 0) ? 'Try clearing some tags or changing your search query.' : 'Your published bots will appear here after you create your first character.';
@@ -583,6 +594,11 @@ function renderCharacters(characters, isFiltered = false,page=1) {
 
 // Open a creator's character card using the same character detail route as the homepage.
 const charactersGridEl = document.getElementById('charactersGrid');
+window.addEventListener('resize',()=>{
+  if(!profileCharacterSize)return;
+  const size=RT.characterPageSize(charactersGridEl);
+  if(size!==profileCharacterSize)renderCharacters(profileCharacterMatches,true,Math.floor((profileCharacterPage-1)*profileCharacterSize/size)+1);
+});
 charactersGridEl.addEventListener('click', event => {
   const card = event.target.closest('[data-character-id]');
   if (!card || !card.dataset.characterId) return;

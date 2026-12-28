@@ -212,8 +212,8 @@ function removeHomeTag(key) {
   const cfg = TAB_CONFIG[activeTab];
   if (!selectedHomeTags.size && activePeriod !== cfg.defaultPeriod && !cfg.periods.some(p => p.id === activePeriod)) {
     activePeriod = cfg.defaultPeriod;
-    renderSubTabs();
   }
+  renderSubTabs();
   renderHomeSelectedTags();
   updateFeedLink();renderFeed();
 }
@@ -225,6 +225,7 @@ function toggleHomeTag(key) {
   const entry = siteDbTagsIndex.get(normalized);
   if (!entry) return; // Strictly existing site/core tags only — never create new tags
   selectedHomeTags.set(normalized, { name: entry.name, emoji: entry.emoji, aliases: entry.aliases || [] });
+  renderSubTabs();
   renderHomeSelectedTags();
   updateFeedLink();renderFeed();
 }
@@ -407,14 +408,18 @@ function matchesTimeframe(publishedAt, period) {
 // =========================================================================
 // RENDERING
 // =========================================================================
+function visibleFeedPeriods(cfg){
+  return selectedHomeTags.size&&activeTab==='trending'?[...cfg.periods,{id:'all',label:'All Time'}]:cfg.periods;
+}
 function renderSubTabs() {
   const cfg = TAB_CONFIG[activeTab];
+  const periods=visibleFeedPeriods(cfg);
   subTabsContainer.innerHTML = '';
 
-  if (cfg.periods.length) {
+  if (periods.length) {
     subTabsContainer.style.display = 'flex';
     toolbarInfo.style.display = 'none';
-    cfg.periods.forEach(p => {
+    periods.forEach(p => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sub-tab ${activePeriod === p.id ? 'active' : ''}`;
@@ -815,8 +820,9 @@ function renderSpotlight(list) {
     navigateToBotPage(featured);
   };
 }
-let feedPage=1,feedFilters='';
+let feedPage=1,feedFilters='',feedPageSize=0;
 const feedPages=document.createElement('nav');
+feedPages.hidden=true;
 botsGrid.after(feedPages);
 function renderFeed() {
   const query = searchInput.value.trim().toLocaleLowerCase('en');
@@ -827,6 +833,7 @@ function renderFeed() {
   sectionSub.textContent = cfg.sub;
   if(selectedHomeTags.size){botsHeading.textContent='Characters · '+[...selectedHomeTags.values()].map(t=>RosethornTagVisual.normalize(t.name)).join(' + ');sectionSub.textContent='Characters matching the selected tags.';}
 
+  if(!lastFeed){feedPages.hidden=true;return;}
   let list = characters.filter(char => {
     if(char.status==='scheduled'&&!['trending','new'].includes(activeTab))return false;
     if (query) {
@@ -841,7 +848,7 @@ function renderFeed() {
       }
     }
     if (activeTab === 'trending' || activeTab === 'popular') {
-      return !!selectedHomeTags.size || !!query || matchesTimeframe(char.publishedAt, activePeriod);
+      return (!selectedHomeTags.size&&!!query) || matchesTimeframe(char.publishedAt, activePeriod);
     }
     if (activeTab === 'following') {
       return followedAuthors.has(window.RosethornFollowing.normalize(char.author));
@@ -868,11 +875,14 @@ function renderFeed() {
   }
 
   const filters=JSON.stringify([activeTab,activePeriod,activeSort,query,...selectedHomeTags.keys()]);
+  const size=RT.characterPageSize(botsGrid);
   if(filters!==feedFilters)feedPage=1;
+  else if(feedPageSize&&feedPageSize!==size)feedPage=Math.floor((feedPage-1)*feedPageSize/size)+1;
   feedFilters=filters;
-  feedPage=Math.max(1,Math.min(feedPage,Math.ceil(list.length/24)));
-  RT.pages(feedPages,list.length,feedPage,24,n=>{feedPage=n;renderFeed();botsHeading.scrollIntoView({block:'center'});});
-  const next=list.slice((feedPage-1)*24,feedPage*24).map(feedCard);
+  feedPageSize=size;
+  if(activeTab==='favorites')toolbarInfo.textContent='♥ '+new Intl.NumberFormat('en-US').format(list.length)+' saved character'+(list.length===1?'':'s');
+  feedPage=RT.characterPages(feedPages,list.length,feedPage,size,n=>{feedPage=n;renderFeed();botsHeading.scrollIntoView({block:'center'});});
+  const next=list.slice((feedPage-1)*size,feedPage*size).map(feedCard);
   const old=botsGrid.querySelectorAll('.bot-card,.skeleton-card');
   if(old.length!==next.length||next.some((el,i)=>el!==old[i])){
     clearRenderedCards();
@@ -880,6 +890,8 @@ function renderFeed() {
   }
   emptyState.style.display = list.length ? 'none' : 'block';
 }
+
+window.addEventListener('resize',()=>{if(feedPageSize&&RT.characterPageSize(botsGrid)!==feedPageSize)renderFeed();});
 
 function updateCounters() {
   const favText = favoriteIds.size ? `(${favoriteIds.size})` : '';
@@ -900,7 +912,7 @@ function updateFeedLink(){
 function switchTab(tabId,period) {
   activeTab = tabId;
   const cfg=TAB_CONFIG[tabId];
-  activePeriod=cfg.periods?.some(p=>p.id===period)?period:cfg.defaultPeriod;
+  activePeriod=visibleFeedPeriods(cfg).some(p=>p.id===period)?period:cfg.defaultPeriod;
   updateFeedLink();
   feedTabButtons.forEach(btn => {
     const isActive = btn.dataset.tab === tabId;
@@ -917,12 +929,13 @@ async function loadCharacters() {
   loadingFeed=true;
   if(!characters.length)showSkeletons(5);
   try {
-    characters = await fetchCharactersFromDB({
+    const loaded=await fetchCharactersFromDB({
       tab: activeTab,
       period: activePeriod,
       sort: activeSort,
       query: ''
     });
+    characters=[...new Map(loaded.filter(c=>c?.id).map(c=>[c.id,c])).values()];
     lastFeed=Date.now();
     errorState.style.display='none';
     for(const c of characters)if(typeof c.liked==='boolean')c.liked?favoriteIds.add(c.id):favoriteIds.delete(c.id);
@@ -934,7 +947,7 @@ async function loadCharacters() {
     renderFeed();
   } catch (err) {
     console.error('Database load error:', err);
-    if(!characters.length){clearRenderedCards();errorState.style.display='block';}
+    if(!characters.length){clearRenderedCards();feedPages.hidden=true;errorState.style.display='block';}
   }finally{loadingFeed=false;}
 }
 function refreshVisibleFeed(){
