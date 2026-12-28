@@ -31,14 +31,14 @@ html[data-profile-page]:not([data-access]) body{visibility:hidden}
 @media(max-width:380px){#botsGrid{--rt-character-columns:1}}
 .rt-pages.rt-character-pages:not([hidden]){gap:10px 16px;padding:24px 0 12px;margin:0;color:var(--text,#edccdf)}
 .rt-character-page-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;max-width:100%}
-.rt-pages.rt-character-pages button{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text,#edccdf);font:500 14px/1 system-ui;transition:color .15s}
+.rt-pages.rt-character-pages button{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text,#edccdf);font:italic 500 14px/1 Georgia,"Times New Roman",serif;transition:color .15s}
 .rt-pages.rt-character-pages button:enabled:hover,.rt-pages.rt-character-pages button[aria-current="page"]{background:none;color:var(--pink,#e52679);opacity:1}
 .rt-pages.rt-character-pages button[aria-current="page"]{font-weight:700}
 .rt-pages.rt-character-pages button:focus-visible{outline:2px solid var(--pink,#ff408c);outline-offset:2px}
 .rt-pages.rt-character-pages button.rt-character-page-gap{color:var(--muted,#abd2c2)}
 .rt-pages.rt-character-pages button.rt-character-page-gap:enabled:hover{color:var(--pink,#e52679)}
 .rt-character-page-arrow{width:16px;height:16px;display:block;flex:none}
-.rt-character-count{flex:0 0 auto;padding:7px 12px;border:1px solid var(--line,#ff88bf47);border-radius:999px;background:rgba(255,255,255,.035);color:var(--muted,#abd2c2);font:600 12px/1.2 system-ui;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rt-character-count{flex:0 0 auto;padding:7px 12px;border:1px solid var(--line,#ff88bf47);border-radius:999px;background:rgba(255,255,255,.035);color:var(--muted,#abd2c2);font:italic 600 12px/1.2 Georgia,"Times New Roman",serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.rt-pages.rt-character-pages:not([hidden]){gap:8px;padding:18px 0 8px}.rt-pages.rt-character-pages button{min-width:31px;height:32px}.rt-character-count{font-size:11px}}
 
 
