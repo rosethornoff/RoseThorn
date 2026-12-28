@@ -2,10 +2,82 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
  const btn=(title,fn)=>{const b=el('button',title);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alertError(e.message)}finally{b.disabled=false}};return b};
  const pluginDialog=window.rtChatQuestion;
- const panel=document.getElementById('pluginsPanel'),form=document.getElementById('optionsForm');
- const prefix='rt.plugins.v1:'+RT.owner()+':'+chatId;
- let cfg=JSON.parse(localStorage.getItem(prefix)||'{"blocks":[]}');
- let secret=sessionStorage.getItem(prefix+':key')||'';
+ const panel=document.getElementById('pluginsPanel'),dialog=document.getElementById('optionsDialog');
+ const account=RT.owner(),legacyPrefix='rt.plugins.v1:'+account+':',prefix=legacyPrefix+chatId;
+ const accountPrefix='rt.plugins.v2:'+account,referencePrefix=accountPrefix+':refs';
+ const refIds=Array.from({length:6},(_,i)=>'ref'+i);
+ const refKeys=Array.from({length:6},(_,i)=>['ref'+i,'always'+i]).flat();
+ const readJSON=(storage,key,fallback=null)=>{try{return JSON.parse(storage.getItem(key)||'null')??fallback}catch{return fallback}};
+ const writeJSON=(storage,key,value)=>{try{storage.setItem(key,JSON.stringify(value))}catch{}};
+ const getSecret=key=>{try{return sessionStorage.getItem(key+':key')||''}catch{return ''}};
+ const hasConfig=value=>!!(value&&typeof value==='object'&&(value.images||value.ext||value.api||value.url||value.model||value.blocks?.length||(Array.isArray(value.sets)&&value.sets.some(set=>set.blocks?.length))||refKeys.some(k=>value[k])));
+ function normalizeConfig(value){
+  const data=value&&typeof value==='object'&&!Array.isArray(value)?structuredClone(value):{};
+  delete data.secret;delete data.apiKey;
+  const presets=Array.isArray(data.sets)?data.sets.filter(set=>set&&Array.isArray(set.blocks)):[];
+  data.sets=presets.length?presets:[{name:'Default',blocks:Array.isArray(data.blocks)?data.blocks:[]}];
+  data.current=Math.max(0,Math.min(data.sets.length-1,Number.isInteger(data.current)?data.current:0));
+  data.blocks=data.sets[data.current].blocks;
+  return data;
+ }
+ const legacyCurrent=readJSON(localStorage,prefix);
+ let accountCache=readJSON(localStorage,accountPrefix),base=normalizeConfig(accountCache?.config||legacyCurrent),cfg=base;
+ let secret='',version=-1,pulling,saving,lastSync=0,legacySource=accountCache?.source||prefix,references={};
+ const pendingRefs=new Map(),previewUrls=new Set();
+ const setSessionSecret=(key,value)=>writeJSON(sessionStorage,accountPrefix+':secret',{api:value.api||'',url:value.url||'',key});
+ function sessionSecret(value){
+  const session=readJSON(sessionStorage,accountPrefix+':secret');
+  return session?.api===(value.api||'')&&session?.url===(value.url||'')?String(session.key||''):'';
+ }
+ function legacyRecords(){
+  const rows=[];try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith(legacyPrefix))continue;const value=readJSON(localStorage,key);if(hasConfig(value))rows.push({key,value})}}catch{}
+  return rows.sort((a,b)=>(b.key===prefix)-(a.key===prefix)||a.key.localeCompare(b.key));
+ }
+ function matchingSecret(config,rows=legacyRecords()){
+  return sessionSecret(config)||rows.filter(row=>row.value.api===config.api&&row.value.url===config.url).map(row=>getSecret(row.key)).find(Boolean)||'';
+ }
+ function recovered(){
+  const rows=legacyRecords();
+  const priority=hasConfig(accountCache?.config)?{key:accountCache.source||prefix,value:accountCache.config}:rows[0]||{key:prefix,value:legacyCurrent||{}};
+  const config=normalizeConfig(priority?.value||{}),known=new Set(config.sets.map(p=>JSON.stringify(p.blocks)));
+  for(const {value} of rows)for(const preset of normalizeConfig(value).sets){
+   const signature=JSON.stringify(preset.blocks);
+   if(!preset.blocks.length||known.has(signature))continue;
+   known.add(signature);let name=preset.name||'Recovered';if(config.sets.some(p=>p.name===name)){const initial=name;let n=2;while(config.sets.some(p=>p.name===name))name=initial+' · recovered '+n++;}
+   config.sets.push({...preset,name});
+  }
+  const key=matchingSecret(config,rows);
+  return {config,key,source:priority?.key||prefix};
+ }
+ function cacheAccount(config,source=accountCache?.source||prefix){
+  accountCache={config,source};writeJSON(localStorage,accountPrefix,accountCache);
+ }
+ function install(config,key){
+  base=normalizeConfig(config);cfg=base;secret=String(key||'');setSessionSecret(secret,base);
+ }
+ async function pull(initial=false){
+  if(pulling)return pulling;
+  pulling=(async()=>{
+   const remote=await RT.chatConfig(account,'plugins',initial?-1:version);
+   if(!initial&&dialog.open)return;
+   if(remote.value){
+    const config=normalizeConfig(remote.value.config||remote.value);
+    const key=typeof remote.value.secret==='string'?remote.value.secret:matchingSecret(config);
+    version=remote.version;references=remote.value.references&&typeof remote.value.references==='object'?remote.value.references:{};
+    install(config,key);cacheAccount(base);
+    if(!initial){draw();refresh();}
+   }else if(remote.version===0&&version<0){
+    const old=recovered();legacySource=old.source;install(old.config,old.key);cacheAccount(base,old.source);
+    const migrated=await prepareReferences(true);
+    if(hasConfig(base)||Object.keys(migrated).length){
+      // Legacy API keys remain session-only until a user explicitly saves the encrypted key.
+      const saved=await RT.chatConfig(account,'plugins',0,{config:base,references:migrated});version=saved.version;references=migrated;
+    }else version=0;
+   }else version=remote.version;
+   lastSync=Date.now();
+  })().finally(()=>{pulling=null});
+  return pulling;
+ }
  const fields={},cache=new Map(),busy=new Set();
  const box=(label)=>{const d=el('details');d.open=true;d.append(el('summary',label));panel.append(d);return d};
  function field(parent,label,key,type='text',value=cfg[key]){
@@ -90,7 +162,9 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),btn('+ Add block',()=>add()));a.append(picker,file,bar,list);show()
  }
  function draw(){
+  for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();
   panel.replaceChildren();
+  panel.append(el('small','Plugin settings, presets and references sync across your account. Generated results stay in their own conversation.'));
   const a=box('External blocks');
   field(a,'Enable external blocks','ext','checkbox');
 
@@ -111,28 +185,55 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   field(p,'Generate automatically for new replies','autoImage','checkbox');
   field(p,'API type','api',[['','Choose API'],['openai','OpenAI-compatible'],['gemini','Gemini-compatible'],['novelai','NovelAI Diffusion'],['custom','Custom (URL)']]);
   field(p,'Full HTTPS generation endpoint','url');
-  field(p,'API key · this tab only','secret','password',secret).autocomplete='off';
+  field(p,'API key · encrypted on save','secret','password',secret).autocomplete='off';
   field(p,'Model','model');
 
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
   field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
   const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI'));
   const grid=el('div');grid.className='plugin-refs';refs.append(grid);
+  const previews=[];
   for(let i=0;i<6;i++){
    const k='ref'+i,area=el('fieldset');grid.append(area);
+   const portrait=el('div');portrait.className='plugin-ref-portrait';
+   const thumb=el('img');thumb.className='plugin-ref-thumb';thumb.alt='Reference preview';thumb.hidden=true;
+   const empty=el('span');empty.className='plugin-ref-empty';empty.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>';
+   portrait.append(thumb,empty);area.append(portrait);
    const name=field(area,['Character','Persona'][i]||'NPC '+(i-1),k,'text',cfg[k]);
    name.placeholder='Names, comma-separated';
    field(area,'Always include','always'+i,'checkbox');
    const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
-   const info=el('small');record(k).then(v=>info.textContent=v?.file?'Saved':'').catch(()=>{});
+   const info=el('small');info.className='plugin-ref-status';
+   let shownUrl='',sequence=0;
+   function showFile(blob){
+    if(shownUrl){URL.revokeObjectURL(shownUrl);previewUrls.delete(shownUrl);shownUrl='';}
+    thumb.hidden=!blob;empty.hidden=!!blob;
+    if(blob){shownUrl=URL.createObjectURL(blob);previewUrls.add(shownUrl);thumb.src=shownUrl;}else thumb.removeAttribute('src');
+   }
+   async function preview(){
+    const n=++sequence;
+    try{
+     const item=await referenceRecord(k,true);
+     if(n!==sequence||!area.isConnected)return;
+     showFile(item?.file);info.textContent=pendingRefs.has(k)?(item?.file?'Ready to save':'Will be removed on save'):(item?.file?'Saved':'');
+    }catch{if(n===sequence&&area.isConnected){showFile(null);info.textContent='Reference unavailable. Try again.';}}
+   }
+   previews.push(preview);
    file.onchange=async()=>{const f=file.files[0];if(!f)return;
-    try{if(f.size>5000000||!/^image\/(png|jpeg|webp)$/.test(f.type))throw Error('Use PNG, JPG or WebP up to 5 MB.');
-    await record(k,{file:f});info.textContent='Saved'}catch(e){info.textContent=e.message}};
-   area.append(file,info,btn('Remove reference',async()=>{await record(k,{});file.value='';info.textContent=''}))
+    if(f.size>5000000||!/^image\/(png|jpeg|webp)$/.test(f.type)){info.textContent='Use PNG, JPG or WebP up to 5 MB.';file.value='';return;}
+    pendingRefs.set(k,{file:f});await preview();
+   };
+   area.append(file,info,btn('Remove reference',async()=>{pendingRefs.set(k,null);file.value='';await preview()}))
   }
+  refs.addEventListener('toggle',()=>{if(refs.open)previews.forEach(fn=>fn())});
   p.append(refs);
  }
- function save(){
+ async function save(){
+  if(saving)return saving;
+  saving=(async()=>{
+  await ready;
+  if(version<0)throw Error('Plugin settings could not sync. Reload before saving.');
+  if(RT.owner()!==account)throw Error('Account changed. Reload before saving.');
   const next=Object.fromEntries(Object.entries(fields).map(([k,n])=>[k,val(n)]));
   const key=next.secret;delete next.secret;
   next.blocks=snapshot().blocks;next.sets=sets;next.current=current;
@@ -143,21 +244,55 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    if(!next.api||!/^https:\/\//i.test(next.url)||!next.model&&next.api!=='custom')throw Error('Choose an API, HTTPS endpoint and model.');
    const u=new URL(next.url);if(u.username||u.password)throw Error('Use the key field.');
   }
-  localStorage.setItem(prefix,JSON.stringify(next));sessionStorage.setItem(prefix+':key',key);
-  cfg=next;secret=key;refresh();
+  const accountConfig=normalizeConfig(next),nextReferences=await prepareReferences(false);
+  const saved=await RT.chatConfig(account,'plugins',version,{config:accountConfig,secret:key,references:nextReferences});version=saved.version;
+  references=nextReferences;for(const [id,item] of pendingRefs)if(!item)await stored(referencePrefix+':'+id,{}).catch(()=>{});pendingRefs.clear();
+  install(accountConfig,key);cacheAccount(base);lastSync=Date.now();refresh();
+  })().finally(()=>{saving=null});
+  return saving;
  }
- form.addEventListener('submit',e=>{
-  if(panel.hidden||document.getElementById('chatTabs').hidden)return;
-  try{save()}catch(err){e.preventDefault();e.stopImmediatePropagation();document.getElementById('optionStatus').textContent=err.message}
- },true);
- document.getElementById('optionsDialog').addEventListener('close',draw);
+ dialog.addEventListener('close',()=>{if(!saving){pendingRefs.clear();draw()}});
+ ChatTools.attachPlugins(save);
  let db;
- async function record(id,data){
+ async function stored(key,data){
   db??=new Promise((res,rej)=>{const q=indexedDB.open('rt-chat-plugins',1);q.onupgradeneeded=()=>q.result.createObjectStore('results');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
   const d=await db;
+  return new Promise((res,rej)=>{const t=d.transaction('results',data!==undefined?'readwrite':'readonly'),store=t.objectStore('results'),q=data!==undefined?store.put(data,key):store.get(key);t.oncomplete=()=>res(q.result);t.onabort=()=>rej(t.error);t.onerror=()=>rej(t.error)});
+ }
+ async function referenceRecord(id,includeDraft=false){
+  if(includeDraft&&pendingRefs.has(id))return pendingRefs.get(id);
+  const key=referencePrefix+':'+id,descriptor=references[id];
+  if(Object.hasOwn(references,id)&&!descriptor)return null;
+  let cached;try{cached=await stored(key)}catch{}
+  if(descriptor?.ref){
+    if(cached?.ref===descriptor.ref&&cached.file)return cached;
+    const file=await RT.downloadPluginReference(descriptor.ref,descriptor.name);
+    const result={file,ref:descriptor.ref};await stored(key,result).catch(()=>{});return result;
+  }
+  if(cached?.file)return cached;
+  const oldKey=legacySource+':'+id,legacy=await stored(oldKey).catch(()=>null);
+  return legacy?.file?legacy:null;
+ }
+ async function prepareReferences(migration){
+  const next={...references};
+  for(const id of refIds){
+   const draft=pendingRefs.has(id);
+   if(!draft&&Object.hasOwn(references,id))continue;
+   if(draft&&!pendingRefs.get(id)){next[id]=null;continue;}
+   const item=await referenceRecord(id,draft);
+   if(!item?.file){if(!migration&&draft)next[id]=null;continue;}
+   try{
+    const ref=item.ref||await RT.uploadPluginReference(item.file);
+    next[id]={ref,name:String(item.file.name||'reference').slice(0,200)};
+    await stored(referencePrefix+':'+id,{file:item.file,ref}).catch(()=>{});
+   }catch(error){if(!migration)throw error;}
+  }
+  return next;
+ }
+ async function record(id,data){
   const current=cache.get(id);
   if(data?.source!==undefined&&current&&(current.source!==data.source||current.revision!==(data.revision??null)))throw Error('Message context changed. Generate the block again.');
-  return new Promise((res,rej)=>{const t=d.transaction('results',data?'readwrite':'readonly'),s=t.objectStore('results'),k=prefix+':'+id,q=data?s.put(data,k):s.get(k);t.oncomplete=()=>res(q.result);t.onabort=()=>rej(t.error)});
+  return stored(prefix+':'+id,data);
  }
  function state(m){
   const source=m.rtSourceContent??m.content,revision=m.stats?.rt_context_revision??null;
@@ -200,7 +335,14 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   }
   throw Error('Archive contains no image.')
  }
- draw();
+ const ready=(async()=>{
+  try{await pull(true)}catch{
+   if(version<0){const old=recovered();legacySource=old.source;install(old.config,old.key);cacheAccount(base,old.source);}
+   document.getElementById('optionStatus').textContent='Plugin settings could not sync; saved device settings are available. Reload before saving.';
+  }
+  draw();
+ })();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&Date.now()-lastSync>30000)pull().catch(()=>{});});
  async function image(prompt){
   const {api,url,model,ratio,resolution}=cfg;
   if(!api||!url)throw Error('Configure Image generation first.');
@@ -222,7 +364,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   for(let i=0;i<6;i++){
    const names=(cfg['ref'+i]||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
    if(!cfg['always'+i]&&!names.some(n=>prompt.toLowerCase().includes(n)))continue;
-   const file=(await record('ref'+i))?.file;if(!file)continue;
+   const file=(await referenceRecord('ref'+i))?.file;if(!file)continue;
    if(!partsList&&!chatMsg){files.push(file);continue}
    const src=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(reader.error);reader.readAsDataURL(file)});
    if(partsList)partsList.push({inlineData:{mimeType:file.type,data:src.split(',')[1]}});
@@ -264,6 +406,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   return ''
  }
  window.rtBlockInjections=async messages=>{
+  await ready;
   const out=[];if(cfg.ext)for(const b of cfg.blocks)if(b.enabled&&b.inject){
    const text=await previous(messages,b);if(text)out.push({role:b.role||'system',content:text})
   }
@@ -352,6 +495,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   d.append(btn('Close',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal()
  }
  return {
+  ready,
   reset(){for(const r of views.values())for(const img of r.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);views.clear();bodies.clear()},
   mount(m,body,tools){
    if(m.role!=='assistant'||!cfg.ext&&!cfg.images)return;

@@ -588,7 +588,7 @@
       activeChat=chat;
       plugins??=window.createChatPlugins?.({chatId,context:()=>store.context(activeChat),refresh:()=>renderMessages(activeChat.messages||[],true),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
       syncBack(chat);
-      await ChatTools.sync();
+      await Promise.all([ChatTools.sync(),plugins?.ready]);
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');
       const cid=chat.character_id??chat.characterId??chat.character?.id;
       if(cid){

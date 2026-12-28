@@ -17,15 +17,15 @@
   <link rel="stylesheet" href="css/chat-music.css?v=dec27-icon1">
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
-  <script defer src="js/security.js?v=dec27-library1"></script>
+  <script defer src="js/security.js?v=dec28-shared-plugins1"></script>
   <script type="application/json" data-member-src="js/chat-store.js?v=dec28-message-count1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=dec27-token-usage1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
-  <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
-  <script type="application/json" data-member-src="js/chat-plugins.js?v=dec27-context-edit1"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec28-chat-menu1"></script>
+  <script type="application/json" data-member-src="js/chat-history.js?v=dec28-shared-plugins1"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=dec28-shared-plugins1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec28-shared-plugins1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -55,6 +55,12 @@
 #pluginsPanel label>input[type=checkbox]{flex:0 0 46px;width:46px;height:26px;margin:0}
 #pluginsPanel .plugin-refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 #pluginsPanel .plugin-refs fieldset{margin:0;padding:8px;min-width:0}
+#pluginsPanel .plugin-ref-portrait{display:grid;place-items:center;width:76px;height:76px;margin:2px auto 10px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff20;overflow:hidden}
+#pluginsPanel .plugin-ref-thumb{width:100%;height:100%;object-fit:cover;display:block}
+#pluginsPanel .plugin-ref-empty{color:var(--sage,#8ba79a);display:grid;place-items:center}
+#pluginsPanel .plugin-ref-empty svg{width:30px;height:30px}
+#pluginsPanel .plugin-ref-status{display:block;color:#bdcdc7;overflow-wrap:anywhere;min-height:0}
+#pluginsPanel .plugin-ref-status:empty{display:none}
 #pluginsPanel .plugin-refs label{margin:0 0 6px}
 #pluginsPanel .plugin-refs input{min-width:0;max-width:100%;padding:6px;font-size:12px}
 #pluginsPanel .plugin-refs button{max-width:100%;font-size:12px;padding:5px 7px;white-space:normal}

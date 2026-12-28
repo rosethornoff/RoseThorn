@@ -29,7 +29,7 @@ window.ChatTools=(()=>{
      })()
    ]).catch(()=>{$('sendStatus').textContent='Writing settings could not sync. Reload to retry.'});
  }
- let config=JSON.parse(localStorage.getItem(key)||'{"rules":[]}'),draft,chat,saveMemory,render,tab='proxy';
+ let config=JSON.parse(localStorage.getItem(key)||'{"rules":[]}'),draft,chat,saveMemory,render,savePlugins,tab='proxy';
  const currentScope=()=>({global:'global',local:'local:'+(chat()?.character_id||chat()?.id),preset:'preset:'+RosethornProxy.preset()});
  const promptKey=()=>key+':prompt:'+chat()?.id;
  function switchTab(name){
@@ -155,6 +155,7 @@ window.ChatTools=(()=>{
  return {
    sync,
    attach(get,save,refresh){chat=get;saveMemory=save;render=refresh},
+   attachPlugins(save){savePlugins=save},
    open(which){
      const hide=which!=='settings';$('chatTabs').hidden=hide;
      if(hide){regex.hidden=memory.hidden=$('pluginsPanel').hidden=true;$('optionsForm').noValidate=false;return}
@@ -164,7 +165,7 @@ window.ChatTools=(()=>{
      $('memoryStatus').textContent='Uses your saved proxy and context budget. Review before saving.';
    },
    async save(){
-     if(tab==='plugins')return;
+     if(tab==='plugins'){if(!savePlugins)throw Error('Plugin settings are still loading.');await savePlugins();return;}
      if(tab==='memory'){
        if($('autoSummary').disabled)throw Error('Wait for the summary.');
        await saveMemory($('chatMemory').value);

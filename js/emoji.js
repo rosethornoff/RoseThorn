@@ -21,7 +21,7 @@ const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,
 const fluentBase='https://cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode@7a40f1a2d064d76e436813edc0f09b6c8cde5da8/assets/';
 const twemojiBase='https://cdn.jsdelivr.net/gh/jdecked/twemoji@v17.0.3/assets/svg/';
 const fluentRaw='https://raw.githubusercontent.com/shuding/fluentui-emoji-unicode/7a40f1a2d064d76e436813edc0f09b6c8cde5da8/assets/';
-const css="span[data-rt-emoji]{display:inline-block!important;position:relative!important;box-sizing:content-box!important;width:1.16em!important;height:1.16em!important;line-height:1.16em!important;vertical-align:-.18em!important;white-space:nowrap!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;text-decoration:none!important;overflow:visible!important;pointer-events:none!important;flex:0 0 1.16em!important;}\nspan[data-rt-emoji].rt-emoji-ready{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;background:var(--rt-emoji-image) center/contain no-repeat!important;background-clip:border-box!important;-webkit-background-clip:border-box!important;}";
+const css="span[data-rt-emoji]{display:inline-block!important;position:relative!important;box-sizing:content-box!important;width:1.16em!important;height:1.16em!important;line-height:1.16em!important;vertical-align:-.18em!important;white-space:nowrap!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;text-decoration:none!important;overflow:visible!important;pointer-events:none!important;flex:0 0 1.16em!important;}\nspan[data-rt-emoji].rt-emoji-ready{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;background:var(--rt-emoji-image) center/contain no-repeat!important;background-clip:border-box!important;-webkit-background-clip:border-box!important;}\nspan[data-rt-emoji].rt-emoji-ready>span[data-rt-emoji-source]{opacity:0!important;position:absolute!important;inset:0!important;pointer-events:none!important;}";
 function isEmoji(value){
  return !textStyle.test(value)&&(flag.test(value)||keycap.test(value)||(pictographic.test(value)&&presentation.test(value)));
 }
@@ -72,6 +72,8 @@ function applyImage(node){
  asset(original).then(url=>{
   if(!url||!node.isConnected||node.textContent!==original)return;
   node.style.setProperty('--rt-emoji-image','url('+JSON.stringify(url)+')');
+  const source=node.querySelector('[data-rt-emoji-source]');
+  if(source)source.style.setProperty('opacity','0','important');
   node.classList.add('rt-emoji-ready');
  }).catch(()=>{});
 }
@@ -96,7 +98,8 @@ function wrap(node){
  const fragment=document.createDocumentFragment(),created=[];let cursor=0;
  for(const part of parts){
   if(part.index>cursor)fragment.append(value.slice(cursor,part.index));
-  const span=document.createElement('span');span.dataset.rtEmoji='';span.className='rt-emoji';span.textContent=part.value;
+  const span=document.createElement('span');span.dataset.rtEmoji='';span.className='rt-emoji';
+  const source=document.createElement('span');source.dataset.rtEmojiSource='';source.textContent=part.value;span.append(source);
   fragment.append(span);created.push(span);cursor=part.index+part.value.length;
  }
  if(cursor<value.length)fragment.append(value.slice(cursor));

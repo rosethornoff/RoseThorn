@@ -104,7 +104,8 @@
     }
     const raw=await response.text();
     const parsed=raw?JSON.parse(raw):null;
-    return path.startsWith('/rest/v1/')&&raw.includes(mediaOrigin+'/ref/')?hydrateMedia(parsed,token):parsed;
+    const pluginSettings=path==='/rest/v1/rpc/rt_chat_config'&&body?.slot_name==='plugins';
+    return !pluginSettings&&path.startsWith('/rest/v1/')&&raw.includes(mediaOrigin+'/ref/')?hydrateMedia(parsed,token):parsed;
   }
   const auth=(path,body)=>call('/auth/v1/'+path,'POST',body);
   async function renew(force=false){
@@ -2433,6 +2434,24 @@
       if(enabled){try{await db('bio_template_favorites','POST',{template_id:target})}catch(err){if(err.status!==409)throw err}}
       else await db('bio_template_favorites?template_id=eq.'+target,'DELETE');
     },
+    async uploadPluginReference(file){
+      await ready;
+      if(preview||!session)fail(403);
+      if(!(file instanceof Blob)||file.size>5000000||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Use PNG, JPG or WebP up to 5 MB.');
+      const owner=currentMediaOwner(),access=await token(),source=await blobDataUrl(file);
+      if(currentMediaOwner()!==owner)fail(403);
+      return uploadMedia(source,access,owner);
+    },
+    async downloadPluginReference(ref,name){
+      await ready;
+      if(preview||!session||typeof ref!=='string'||!new RegExp('^'+mediaRefPattern().source+'$').test(ref))fail(403);
+      const owner=currentMediaOwner(),source=await hydrateMedia(ref,await token());
+      const m=String(source).match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/i);
+      if(!m||currentMediaOwner()!==owner)throw Error('Reference image is unavailable. Try again.');
+      const bytes=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));
+      if(bytes.byteLength>5000000)throw Error('Reference image exceeds 5 MB.');
+      return new File([bytes],String(name||'reference').replace(/[^a-zA-Z0-9._ -]/g,'_').slice(0,200),{type:m[1].toLowerCase()});
+    },
     chatConfig:async(account_id,slot_name,known=-1,changes=null)=>{
       if(session?.id!==account_id||persisted()?.id!==account_id)throw Error('Sign in again.');
       const result=await rpc('rt_chat_config',{account_id,slot_name,known,changes});
@@ -2677,6 +2696,6 @@ if(Routes.path.endsWith('/index.html')){
   const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
   if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec27-notif-stable1',root).href;document.head.append(cosmetics);}
   if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-bio-preview2',root).href;document.head.append(tags);}
-  if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec26-emoji1',root).href;document.head.append(emoji);}
+  if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec28-emoji-layer1',root).href;document.head.append(emoji);}
 })();
 
