@@ -1,6 +1,6 @@
 .policy-page{width:min(980px,calc(100% - 44px));margin:46px auto 54px}
 .policy-page [hidden],.policy-editor [hidden]{display:none!important}
-.policy-banner{position:relative;min-height:258px;display:flex;flex-direction:column;justify-content:space-between;gap:22px;overflow:hidden;padding:38px 38px 24px;border:1px solid var(--line);border-radius:24px;background:radial-gradient(ellipse at 92% 10%,rgba(255,47,135,.19),transparent 64%),linear-gradient(120deg,#10281f,#182e26 58%,#22151e);box-shadow:0 12px 45px #0003;touch-action:pan-y}
+.policy-banner{position:relative;min-height:258px;display:flex;flex-direction:column;justify-content:space-between;gap:22px;overflow:hidden;padding:38px 38px 24px;border:1px solid var(--line);border-radius:24px;background:var(--policy-background,radial-gradient(ellipse at 92% 10%,rgba(255,47,135,.19),transparent 64%),linear-gradient(120deg,#10281f,#182e26 58%,#22151e));box-shadow:0 12px 45px #0003;touch-action:pan-y}
 .policy-banner-copy{max-width:760px;position:relative;z-index:1}
 .policy-kicker{margin:0 0 7px;color:var(--rose);font-size:12px;letter-spacing:.085em;text-transform:uppercase;font-weight:650}
 .policy-banner h1{font:italic 500 clamp(36px,5.4vw,60px)/1.07 Georgia,"Times New Roman",serif;color:var(--pink);letter-spacing:-.03em;margin:0 0 16px;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
 .policy-primary{background:var(--pink);border-color:transparent;color:white}
 .policy-primary:hover:not(:disabled){background:var(--pink-hover);border-color:var(--rose)}
 .policy-rules{display:grid;gap:12px}
-.policy-rule{min-width:0;background:linear-gradient(120deg,var(--card),var(--surface));border:1px solid var(--line);border-radius:15px;overflow:hidden;transition:border-color .18s}
+.policy-rule{min-width:0;background:var(--policy-background,linear-gradient(120deg,var(--card),var(--surface)));border:1px solid var(--line);border-radius:15px;overflow:hidden;transition:border-color .18s}
 .policy-rule:hover,.policy-rule[open]{border-color:#ff8fbe65}
 .policy-rule-summary{display:flex;align-items:center;gap:14px;cursor:pointer;padding:18px 20px;list-style:none;min-height:66px}
 .policy-rule-summary::-webkit-details-marker{display:none}
@@ -77,4 +77,21 @@
   .policy-editor-fields{grid-template-columns:1fr}
   .policy-rule-edit-head{flex-wrap:wrap}
 }
+
+.policy-paint-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.policy-paint-editor{min-width:0;padding:12px;display:grid;gap:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.policy-editor .policy-paint-mode{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit}
+.policy-paint-builder{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.policy-paint-builder label{flex:1;min-width:62px}
+.policy-editor .policy-paint-builder input[type=color]{height:38px;min-width:0;padding:3px;cursor:pointer}
+.policy-editor .policy-paint-builder input[type=number]{height:38px;padding:7px;min-width:0}
+.policy-paint-preview{min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--policy-background,linear-gradient(120deg,var(--card),var(--surface)));color:var(--text);font:italic 600 18px/1 Georgia,serif}
+.policy-paint-preview[data-kind=banner]{background:var(--policy-background,radial-gradient(ellipse at 92% 10%,rgba(255,47,135,.19),transparent 64%),linear-gradient(120deg,#10281f,#182e26 58%,#22151e))}
+.policy-individual-paint>summary{cursor:pointer;color:var(--rose);font-size:13px;font-weight:600;margin:2px 0}
+.policy-individual-paint[open]>summary{margin-bottom:9px}
+.policy-paint-preview.policy-light-paint,.policy-rule.policy-light-paint .policy-rule-title,.policy-rule.policy-light-paint .policy-rule-body,.policy-banner.policy-light-paint .policy-description,.policy-banner.policy-light-paint .policy-position{color:#17251e}
+.policy-banner.policy-light-paint h1,.policy-banner.policy-light-paint .policy-kicker,.policy-banner.policy-light-paint .policy-arrow,.policy-rule.policy-light-paint .policy-rule-num,.policy-rule.policy-light-paint .policy-rule-chevron,.policy-rule.policy-light-paint .policy-rule-body li::marker{color:#861444}
+.policy-rule.policy-light-paint .policy-rule-num{background:#ffffff55}
+@media(max-width:600px){.policy-paint-grid{grid-template-columns:1fr}}
+
 @media(prefers-reduced-motion:reduce){.policy-page *{transition:none!important}}

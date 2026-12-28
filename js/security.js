@@ -2196,16 +2196,26 @@
     },
     async policyPages(){
       await ready;
-      return allRows('rt_policy_pages?select=id,kicker,title,description,published_on,sort_order,sections,revision&order=sort_order.asc,id.asc');
+      return allRows('rt_policy_pages?select=id,kicker,title,description,published_on,sort_order,sections,revision,banner_color,rules_color&order=sort_order.asc,id.asc');
     },
     async savePolicyPage(id,value,revision){
       await ready;
       if(preview||!session||!await RT.isAdmin())fail(403);
       const kicker=String(value.kicker||'').trim(),title=String(value.title||'').trim(),description=String(value.description||''),published_on=String(value.published_on||''),sort_order=Number(value.sort_order);
       if(!kicker||kicker.length>80||!title||title.length>160||description.length>12000||!/^\d{4}-\d{2}-\d{2}$/.test(published_on)||!Number.isInteger(sort_order)||sort_order<0||sort_order>100000||!Array.isArray(value.sections)||value.sections.length>100)fail(400);
-      const sections=value.sections.map(section=>({title:String(section.title||'').trim(),body:String(section.body||'')}));
+      const paint=raw=>{
+        const text=String(raw??'').trim();if(!text)return null;
+        const color=tagBioColor(text);if(!color)fail(400);return color.value;
+      };
+      const sections=value.sections.map(section=>{
+        const rule={title:String(section.title||'').trim(),body:String(section.body||'')};
+        const color=paint(section.color);if(color)rule.color=color;
+        return rule;
+      });
       if(sections.some(section=>!section.title||section.title.length>160||section.body.length>20000)||new TextEncoder().encode(JSON.stringify(sections)).length>190000)fail(400);
       const body={kicker,title,description,published_on,sort_order,sections};
+      if(Object.hasOwn(value,'banner_color'))body.banner_color=paint(value.banner_color);
+      if(Object.hasOwn(value,'rules_color'))body.rules_color=paint(value.rules_color);
       if(id){
         const version=Number(revision);
         if(!Number.isSafeInteger(version)||version<1||version>=2147483647)fail(400);

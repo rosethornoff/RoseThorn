@@ -12,7 +12,7 @@
   <meta name="description" content="Rosethorn — Privacy Policy and Community Guidelines." />
   <title>Privacy &amp; Community Guidelines — Rosethorn</title>
   <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
-  <link rel="stylesheet" href="css/privacy.css?v=1">
+  <link rel="stylesheet" href="css/privacy.css?v=2">
   <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
   <script src="js/common.js"></script>
@@ -89,6 +89,10 @@
         <label>Publication date<input id="policyEditDate" type="date" required></label>
         <label>Display order<input id="policyEditOrder" type="number" min="0" max="100000" step="1" required></label>
       </div>
+      <div class="policy-paint-grid">
+        <div id="policyBannerPaint"></div>
+        <div id="policyRulesPaint"></div>
+      </div>
       <div class="policy-rule-heading"><h3>Rule sections</h3><button class="policy-button" type="button" id="policyAddRule">+ Add rule</button></div>
       <div id="policyEditRules" class="policy-edit-rules"></div>
       <p id="policyEditorError" class="policy-error" role="alert"></p>
@@ -97,9 +101,9 @@
   </dialog>
 
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=dec28-policy1"></script>
+  <script src="js/security.js?v=dec28-policy-colors1"></script>
   <script src="js/header-menu.js?v=dec26-ledger-tag1"></script>
-  <script src="js/privacy.js?v=1"></script>
+  <script src="js/privacy.js?v=2"></script>
 
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">
