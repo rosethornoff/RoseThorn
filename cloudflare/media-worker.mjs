@@ -20,7 +20,6 @@ function magic(b,m){return m==='image/jpeg'?b.length>=3&&b[0]===255&&b[1]===216&
 const CLOUD_NAME='jf95dzth';
 const CLOUD_API='https://api.cloudinary.com/v1_1/'+CLOUD_NAME+'/';
 const CLOUD_CDN='https://res.cloudinary.com/'+CLOUD_NAME+'/';
-const CLOUDINARY_ACTIVE=true;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const PUBLIC_KINDS=new Set(['approved-gifs','shop-cosmetics']);
 const cloudReady=env=>Boolean(env.CLOUDINARY_API_KEY&&env.CLOUDINARY_API_SECRET);
@@ -88,7 +87,7 @@ async function requireStaff(req,env){
   return h;
 }
 async function publicUpload(req,env,u,origin){
-  if(!CLOUDINARY_ACTIVE||!cloudReady(env))return json({error:'Cloudinary unavailable'},503);
+  if(!cloudReady(env))return json({error:'Cloudinary unavailable'},503);
   if(!await requireStaff(req,env))return json({error:'Forbidden'},403);
   const kind=u.searchParams.get('kind'),id=u.searchParams.get('id');
   if(!PUBLIC_KINDS.has(kind)||!UUID.test(id||''))return json({error:'Invalid upload'},400);
@@ -111,7 +110,7 @@ export default {async fetch(req,env){
   const u=new URL(req.url),origin=env.MEDIA_ORIGIN;
   if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN&&req.headers.get('Origin')!==origin)return json({error:'Origin not allowed'},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
-  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,storage:CLOUDINARY_ACTIVE?'cloudinary':'kv',configured:cloudReady(env),version:2});
+  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,storage:'cloudinary',configured:cloudReady(env),version:2});
   if(u.pathname==='/public-upload'&&req.method==='POST')try{return await publicUpload(req,env,u,origin)}catch{return json({error:'Media service unavailable'},503);}
   try{
     if(u.pathname.startsWith('/public/')&&req.method==='GET'){
@@ -137,20 +136,9 @@ export default {async fetch(req,env){
     if(u.pathname.startsWith('/media/')&&req.method==='GET'){
       const name=u.pathname.slice(7),expires=Number(u.searchParams.get('expires')),now=Math.floor(Date.now()/1000);
       if(!ASSET.test(name)||!Number.isSafeInteger(expires)||expires<now||expires>now+310||!await verify(key,'read:'+name+':'+expires,u.searchParams.get('sig')))return json({error:'Forbidden'},403);
-      if(CLOUDINARY_ACTIVE&&cloudReady(env)){
-        try{const cloud=await secureRead(name,env);if(cloud)return mediaResponse(cloud,MIME[name.split('.').pop()],'cloudinary');}catch{}
-      }
-      // Transitional read-only backup: retain legacy media if the new provider is temporarily unavailable.
-      const {value,metadata}=await env.MEDIA.getWithMetadata('sha256/'+name,{type:'arrayBuffer'});
-      const mime=MIME[name.split('.').pop()];if(value===null||metadata?.mime!==mime||!Number.isInteger(metadata.bytes)||metadata.bytes>MAX||metadata.bytes<1||metadata.sha256!==name.split('.')[0])return json({error:'Media unavailable'},404);
-      let body=value;
-      if(Array.isArray(metadata.parts)){
-        const parts=metadata.parts;if(parts.length>8||parts.some((p,i)=>p.key!=='sha256/'+name+'.part-'+i||!Number.isInteger(p.bytes)||p.bytes<1)||parts.reduce((s,p)=>s+p.bytes,0)!==metadata.bytes)return json({error:'Invalid media'},500);
-        const pieces=await Promise.all(parts.map(p=>env.MEDIA.get(p.key,{type:'arrayBuffer'})));if(pieces.some((p,i)=>!p||p.byteLength!==parts[i].bytes))return json({error:'Media unavailable'},503);
-        const joined=new Uint8Array(metadata.bytes);let offset=0;for(const p of pieces){joined.set(new Uint8Array(p),offset);offset+=p.byteLength}body=joined;
-      }
-      if(body.byteLength!==metadata.bytes)return json({error:'Media unavailable'},503);
-      return mediaResponse(body,mime,'kv');
+      if(!cloudReady(env))return json({error:'Cloudinary unavailable'},503);
+      const cloud=await secureRead(name,env);if(!cloud)return json({error:'Media unavailable'},404);
+      return mediaResponse(cloud,MIME[name.split('.').pop()],'cloudinary');
     }
     if(u.pathname==='/upload'&&req.method==='POST'){
       const h=authHeaders(req,env);if(!h.Authorization)return json({error:'Sign in'},401);

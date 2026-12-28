@@ -58,20 +58,13 @@
         });}
       }catch{}
       for(const ref of missing){const src=mediaCache.get(owner+'\n'+ref);if(src)resolved.set(ref,src);}
-      const fallback=missing.filter(ref=>!resolved.has(ref));if(!fallback.length||currentMediaOwner()!==owner)return;
-      for(let i=0;i<fallback.length;i+=10)try{
-        const batch=fallback.slice(i,i+10);
-        const headers={apikey,...(access?{Authorization:'Bearer '+access}:{})};
-        const r=await send(base+'/rest/v1/rt_media_archive?select=marker,src&marker=in.'+encodeURIComponent('('+batch.map(s=>'"'+s+'"').join(',')+')'),{headers,credentials:'omit',redirect:'error',cache:'no-store',signal:mediaTimeout(18000)});
-        if(r.ok)for(const row of await r.json()){if(batch.includes(row.marker)&&typeof row.src==='string'&&/^data:image\/(jpeg|png|gif|webp);base64,/i.test(row.src)&&currentMediaOwner()===owner){rememberMedia(row.marker,row.src,owner);resolved.set(row.marker,row.src);}}
-      }catch{}
     });
     if(currentMediaOwner()!==owner)return value;
     return walkMedia(value,s=>s.replace(mediaRefPattern(),ref=>resolved.get(ref)||mediaCache.get(owner+'\n'+ref)||ref));
   }
   const mediaFields={characters:['avatar_url','avatar_display','banner_url','bio_html'],profiles:['avatar_url','avatar_display','customization','bio'],chats:['persona_avatar','character_avatar'],personas:['avatar_url'],posts:['content','attachments'],character_comments:['gif_url'],post_comments:['gif_url'],rt_saved_gifs:['src'],scripts:['thumbnail_url','cover_url','about_html','description']};
   async function uploadMedia(src,access,owner){
-    if(!access||currentMediaOwner()!==owner)return src;
+    if(!access||currentMediaOwner()!==owner)throw Error('Sign in before uploading media.');
     try{
       // Reuse already-hydrated protected references instead of re-uploading their data.
       for(const [key,val] of mediaCache)if(key.startsWith(owner+'\n')&&val===src)return key.slice(owner.length+1);
@@ -2083,14 +2076,6 @@
   }
 
   window.RT={
-    async mediaMigration(op,batch){
-      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
-      const access=await token();if(!access)fail(401);
-      const r=await send(mediaOrigin+'/migration-cleanup',{method:'POST',headers:mediaHeaders(access),body:JSON.stringify({op,batch}),credentials:'omit',redirect:'error',cache:'no-store',signal:mediaTimeout(60000)});
-      const result=await r.json().catch(()=>null);
-      if(!r.ok){const e=Error(result?.error||'Migration request failed');e.retry=!!result?.retry;e.status=r.status;throw e;}return result;
-    },
-
     chatLorebooks:id=>rpc('rt_linked_lorebooks',{cid:uuid(id)}),
     async creatorLibrary(id){
       await ready;
@@ -2588,18 +2573,3 @@ if(Routes.path.endsWith('/index.html')){
   if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec26-emoji1',root).href;document.head.append(emoji);}
 })();
 
-document.addEventListener('DOMContentLoaded',()=>{
-  const btn=document.getElementById('rt-migration-start'),status=document.getElementById('rt-migration-status');
-  if(!btn||!status)return;
-  btn.addEventListener('click',async()=>{
-    btn.disabled=true;status.textContent='Подключение…';
-    try{
-      status.textContent='Проверяю результаты серверной проверки…';
-      let result;
-      try{result=await RT.mediaMigration('delete');}
-      catch(e){if(e.retry){status.textContent='Сервер ещё проверяет файлы. Ничего не удалено. Попробуй чуть позже.';btn.disabled=false;return;}throw e;}
-      if(!result?.ok)throw Error('Storage ещё не подтвердил удаление.');
-      status.textContent='Готово: '+result.verified+' файлов проверены, удалено старых GIF из Supabase: '+result.removed+'.';
-    }catch(e){status.textContent='Операция остановлена: '+(e.message||'ошибка')+'. Если ты не вошла как администратор, войди на RoseThorn и повтори.';btn.disabled=false;}
-  });
-});
