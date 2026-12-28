@@ -1926,7 +1926,10 @@
     if(count){
       const controls=document.createElement('div');controls.className='rt-character-page-buttons';
       const button=(label,n,description,active=false)=>{
-        const b=document.createElement('button');b.type='button';b.textContent=label;
+        const b=document.createElement('button');b.type='button';
+        if(label==='‹'||label==='›'){
+          b.innerHTML='<svg class="rt-character-page-arrow" viewBox="-4.5 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><g transform="'+(label==='‹'?'translate(11 0) scale(-1 1) ':'')+'translate(-249 -6519)"><path d="M249.365851,6538.70769 L249.365851,6538.70769 C249.770764,6539.09744 250.426289,6539.09744 250.830166,6538.70769 L259.393407,6530.44413 C260.202198,6529.66364 260.202198,6528.39747 259.393407,6527.61699 L250.768031,6519.29246 C250.367261,6518.90671 249.720021,6518.90172 249.314072,6519.28247 L249.314072,6519.28247 C248.899839,6519.67121 248.894661,6520.31179 249.302681,6520.70653 L257.196934,6528.32352 C257.601847,6528.71426 257.601847,6529.34685 257.196934,6529.73759 L249.365851,6537.29462 C248.960938,6537.68437 248.960938,6538.31795 249.365851,6538.70769"/></g></svg>';
+        }else b.textContent=label;
         b.setAttribute('aria-label',description);
         b.disabled=n<1||n>count||active;
         if(active)b.setAttribute('aria-current','page');
