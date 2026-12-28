@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="js/routes.js?v=dec28-policy1"></script>
+  <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
+  <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Privacy Policy and Community Guidelines." />
+  <title>Privacy &amp; Community Guidelines — Rosethorn</title>
+  <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
+  <link rel="stylesheet" href="css/privacy.css?v=1">
+  <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
+  <script src="js/common.js"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
+  <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/rich.css?v=dec26-scrollpov1">
+  <script defer src="js/editor-tools.js?v=dec24-repair2"></script>
+  <script src="js/gif-playback.js?v=bloom11"></script>
+</head>
+<body class="rt-polls rt-policy">
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="./">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="feed.html">Feed</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" aria-label="Search" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div><a class="guest-login" href="./?auth=login">Log In</a>
+      </div>
+    </div>
+  </header>
+  <main class="container policy-page">
+    <p id="policyStatus" class="policy-status" role="status">Loading policies…</p>
+    <button id="policyRetry" class="policy-button" type="button" hidden>Retry</button>
+    <div id="policyContent" hidden>
+      <section id="policyBanner" class="policy-banner" aria-labelledby="policyTitle">
+        <div class="policy-banner-copy">
+          <p id="policyKicker" class="policy-kicker"></p>
+          <h1 id="policyTitle"></h1>
+          <p id="policyDescription" class="policy-description"></p>
+          <p class="policy-date">Last updated: <time id="policyDate"></time></p>
+        </div>
+        <nav class="policy-carousel" aria-label="Policy banners">
+          <button type="button" id="policyPrev" class="policy-arrow" aria-label="Previous policy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+          <span id="policyPosition" class="policy-position" aria-live="polite"></span>
+          <button type="button" id="policyNext" class="policy-arrow" aria-label="Next policy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </nav>
+      </section>
+      <div class="policy-toolbar">
+        <input id="policySearch" type="search" placeholder="Search rules…" aria-label="Search rules">
+        <div class="policy-staff" id="policyStaff" hidden>
+          <button class="policy-button" id="policyEdit" type="button">Edit banner &amp; rules</button>
+          <button class="policy-button policy-primary" id="policyAdd" type="button">+ Add banner</button>
+        </div>
+      </div>
+      <section id="policyRules" class="policy-rules" aria-label="Policy rules"></section>
+      <p id="policyEmpty" class="policy-status" hidden>No sections match your search.</p>
+    </div>
+  </main>
+
+  <dialog id="policyEditor" class="policy-editor" aria-labelledby="policyEditorTitle">
+    <form id="policyForm">
+      <div class="policy-editor-head"><h2 id="policyEditorTitle">Edit policy</h2><button class="policy-close" aria-label="Close" type="button" id="policyClose">×</button></div>
+      <label>Banner label<input id="policyEditKicker" maxlength="80" required></label>
+      <label>Title<input id="policyEditTitle" maxlength="160" required></label>
+      <label>Description<textarea id="policyEditDescription" rows="4" maxlength="12000"></textarea></label>
+      <div class="policy-editor-fields">
+        <label>Publication date<input id="policyEditDate" type="date" required></label>
+        <label>Display order<input id="policyEditOrder" type="number" min="0" max="100000" step="1" required></label>
+      </div>
+      <div class="policy-rule-heading"><h3>Rule sections</h3><button class="policy-button" type="button" id="policyAddRule">+ Add rule</button></div>
+      <div id="policyEditRules" class="policy-edit-rules"></div>
+      <p id="policyEditorError" class="policy-error" role="alert"></p>
+      <div class="policy-editor-actions"><button type="button" class="policy-button" id="policyCancel">Cancel</button><button type="submit" class="policy-button policy-primary" id="policySave">Save changes</button></div>
+    </form>
+  </dialog>
+
+  <script src="js/db-config.js"></script>
+  <script src="js/security.js?v=dec28-policy1"></script>
+  <script src="js/header-menu.js?v=dec26-ledger-tag1"></script>
+  <script src="js/privacy.js?v=1"></script>
+
+  <footer class="rt-footer">
+    <a class="brand" href="./" aria-label="Rosethorn home">
+      <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+      <span class="brand-name">Rose<span>thorn</span></span>
+    </a>
+    <nav aria-label="Footer">
+      
+      <a href="awards.html">Awards</a>
+      <button data-footer="Community">Community</button>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+      <button data-footer="Support">Support</button>
+    </nav>
+  </footer>
+  <script src="js/site-layout.js?v=dec28-policy1"></script>
+  <script defer src="js/access.js?v=dec28-policy1"></script>
+</body>
+</html>

@@ -2194,6 +2194,29 @@
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);
       return allRows('rt_shop_products?select=id,category,name,description,price,featured,published,image_url,asset_url,avatar_square_url,avatar_round_url,bundle_id,bundle_active,style_html,style_css,presentation,created_at,archived_at&archived_at=is.null'+(manage?'':'&published=eq.true&bundle_active=eq.true')+'&order=featured.desc,created_at.desc,id');
     },
+    async policyPages(){
+      await ready;
+      return allRows('rt_policy_pages?select=id,kicker,title,description,published_on,sort_order,sections,revision&order=sort_order.asc,id.asc');
+    },
+    async savePolicyPage(id,value,revision){
+      await ready;
+      if(preview||!session||!await RT.isAdmin())fail(403);
+      const kicker=String(value.kicker||'').trim(),title=String(value.title||'').trim(),description=String(value.description||''),published_on=String(value.published_on||''),sort_order=Number(value.sort_order);
+      if(!kicker||kicker.length>80||!title||title.length>160||description.length>12000||!/^\d{4}-\d{2}-\d{2}$/.test(published_on)||!Number.isInteger(sort_order)||sort_order<0||sort_order>100000||!Array.isArray(value.sections)||value.sections.length>100)fail(400);
+      const sections=value.sections.map(section=>({title:String(section.title||'').trim(),body:String(section.body||'')}));
+      if(sections.some(section=>!section.title||section.title.length>160||section.body.length>20000)||new TextEncoder().encode(JSON.stringify(sections)).length>190000)fail(400);
+      const body={kicker,title,description,published_on,sort_order,sections};
+      if(id){
+        const version=Number(revision);
+        if(!Number.isSafeInteger(version)||version<1||version>=2147483647)fail(400);
+        const rows=await db('rt_policy_pages?id=eq.'+uuid(id)+'&revision=eq.'+version,'PATCH',{...body,revision:version+1});
+        if(!rows?.length)fail(409);
+        return rows[0];
+      }
+      const rows=await db('rt_policy_pages','POST',body);
+      if(!rows?.length)fail(403);
+      return rows[0];
+    },
     async shopBannerSlides(manage=false) {
       await ready;
       if(manage&&(preview||!session||!await RT.isAdmin()))fail(403);

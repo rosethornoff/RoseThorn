@@ -5,7 +5,7 @@
   const ownProfile=page==='profile.html'&&!(params.get('user')||params.get('author'));
   const protectedPage=ownProfile||page==='script.html'&&!params.get('id')||root.hasAttribute('data-members-only');
   if(protectedPage)root.dataset.membersOnly='';
-  const publicPages=new Set(['index.html','character.html','profile.html','polls.html','script.html']);
+  const publicPages=new Set(['index.html','character.html','profile.html','polls.html','script.html','privacy.html']);
   const loginURL='index.html?auth=login';
   let member=false;
   function login(){

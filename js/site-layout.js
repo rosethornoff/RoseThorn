@@ -1,8 +1,14 @@
-// Awards is a real catalog page, including on legacy footers.
-document.querySelectorAll('.rt-footer nav span,.rt-footer nav button').forEach(item=>{
-  if(item.textContent.trim()!=='Awards')return;
+// Connect legal and awards pages on both current and legacy footers.
+document.querySelectorAll('.rt-footer nav a,.rt-footer nav span,.rt-footer nav button').forEach(item=>{
+  const label=item.textContent.trim();
+  const href=label==='Awards'?'awards.html':label==='Privacy'?'privacy.html':null;
+  if(!href)return;
+  if(item.tagName==='A'){
+    if(label==='Privacy'){item.href=href;item.removeAttribute('data-footer');}
+    return;
+  }
   const link=document.createElement('a');
-  link.href='awards.html';link.textContent='Awards';
+  link.href=href;link.textContent=label;
   item.replaceWith(link);
 });
 const footerDialog = document.createElement('dialog');
