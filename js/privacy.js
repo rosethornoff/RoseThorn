@@ -137,37 +137,67 @@
     const d=new Date(),two=n=>String(n).padStart(2,'0');
     return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
   }
-  function appendBody(target,body){
+  function searchPattern(value){
+    const words=[...new Set(value.trim().split(/\s+/).filter(Boolean).map(word=>word.toLocaleLowerCase()))].sort((a,b)=>b.length-a.length);
+    return words.length?new RegExp(words.map(word=>word.replace(/[.*+?^$|(){}[\]\\]/g,'\\$&')).join('|'),'giu'):null;
+  }
+  const matches=(value,pattern)=>String(value??'').search(pattern)>=0;
+  function highlight(target,value,pattern){
+    const text=String(value??'');
+    if(!pattern){target.textContent=text;return target;}
+    let offset=0;
+    for(const match of text.matchAll(pattern)){
+      if(match.index>offset)target.append(document.createTextNode(text.slice(offset,match.index)));
+      target.append(el('mark','policy-search-match',match[0]));
+      offset=match.index+match[0].length;
+    }
+    if(offset<text.length)target.append(document.createTextNode(text.slice(offset)));
+    return target;
+  }
+  function appendBody(target,body,pattern=null){
     let paragraph=[],list=null;
-    function flush(){if(paragraph.length){target.append(el('p','',paragraph.join('\n')));paragraph=[];}}
+    function flush(){if(paragraph.length){target.append(highlight(el('p',''),paragraph.join('\n'),pattern));paragraph=[];}}
     for(const line of String(body||'').replace(/\r/g,'').split('\n')){
       if(/^\s*[-•]\s+/.test(line)){
         flush();if(!list){list=el('ul','');target.append(list);}
-        list.append(el('li','',line.replace(/^\s*[-•]\s+/,'')));
+        list.append(highlight(el('li',''),line.replace(/^\s*[-•]\s+/,''),pattern));
       }else{
         list=null;if(!line.trim())flush();else paragraph.push(line);
       }
     }
     flush();
   }
+  let searching=false,normalOpen=new Set();
+  function renderRule(page,section,index,pattern){
+    const title=String(section?.title||''),body=String(section?.body||'');
+    const detail=el('details','policy-rule'),key=String(page.id)+':'+index;
+    detail.dataset.key=key;detail.open=!!pattern||normalOpen.has(key);
+    applyPaint(detail,validPaint(section?.color)?.value||page?.rules_color,{...page?.rules_text_colors,...section?.text_colors});
+    const summary=el('summary','policy-rule-summary');
+    summary.append(el('span','policy-rule-num',String(index+1).padStart(2,'0')),highlight(el('span','policy-rule-title'),title,pattern));
+    const arrow=el('span','policy-rule-chevron');arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';summary.append(arrow);
+    const content=el('div','policy-rule-body');appendBody(content,body,pattern);
+    detail.append(summary,content);return detail;
+  }
   function renderRules(){
-    const page=active(),q=search.value.trim().toLocaleLowerCase();
-    const open=new Set([...rules.querySelectorAll('details[open]')].map(node=>node.dataset.index));
+    const pattern=searchPattern(search.value);
+    if(!searching)normalOpen=new Set([...rules.querySelectorAll('details[open]')].map(node=>node.dataset.key));
+    searching=!!pattern;
     rules.replaceChildren();
-    const sections=Array.isArray(page?.sections)?page.sections:[];
-    sections.forEach((section,index)=>{
-      const title=String(section?.title||''),body=String(section?.body||'');
-      if(q&&!(title+' '+body).toLocaleLowerCase().includes(q))return;
-      const detail=el('details','policy-rule');detail.dataset.index=String(index);detail.open=open.has(String(index));
-      applyPaint(detail,validPaint(section?.color)?.value||page?.rules_color,{...page?.rules_text_colors,...section?.text_colors});
-      const summary=el('summary','policy-rule-summary');
-      summary.append(el('span','policy-rule-num',String(index+1).padStart(2,'0')),el('span','policy-rule-title',title));
-      const arrow=el('span','policy-rule-chevron');arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';summary.append(arrow);
-      const content=el('div','policy-rule-body');appendBody(content,body);
-      detail.append(summary,content);rules.append(detail);
-    });
+    for(const page of pattern?pages:[active()].filter(Boolean)){
+      const sections=Array.isArray(page.sections)?page.sections:[];
+      if(!pattern){sections.forEach((section,index)=>rules.append(renderRule(page,section,index,null)));continue;}
+      const hits=sections.map((section,index)=>({section,index})).filter(({section})=>matches(section?.title,pattern)||matches(section?.body,pattern));
+      const titleHit=matches(page.title,pattern),descriptionHit=matches(page.description,pattern);
+      if(!hits.length&&!titleHit&&!descriptionHit)continue;
+      const group=el('section','policy-search-group');
+      group.append(highlight(el('h2','policy-search-heading'),page.title,pattern));
+      if(descriptionHit)group.append(highlight(el('p','policy-search-description'),page.description,pattern));
+      hits.forEach(({section,index})=>group.append(renderRule(page,section,index,pattern)));
+      rules.append(group);
+    }
     $('policyEmpty').hidden=rules.children.length>0;
-    $('policyEmpty').textContent=q?'No sections match your search.':'No rules have been added to this policy yet.';
+    $('policyEmpty').textContent=pattern?'No matching rules found across the policies.':'No rules have been added to this policy yet.';
   }
   function render(direction=0){
     const page=active(),index=pages.findIndex(item=>item.id===activeId);
@@ -192,7 +222,7 @@
     if(pages.length<2)return;
     const i=pages.findIndex(item=>item.id===activeId);
     activeId=pages[(i+direction+pages.length)%pages.length].id;
-    search.value='';rules.replaceChildren();render(direction);
+    if(!search.value.trim())rules.replaceChildren();render(direction);
   }
   async function load(force=false){
     if(loading||editor.open||(!force&&Date.now()-lastLoad<30000))return;
@@ -203,7 +233,7 @@
       const changed=JSON.stringify(next.map(page=>[page.id,page.revision]))!==JSON.stringify(pages.map(page=>[page.id,page.revision]));
       const initial=$('policyContent').hidden;
       pages=next;
-      if(!active()){activeId=pages[0]?.id??null;search.value='';rules.replaceChildren();}
+      if(!active()){activeId=pages[0]?.id??null;if(!search.value.trim())rules.replaceChildren();}
       if(initial||changed)render();
       $('policyStatus').textContent='';lastLoad=Date.now();
     }catch(error){
