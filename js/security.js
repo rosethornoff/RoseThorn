@@ -2083,6 +2083,14 @@
   }
 
   window.RT={
+    async mediaMigration(op,batch){
+      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
+      const access=await token();if(!access)fail(401);
+      const r=await send(mediaOrigin+'/migration-cleanup',{method:'POST',headers:mediaHeaders(access),body:JSON.stringify({op,batch}),credentials:'omit',redirect:'error',cache:'no-store',signal:mediaTimeout(60000)});
+      const result=await r.json().catch(()=>null);
+      if(!r.ok){const e=Error(result?.error||'Migration request failed');e.retry=!!result?.retry;e.status=r.status;throw e;}return result;
+    },
+
     chatLorebooks:id=>rpc('rt_linked_lorebooks',{cid:uuid(id)}),
     async creatorLibrary(id){
       await ready;
@@ -2579,3 +2587,33 @@ if(Routes.path.endsWith('/index.html')){
   if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-bio-preview2',root).href;document.head.append(tags);}
   if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec26-emoji1',root).href;document.head.append(emoji);}
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const btn=document.getElementById('rt-migration-start'),status=document.getElementById('rt-migration-status');
+  if(!btn||!status)return;
+  btn.addEventListener('click',async()=>{
+    btn.disabled=true;status.textContent='Подключение…';
+    try{
+      const plan=await RT.mediaMigration('plan');
+      let next=0,verified=0,checked=0,failed=0;
+      async function run(){
+        while(next<plan.batches){
+          const n=next++;let r;
+          for(let attempt=0;attempt<3;attempt++)try{r=await RT.mediaMigration('verify',n);if(r.ok)break;}catch(e){if(attempt===2)throw e;}
+          if(!r)throw Error('Проверка прервана');
+          verified+=r.verified;checked+=r.count;failed+=r.count-r.verified;
+          status.textContent='Проверено '+checked+' из '+plan.total+' · совпало '+verified+' · ошибок '+failed;
+        }
+      }
+      await Promise.all([run(),run()]);
+      if(failed||verified!==plan.total){status.textContent='Удаление отменено: '+failed+' файлов не прошли проверку. Старые файлы сохранены.';btn.disabled=false;return;}
+      status.textContent='Все '+verified+' файлов совпадают. Удаляю старые GIF через Supabase Storage API…';
+      let result;
+      for(let attempt=0;attempt<15;attempt++){
+        try{result=await RT.mediaMigration('delete');break;}catch(e){if(!e.retry)throw e;await new Promise(r=>setTimeout(r,3000));}
+      }
+      if(!result?.ok)throw Error('Storage ещё не подтвердил удаление. Повтори проверку.');
+      status.textContent='Готово: '+result.verified+' файлов проверены, удалено старых GIF из Supabase: '+result.removed+'.';
+    }catch(e){status.textContent='Операция остановлена: '+(e.message||'ошибка')+'. Если ты не вошла как администратор, войди на RoseThorn и повтори.';btn.disabled=false;}
+  });
+});
