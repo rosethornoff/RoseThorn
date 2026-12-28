@@ -89,12 +89,12 @@
 .policy-paint-preview[data-kind=banner]{background:var(--policy-background,radial-gradient(ellipse at 92% 10%,rgba(255,47,135,.19),transparent 64%),linear-gradient(120deg,#10281f,#182e26 58%,#22151e))}
 .policy-individual-paint>summary{cursor:pointer;color:var(--rose);font-size:13px;font-weight:600;margin:2px 0}
 .policy-individual-paint[open]>summary{margin-bottom:9px}
-.policy-banner h1,.policy-banner .policy-kicker,.policy-banner .policy-arrow,.policy-rule .policy-rule-num,.policy-rule .policy-rule-chevron,.policy-rule .policy-rule-body li::marker{color:var(--policy-heading-color,var(--rose));text-shadow:var(--policy-heading-shadow,none)}
+.policy-banner h1,.policy-banner .policy-kicker,.policy-banner .policy-arrow,.policy-rule .policy-rule-num,.policy-rule .policy-rule-chevron,.policy-rule .policy-rule-body li::marker{color:var(--policy-heading-color,var(--rose));text-shadow:none}
 .policy-banner h1{color:var(--policy-heading-color,var(--pink))}
-.policy-rule .policy-rule-title{color:var(--policy-heading-color,var(--text));text-shadow:var(--policy-heading-shadow,none)}
-.policy-banner .policy-description,.policy-banner .policy-position,.policy-rule .policy-rule-body{color:var(--policy-body-color,var(--muted));text-shadow:var(--policy-body-shadow,none)}
+.policy-rule .policy-rule-title{color:var(--policy-heading-color,var(--text));text-shadow:none}
+.policy-banner .policy-description,.policy-banner .policy-position,.policy-rule .policy-rule-body{color:var(--policy-body-color,var(--muted));text-shadow:none}
 .policy-banner .policy-description{color:var(--policy-body-color,var(--text))}
-.policy-custom-paint .policy-date{color:var(--policy-body-color,var(--sage));background:color-mix(in srgb,var(--policy-body-color,var(--text)) 10%,transparent);border-color:color-mix(in srgb,var(--policy-body-color,var(--text)) 28%,transparent);text-shadow:var(--policy-body-shadow,none)}
+.policy-custom-paint .policy-date{color:var(--policy-body-color,var(--sage));background:color-mix(in srgb,var(--policy-body-color,var(--text)) 10%,transparent);border-color:color-mix(in srgb,var(--policy-body-color,var(--text)) 28%,transparent);text-shadow:none}
 .policy-custom-paint .policy-date time{color:var(--policy-body-color,var(--blush))}
 .policy-custom-paint.policy-banner,.policy-custom-paint.policy-rule{border-color:color-mix(in srgb,var(--policy-heading-color,var(--text)) 25%,transparent)}
 .policy-custom-paint.policy-rule:hover,.policy-custom-paint.policy-rule[open]{border-color:color-mix(in srgb,var(--policy-heading-color,var(--text)) 45%,transparent)}
@@ -105,9 +105,9 @@
 .policy-text-control{display:grid;align-content:start;gap:6px;min-width:0}
 .policy-editor .policy-text-picker{width:100%;height:34px;padding:3px;cursor:pointer}
 .policy-paint-preview{gap:2px;padding:8px;line-height:1.25}
-.policy-preview-heading{font:italic 600 18px/1.2 Georgia,serif;color:var(--policy-heading-color,var(--text));text-shadow:var(--policy-heading-shadow,none)}
+.policy-preview-heading{font:italic 600 18px/1.2 Georgia,serif;color:var(--policy-heading-color,var(--text));text-shadow:none}
 .policy-paint-preview[data-kind=banner] .policy-preview-heading{color:var(--policy-heading-color,var(--pink))}
-.policy-preview-body{font:13px/1.2 system-ui;color:var(--policy-body-color,var(--muted));text-shadow:var(--policy-body-shadow,none)}
+.policy-preview-body{font:13px/1.2 system-ui;color:var(--policy-body-color,var(--muted));text-shadow:none}
 @media(max-width:600px){.policy-paint-grid{grid-template-columns:1fr}}
 
 @media(prefers-reduced-motion:reduce){.policy-page *{transition:none!important}}
