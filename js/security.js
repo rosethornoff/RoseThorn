@@ -76,6 +76,18 @@
       uploadCache.set(key,ref);while(uploadCache.size>200)uploadCache.delete(uploadCache.keys().next().value);rememberMedia(ref,src,owner);return ref;
     }catch(e){throw Error(e?.message||'Image upload failed. Try again.');}
   }
+  const pluginMediaUrlCache=new Map();
+  function validPluginMediaRef(ref){return typeof ref==='string'&&new RegExp('^'+mediaRefPattern().source+'$').test(ref);}
+  async function postPluginMedia(path,body,mime){
+    await ready;if(preview||!session)fail(403);
+    const owner=currentMediaOwner(),access=await token();
+    if(currentMediaOwner()!==owner)fail(403);
+    const response=await send(mediaOrigin+path,{method:'POST',headers:mediaHeaders(access,mime),body,credentials:'omit',redirect:'error',signal:mediaTimeout(path==='/plugin-import'?65000:45000)});
+    if(!response.ok)throw Object.assign(Error(response.status===413?'Image exceeds 5 MB.':response.status===429?'Image upload limit reached.':response.status===415?'Unsupported image format.':'Cloudinary image upload failed. Try again.'),{status:response.status});
+    const {ref}=await response.json();
+    if(!validPluginMediaRef(ref)||currentMediaOwner()!==owner)throw Error('Invalid media response.');
+    return ref;
+  }
   async function offloadMediaBody(path,body,access){
     if(!body||!access||!path.startsWith('/rest/v1/'))return body;
     const endpoint=path.slice('/rest/v1/'.length).split('?')[0];const owner=currentMediaOwner();
@@ -104,7 +116,7 @@
     }
     const raw=await response.text();
     const parsed=raw?JSON.parse(raw):null;
-    const pluginSettings=path==='/rest/v1/rpc/rt_chat_config'&&body?.slot_name==='plugins';
+    const pluginSettings=path==='/rest/v1/rpc/rt_chat_config'&&body?.slot_name==='plugins'||['/rest/v1/rpc/rt_plugin_chat_images_read','/rest/v1/rpc/rt_plugin_chat_image_put'].includes(path);
     return !pluginSettings&&path.startsWith('/rest/v1/')&&raw.includes(mediaOrigin+'/ref/')?hydrateMedia(parsed,token):parsed;
   }
   const auth=(path,body)=>call('/auth/v1/'+path,'POST',body);
@@ -2435,12 +2447,50 @@
       else await db('bio_template_favorites?template_id=eq.'+target,'DELETE');
     },
     async uploadPluginReference(file){
-      await ready;
-      if(preview||!session)fail(403);
       if(!(file instanceof Blob)||file.size>5000000||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Use PNG, JPG or WebP up to 5 MB.');
-      const owner=currentMediaOwner(),access=await token(),source=await blobDataUrl(file);
+      return postPluginMedia('/plugin-upload',file,file.type);
+    },
+    async uploadPluginImage(file){
+      if(!(file instanceof Blob)||file.size>5000000||!/^image\/(png|jpeg|gif|webp)$/.test(file.type))throw Error('Use PNG, JPG, GIF or WebP up to 5 MB.');
+      return postPluginMedia('/plugin-upload',file,file.type);
+    },
+    async importPluginImage(url){
+      let parsed;try{parsed=new URL(url)}catch{throw Error('Invalid image URL.')}
+      if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.hash||parsed.port||parsed.href.length>8192)throw Error('Invalid image URL.');
+      return postPluginMedia('/plugin-import',JSON.stringify({url:parsed.href}),'application/json');
+    },
+    isPluginMediaRef:validPluginMediaRef,
+    async pluginMediaUrls(refs){
+      await ready;if(preview||!session)fail(403);
+      const owner=currentMediaOwner(),access=await token(),out={},pending=[];
+      for(const ref of new Set(refs)){
+        if(!validPluginMediaRef(ref))continue;
+        const key=owner+'\n'+ref,cached=pluginMediaUrlCache.get(key);
+        if(cached&&cached.until>Date.now())out[ref]=cached.url;else pending.push(ref);
+      }
+      for(let i=0;i<pending.length;i+=40){
+        const group=pending.slice(i,i+40),response=await send(mediaOrigin+'/resolve',{method:'POST',headers:mediaHeaders(access),body:JSON.stringify({refs:group}),credentials:'omit',redirect:'error',signal:mediaTimeout(15000)});
+        if(!response.ok)throw Error('Cloudinary image unavailable.');
+        const {urls}=await response.json();
+        if(currentMediaOwner()!==owner)fail(403);
+        for(const ref of group){
+          const url=urls?.[ref];if(typeof url!=='string'||!url.startsWith(mediaOrigin+'/media/'))continue;
+          out[ref]=url;pluginMediaUrlCache.set(owner+'\n'+ref,{url,until:Date.now()+240000});
+        }
+      }
+      while(pluginMediaUrlCache.size>200)pluginMediaUrlCache.delete(pluginMediaUrlCache.keys().next().value);
       if(currentMediaOwner()!==owner)fail(403);
-      return uploadMedia(source,access,owner);
+      return out;
+    },
+    async pluginChatImages(chatId,messageIds){
+      await ready;if(preview||!session)fail(403);
+      const owner=currentMediaOwner(),result=await rpc('rt_plugin_chat_images_read',{chat_ref:uuid(chatId),message_refs:messageIds.map(uuid)});
+      if(currentMediaOwner()!==owner)fail(403);return Array.isArray(result)?result:[];
+    },
+    async savePluginChatImage(chatId,messageId,sourceHash,prompt,ref,replace=true){
+      await ready;if(preview||!session||!validPluginMediaRef(ref))fail(403);
+      const owner=currentMediaOwner(),result=await rpc('rt_plugin_chat_image_put',{chat_ref:uuid(chatId),message_ref:uuid(messageId),message_hash:sourceHash,image_prompt:prompt,media_ref:ref,replace_existing:replace});
+      if(currentMediaOwner()!==owner||!validPluginMediaRef(result?.ref))throw Error('Could not save image link.');return result.ref;
     },
     async downloadPluginReference(ref,name){
       await ready;

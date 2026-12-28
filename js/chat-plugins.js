@@ -23,7 +23,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const legacyCurrent=readJSON(localStorage,prefix);
  let accountCache=readJSON(localStorage,accountPrefix),base=normalizeConfig(accountCache?.config||legacyCurrent),cfg=base;
  let secret='',version=-1,pulling,saving,lastSync=0,legacySource=accountCache?.source||prefix,references={};
- const pendingRefs=new Map(),previewUrls=new Set();
+ const pendingRefs=new Map(),previewUrls=new Set(),referenceFiles=new Map();
  const setSessionSecret=(key,value)=>writeJSON(sessionStorage,accountPrefix+':secret',{api:value.api||'',url:value.url||'',key});
  function sessionSecret(value){
   const session=readJSON(sessionStorage,accountPrefix+':secret');
@@ -65,13 +65,19 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     const key=typeof remote.value.secret==='string'?remote.value.secret:matchingSecret(config);
     version=remote.version;references=remote.value.references&&typeof remote.value.references==='object'?remote.value.references:{};
     install(config,key);cacheAccount(base);
+    if(initial){
+     const migrated=await prepareReferences(true);
+     if(Object.keys(migrated).length>Object.keys(references).length){
+      try{const changes={config:base,references:migrated};if(typeof remote.value.secret==='string')changes.secret=remote.value.secret;const saved=await RT.chatConfig(account,'plugins',version,changes);version=saved.version;references=migrated;await cacheReferenceLinks();}catch{}
+     }
+    }
     if(!initial){draw();refresh();}
    }else if(remote.version===0&&version<0){
     const old=recovered();legacySource=old.source;install(old.config,old.key);cacheAccount(base,old.source);
     const migrated=await prepareReferences(true);
     if(hasConfig(base)||Object.keys(migrated).length){
       // Legacy API keys remain session-only until a user explicitly saves the encrypted key.
-      const saved=await RT.chatConfig(account,'plugins',0,{config:base,references:migrated});version=saved.version;references=migrated;
+      const saved=await RT.chatConfig(account,'plugins',0,{config:base,references:migrated});version=saved.version;references=migrated;await cacheReferenceLinks();
     }else version=0;
    }else version=remote.version;
    lastSync=Date.now();
@@ -246,7 +252,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   }
   const accountConfig=normalizeConfig(next),nextReferences=await prepareReferences(false);
   const saved=await RT.chatConfig(account,'plugins',version,{config:accountConfig,secret:key,references:nextReferences});version=saved.version;
-  references=nextReferences;for(const [id,item] of pendingRefs)if(!item)await stored(referencePrefix+':'+id,{}).catch(()=>{});pendingRefs.clear();
+  references=nextReferences;await cacheReferenceLinks();pendingRefs.clear();
   install(accountConfig,key);cacheAccount(base);lastSync=Date.now();refresh();
   })().finally(()=>{saving=null});
   return saving;
@@ -254,10 +260,17 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  dialog.addEventListener('close',()=>{if(!saving){pendingRefs.clear();draw()}});
  ChatTools.attachPlugins(save);
  let db;
- async function stored(key,data){
+ function pluginDatabase(){
   db??=new Promise((res,rej)=>{const q=indexedDB.open('rt-chat-plugins',1);q.onupgradeneeded=()=>q.result.createObjectStore('results');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
-  const d=await db;
+  return db;
+ }
+ async function stored(key,data){
+  const d=await pluginDatabase();
   return new Promise((res,rej)=>{const t=d.transaction('results',data!==undefined?'readwrite':'readonly'),store=t.objectStore('results'),q=data!==undefined?store.put(data,key):store.get(key);t.oncomplete=()=>res(q.result);t.onabort=()=>rej(t.error);t.onerror=()=>rej(t.error)});
+ }
+ async function storedKeys(){
+  const d=await pluginDatabase();
+  return new Promise((res,rej)=>{const t=d.transaction('results','readonly'),q=t.objectStore('results').getAllKeys(IDBKeyRange.bound(legacyPrefix,legacyPrefix+'\uffff'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);t.onabort=()=>rej(t.error)});
  }
  async function referenceRecord(id,includeDraft=false){
   if(includeDraft&&pendingRefs.has(id))return pendingRefs.get(id);
@@ -265,9 +278,18 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(Object.hasOwn(references,id)&&!descriptor)return null;
   let cached;try{cached=await stored(key)}catch{}
   if(descriptor?.ref){
-    if(cached?.ref===descriptor.ref&&cached.file)return cached;
-    const file=await RT.downloadPluginReference(descriptor.ref,descriptor.name);
-    const result={file,ref:descriptor.ref};await stored(key,result).catch(()=>{});return result;
+    const memory=referenceFiles.get(id);if(memory?.ref===descriptor.ref&&memory.file)return memory;
+    let file;
+    try{file=await RT.downloadPluginReference(descriptor.ref,descriptor.name);}
+    catch(error){
+      if(cached?.ref!==descriptor.ref||!cached.file)throw error;
+      // Recover ownership of legacy files which were uploaded before plugin grants existed.
+      const granted=await RT.uploadPluginReference(cached.file);
+      if(granted!==descriptor.ref)throw error;
+      file=cached.file;
+    }
+    const result={file,ref:descriptor.ref};referenceFiles.set(id,result);
+    await stored(key,{ref:descriptor.ref,name:descriptor.name}).catch(()=>{});return result;
   }
   if(cached?.file)return cached;
   const oldKey=legacySource+':'+id,legacy=await stored(oldKey).catch(()=>null);
@@ -282,29 +304,64 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    const item=await referenceRecord(id,draft);
    if(!item?.file){if(!migration&&draft)next[id]=null;continue;}
    try{
-    const ref=item.ref||await RT.uploadPluginReference(item.file);
+    const ref=await RT.uploadPluginReference(item.file);
     next[id]={ref,name:String(item.file.name||'reference').slice(0,200)};
-    await stored(referencePrefix+':'+id,{file:item.file,ref}).catch(()=>{});
+    referenceFiles.set(id,{file:item.file,ref});
+    // Keep an unsaved legacy file until the encrypted reference configuration is committed.
    }catch(error){if(!migration)throw error;}
   }
   return next;
  }
+ async function cacheReferenceLinks(){
+  for(const id of refIds){
+   const descriptor=references[id];if(!Object.hasOwn(references,id))continue;
+   if(descriptor?.ref)await stored(referencePrefix+':'+id,{ref:descriptor.ref,name:descriptor.name}).catch(()=>{});
+   else{referenceFiles.delete(id);await stored(referencePrefix+':'+id,{}).catch(()=>{});}
+  }
+ }
+ const chatUuid=id=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+ const sourceDigest=async source=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(source??''))))).map(b=>b.toString(16).padStart(2,'0')).join('');
+ let readQueue=new Map(),readScheduled=false;
+ async function flushImageReads(){
+  const queue=readQueue;readQueue=new Map();readScheduled=false;
+  const ids=[...queue.keys()];
+  for(let i=0;i<ids.length;i+=100){
+   const batch=ids.slice(i,i+100);
+   try{
+    const rows=await RT.pluginChatImages(chatId,batch);
+    for(const id of batch)for(const {resolve} of queue.get(id))resolve(rows.filter(row=>row.message_id===id));
+   }catch(error){for(const id of batch)for(const {reject} of queue.get(id))reject(error);}
+  }
+ }
+ function readCloudImages(id){
+  if(!chatUuid(chatId)||!chatUuid(id))return Promise.resolve([]);
+  return new Promise((resolve,reject)=>{
+   if(!readQueue.has(id))readQueue.set(id,[]);readQueue.get(id).push({resolve,reject});
+   if(!readScheduled){readScheduled=true;setTimeout(flushImageReads,10);}
+  });
+ }
  async function record(id,data){
   const current=cache.get(id);
   if(data?.source!==undefined&&current&&(current.source!==data.source||current.revision!==(data.revision??null)))throw Error('Message context changed. Generate the block again.');
+  if(data)data.localRevision=crypto.randomUUID();
   return stored(prefix+':'+id,data);
  }
  function state(m){
   const source=m.rtSourceContent??m.content,revision=m.stats?.rt_context_revision??null;
   const cached=cache.get(m.id);
   if(cached?.source===source&&cached.revision===revision)return cached.promise;
-  const promise=record(m.id).then(v=>{
-   if(v?.source===source&&(v.revision??null)===revision)return v;
-   // Context-dependent block output is invalid after an ancestor is edited.
-   return {source,revision,blocks:{},pictures:v?.source===source?v.pictures||{}:{},...(v?.source===source&&v.manual?{manual:v.manual}:{})}
+  const promise=Promise.all([record(m.id).catch(()=>null),readCloudImages(m.id).catch(()=>[]),sourceDigest(source)]).then(([old,remote,hash])=>{
+   const same=!!old&&old.source===source;
+   const v=same&&(old.revision??null)===revision?old:{source,revision,blocks:{},pictures:same?old.pictures||{}:{},pendingPictures:same?old.pendingPictures||{}:{},...(same&&old.manual?{manual:old.manual}:{})};
+   v.pictures||={};v.pendingPictures||={};
+   for(const row of remote){
+    if(row.source_hash!==hash||typeof row.prompt!=='string'||!RT.isPluginMediaRef(row.ref))continue;
+    const k='p:'+row.prompt;if(!v.pendingPictures[k])v.pictures[k]=row.ref;
+   }
+   return v;
   });
   cache.set(m.id,{source,revision,promise});
-  return promise
+  return promise;
  }
  function prompts(text){
   const out=[];
@@ -342,7 +399,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   }
   draw();
  })();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&Date.now()-lastSync>30000)pull().catch(()=>{});});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&Date.now()-lastSync>30000)pull().then(()=>{if(!busy.size){cache.clear();refresh();}startMigration();}).catch(()=>{});});
  async function image(prompt){
   const {api,url,model,ratio,resolution}=cfg;
   if(!api||!url)throw Error('Configure Image generation first.');
@@ -392,6 +449,104 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(/^https:\/\//i.test(src))return src;
   const raw=atob(src.replace(/^data:image\/[\w.+-]+;base64,/,''));return new Blob([Uint8Array.from(raw,x=>x.charCodeAt(0))],{type:inline?.mimeType||'image/png'})
  }
+ const imageLimit=5000000;
+ async function normalizePicture(raw){
+  if(typeof raw==='string'&&raw.startsWith('data:image/')){
+   const match=raw.match(/^data:image\/[\w.+-]+;base64,([\s\S]+)$/i);if(!match)throw Error('Invalid image data.');
+   raw=new Blob([Uint8Array.from(atob(match[1]),x=>x.charCodeAt(0))]);
+  }
+  if(!(raw instanceof Blob))throw Error('Invalid image.');
+  const bytes=new Uint8Array(await raw.slice(0,16).arrayBuffer()),header=String.fromCharCode(...bytes);
+  const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':header.startsWith('\x89PNG\r\n\x1a\n')?'image/png':/^GIF8[79]a/.test(header)?'image/gif':header.startsWith('RIFF')&&header.slice(8,12)==='WEBP'?'image/webp':'';
+  if(!mime)throw Error('Unsupported image format.');
+  const blob=raw.type===mime?raw:new Blob([raw],{type:mime});
+  if(blob.size<=imageLimit)return blob;
+  if(mime==='image/gif'||mime==='image/webp'&&await containsWebpAnimation(blob)||mime==='image/png'&&await containsAnimation(blob))throw Error('Animated or oversized image exceeds 5 MB.');
+  if(blob.size>32000000)throw Error('Image exceeds 5 MB.');
+  const bitmap=await createImageBitmap(blob);
+  try{
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+   if(!ctx)throw Error('Image exceeds 5 MB.');
+   const scale=Math.min(1,4096/Math.max(bitmap.width,bitmap.height),Math.sqrt(16000000/(bitmap.width*bitmap.height)));
+   for(const size of [scale,scale*.8,scale*.64,scale*.5]){
+    canvas.width=Math.max(1,Math.floor(bitmap.width*size));canvas.height=Math.max(1,Math.floor(bitmap.height*size));
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for(const quality of [.92,.8,.68]){
+     const output=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+     if(output?.size&&output.size<=imageLimit)return output;
+    }
+   }
+   throw Error('Image exceeds 5 MB.');
+  }finally{bitmap.close()}
+ }
+ async function containsWebpAnimation(blob){
+  const bytes=new Uint8Array(await blob.slice(0,21).arrayBuffer()),header=String.fromCharCode(...bytes.slice(12,16));
+  return header==='VP8X'?bytes.length<21||!!(bytes[20]&2):!['VP8 ','VP8L'].includes(header);
+ }
+ async function containsAnimation(blob){
+  if(blob.size>32000000)return true;
+  const bytes=new Uint8Array(await blob.arrayBuffer()),view=new DataView(bytes.buffer);
+  for(let offset=8;offset+12<=bytes.length;){
+   const length=view.getUint32(offset);if(length>bytes.length-offset-12)return true;
+   const type=String.fromCharCode(...bytes.subarray(offset+4,offset+8));if(type==='acTL')return true;if(type==='IDAT')return false;
+   offset+=length+12;
+  }
+  return true;
+ }
+ async function cloudPicture(raw){
+  if(RT.isPluginMediaRef(raw))return raw;
+  if(typeof raw==='string'&&/^https:\/\//i.test(raw)){
+   try{return await RT.importPluginImage(raw)}catch(error){
+    if(error.status!==413)throw error;
+    const response=await fetch(raw,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)});
+    if(!response.ok||!response.body)throw error;
+    const reader=response.body.getReader(),chunks=[];let total=0;
+    try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>32000000)throw error;chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
+    raw=new Blob(chunks);
+   }
+  }
+  return RT.uploadPluginImage(await normalizePicture(raw));
+ }
+ async function syncPicture(targetChat,messageId,source,prompt,raw,replace=true){
+  if(RT.owner()!==account)throw Error('Account changed.');
+  const ref=await cloudPicture(raw);
+  if(RT.owner()!==account)throw Error('Account changed.');
+  if(!chatUuid(targetChat)||!chatUuid(messageId))return ref;
+  try{return await RT.savePluginChatImage(targetChat,messageId,await sourceDigest(source),prompt,ref,replace);}
+  catch(error){error.mediaRef=ref;throw error;}
+ }
+ let migrating=false,lastMigration=0;
+ async function migrateDevicePictures(){
+  if(migrating||RT.owner()!==account||Date.now()-lastMigration<30000)return;
+  migrating=true;lastMigration=Date.now();let refreshCurrent=false;
+  try{
+   for(const key of await storedKeys()){
+    const match=String(key).slice(legacyPrefix.length).match(/^((?:local:)?[a-f0-9-]{36}):([a-f0-9-]{36})$/i);
+    if(!match)continue;
+    const [,cid,mid]=match;
+    if(RT.owner()!==account)break;
+    if(cid===chatId&&busy.has(mid))continue;
+    const old=await stored(key);if(!old?.pictures||typeof old.source!=='string')continue;
+    let revision=old.localRevision;
+    for(const [k,raw] of Object.entries(old.pictures)){
+     if(!k.startsWith('p:')||!raw||(RT.isPluginMediaRef(raw)&&!old.pendingPictures?.[k]))continue;
+     try{
+      const ref=await syncPicture(cid,mid,old.source,k.slice(2),raw,!!old.pendingPictures?.[k]);
+      const latest=await stored(key);
+      if(!latest||latest.localRevision!==revision||latest.source!==old.source||cid===chatId&&busy.has(mid))break;
+      latest.pictures[k]=ref;if(latest.pendingPictures)delete latest.pendingPictures[k];
+      latest.localRevision=crypto.randomUUID();revision=latest.localRevision;await stored(key,latest);
+      if(cid===chatId)refreshCurrent=true;
+     }catch(error){if(error.status===429)return;}
+    }
+   }
+  }finally{migrating=false;if(refreshCurrent&&!busy.size){cache.clear();refresh();}}
+ }
+ function startMigration(){
+  if(navigator.locks?.request)navigator.locks.request('rt.plugin.media.migrate:'+account,{ifAvailable:true},lock=>lock?migrateDevicePictures():null).catch(()=>{});
+  else migrateDevicePictures().catch(()=>{});
+ }
+ ready.then(()=>setTimeout(startMigration,1000));
  const views=new Map(),bodies=new Map();
  function eligible(b,m,n){
   if(!b.enabled||b.trigger==='manual')return false;
@@ -419,6 +574,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    all.push(...tags)
   }
   if(v.manual)all.push(v.manual);
+  for(const key of Object.keys(v.pictures||{}))if(key.startsWith('p:'))all.push(key.slice(2));
   return [...new Set(all)]
  }
  function repaint(m,v){
@@ -431,11 +587,13 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    if(b.type==='rewrite'&&body){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageMarkdown(t,{dialogue:true});root.append(replacement);continue}
    const d=el('details');d.append(el('summary',b.name));const output=el('div');output.innerHTML=RT.cleanBio(t);d.append(output);root.append(d)
   }
+  const cloudImages=[];
   if(cfg.images)for(const p of sources(m,v)){
    const src=v.pictures['p:'+p];
-   if(src){const img=el('img');img.referrerPolicy='no-referrer';img.alt=p;img.src=typeof src==='string'?src:URL.createObjectURL(src);root.append(img)}
+   if(src){const img=el('img');img.referrerPolicy='no-referrer';img.alt=p;img.loading='lazy';if(RT.isPluginMediaRef(src))cloudImages.push({img,ref:src});else img.src=typeof src==='string'?src:URL.createObjectURL(src);root.append(img)}
    root.append(btn(src?'Regenerate image':'Generate image',()=>run(m,[],[p])))
   }
+  if(cloudImages.length)RT.pluginMediaUrls(cloudImages.map(item=>item.ref)).then(urls=>{for(const {img,ref} of cloudImages)if(root.contains(img)&&urls[ref]){img.onerror=()=>{img.onerror=null;RT.pluginMediaUrls([ref]).then(next=>{if(root.contains(img)&&next[ref]&&next[ref]!==img.src)img.src=next[ref];}).catch(()=>{});};img.src=urls[ref];}}).catch(()=>{});
   if(busy.has(m.id))root.append(el('small','Generating…'));
   root.hidden=!root.childElementCount
  }
@@ -465,7 +623,13 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    if(automatic&&cfg.autoImage)pics=sources(m,v).filter(p=>!v.pictures['p:'+p]).slice(0,6);
    for(const p of pics){
     if(!cfg.images)break;
-    try{v.pictures['p:'+p]=await image(p);await record(m.id,v);repaint(m,v)}catch(e){alertError(e.message)}
+    try{
+     const raw=await image(p),k='p:'+p;
+     v.pictures[k]=raw;v.pendingPictures[k]=true;await record(m.id,v);repaint(m,v);
+     try{v.pictures[k]=await syncPicture(chatId,m.id,v.source,p,raw);delete v.pendingPictures[k];}
+     catch(error){v.pictures[k]=error.mediaRef||raw;v.pendingPictures[k]=true;alertError('Image generated but cloud sync failed. Kept on this device for retry. '+error.message);}
+     await record(m.id,v);repaint(m,v);
+    }catch(e){alertError(e.message)}
    }
   }finally{busy.delete(m.id);if(v)repaint(m,v)}
  }

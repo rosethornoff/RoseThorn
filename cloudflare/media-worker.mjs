@@ -106,11 +106,30 @@ async function publicUpload(req,env,u,origin){
   return json({url:origin+'/public/'+kind+'/'+name});
 }
 
+const PLUGIN_MAX=5000000;
+function pluginRemoteUrl(raw){
+  if(typeof raw!=='string'||raw.length>8192)return null;
+  let u;try{u=new URL(raw)}catch{return null;}
+  const host=u.hostname.toLowerCase();
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||
+     !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)||
+     /^(?:\d+\.)+\d+$/.test(host)||/\.(localhost|local|internal|lan|home|test|invalid|example|onion|arpa)$/.test(host)||
+     [new URL(SUPABASE).hostname,'media.rosethornoff.workers.dev','provider-relay.rosethornoff.workers.dev','api.cloudinary.com'].includes(host))return null;
+  return u.href;
+}
+async function grantPluginMedia(env,h,uid,ref){
+  const secret=unhex(env.PLUGIN_MEDIA_GRANT_SECRET||'');
+  if(!secret||!UUID.test(uid||''))return false;
+  const key=await crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const receipt=await signature(key,uid+'\n'+ref);
+  const grant=await fetch(SUPABASE+'/rest/v1/rpc/rt_plugin_media_grant',{method:'POST',headers:h,body:JSON.stringify({media_ref:ref,receipt}),redirect:'error'});
+  return grant.ok&&await grant.json()===true;
+}
 export default {async fetch(req,env){
   const u=new URL(req.url),origin=env.MEDIA_ORIGIN;
   if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN&&req.headers.get('Origin')!==origin)return json({error:'Origin not allowed'},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
-  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,storage:'cloudinary',configured:cloudReady(env),version:2});
+  if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,storage:'cloudinary',configured:cloudReady(env),version:3,pluginMedia:!!unhex(env.PLUGIN_MEDIA_GRANT_SECRET||'')});
   if(u.pathname==='/public-upload'&&req.method==='POST')try{return await publicUpload(req,env,u,origin)}catch{return json({error:'Media service unavailable'},503);}
   try{
     if(u.pathname.startsWith('/public/')&&req.method==='GET'){
@@ -140,26 +159,45 @@ export default {async fetch(req,env){
       const cloud=await secureRead(name,env);if(!cloud)return json({error:'Media unavailable'},404);
       return mediaResponse(cloud,MIME[name.split('.').pop()],'cloudinary');
     }
-    if(u.pathname==='/upload'&&req.method==='POST'){
+    if(['/upload','/plugin-upload','/plugin-import'].includes(u.pathname)&&req.method==='POST'){
+      const plugin=u.pathname!=='/upload',imported=u.pathname==='/plugin-import',limit=plugin?PLUGIN_MAX:MAX;
       const h=authHeaders(req,env);if(!h.Authorization)return json({error:'Sign in'},401);
       const user=await fetch(SUPABASE+'/auth/v1/user',{headers:h,redirect:'error'});if(!user.ok)return json({error:'Sign in'},401);
-      const mime=req.headers.get('Content-Type'),ext=Object.keys(MIME).find(k=>MIME[k]===mime);if(!ext)return json({error:'Unsupported image'},415);
-      let body;try{body=await bounded(req,MAX)}catch{return json({error:'Image too large'},413)}
-      if(!magic(body,mime))return json({error:'Invalid image'},415);
-      const sha=hex(await crypto.subtle.digest('SHA-256',body)),name=sha+'.'+ext;
+      const uid=plugin?(await user.json())?.id:null;
+      if(plugin&&(!UUID.test(uid||'')||!unhex(env.PLUGIN_MEDIA_GRANT_SECRET||'')))return json({error:'Plugin media unavailable'},503);
       if(!cloudReady(env))return json({error:'Cloudinary unavailable'},503);
+      let body,mime,ext,reserved=false;
+      if(imported){
+        let doc;try{doc=JSON.parse(new TextDecoder().decode(await bounded(req,12000)))}catch{return json({error:'Invalid image URL'},400)}
+        const remote=pluginRemoteUrl(doc?.url);if(!remote)return json({error:'Invalid public HTTPS image URL'},400);
+        const reserve=await fetch(SUPABASE+'/rest/v1/rpc/rt_media_upload_reserve',{method:'POST',headers:h,body:'{}',redirect:'error'});
+        if(!reserve.ok||await reserve.json()!==true)return json({error:'Upload limit reached'},429);reserved=true;
+        let response;try{response=await fetch(remote,{headers:{Accept:'image/png,image/jpeg,image/webp,image/gif,application/octet-stream;q=0.5'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)})}catch{return json({error:'Image URL unavailable'},502)}
+        if(!response.ok){try{await response.body?.cancel()}catch{}return json({error:'Image URL unavailable'},502)}
+        try{body=await bounded(response,limit)}catch{try{await response.body?.cancel()}catch{}return json({error:'Image too large'},413)}
+        ext=Object.keys(MIME).find(k=>magic(body,MIME[k]));mime=MIME[ext];
+      }else{
+        mime=req.headers.get('Content-Type');ext=Object.keys(MIME).find(k=>MIME[k]===mime);if(!ext)return json({error:'Unsupported image'},415);
+        try{body=await bounded(req,limit)}catch{return json({error:'Image too large'},413)}
+      }
+      if(!ext||!magic(body,mime))return json({error:'Invalid image'},415);
+      const sha=hex(await crypto.subtle.digest('SHA-256',body)),name=sha+'.'+ext;
       const cloudId='rosethorn/secure/'+name;
       const exists=await cloudHasRaw(env,cloudId,body.byteLength);
       if(exists!==true){
-        const reserve=await fetch(SUPABASE+'/rest/v1/rpc/rt_media_upload_reserve',{method:'POST',headers:h,body:'{}',redirect:'error'});
-        if(!reserve.ok||await reserve.json()!==true)return json({error:'Upload limit reached'},429);
+        if(!reserved){
+          const reserve=await fetch(SUPABASE+'/rest/v1/rpc/rt_media_upload_reserve',{method:'POST',headers:h,body:'{}',redirect:'error'});
+          if(!reserve.ok||await reserve.json()!==true)return json({error:'Upload limit reached'},429);
+        }
         const created=await cloudUpload(env,'raw','authenticated',cloudId,'RoseThorn/secure',body,mime,name);
         if(created.bytes!==body.byteLength)return json({error:'Storage mismatch'},409);
       }
       // Never issue a persistent reference until the authenticated original is readable and its hash matches.
       const confirmed=await secureRead(name,env);
       if(!confirmed||confirmed.byteLength!==body.byteLength)return json({error:'Media verification failed'},503);
-      const proof=await signature(key,'ref:'+name);return json({ref:origin+'/ref/'+name+'?proof='+proof});
+      const proof=await signature(key,'ref:'+name),ref=origin+'/ref/'+name+'?proof='+proof;
+      if(plugin&&!await grantPluginMedia(env,h,uid,ref))return json({error:'Media ownership verification failed'},503);
+      return json({ref});
     }
     return json({error:'Not found'},404);
   }catch{return json({error:'Media service unavailable'},503);}
