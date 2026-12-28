@@ -138,8 +138,8 @@
     return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
   }
   function searchPattern(value){
-    const words=[...new Set(value.trim().split(/\s+/).filter(Boolean).map(word=>word.toLocaleLowerCase()))].sort((a,b)=>b.length-a.length);
-    return words.length?new RegExp(words.map(word=>word.replace(/[.*+?^$|(){}[\]\\]/g,'\\$&')).join('|'),'giu'):null;
+    const words=[...new Set((value.match(/[\p{L}\p{N}\p{M}]+(?:['’_-][\p{L}\p{N}\p{M}]+)*/gu)||[]).filter(word=>(word.match(/[\p{L}\p{N}]/gu)||[]).length>=2).map(word=>word.toLocaleLowerCase()))].sort((a,b)=>b.length-a.length);
+    return words.length?new RegExp('(?:^|[^\\p{L}\\p{M}\\p{N}_])('+words.map(word=>word.replace(/[.*+?^$|(){}[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{M}\\p{N}_])','giu'):null;
   }
   const matches=(value,pattern)=>String(value??'').search(pattern)>=0;
   function highlight(target,value,pattern){
@@ -147,9 +147,10 @@
     if(!pattern){target.textContent=text;return target;}
     let offset=0;
     for(const match of text.matchAll(pattern)){
-      if(match.index>offset)target.append(document.createTextNode(text.slice(offset,match.index)));
-      target.append(el('mark','policy-search-match',match[0]));
-      offset=match.index+match[0].length;
+      const word=match[1],start=match.index+match[0].length-word.length;
+      if(start>offset)target.append(document.createTextNode(text.slice(offset,start)));
+      target.append(el('mark','policy-search-match',word));
+      offset=start+word.length;
     }
     if(offset<text.length)target.append(document.createTextNode(text.slice(offset)));
     return target;
@@ -188,11 +189,9 @@
       const sections=Array.isArray(page.sections)?page.sections:[];
       if(!pattern){sections.forEach((section,index)=>rules.append(renderRule(page,section,index,null)));continue;}
       const hits=sections.map((section,index)=>({section,index})).filter(({section})=>matches(section?.title,pattern)||matches(section?.body,pattern));
-      const titleHit=matches(page.title,pattern),descriptionHit=matches(page.description,pattern);
-      if(!hits.length&&!titleHit&&!descriptionHit)continue;
+      if(!hits.length)continue;
       const group=el('section','policy-search-group');
-      group.append(highlight(el('h2','policy-search-heading'),page.title,pattern));
-      if(descriptionHit)group.append(highlight(el('p','policy-search-description'),page.description,pattern));
+      group.append(el('h2','policy-search-heading',page.title));
       hits.forEach(({section,index})=>group.append(renderRule(page,section,index,pattern)));
       rules.append(group);
     }
