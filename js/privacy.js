@@ -137,17 +137,23 @@
     const d=new Date(),two=n=>String(n).padStart(2,'0');
     return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
   }
+  const searchWordPattern=()=>/[\p{L}\p{N}\p{M}]+(?:['’_-][\p{L}\p{N}\p{M}]+)*/gu;
   function searchPattern(value){
-    const words=[...new Set((value.match(/[\p{L}\p{N}\p{M}]+(?:['’_-][\p{L}\p{N}\p{M}]+)*/gu)||[]).filter(word=>(word.match(/[\p{L}\p{N}]/gu)||[]).length>=2).map(word=>word.toLocaleLowerCase()))].sort((a,b)=>b.length-a.length);
-    return words.length?new RegExp('(?:^|[^\\p{L}\\p{M}\\p{N}_])('+words.map(word=>word.replace(/[.*+?^$|(){}[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{M}\\p{N}_])','giu'):null;
+    const words=[...new Set((value.match(searchWordPattern())||[]).filter(word=>(word.match(/[\p{L}\p{N}]/gu)||[]).length>=3).map(word=>word.toLocaleLowerCase()))];
+    return words.length?words:null;
   }
-  const matches=(value,pattern)=>String(value??'').search(pattern)>=0;
+  const wordMatches=(word,pattern)=>pattern.some(part=>word.toLocaleLowerCase().includes(part));
+  function matches(value,pattern){
+    for(const word of String(value??'').matchAll(searchWordPattern()))if(wordMatches(word[0],pattern))return true;
+    return false;
+  }
   function highlight(target,value,pattern){
     const text=String(value??'');
     if(!pattern){target.textContent=text;return target;}
     let offset=0;
-    for(const match of text.matchAll(pattern)){
-      const word=match[1],start=match.index+match[0].length-word.length;
+    for(const match of text.matchAll(searchWordPattern())){
+      const word=match[0],start=match.index;
+      if(!wordMatches(word,pattern))continue;
       if(start>offset)target.append(document.createTextNode(text.slice(offset,start)));
       target.append(el('mark','policy-search-match',word));
       offset=start+word.length;
