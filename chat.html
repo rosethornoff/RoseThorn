@@ -18,14 +18,14 @@
   <script defer src="js/site-layout.js"></script>
   <script defer src="js/db-config.js"></script>
   <script defer src="js/security.js?v=dec27-library1"></script>
-  <script type="application/json" data-member-src="js/chat-store.js?v=dec27-replace-reply1"></script>
+  <script type="application/json" data-member-src="js/chat-store.js?v=dec28-message-count1"></script>
   <script type="application/json" data-member-src="js/chat-providers.js?v=dec24-repair2"></script>
   <script type="application/json" data-member-src="js/chat-options.js?v=dec27-token-usage1"></script>
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=dec27-tools"></script>
   <script type="application/json" data-member-src="js/chat-plugins.js?v=dec27-context-edit1"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=dec27-token-usage1"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=dec28-chat-menu1"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -98,9 +98,11 @@ dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-of
 #toolsMenu:popover-open{overscroll-behavior:contain}
 </style><style>
 #messages.rt-generating-turn .rt-turn-actions{display:none!important}
-#messages .rt-regenerate{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;line-height:0}
-#messages .rt-regenerate svg{display:block;pointer-events:none}
-#messages .rt-regenerate:hover{color:#ff83b6}
+#toolsMenu #menuRegenerate[hidden]{display:none!important}
+#messages .message textarea.turn-input{font-family:var(--chat-font-family,inherit);font-size:var(--chat-font-size,16px);color:var(--chat-text-color,var(--text));caret-color:currentColor;background:var(--character-bg,var(--character,var(--surface)))!important;border-color:var(--edge);box-shadow:none}
+#messages .message.user textarea.turn-input{background:var(--user-bg,var(--user,#382734))!important;border-color:var(--edge)}
+#messages .message textarea.turn-input:focus{box-shadow:0 0 0 1px color-mix(in srgb,currentColor 35%,transparent)}
+body.no-message-containers #messages .message textarea.turn-input{background:transparent!important;border:none!important;box-shadow:none!important;padding:4px 0!important}
 </style></head>
 <body>
 <div class="chat-wallpaper-layer" id="chatWallpaperLayer" aria-hidden="true"></div>
@@ -180,7 +182,7 @@ dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-of
       </div>
     </form>
   </main>
-<div id="toolsMenu" popover><button type="button" data-action="persona" id="menuPersona"><span>Persona</span><span id="menuPersonaAvatar" class="portrait" aria-hidden="true"></span></button><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button data-action="new-chat">New chat</button><button data-action="all-chats">All chats</button><button type="button" id="branches" hidden>Branches</button></div>
+<div id="toolsMenu" popover><button type="button" data-action="persona" id="menuPersona"><span>Persona</span><span id="menuPersonaAvatar" class="portrait" aria-hidden="true"></span></button><button data-action="improve">Improve my draft</button><button data-action="write">Write for me</button><button type="button" id="menuRegenerate" data-action="regenerate" hidden>Regenerate reply</button><button data-action="new-chat">New chat</button><button data-action="all-chats">All chats</button><button type="button" id="branches" hidden>Branches</button></div>
 <dialog id="allChats" aria-labelledby="historyTitle">
   <div class="historyTop">
     <h2 id="historyTitle">Chat history</h2>

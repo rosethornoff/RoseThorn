@@ -168,6 +168,7 @@
     }
     chatState.hidden=messages.childElementCount>0;
     if(forceScroll||nearBottom)conversation.scrollTop=conversation.scrollHeight;
+    syncRegenerationMenu();
   }
 
   function syncMemory(){
@@ -286,11 +287,11 @@
     current.summary_text=text;syncMemory();
   },()=>renderMessages(activeChat.messages));
   async function operate(fn){
-    if(submitting)return;
+    if(submitting||generation||liveTurn)return;
     submitting=true;draft.readOnly=true;send.disabled=true;sendStatus.textContent='Working…';
     try{await fn();sendStatus.textContent='';pending=null}
     catch(e){sendStatus.textContent=e.message||'Could not update chat. Reload and retry.'}
-    finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim()}
+    finally{submitting=false;draft.readOnly=false;send.disabled=!draft.value.trim();syncRegenerationMenu()}
   }
   function button(label,fn){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>operate(fn);return b;
@@ -468,11 +469,7 @@
       if(ids.length>1||!opening)group.append(count);
       if(index+1<ids.length||!opening)group.append(arrow(1,index+1<ids.length?(opening?'Next opening':'Next reply'):'Generate another reply'));
       if(group.childElementCount)bar.append(group);
-      if(!opening){
-        const regen=button('',async()=>{if(!generation&&!liveTurn&&activeChat.head===m.id)await generateReply(m.id,undefined,true)});
-        regen.className='rt-regenerate';regen.title='Regenerate reply';regen.setAttribute('aria-label','Regenerate reply');
-        regen.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,3A9,9,0,0,0,6,5.32V3A1,1,0,0,0,4,3V8a1,1,0,0,0,.92,1H10a1,1,0,0,0,0-2H7.11A7,7,0,0,1,19,12a1,1,0,0,0,2,0A9,9,0,0,0,12,3Z"/><path d="M19.08,15H14a1,1,0,0,0,0,2h2.89A7,7,0,0,1,5,12a1,1,0,0,0-2,0,9,9,0,0,0,15,6.68V21a1,1,0,0,0,2,0V16A1,1,0,0,0,19.08,15Z"/></svg>';bar.append(regen);
-      }
+
     }
     return bar;
   }
@@ -648,7 +645,21 @@
     menu.style.left=r.left+'px';
     menu.style.maxHeight=Math.max(56,r.top-8)+'px';
   }
-  get('toolsMenu').addEventListener('toggle',placeToolsMenu);
+  function regenerationTarget(){
+    if(!activeChat||submitting||selecting||editingMessage||generation||liveTurn)return null;
+    const message=activeChat.messages.find(m=>m.id===activeChat.head);
+    return message?.role==='assistant'&&message.parent_id?message:null;
+  }
+  function syncRegenerationMenu(){
+    get('menuRegenerate').hidden=!regenerationTarget();
+  }
+  get('toolsMenu').addEventListener('beforetoggle',event=>{
+    if(event.newState==='open')syncRegenerationMenu();
+  });
+  get('toolsMenu').addEventListener('toggle',()=>{
+    syncRegenerationMenu();
+    placeToolsMenu();
+  });
   window.addEventListener('resize',resizeDraft);
   window.visualViewport?.addEventListener('resize',resizeDraft);
   draft.addEventListener('input', () => {resizeDraft();if(!generation)send.disabled = submitting || !draft.value.trim(); });
@@ -722,7 +733,7 @@
       liveTurn=null;paintLive();
       submitting=false;
       draft.readOnly=false;
-      send.disabled=!draft.value.trim();
+      send.disabled=!draft.value.trim();syncRegenerationMenu();
       draft.focus({preventScroll:true});
     }
   });
@@ -957,6 +968,12 @@
 
   get('toolsMenu').onclick=async event=>{
     const action=event.target.closest('[data-action]')?.dataset.action;if(!action||submitting)return;
+    if(action==='regenerate'){
+      const target=regenerationTarget();
+      if(!target){syncRegenerationMenu();return;}
+      get('toolsMenu').hidePopover();
+      return operate(()=>generateReply(target.id,undefined,true));
+    }
     get('toolsMenu').hidePopover();
     if(action==='persona')return get('personaPick').onclick();
     if(action==='new-chat')return newSession();

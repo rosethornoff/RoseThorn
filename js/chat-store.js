@@ -27,23 +27,20 @@ window.RosethornChats = (() => {
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
     byte => byte.toString(16).padStart(2, '0')).join('');
 
-  // Root assistant swipes are variants of a single opening, not separate turns.
-  function countMessages(messages) {
-    let count=0,opening=false;
-    for(const message of messages){
-      if(message.role==='assistant'&&message.parent_id===null){
-        if(opening)continue;
-        opening=true;
-      }
-      count++;
-    }
-    return count;
+  // Count only the selected conversation path, not sibling swipes or inactive branches.
+  function countMessages(messages,head) {
+    // Older local chats have a linear history until their first load upgrades it.
+    if(head===undefined)return messages.length;
+    const nodes=new Map(messages.map(message=>[message.id,message]));
+    const seen=new Set();
+    for(let id=head;id!=null&&!seen.has(id)&&nodes.has(id);id=nodes.get(id).parent_id)seen.add(id);
+    return seen.size;
   }
 
   function localChats() {
     const rows=JSON.parse(sessionStorage.getItem(storageKey) || '[]');
     return rows.map(chat=>Array.isArray(chat.messages)
-      ? {...chat,message_count:countMessages(chat.messages)} : chat);
+      ? {...chat,message_count:countMessages(chat.messages,chat.head)} : chat);
   }
 
   function saveLocal(chat, id = chat.id) {
@@ -142,7 +139,7 @@ window.RosethornChats = (() => {
       character_status: character.isLocalDraft ? 'unpublished' : 'public',
       character_is_draft: character.isLocalDraft,
       ...personaFields(persona),
-      created_at:now,updated_at:now,last_message:content,message_count:countMessages(messages),
+      created_at:now,updated_at:now,last_message:content,message_count:countMessages(messages,head),
       greeting_index:openings[chosen]?.index||0,opening_options:openings,head,messages
     };
     return saveLocal(chat).id;
@@ -247,7 +244,7 @@ window.RosethornChats = (() => {
       }
       c.head=ids[0]||base;
     }
-    c.updated_at=new Date().toISOString();c.message_count=countMessages(c.messages);
+    c.updated_at=new Date().toISOString();c.message_count=countMessages(c.messages,c.head);
     c.last_message=c.messages.find(m=>m.id===c.head)?.content;
     saveLocal(c);return {head:c.head,ids,...(revision?{revision,memory:revisedMemory??''}:{})};
   }
@@ -347,7 +344,7 @@ window.RosethornChats = (() => {
         head=messages[chosen]?.id||null;
       }
       return saveLocal({...c,id:'local:'+newId(),title,messages,head,summary_text:'',
-        created_at:now,updated_at:now,last_message:messages.find(m=>m.id===head)?.content||'',message_count:countMessages(messages)}).id;
+        created_at:now,updated_at:now,last_message:messages.find(m=>m.id===head)?.content||'',message_count:countMessages(messages,head)}).id;
     },
     deleteLocal: id => saveLocal(null, id),
     clearLocalFolder: folderId => localChats().filter(chat => chat.folder_id === folderId)
