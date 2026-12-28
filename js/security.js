@@ -2196,7 +2196,7 @@
     },
     async policyPages(){
       await ready;
-      return allRows('rt_policy_pages?select=id,kicker,title,description,published_on,sort_order,sections,revision,banner_color,rules_color&order=sort_order.asc,id.asc');
+      return allRows('rt_policy_pages?select=id,kicker,title,description,published_on,sort_order,sections,revision,banner_color,rules_color,banner_text_colors,rules_text_colors&order=sort_order.asc,id.asc');
     },
     async savePolicyPage(id,value,revision){
       await ready;
@@ -2207,15 +2207,30 @@
         const text=String(raw??'').trim();if(!text)return null;
         const color=tagBioColor(text);if(!color)fail(400);return color.value;
       };
+      const textColors=raw=>{
+        if(raw==null)return {};
+        if(typeof raw!=='object'||Array.isArray(raw))fail(400);
+        const result={};
+        for(const key of ['heading','body']){
+          if(!Object.hasOwn(raw,key))continue;
+          if(raw[key]===null){result[key]=null;continue;}
+          if(typeof raw[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(raw[key]))fail(400);
+          result[key]=raw[key].toLowerCase();
+        }
+        return result;
+      };
       const sections=value.sections.map(section=>{
         const rule={title:String(section.title||'').trim(),body:String(section.body||'')};
         const color=paint(section.color);if(color)rule.color=color;
+        const text=textColors(section.text_colors);if(Object.keys(text).length)rule.text_colors=text;
         return rule;
       });
       if(sections.some(section=>!section.title||section.title.length>160||section.body.length>20000)||new TextEncoder().encode(JSON.stringify(sections)).length>190000)fail(400);
       const body={kicker,title,description,published_on,sort_order,sections};
       if(Object.hasOwn(value,'banner_color'))body.banner_color=paint(value.banner_color);
       if(Object.hasOwn(value,'rules_color'))body.rules_color=paint(value.rules_color);
+      if(Object.hasOwn(value,'banner_text_colors'))body.banner_text_colors=textColors(value.banner_text_colors);
+      if(Object.hasOwn(value,'rules_text_colors'))body.rules_text_colors=textColors(value.rules_text_colors);
       if(id){
         const version=Number(revision);
         if(!Number.isSafeInteger(version)||version<1||version>=2147483647)fail(400);

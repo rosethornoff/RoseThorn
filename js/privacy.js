@@ -12,13 +12,47 @@
   let bannerPaint,rulesPaint;
   const individualPaints=new WeakMap();
   const validPaint=value=>RT.tagBioColor(value);
-  function applyPaint(node,value){
+  const textHex=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null;
+  const rgb=hex=>{
+    let h=hex.slice(1);if(h.length===3)h=[...h].map(c=>c+c).join('');
+    return h.match(/../g).map(v=>parseInt(v,16));
+  };
+  const hex=channels=>'#'+channels.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const lum=channels=>channels.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+  const contrast=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  function paintTheme(value,text={},kind='rule'){
     const paint=validPaint(value);
-    if(paint)node.style.setProperty('--policy-background',paint.value);
-    else node.style.removeProperty('--policy-background');
-    node.classList.toggle('policy-light-paint',!!paint?.light);
+    const stops=(paint?.value.match(/#(?:[\da-f]{6}|[\da-f]{3})(?![\da-f])/gi)||[]).map(rgb);
+    if(!stops.length)stops.push(...(kind==='banner'?['#10281f','#182e26','#22151e']:['#122d23','#0e1f19']).map(rgb));
+    const samples=[...stops];
+    for(let i=1;i<stops.length;i++)for(let n=1;n<5;n++)samples.push(mix(stops[i-1],stops[i],n/5));
+    const lights=samples.map(lum),worst=c=>Math.min(...lights.map(l=>contrast(l,lum(c))));
+    const light=rgb('#ffffff'),dark=rgb('#000000'),base=worst(light)>=worst(dark)?light:dark;
+    const hue=stops.reduce((a,b)=>a.map((v,i)=>v+b[i]/stops.length),[0,0,0]);
+    const tinted=amount=>{for(let t=amount;t>0;t-=.025){const c=mix(base,hue,t);if(worst(c)>=4.5)return hex(c);}return hex(base);};
+    const manualHeading=textHex(text?.heading),manualBody=textHex(text?.body);
+    const heading=manualHeading||(paint?tinted(.34):kind==='banner'?'#ff2f87':'#f7e6ee');
+    const body=manualBody||(paint?tinted(.10):kind==='banner'?'#f7e6ee':'#c9b1bd');
+    const shadow=color=>{
+      if(worst(rgb(color))>=4.5)return '';
+      const halo=lum(rgb(color))>.18?'#000000c9':'#ffffffc9';
+      return '0 0 2px '+halo+', 1px 0 1px '+halo+', -1px 0 1px '+halo+', 0 1px 1px '+halo+', 0 -1px 1px '+halo;
+    };
+    return {paint,heading,body,manualHeading,manualBody,headingShadow:shadow(heading),bodyShadow:shadow(body)};
   }
-  function paintEditor(host,label,value,{kind='rule',fallback=()=>null,change=()=>{},inherit=false}={}){
+  function applyPaint(node,value,text={},kind='rule'){
+    const theme=paintTheme(value,text,kind);
+    const set=(key,v)=>v?node.style.setProperty(key,v):node.style.removeProperty(key);
+    set('--policy-background',theme.paint?.value);
+    set('--policy-heading-color',theme.paint||theme.manualHeading?theme.heading:null);
+    set('--policy-body-color',theme.paint||theme.manualBody?theme.body:null);
+    set('--policy-heading-shadow',theme.paint||theme.manualHeading?theme.headingShadow:null);
+    set('--policy-body-shadow',theme.paint||theme.manualBody?theme.bodyShadow:null);
+    node.classList.toggle('policy-custom-paint',!!(theme.paint||theme.manualHeading||theme.manualBody));
+    return theme;
+  }
+  function paintEditor(host,label,value,{kind='rule',fallback=()=>null,change=()=>{},inherit=false,text={},textFallback=()=>({})}={}){
     host.replaceChildren();host.classList.add('policy-paint-editor');
     const heading=el('label','policy-paint-label',label);
     const mode=el('select','policy-paint-mode');mode.dataset.nativeSelect='true';
@@ -32,7 +66,21 @@
     const angleLabel=el('label','','Angle (°)'),angle=el('input','');angle.type='number';angle.min='0';angle.max='360';angle.step='1';angle.value='120';angleLabel.append(angle);
     builder.append(firstLabel,secondLabel,angleLabel);host.append(builder);
     const customLabel=el('label','','Gradient CSS'),custom=el('input','');custom.type='text';custom.maxLength=1000;custom.placeholder='linear-gradient(120deg, #10281f, #22151e)';customLabel.append(custom);host.append(customLabel);
-    const preview=el('div','policy-paint-preview','Aa');preview.dataset.kind=kind;preview.setAttribute('aria-label','Background preview');host.append(preview);
+    const textControls=el('div','policy-text-controls');
+    const textInputs={};
+    for(const [key,name] of [['heading','Heading color'],['body','Text color']]){
+      const group=el('div','policy-text-control'),label=el('label','',name),select=el('select','policy-paint-mode');select.dataset.nativeSelect='true';
+      for(const [id,title] of [...(inherit?[['inherit','Inherit default']]:[]),['auto','Automatic'],['manual','Custom color']]){
+        const option=el('option','',title);option.value=id;select.append(option);
+      }
+      const picker=el('input','policy-text-picker');picker.type='color';picker.setAttribute('aria-label',name+' picker');picker.value=textHex(text?.[key])||'#f7e6ee';
+      select.value=textHex(text?.[key])?'manual':inherit&&!Object.hasOwn(text||{},key)?'inherit':'auto';
+      label.append(select);group.append(label,picker);textControls.append(group);textInputs[key]={select,picker};
+    }
+    host.append(textControls);
+    const preview=el('div','policy-paint-preview');preview.dataset.kind=kind;preview.setAttribute('aria-label','Background and text preview');
+    preview.append(el('strong','policy-preview-heading','Heading'),el('span','policy-preview-body','Text'));
+    host.append(preview);
     const initial=validPaint(value);
     mode.value='default';
     if(initial){
@@ -49,6 +97,14 @@
       if(mode.value==='custom')return custom.value.trim();
       return null;
     }
+    function readText(){
+      const result={};
+      for(const [key,{select,picker}] of Object.entries(textInputs)){
+        if(select.value==='manual')result[key]=picker.value;
+        else if(inherit&&select.value==='auto')result[key]=null;
+      }
+      return result;
+    }
     function refresh(){
       const built=mode.value==='solid'||mode.value==='gradient',gradient=mode.value==='gradient',advanced=mode.value==='custom';
       builder.hidden=!built;first.disabled=!built;secondLabel.hidden=angleLabel.hidden=!gradient;second.disabled=angle.disabled=!gradient;
@@ -56,15 +112,22 @@
       const chosen=validPaint(read());
       custom.setCustomValidity(advanced&&!chosen?'Enter a valid CSS gradient using HEX colors.':'');
       const paint=chosen||validPaint(fallback());
-      if(paint)preview.style.setProperty('--policy-background',paint.value);
-      else preview.style.removeProperty('--policy-background');
-      preview.classList.toggle('policy-light-paint',!!paint?.light);
+      const theme=applyPaint(preview,paint?.value,{...(inherit?textFallback():{}),...readText()},kind);
+      for(const [key,{select,picker}] of Object.entries(textInputs)){
+        const manual=select.value==='manual';
+        picker.disabled=!manual;picker.hidden=!manual;
+        if(!manual)picker.value=theme[key];
+      }
     }
     custom.addEventListener('invalid',()=>{host.closest('details')?.setAttribute('open','');});
     mode.addEventListener('change',()=>{if(mode.value==='custom'&&!custom.value)custom.value='linear-gradient('+angle.value+'deg, '+first.value+', '+second.value+')';refresh();change();});
     for(const input of [first,second,angle,custom])input.addEventListener('input',()=>{refresh();change();});
+    for(const {select,picker} of Object.values(textInputs)){
+      select.addEventListener('change',()=>{refresh();change();});
+      picker.addEventListener('input',()=>{refresh();change();});
+    }
     refresh();
-    return {read,refresh};
+    return {read,readText,refresh};
   }
   const dateLabel=value=>{
     const d=new Date(value+'T00:00:00Z');
@@ -96,7 +159,7 @@
       const title=String(section?.title||''),body=String(section?.body||'');
       if(q&&!(title+' '+body).toLocaleLowerCase().includes(q))return;
       const detail=el('details','policy-rule');detail.dataset.index=String(index);detail.open=open.has(String(index));
-      applyPaint(detail,validPaint(section?.color)?.value||page?.rules_color);
+      applyPaint(detail,validPaint(section?.color)?.value||page?.rules_color,{...page?.rules_text_colors,...section?.text_colors});
       const summary=el('summary','policy-rule-summary');
       summary.append(el('span','policy-rule-num',String(index+1).padStart(2,'0')),el('span','policy-rule-title',title));
       const arrow=el('span','policy-rule-chevron');arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';summary.append(arrow);
@@ -112,7 +175,7 @@
     banner.hidden=!page;search.hidden=!page;rules.hidden=!page;
     $('policyStaff').hidden=!staff;$('policyEdit').hidden=!page;
     if(!page){rules.replaceChildren();$('policyEmpty').hidden=false;$('policyEmpty').textContent='No policies have been published yet.';return;}
-    applyPaint(banner,page.banner_color);
+    applyPaint(banner,page.banner_color,page.banner_text_colors,'banner');
     $('policyKicker').textContent=page.kicker;
     $('policyTitle').textContent=page.title;
     $('policyDescription').textContent=page.description;
@@ -171,9 +234,9 @@
     controls.append(up,down,remove);head.append(index,controls);
     const titleLabel=el('label','','Rule title'),title=el('input','policy-edit-rule-title');title.required=true;title.maxLength=160;title.value=value.title||'';titleLabel.append(title);
     const bodyLabel=el('label','','Rule text'),body=el('textarea','policy-edit-rule-body');body.rows=5;body.maxLength=20000;body.value=value.body||'';bodyLabel.append(body);
-    const style=el('details','policy-individual-paint'),styleSummary=el('summary','','Rule background (optional)'),styleHost=el('div','');
+    const style=el('details','policy-individual-paint'),styleSummary=el('summary','','Rule appearance (optional)'),styleHost=el('div','');
     style.append(styleSummary,styleHost);
-    const controller=paintEditor(styleHost,'Rule background',value.color,{inherit:true,fallback:()=>rulesPaint?.read()});
+    const controller=paintEditor(styleHost,'Rule background',value.color,{inherit:true,fallback:()=>rulesPaint?.read(),text:value.text_colors,textFallback:()=>rulesPaint?.readText()||{}});
     individualPaints.set(field,controller);
     field.append(head,titleLabel,bodyLabel,style);ruleEditor.append(field);numberRules();return title;
   }
@@ -186,8 +249,8 @@
     set('policyEditDescription',editing?.description||'');set('policyEditDate',editing?.published_on||localDate());
     set('policyEditOrder',editing?.sort_order??Math.min(100000,Math.max(-1,...pages.map(p=>p.sort_order))+1));
     ruleEditor.replaceChildren();
-    bannerPaint=paintEditor($('policyBannerPaint'),'Banner background',editing?.banner_color,{kind:'banner'});
-    rulesPaint=paintEditor($('policyRulesPaint'),'Default rule background',editing?.rules_color,{change:()=>{for(const field of ruleEditor.children)individualPaints.get(field)?.refresh();}});
+    bannerPaint=paintEditor($('policyBannerPaint'),'Banner background',editing?.banner_color,{kind:'banner',text:editing?.banner_text_colors});
+    rulesPaint=paintEditor($('policyRulesPaint'),'Default rule background',editing?.rules_color,{text:editing?.rules_text_colors,change:()=>{for(const field of ruleEditor.children)individualPaints.get(field)?.refresh();}});
     if(editing)for(const rule of editing.sections||[])addRule(rule);
     else addRule();
     numberRules();$('policyEditorError').textContent='';reloadOnClose=false;editor.showModal();
@@ -200,8 +263,8 @@
   $('policyEdit').onclick=()=>openEditor(false);$('policyAdd').onclick=()=>openEditor(true);
   form.onsubmit=async e=>{
     e.preventDefault();if(!staff||saving)return;
-    const sections=[...ruleEditor.children].map(node=>({title:node.querySelector('.policy-edit-rule-title').value,body:node.querySelector('.policy-edit-rule-body').value,color:individualPaints.get(node)?.read()||null}));
-    const data={kicker:get('policyEditKicker'),title:get('policyEditTitle'),description:get('policyEditDescription'),published_on:get('policyEditDate'),sort_order:Number(get('policyEditOrder')),sections,banner_color:bannerPaint.read(),rules_color:rulesPaint.read()};
+    const sections=[...ruleEditor.children].map(node=>({title:node.querySelector('.policy-edit-rule-title').value,body:node.querySelector('.policy-edit-rule-body').value,color:individualPaints.get(node)?.read()||null,text_colors:individualPaints.get(node)?.readText()||{}}));
+    const data={kicker:get('policyEditKicker'),title:get('policyEditTitle'),description:get('policyEditDescription'),published_on:get('policyEditDate'),sort_order:Number(get('policyEditOrder')),sections,banner_color:bannerPaint.read(),rules_color:rulesPaint.read(),banner_text_colors:bannerPaint.readText(),rules_text_colors:rulesPaint.readText()};
     saving=true;$('policySave').disabled=true;$('policyEditorError').textContent='';$('policySave').textContent='Saving…';
     try{
       const saved=await RT.savePolicyPage(editing?.id||null,data,editing?.revision);
