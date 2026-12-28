@@ -1188,7 +1188,7 @@
               }
             }else{
               await db('scripts','POST',{user_id:uid,name:x.title||'Recovered lorebook',script_type:'lorebook',
-                description:x.description||'',about_html:x.aboutHtml||'',theme_color:x.themeColor||'#C084FC',
+                description:x.description||'',about_html:x.aboutHtml||'',theme_color:x.themeColor||x.theme||'#1F4D3C',
                 message_depth:Math.min(10,Math.max(1,Number(x.depth)||3)),entries:x.entries||[],versions:x.versions||[],
                 thumbnail_url:image(x.thumbnailUrl)||'',is_public:false,allow_copy_download:false});
             }
@@ -1792,7 +1792,7 @@
       const mapS=(s,chars=[])=>({
         id:s.id,publicId:s.is_public?s.id:undefined,title:s.name||'Untitled Script',
         type:s.script_type==='advanced'?'advanced':'lorebook',template:s.template||'basic',
-        theme:s.theme_color||'#C084FC',themeColor:s.theme_color||'#C084FC',
+        theme:s.theme_color||'#1F4D3C',themeColor:s.theme_color||'#1F4D3C',
         description:s.description||'',aboutHtml:s.about_html||'',thumbnailUrl:image(s.thumbnail_url),
         depth:Number(s.message_depth??3),code:s.rt_library_drafts?.code??s.code??'',
         entries:s.rt_library_drafts?.entries??s.entries??[],versions:s.rt_library_drafts?.versions??s.versions??[],
@@ -1819,7 +1819,7 @@
         const id=crypto.randomUUID();
         await rpc('rt_save_library',{owner_id:uid,request_id_in:crypto.randomUUID(),kind:'script',item:id,op:'create',payload:{
           title:b.title||'Untitled Script',type:b.type==='advanced'?'advanced':'lorebook',
-          template:b.template||'basic',themeColor:b.themeColor||b.theme||'#C084FC',
+          template:b.template||'basic',themeColor:b.themeColor||b.theme||'#1F4D3C',
           description:b.description||'',aboutHtml:b.aboutHtml||'',thumbnailUrl:image(b.thumbnailUrl)||'',
           depth:Number(b.settings?.depth??b.depth??3),code:b.code||'',
           entries:Array.isArray(b.entries)?b.entries:[],isPublic:!!b.isPublic,
@@ -2591,7 +2591,7 @@
       const id=book.publicId || (/^[a-f0-9-]{36}$/i.test(book.id)?book.id:null);
       if (!book.isPublic && !id) return;
       const payload={title:book.title,type:'lorebook',description:book.description||'',
-        themeColor:book.themeColor||'#C084FC',depth:book.depth||3,isPublic:!!book.isPublic,
+        themeColor:book.themeColor||'#1F4D3C',depth:book.depth||3,isPublic:!!book.isPublic,
         allowCopyDownload:!!book.allowCopyDownload,publishNow:!!book.isPublic};
       if(Array.isArray(book.entries))payload.entries=book.entries;
       return rpc('rt_save_library',{owner_id:session.id,request_id_in:crypto.randomUUID(),kind:'script',

@@ -15,9 +15,9 @@
   --amber: #FBBF24;
   --danger: #FF4D6D;
   --line: rgba(247, 214, 230, .14);
-  --accent: #C084FC;
-  --accent-soft: rgba(192, 132, 252, .18);
-  --accent-border: rgba(192, 132, 252, .42);
+  --accent: #1F4D3C;
+  --accent-soft: rgba(31, 77, 60, .18);
+  --accent-border: rgba(31, 77, 60, .42);
   --max: 1440px;
 }
 
@@ -198,9 +198,9 @@ a { color: inherit; text-decoration: none; }
 }
 
 .sb-card {
-  --c-accent: #C084FC;
-  --c-soft: rgba(192,132,252,.16);
-  --c-border: rgba(192,132,252,.36);
+  --c-accent: #1F4D3C;
+  --c-soft: rgba(31, 77, 60,.16);
+  --c-border: rgba(31, 77, 60,.36);
   padding: 11px 12px;
   border-radius: 14px;
   border: 1px solid var(--line);

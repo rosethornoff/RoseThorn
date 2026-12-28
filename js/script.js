@@ -38,13 +38,13 @@ function escapeHtml(str) {
 
 function hexToRgb(hex) {
   const clean = String(hex || '').trim().replace(/^#/, '');
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [192, 132, 252];
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [31, 77, 60];
   return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
 }
 
 function resolveThemeHex(s) {
-  const raw = s?.themeColor || s?.theme || '#C084FC';
-  return NAMED_THEMES[raw] || (/^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#C084FC');
+  const raw = s?.themeColor || s?.theme || '#1F4D3C';
+  return NAMED_THEMES[raw] || (/^#[0-9a-fA-F]{6}$/.test(raw) ? raw : '#1F4D3C');
 }
 
 function formatRelativeTime(iso) {
@@ -698,7 +698,7 @@ async function initScriptPage() {
       id: targetId || 'scr_preview',
       title: 'New Lorebook',
       type: 'lorebook',
-      themeColor: '#C084FC',
+      themeColor: '#1F4D3C',
       description: '',
       depth: 3,
       isPublic: false,

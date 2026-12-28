@@ -15,9 +15,9 @@
   --amber: #FBBF24;
   --danger: #FF4D6D;
   --line: rgba(247, 214, 230, .14);
-  --accent: #C084FC;
-  --accent-soft: rgba(192, 132, 252, .18);
-  --accent-border: rgba(192, 132, 252, .42);
+  --accent: #1F4D3C;
+  --accent-soft: rgba(31, 77, 60, .18);
+  --accent-border: rgba(31, 77, 60, .42);
   --radius: 24px;
   --max: 1120px;
 }

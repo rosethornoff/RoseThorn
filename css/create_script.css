@@ -265,7 +265,7 @@ a { color: inherit; text-decoration: none; }
   border: 2.5px solid #fff;
   box-shadow: 0 0 0 1.5px rgba(0,0,0,.65), 0 2px 8px rgba(0,0,0,.6);
   transform: translate(-50%, -50%); pointer-events: none;
-  background: #C084FC;
+  background: #1F4D3C;
 }
 
 .theme-controls-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -329,9 +329,9 @@ a { color: inherit; text-decoration: none; }
 
 /* Live mini card preview */
 .live-script-preview {
-  --accent: #C084FC;
-  --accent-soft: rgba(192,132,252,.18);
-  --accent-border: rgba(192,132,252,.42);
+  --accent: #1F4D3C;
+  --accent-soft: rgba(31,77,60,.18);
+  --accent-border: rgba(31,77,60,.42);
   padding: 14px 16px; border-radius: 15px;
   border: 1px solid var(--accent-border);
   background:
@@ -450,7 +450,7 @@ html body [data-ui="p-margin"] { margin:4px 0 0; }
 
 /* Use the Bio workspace on the script creation page, matching the script's theme. */
 #scriptDesc[hidden]{display:none!important}
-#bioWrapper .bio-live-preview{background:color-mix(in srgb,var(--accent,#c084fc) 16%,#0a1612);color:var(--text);min-width:0}
+#bioWrapper .bio-live-preview{background:color-mix(in srgb,var(--accent,#1F4D3C) 16%,#0a1612);color:var(--text);min-width:0}
 #bioWrapper .bio-visual-editor,#bioWrapper .bio-html-editor{min-width:0;min-height:0;overflow:auto}
 #bioWrapper .bio-empty-preview{opacity:.6;font-size:13px;font-style:italic}
 #descCount.is-over-limit{color:#ff708c}

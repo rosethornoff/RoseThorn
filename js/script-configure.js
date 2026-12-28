@@ -6,7 +6,7 @@
 window.RosethornScriptConfigModal = (() => {
   const SCRIPT_COLORS_KEY = 'rosethorn_script_theme_colors_v1:'+window.RT.owner();
   const MAX_COLOR_SLOTS = 6;
-  const DEFAULT_THEME_HEX = '#C084FC';
+  const DEFAULT_THEME_HEX = '#1F4D3C';
   const FALLBACK_QUICK_COLORS = ['#C084FC', '#FB923C', '#F472B6', '#818CF8', '#39FF9E', '#38BDF8'];
   const NAMED_THEME_TO_HEX = {
     purple: '#C084FC', orange: '#FB923C', sunset: '#F472B6', midnight: '#818CF8',
@@ -21,9 +21,9 @@ window.RosethornScriptConfigModal = (() => {
   let draftThumbUrl = '';
 
   const colorState = {
-    hue: 270,
-    sat: 95,
-    light: 75,
+    hue: 158,
+    sat: 43,
+    light: 21,
     themeHex: DEFAULT_THEME_HEX,
     savedScriptColors: []
   };
@@ -248,13 +248,13 @@ window.RosethornScriptConfigModal = (() => {
                 <div class="rt-scfg-slider-row">
                   <div class="rt-scfg-slider-head">
                     <span>Brightness</span>
-                    <span id="rtScfgBrightVal">75%</span>
+                    <span id="rtScfgBrightVal">21%</span>
                   </div>
-                  <input type="range" id="rtScfgBright" class="rt-scfg-bright" min="16" max="86" value="75" aria-label="Theme color brightness" />
+                  <input type="range" id="rtScfgBright" class="rt-scfg-bright" min="16" max="86" value="21" aria-label="Theme color brightness" />
                 </div>
                 <div class="rt-scfg-hex-row">
                   <div class="rt-scfg-hex-sw" id="rtScfgHexSw"></div>
-                  <input type="text" id="rtScfgHexIn" class="rt-scfg-hex-in" value="#C084FC" maxlength="7" aria-label="HEX theme color code" />
+                  <input type="text" id="rtScfgHexIn" class="rt-scfg-hex-in" value="#1F4D3C" maxlength="7" aria-label="HEX theme color code" />
                   <button type="button" class="rt-scfg-fav-btn" id="rtScfgFavBtn" title="Save color to Favorites" aria-pressed="false">♡</button>
                 </div>
                 <div class="rt-scfg-dots-head">

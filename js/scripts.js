@@ -15,7 +15,7 @@ let sortMode = 'updated';
 let typeFilter = 'all';
 
 let editingScriptId = null;
-let selectedTheme = 'purple';
+let selectedTheme = '#1F4D3C';
 let draftEntries = [];
 let renamingId = null;
 let deletingId = null;
@@ -69,13 +69,13 @@ function hexToRgbTuple(hex) {
 function buildCardThemeStyle(themeVal) {
   const key = String(themeVal || '').trim().toLowerCase();
   const resolved = Object.hasOwn(NAMED_THEMES,key) ? NAMED_THEMES[key] : key;
-  const rgb = hexToRgbTuple(resolved) || [192,132,252];
+  const rgb = hexToRgbTuple(resolved) || [31,77,60];
   const color = '#' + rgb.map(c => c.toString(16).padStart(2,'0')).join('');
   return `--accent:${color};--accent-soft:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.18);--accent-border:rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.42);`;
 }
 
 function normalizeScript(raw, idx = 0) {
-  const rawTheme = raw.themeColor || raw.theme || '#C084FC';
+  const rawTheme = raw.themeColor || raw.theme || '#1F4D3C';
   return {
     publicId: raw.publicId,
     id: String(raw.id || ('scr_' + Date.now() + '_' + idx)),
@@ -266,7 +266,7 @@ function syncScriptTypeSections() {
 }
 
 function setSelectedTheme(theme) {
-  selectedTheme = theme || 'purple';
+  selectedTheme = theme || '#1F4D3C';
   document.querySelectorAll('#themeSwatches .swatch-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.theme === selectedTheme);
   });
@@ -279,7 +279,7 @@ function openScriptModal(script = null) {
   document.getElementById('scriptTypeSelect').value = script ? script.type : 'lorebook';
   document.getElementById('scriptDescInput').value = script ? script.aboutHtml || script.description : '';
   document.getElementById('scriptCodeInput').value = script ? script.code : '';
-  setSelectedTheme(script ? script.theme : 'purple');
+  setSelectedTheme(script ? script.theme : '#1F4D3C');
   draftEntries = script ? script.entries.map(e => ({ ...e })) : [{ title: '', keywords: '', content: '' }];
   syncScriptTypeSections();
   renderEntriesEditor();
