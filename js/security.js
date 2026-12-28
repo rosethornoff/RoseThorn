@@ -29,9 +29,9 @@
     else localStorage.setItem(store,'null');
     localStorage.removeItem('rosethorn_user');
   }
-  // KV adapter: the application still receives the identical data URI format it used before.
+  // Cloudinary media gateway: stored references and application-facing data URIs are unchanged.
   const mediaOrigin='https://media.rosethornoff.workers.dev';
-  const mediaWritesEnabled=true; // KV uploads fall back to the original database path on failure.
+  const mediaWritesEnabled=true; // New raster uploads are stored in Cloudinary.
   const mediaTimeout=ms=>window.AbortSignal?.timeout?AbortSignal.timeout(ms):undefined;
   const mediaRefPattern=()=>/https:\/\/media\.rosethornoff\.workers\.dev\/ref\/[a-f0-9]{64}\.(?:jpg|png|gif|webp)\?proof=[a-f0-9]{64}/g;
   const embeddedPattern=()=>/data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+/gi;
@@ -73,15 +73,15 @@
   async function uploadMedia(src,access,owner){
     if(!access||currentMediaOwner()!==owner)return src;
     try{
-      // Uploads and data reads both fall back to the existing Supabase behavior.
+      // Reuse already-hydrated protected references instead of re-uploading their data.
       for(const [key,val] of mediaCache)if(key.startsWith(owner+'\n')&&val===src)return key.slice(owner.length+1);
-      const m=src.match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+/=]+)$/i);if(!m||m[2].length>6990530)return src;
-      const raw=atob(m[2]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      const m=src.match(/^data:(image\/(?:jpeg|png|gif|webp));base64,([A-Za-z0-9+/=]+)$/i);if(!m)return src;if(m[2].length>6990530)throw Error('Image must be 5 MB or smaller.');
+      const raw=atob(m[2]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));if(bytes.byteLength>5242880)throw Error('Image must be 5 MB or smaller.');const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
       const key=owner+'\n'+digest+'.'+m[1],cached=uploadCache.get(key);if(cached)return cached;
-      const r=await send(mediaOrigin+'/upload',{method:'POST',headers:mediaHeaders(access,m[1].toLowerCase()),body:bytes,credentials:'omit',redirect:'error',signal:mediaTimeout(22000)});if(!r.ok)return src;
-      const {ref}=await r.json();if(typeof ref!=='string'||!new RegExp('^'+mediaRefPattern().source+'$').test(ref)||currentMediaOwner()!==owner)return src;
+      const r=await send(mediaOrigin+'/upload',{method:'POST',headers:mediaHeaders(access,m[1].toLowerCase()),body:bytes,credentials:'omit',redirect:'error',signal:mediaTimeout(22000)});if(!r.ok)throw Error(r.status===413?'Image must be 5 MB or smaller.':'Image upload failed. Try again.');
+      const {ref}=await r.json();if(typeof ref!=='string'||!new RegExp('^'+mediaRefPattern().source+'$').test(ref)||currentMediaOwner()!==owner)throw Error('Invalid media response.');
       uploadCache.set(key,ref);while(uploadCache.size>200)uploadCache.delete(uploadCache.keys().next().value);rememberMedia(ref,src,owner);return ref;
-    }catch{return src;}
+    }catch(e){throw Error(e?.message||'Image upload failed. Try again.');}
   }
   async function offloadMediaBody(path,body,access){
     if(!body||!access||!path.startsWith('/rest/v1/'))return body;
@@ -2233,12 +2233,12 @@
       const extensions={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'};
       const ext=extensions[file?.type];
       if(!ext||!file.size||file.size>5*1024*1024)fail(400);
-      const key=crypto.randomUUID()+'.'+ext;
-      const access=await token();
+      const id=crypto.randomUUID(),access=await token();
       if(!access)fail(401);
-      const response=await send(base+'/storage/v1/object/shop-cosmetics/'+key,{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':file.type,'x-upsert':'false'},body:file,credentials:'omit',redirect:'error',cache:'no-store'});
+      const response=await send(mediaOrigin+'/public-upload?kind=shop-cosmetics&id='+id,{method:'POST',headers:mediaHeaders(access,file.type),body:file,credentials:'omit',redirect:'error',cache:'no-store'});
       if(!response.ok)fail(response.status);
-      return base+'/storage/v1/object/public/shop-cosmetics/'+key;
+      const {url}=await response.json();if(typeof url!=='string'||!/^https:\/\//.test(url))fail(502);
+      return url;
     },
     async avatarFrames(keys) {
       await ready;
@@ -2459,9 +2459,10 @@
       await ready;if(preview||!session||!await RT.isAdmin())fail(403);
       if(!file?.size||file.size>5242880||!/^GIF8[79]a$/.test(new TextDecoder().decode(await file.slice(0,6).arrayBuffer())))throw Error('Choose a GIF file up to 5 MB.');
       const id=crypto.randomUUID(),access=await token();
-      const response=await send(base+'/storage/v1/object/approved-gifs/'+id+'.gif',{method:'POST',headers:{apikey,Authorization:'Bearer '+access,'Content-Type':'image/gif','x-upsert':'false'},body:file,credentials:'omit',redirect:'error',cache:'no-store'});
+      const response=await send(mediaOrigin+'/public-upload?kind=approved-gifs&id='+id,{method:'POST',headers:mediaHeaders(access,'image/gif'),body:file,credentials:'omit',redirect:'error',cache:'no-store'});
       if(!response.ok)fail(response.status);
-      return db('rt_approved_gifs','POST',{id,name:(file.name||'GIF').replace(/\.gif$/i,'').trim().slice(0,120)||'GIF'});
+      const {url}=await response.json();if(typeof url!=='string'||!/^https:\/\//.test(url)||!/\.gif$/i.test(new URL(url).pathname))fail(502);
+      return db('rt_approved_gifs','POST',{id,name:(file.name||'GIF').replace(/\.gif$/i,'').trim().slice(0,120)||'GIF',external_src:url});
     },
     async removeApprovedGif(id){await ready;if(preview||!session||!await RT.isAdmin())fail(403);return db('rt_approved_gifs?id=eq.'+uuid(id),'PATCH',{active:false});},
     async addApprovedGifLink(value){
