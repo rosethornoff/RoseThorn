@@ -6,7 +6,7 @@
     canvasColor:'#1a0a12', canvasColors:['#1a0a12'], canvasDir:'135deg',
     characterColor:'#14251e', characterColors:['#14251e'], characterDir:'135deg',
     userColor:'#382734', userColors:['#382734'], userDir:'135deg',
-    noContainers:false, pattern:'Rose', appearanceThemes:[], appearanceByChat:{},
+    noContainers:false, pattern:'Rose', appearanceThemes:[], appearanceByChat:{}, mobileFormatShortcuts:true,
     image:null, imageRef:null, bgBlur:0, bgDim:35, bgBrightness:100,
     fontSize:16, fontFamily:'inherit',
     textColor:'#f7e6ee', italicColor:'#b8a8b2', editedColor:'#c2b3ff',
@@ -232,6 +232,8 @@
     obj.userColor = obj.userColors[0];
   }
   function apply(src = saved) {
+    // Account preference, independent of the current chat's named appearance.
+    document.body.classList.toggle('rt-hide-mobile-format',src.mobileFormatShortcuts===false);
     if(src===saved)src=appearanceForChat(saved);
     ensureGradientArrays(src);
     const css = document.documentElement.style;
@@ -947,6 +949,11 @@ let activeColorPop = null;
       apply(editing);
     };
   }
+  el('mobileFormatShortcuts').onchange=e=>{
+    if(!editing||savingOptions)return;
+    editing.mobileFormatShortcuts=e.target.checked;
+    apply(editing);
+  };
   const previewBar=document.createElement('div');
   previewBar.className='rt-preview-bar';previewBar.hidden=true;
   previewBar.innerHTML='<span>Chat preview</span><button type="button" data-expand>↑ Continue editing</button><button type="button" data-save>Save</button><button type="button" data-cancel aria-label="Discard preview">×</button>';
@@ -981,6 +988,7 @@ let activeColorPop = null;
     GRAD_GROUPS.forEach(renderGradientControl);
     syncWallpaperSliders();syncTextPreview();
     el('noContainersToggle').checked=Boolean(editing.noContainers);
+    el('mobileFormatShortcuts').checked=editing.mobileFormatShortcuts!==false;
     el('backgroundFile').value='';
     el('removeImage').disabled=!(editing.image||editing.imageRef);
     updatePattern(editing.pattern);
@@ -1010,6 +1018,7 @@ let activeColorPop = null;
       if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
       const style=await durableAppearance(editing),id=existing?.id||crypto.randomUUID();
       const next=structuredClone(saved),themes=appearanceThemes(next);
+      next.mobileFormatShortcuts=editing.mobileFormatShortcuts!==false;
       next.appearanceThemes=existing?themes.map(theme=>theme.id===id?{id,name,style}:theme):[...themes,{id,name,style}];
       chatThemeAssignments(next,style,id);
       await upload(next);
@@ -1050,7 +1059,7 @@ let activeColorPop = null;
       restoreConnection(editing);
       el('connection').hidden=el('instructions').hidden=which==='appearance';
       el('connection').disabled=which==='appearance';
-      el('appearance').hidden=el('chatAppearanceThemes').hidden=which!=='appearance';
+      el('appearance').hidden=el('chatAppearanceThemes').hidden=el('mobileFormatPreference').hidden=which!=='appearance';
       if(which==='appearance'){syncThemeChoices();syncAppearanceControls();}
       el('dialogTitle').textContent=which==='appearance'?'Customize chat':'Chat settings';
       el('previewChatStyle').hidden=which!=='appearance';
@@ -1143,6 +1152,7 @@ let activeColorPop = null;
         if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
         const style=await durableAppearance(editing);
         const next=structuredClone(saved);
+        next.mobileFormatShortcuts=editing.mobileFormatShortcuts!==false;
         const theme=appearanceThemes(next).find(item=>item.id===selectedAppearance);
         const themeId=theme&&JSON.stringify(appearanceSnapshot(theme.style))===JSON.stringify(style)?theme.id:'';
         chatThemeAssignments(next,style,themeId);
