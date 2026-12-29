@@ -292,6 +292,13 @@ async function fetchCharactersFromDB({ tab, period, sort, query }) {
   }
 }
 
+function authorPublicBots(list) {
+  return (Array.isArray(list) ? list : []).filter(bot => bot && bot.isPublic !== false && bot.status !== 'scheduled' && bot.status !== 'private');
+}
+function rankAuthorBots(list) {
+  return authorPublicBots(list).sort((a,b) => (Number(b.messagesCount)||0) - (Number(a.messagesCount)||0)).slice(0,3);
+}
+
 async function fetchAuthorPreviewFromDB(authorHandle) {
   if (DB_CONFIG.authorsApiUrl) {
     try {
@@ -299,12 +306,13 @@ async function fetchAuthorPreviewFromDB(authorHandle) {
       const response = await fetch(url, { headers: DB_CONFIG.headers, credentials: 'include' });
       if (response.ok) {
         const data = await response.json();
+        const allByAuthor = authorPublicBots(Array.isArray(data.characters) ? data.characters : data.topBots);
         return {
           username: data.username || authorHandle,
           avatarUrl: data.avatarUrl || data.avatar_url || null,
-          totalBots: data.totalBots ?? (data.topBots || data.characters || []).length,
-          totalMessages: data.totalMessages ?? 0,
-          topBots: (data.topBots || data.characters || []).slice(0, 3)
+          totalBots: data.totalBots ?? allByAuthor.length,
+          totalMessages: data.totalMessages ?? allByAuthor.reduce((sum,bot)=>sum+(Number(bot.messagesCount)||0),0),
+          topBots: rankAuthorBots(allByAuthor)
         };
       }
     } catch (err) {
@@ -312,11 +320,9 @@ async function fetchAuthorPreviewFromDB(authorHandle) {
     }
   }
 
-  const allByAuthor = characters.filter(c => c.author === authorHandle);
-  const topBots = [...allByAuthor]
-    .sort((a, b) => (b.messagesCount || 0) - (a.messagesCount || 0))
-    .slice(0, 3);
-  const totalMessages = allByAuthor.reduce((sum, b) => sum + (b.messagesCount || 0), 0);
+  const allByAuthor = authorPublicBots(characters.filter(c=>String(c.author||'').toLowerCase()===String(authorHandle).toLowerCase()));
+  const topBots = rankAuthorBots(allByAuthor);
+  const totalMessages = allByAuthor.reduce((sum,b)=>sum+(Number(b.messagesCount)||0),0);
 
   return {
     username: authorHandle,
