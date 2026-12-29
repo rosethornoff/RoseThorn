@@ -1095,3 +1095,31 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
 @media (max-width: 520px) {
   #chatTabs:not([hidden]) button { flex: 1 1 45%; }
 }
+
+/* Saved chat appearances and two-symbol background patterns. */
+#chatAppearanceThemes {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  margin:4px 0 16px;
+}
+#chatAppearanceThemes select {width:100%;min-width:0;}
+#chatAppearanceThemes > * {min-width:0;}
+#saveChatTheme {white-space:nowrap;min-height:38px;padding-inline:12px;}
+.chat-pattern-options {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
+}
+#optionsDialog .chat-pattern-options button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  min-height:63px;padding:8px 4px;border-radius:10px;font-size:11px;
+  background:rgba(16,40,31,.45);border:1px solid rgba(247,214,230,.16);
+}
+#optionsDialog .chat-pattern-options button:hover,
+#optionsDialog .chat-pattern-options button[aria-pressed=true] {
+  border-color:var(--rose);color:var(--rose);
+  background:rgba(255,47,135,.10);
+}
+.chat-pattern-icons {display:flex;align-items:center;gap:4px;color:inherit;}
+.chat-pattern-icons svg {width:22px;height:22px;display:block;}
+@media(max-width:360px) {
+  .chat-pattern-options{grid-template-columns:repeat(3,minmax(0,1fr));}
+  #saveChatTheme{padding-inline:7px;font-size:12px;}
+}

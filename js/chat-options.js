@@ -6,14 +6,99 @@
     canvasColor:'#1a0a12', canvasColors:['#1a0a12'], canvasDir:'135deg',
     characterColor:'#14251e', characterColors:['#14251e'], characterDir:'135deg',
     userColor:'#382734', userColors:['#382734'], userDir:'135deg',
-    noContainers:false,
-    image:null, bgBlur:0, bgDim:35, bgBrightness:100,
+    noContainers:false, pattern:'Rose', appearanceThemes:[], appearanceByChat:{},
+    image:null, imageRef:null, bgBlur:0, bgDim:35, bgBrightness:100,
     fontSize:16, fontFamily:'inherit',
     textColor:'#f7e6ee', italicColor:'#b8a8b2', editedColor:'#c2b3ff',
     boldColor:'#ffffff', codeColor:'#39ff9e', dialogueColor:'#ffd6e8'
   };
   let saved = structuredClone(defaults), editing, db, owner, wallURL, section;
   const dialog = el('optionsDialog');
+  const chatId=new URLSearchParams(location.search).get('id')||'';
+  const chatKey=/^(?:local:)?[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(chatId)?chatId:'';
+  const patternTypes=['Rose','Star','Heart','Flame','Cat','Flower','Wings','None'];
+  const appearanceKeys=['canvasColor','canvasColors','canvasDir','characterColor','characterColors','characterDir','userColor','userColors','userDir','noContainers','pattern','image','imageRef','bgBlur','bgDim','bgBrightness','fontSize','fontFamily','textColor','italicColor','editedColor','boldColor','codeColor','dialogueColor'];
+  const patternPair=name=>name==='Rose'?['bloom','bud']:['chat-pattern-'+name.toLowerCase()+'-a','chat-pattern-'+name.toLowerCase()+'-b'];
+  let selectedAppearance='',wallSource=null,wallPending=false,wallSequence=0;
+  const wallpaperCache=new Map();
+  function appearanceSnapshot(source){
+    const value={};
+    for(const key of appearanceKeys)value[key]=structuredClone(Object.hasOwn(source||{},key)?source[key]:defaults[key]);
+    ensureGradientArrays(value);
+    if(!patternTypes.includes(value.pattern))value.pattern='Rose';
+    return value;
+  }
+  function appearanceThemes(data=saved){return Array.isArray(data.appearanceThemes)?data.appearanceThemes.filter(theme=>theme&&typeof theme.id==='string'&&typeof theme.name==='string'&&theme.style):[];}
+  function appearanceForChat(data=saved){
+    const entry=chatKey&&data.appearanceByChat?.[chatKey];
+    return appearanceSnapshot(entry?.style?{...data,...entry.style}:data);
+  }
+  function appliedTheme(data=saved){
+    const entry=chatKey&&data.appearanceByChat?.[chatKey];
+    const theme=appearanceThemes(data).find(item=>item.id===entry?.themeId);
+    return theme&&JSON.stringify(appearanceSnapshot(theme.style))===JSON.stringify(appearanceForChat(data))?theme.id:'';
+  }
+  // Encode the private reference so older open tabs cannot hydrate every saved wallpaper.
+  function wallpaperRef(value){
+    if(typeof value!=='string')return null;
+    let ref=value;
+    if(value.startsWith('rtref:'))try{ref=decodeURIComponent(value.slice(6));}catch{return null;}
+    return RT.isPluginMediaRef(ref)?ref:null;
+  }
+  function storedWallpaperRef(ref){return 'rtref:'+encodeURIComponent(ref);}
+  function rememberWallpaper(ref,blob){
+    wallpaperCache.delete(ref);wallpaperCache.set(ref,blob);
+    while(wallpaperCache.size>3)wallpaperCache.delete(wallpaperCache.keys().next().value);
+  }
+  function setWallpaper(blob){
+    if(wallURL)URL.revokeObjectURL(wallURL);
+    wallURL=blob?URL.createObjectURL(blob):null;
+    document.body.classList.toggle('has-wallpaper',!!wallURL);
+    document.documentElement.style.setProperty('--wall',wallURL?'url("'+wallURL+'")':'none');
+  }
+  function showWallpaper(src){
+    const source=src.image instanceof Blob?src.image:wallpaperRef(src.imageRef);
+    if(source===wallSource&&(wallURL||wallPending||!source))return;
+    wallSource=source;wallPending=false;const sequence=++wallSequence;
+    if(source instanceof Blob){setWallpaper(source);return;}
+    if(!source){setWallpaper(null);return;}
+    const cached=wallpaperCache.get(source);
+    if(cached){setWallpaper(cached);return;}
+    setWallpaper(null);wallPending=true;
+    RT.downloadPluginReference(source,'chat-background').then(blob=>{
+      if(!owner||RT.owner()!==owner.slice(5))return;
+      rememberWallpaper(source,blob);
+      if(sequence===wallSequence){wallPending=false;setWallpaper(blob);}
+    }).catch(()=>{if(sequence===wallSequence){wallPending=false;if(dialog.open&&section==='appearance')el('optionStatus').textContent='Background image unavailable. Reopen the chat to retry.';}});
+  }
+  async function durableAppearance(source){
+    const style=appearanceSnapshot(source);
+    if(style.image instanceof Blob){
+      if(style.image.size>5000000)throw Error('Choose a background image up to 5 MB.');
+      const ref=await RT.uploadPluginReference(style.image);
+      rememberWallpaper(ref,style.image);style.imageRef=storedWallpaperRef(ref);style.image=null;
+    }
+    if(style.imageRef){const ref=wallpaperRef(style.imageRef);if(!ref)throw Error('Invalid background reference.');style.imageRef=storedWallpaperRef(ref);}
+    return style;
+  }
+  function chatThemeAssignments(data,style,themeId){
+    if(!chatKey){Object.assign(data,style);return;}
+    data.appearanceByChat={...(data.appearanceByChat||{}),[chatKey]:{themeId:themeId||'',style}};
+  }
+  function updatePattern(name){
+    if(!patternTypes.includes(name))name='Rose';
+    const wall=el('chatPatternWall');if(!wall)return;
+    wall.toggleAttribute('hidden',name==='None');
+    if(name!=='None'){
+      const pair=patternPair(name);
+      wall.querySelectorAll('#roseTile > use').forEach((use,index)=>{
+        const id='#'+pair[index%2];
+        use.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',id);
+        use.setAttribute('href',id);
+      });
+    }
+    el('chatPatternOptions')?.querySelectorAll('button[data-pattern]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.pattern===name)));
+  }
   function forStorage(data){
     const value=structuredClone(data);
     for(const entry of [value,...(value.profiles||[])]){
@@ -147,6 +232,7 @@
     obj.userColor = obj.userColors[0];
   }
   function apply(src = saved) {
+    if(src===saved)src=appearanceForChat(saved);
     ensureGradientArrays(src);
     const css = document.documentElement.style;
     css.setProperty('--canvas', src.canvasColors[0]);
@@ -164,10 +250,8 @@
       css.setProperty('--canvas-ink', luminance > 0.38 ? '#26131d' : '#fff0f7');
     }
 
-    if (wallURL) URL.revokeObjectURL(wallURL);
-    wallURL = src.image && URL.createObjectURL(src.image);
-    document.body.classList.toggle('has-wallpaper', !!wallURL);
-    css.setProperty('--wall', wallURL ? 'url("' + wallURL + '")' : 'none');
+    updatePattern(src.pattern);
+    showWallpaper(src);
     css.setProperty('--wall-blur', `${Number(src.bgBlur ?? 0)}px`);
     css.setProperty('--wall-dim', String((Number(src.bgDim ?? 35)) / 100));
     css.setProperty('--wall-bright', `${Number(src.bgBrightness ?? 100)}%`);
@@ -185,6 +269,11 @@
   }
   let revision=-1,pulling,legacy=false,localOnly=false;
   async function pack(value){
+    // Migrate an existing account wallpaper when it fits the site limit. If offline,
+    // keep the previous wallpaper rather than losing it while saving other settings.
+    if(value.image instanceof Blob&&value.image.size<=5000000){
+      try{const ref=await RT.uploadPluginReference(value.image);rememberWallpaper(ref,value.image);value.imageRef=storedWallpaperRef(ref);value.image=null;}catch{}
+    }
     const data=structuredClone(value);
     delete data.syncRevision;
     if(data.image){
@@ -213,10 +302,10 @@
     await cache(value).catch(()=>{});
   }
   async function pull(){
-    if(!owner||dialog.open)return;
+    if(!owner||dialog.open||!previewBar.hidden)return;
     const account=owner.slice(5);
     const remote=await RT.chatConfig(account,'options',revision);
-    if(dialog.open||remote.version<revision)return;
+    if(dialog.open||!previewBar.hidden||remote.version<revision)return;
     if(remote.value){
       const data=remote.value;
       if(data.image){
@@ -863,12 +952,82 @@ let activeColorPop = null;
   previewBar.innerHTML='<span>Chat preview</span><button type="button" data-expand>↑ Continue editing</button><button type="button" data-save>Save</button><button type="button" data-cancel aria-label="Discard preview">×</button>';
   document.body.append(previewBar);
   let savingOptions=false;
+  const patternOptions=el('chatPatternOptions');
+  for(const name of patternTypes){
+    const button=document.createElement('button');button.type='button';button.dataset.pattern=name;button.setAttribute('aria-pressed','false');
+    if(name!=='None'){
+      const icons=document.createElement('span');icons.className='chat-pattern-icons';
+      for(const id of patternPair(name)){
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('viewBox','0 0 512 512');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','currentColor');
+        const use=document.createElementNS('http://www.w3.org/2000/svg','use');use.setAttribute('href','#'+id);svg.append(use);icons.append(svg);
+      }
+      button.append(icons);
+    }
+    const label=document.createElement('span');label.textContent=name;button.append(label);
+    button.onclick=()=>{if(!editing||savingOptions)return;editing.pattern=name;apply(editing);};
+    patternOptions.append(button);
+  }
+  function syncThemeChoices(){
+    const select=el('chatThemeChoice');
+    select.replaceChildren(new Option('Current customization',''),...appearanceThemes().map(theme=>new Option(theme.name,theme.id)));
+    select.value=selectedAppearance;
+    if(window.RosethornCustomSelect)window.RosethornCustomSelect.sync(select);
+  }
+  function syncAppearanceControls(){
+    for(const key of appearanceKeys)if(el(key)&&editing[key]!=null)el(key).value=editing[key];
+    el('fontFamilySelect').value=editing.fontFamily||'inherit';
+    if(window.RosethornCustomSelect)window.RosethornCustomSelect.sync(el('fontFamilySelect'));
+    GRAD_GROUPS.forEach(renderGradientControl);
+    syncWallpaperSliders();syncTextPreview();
+    el('noContainersToggle').checked=Boolean(editing.noContainers);
+    el('backgroundFile').value='';
+    el('removeImage').disabled=!(editing.image||editing.imageRef);
+    updatePattern(editing.pattern);
+  }
+  function readAppearanceControls(){
+    for(const key of fields)if(el(key)&&!el(key).closest('#connection,#instructions')&&appearanceKeys.includes(key))editing[key]=el(key).value;
+  }
+  el('chatThemeChoice').onchange=()=>{
+    if(!editing||savingOptions)return;
+    const id=el('chatThemeChoice').value,theme=appearanceThemes().find(item=>item.id===id);
+    selectedAppearance=theme?.id||'';
+    Object.assign(editing,theme?appearanceSnapshot(theme.style):appearanceForChat(saved));
+    syncAppearanceControls();apply(editing);
+    el('optionStatus').textContent='Theme preview. Save to apply to this chat.';
+  };
+  async function saveNamedTheme(){
+    if(!editing||savingOptions||section!=='appearance')return;
+    const draft=editing;
+    const name=await window.rtChatQuestion('Chat theme name','Save','');
+    if(!name||draft!==editing||!dialog.open||savingOptions)return;
+    const existing=appearanceThemes().find(theme=>theme.name.toLowerCase()===name.toLowerCase());
+    if(existing&&!await window.rtChatQuestion('Replace "'+existing.name+'"?','Replace'))return;
+    const button=el('saveChatTheme');
+    savingOptions=true;button.disabled=true;el('chatThemeChoice').disabled=true;
+    try{
+      readAppearanceControls();
+      if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
+      const style=await durableAppearance(editing),id=existing?.id||crypto.randomUUID();
+      const next=structuredClone(saved),themes=appearanceThemes(next);
+      next.appearanceThemes=existing?themes.map(theme=>theme.id===id?{id,name,style}:theme):[...themes,{id,name,style}];
+      chatThemeAssignments(next,style,id);
+      await upload(next);
+      saved=next;selectedAppearance=id;
+      Object.assign(editing,appearanceSnapshot(style));
+      syncThemeChoices();syncAppearanceControls();apply(editing);
+      el('optionStatus').textContent='Theme saved.';
+      document.dispatchEvent(new Event('chat-display-change'));
+    }catch(error){el('optionStatus').textContent=error.message||'Could not save theme.';}
+    finally{savingOptions=false;button.disabled=false;el('chatThemeChoice').disabled=false;if(window.RosethornCustomSelect)window.RosethornCustomSelect.sync(el('chatThemeChoice'));}
+  }
+  el('saveChatTheme').onclick=saveNamedTheme;
   function expandPreview(){
     previewBar.hidden=true;dialog.showModal();el('previewChatStyle').focus();
   }
   el('previewChatStyle').onclick=()=>{
     if(section!=='appearance'||savingOptions)return;
-    for(const key of fields)if(el(key)&&!el(key).closest('#connection,#instructions'))editing[key]=el(key).value;
+    readAppearanceControls();
     apply(editing);dialog.close();previewBar.hidden=false;previewBar.querySelector('[data-expand]').focus();
   };
   previewBar.querySelector('[data-expand]').onclick=expandPreview;
@@ -880,6 +1039,7 @@ let activeColorPop = null;
       if(dialog.open)return;
       section=which; dialog.dataset.side=which==='appearance'?'right':'left';
       editing=structuredClone(saved);
+      if(which==='appearance'){Object.assign(editing,appearanceForChat(saved));selectedAppearance=appliedTheme(saved);}
       ensurePromptSets(editing);
       for(const key of fields) if(el(key)) el(key).value=editing[key]??'';
       loadPrompt();
@@ -890,12 +1050,13 @@ let activeColorPop = null;
       restoreConnection(editing);
       el('connection').hidden=el('instructions').hidden=which==='appearance';
       el('connection').disabled=which==='appearance';
-      el('appearance').hidden=which!=='appearance';
+      el('appearance').hidden=el('chatAppearanceThemes').hidden=which!=='appearance';
+      if(which==='appearance'){syncThemeChoices();syncAppearanceControls();}
       el('dialogTitle').textContent=which==='appearance'?'Customize chat':'Chat settings';
       el('previewChatStyle').hidden=which!=='appearance';
       el('optionStatus').textContent='';
       el('presetFile').value=el('backgroundFile').value='';
-      el('removeImage').disabled=!editing.image;
+      el('removeImage').disabled=!(editing.image||editing.imageRef);
       profileList(); tabs(editing.mode); choices(); window.ChatTools.open(which);dialog.showModal();
       dialog.querySelector('.options-scroll').scrollTop=0;
     });
@@ -963,10 +1124,10 @@ let activeColorPop = null;
   };
   el('backgroundFile').onchange=e=>{
     const file=e.target.files[0]; if(!file)return;
-    if(!['image/png','image/jpeg','image/webp'].includes(file.type)){el('optionStatus').textContent='Choose a PNG, JPEG or WebP image.';return;}
-    editing.image=file;el('removeImage').disabled=false;apply(editing);
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5000000){el('optionStatus').textContent='Choose a PNG, JPEG or WebP image up to 5 MB.';e.target.value='';return;}
+    editing.image=file;editing.imageRef=null;el('removeImage').disabled=false;apply(editing);
   };
-  el('removeImage').onclick=async()=>{if(!await askRemove('Remove this background image?'))return;editing.image=null;el('backgroundFile').value='';el('removeImage').disabled=true;};
+  el('removeImage').onclick=async()=>{if(!await askRemove('Remove this background image?'))return;editing.image=null;editing.imageRef=null;el('backgroundFile').value='';el('removeImage').disabled=true;apply(editing);};
   el('optionsForm').onsubmit=async e=>{
     e.preventDefault();
     if(savingOptions)return;
@@ -977,6 +1138,18 @@ let activeColorPop = null;
     const previewSave=previewBar.querySelector('[data-save]');
     savingOptions=true;previewSave.disabled=true;previewSave.textContent='Saving…';
     try {
+      if(section==='appearance'){
+        readAppearanceControls();
+        if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
+        const style=await durableAppearance(editing);
+        const next=structuredClone(saved);
+        const theme=appearanceThemes(next).find(item=>item.id===selectedAppearance);
+        const themeId=theme&&JSON.stringify(appearanceSnapshot(theme.style))===JSON.stringify(style)?theme.id:'';
+        chatThemeAssignments(next,style,themeId);
+        await upload(next);
+        saved=next;apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
+        return;
+      }
       if(section==="settings" && editing.mode==="preset")remember();
       if(section==='settings'){
         rememberPrompt();
