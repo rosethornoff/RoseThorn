@@ -371,10 +371,12 @@
   // Group only the covers requested by rendered cards. Invalidate on edits.
   const covers=new Map(),pendingCovers=new Map();
   let coverTimer;
-  async function upcoming(rows,author=null){
-    const future=await rpc('rt_upcoming_cards',{author}).catch(()=>[]);
+  function mergeUpcoming(rows,future,author=null){
     const today=new Date().toDateString(),seen=new Set(rows.map(r=>r.id));
     return [...future.filter(r=>!seen.has(r.id)&&(author||new Date(r.publish_at).toDateString()===today)),...rows];
+  }
+  async function upcoming(rows,author=null){
+    return mergeUpcoming(rows,await rpc('rt_upcoming_cards',{author}).catch(()=>[]),author);
   }
   function cover(item,placeholder){
     if(placeholder&&item?.status==='scheduled'){
@@ -1086,12 +1088,17 @@
     }
     return rows;
   }
-  function card(c){
+  function cardBioData(raw){
+    if(!raw)return {bioHtml:'',description:''};
     const t=document.createElement('template');
-    const bioHtml=cleanBio(c.bio_html);
-    t.innerHTML=(bioHtml||String(c.bio_html||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
+    const bioHtml=cleanBio(raw);
+    t.innerHTML=(bioHtml||String(raw||'')).replace(/<br>|<\/(p|div|li|h2|h3)>/gi,' ');
     t.content.querySelectorAll('style').forEach(node=>node.remove());
     const description=Array.from(visibleMessage(t.content.textContent).replace(/\s+/g,' ').trim().slice(0,960)).slice(0,480).join('');
+    return {bioHtml,description};
+  }
+  function card(c){
+    const {bioHtml,description}=cardBioData(c.bio_html);
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,messagesCount:c.scheduled_messages||0,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
@@ -1120,6 +1127,60 @@
       rows.push(...page);
       if(page.length<100)return rows;
     }
+  }
+  // Catalogue pagination: only the current page needs rich bios and protected portraits.
+  // Cache is account/version scoped, in memory, and bounded; no media is written to storage.
+  const catalogCache=new Map(),catalogPending=new Map();
+  let catalogBytes=0;
+  function cacheCatalog(key,value){
+    const bytes=2*((value.avatarUrl||'').length+(value.bioHtml||'').length+(value.description||'').length);
+    if(bytes>24*1024*1024||new RegExp(mediaRefPattern().source).test((value.avatarUrl||'')+(value.bioHtml||'')))return;
+    if(catalogCache.has(key))catalogBytes-=catalogCache.get(key).bytes;
+    catalogCache.delete(key);catalogCache.set(key,{value,bytes});catalogBytes+=bytes;
+    while(catalogCache.size>64||catalogBytes>24*1024*1024){
+      const oldest=catalogCache.keys().next().value;
+      catalogBytes-=catalogCache.get(oldest).bytes;catalogCache.delete(oldest);
+    }
+  }
+  async function catalogCards(items){
+    await ready;
+    const owner=session?.id||'guest',keyOf=c=>[owner,c.id,c.updatedAt||''].join(':');
+    const needs=new Map(),promises=new Map();
+    for(const c of items){
+      if(!c||!c.catalogPreview)continue;
+      const key=keyOf(c);
+      if(promises.has(key))continue;
+      const cached=catalogCache.get(key);
+      if(cached){
+        catalogCache.delete(key);catalogCache.set(key,cached);
+        promises.set(key,Promise.resolve(cached.value));
+      }else if(catalogPending.has(key))promises.set(key,catalogPending.get(key));
+      else needs.set(key,c);
+    }
+    const missing=[...needs];
+    for(let i=0;i<missing.length;i+=32){
+      const batch=missing.slice(i,i+32);
+      const ids=batch.map(([,c])=>uuid(c.id)).join(',');
+      // RLS and the existing media gateway still authorize every record and file.
+      const request=db('characters?select=id,avatar_display,bio_html&id=in.('+ids+')&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)').then(rows=>new Map(rows.map(row=>[row.id,row])));
+      for(const [key,c] of batch){
+        const pending=request.then(rows=>{
+          if((session?.id||'guest')!==owner)return null;
+          const row=rows.get(c.id);
+          if(!row)return null;
+          const src=image(row.avatar_display);
+          const value={...cardBioData(row.bio_html),avatarUrl:src,imageUrl:src};
+          cacheCatalog(key,value);
+          return value;
+        }).finally(()=>{if(catalogPending.get(key)===pending)catalogPending.delete(key);});
+        catalogPending.set(key,pending);promises.set(key,pending);
+      }
+    }
+    return Promise.all(items.map(async c=>{
+      if(!c||!c.catalogPreview)return c;
+      const details=await promises.get(keyOf(c));
+      return details?{...c,...details,catalogPreview:false}:null;
+    }));
   }
   function profilePost(t){
     const items=Array.isArray(t.attachments)?t.attachments.filter(Boolean):[];
@@ -1691,22 +1752,25 @@
     if(path==='/me/characters'||path==='/characters'&&method==='GET'){
       const mine=path.startsWith('/me/');
       if(mine&&!uid)fail(401);
+      const summary=!mine&&Routes.page==='index'&&query.get('catalog')==='summary';
       const feed=Routes.page==='polls'?compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id','avatar_url:avatar_display,id,user_id'):compactCards.replace('(username)','(username,display_name)');
-      const rows=await allRows((mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):feed)+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
+      const select=mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):summary?feed.replace('bio_html,',''):feed;
       const includeScheduled=!mine&&query.has('tab');
-      const cards=includeScheduled?await upcoming(rows):rows;
-      let blocked=new Set(),blockedCreators=new Set();
-      if(!mine&&uid){
-        const normal=t=>tagKey(t).replace(/[-_\s]/gu,'');
-        blockedCreators=new Set((await db('blocked_users?select=blocked_id&user_id=eq.'+uuid(uid)).catch(()=>[])).map(row=>row.blocked_id));
-        try{
-          const {tags}=await route('/me/blocked-tags','GET',{},new URLSearchParams());
-          blocked=new Set(tags.map(normal));
-        }catch{
-          try{blocked=new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+uid)??localStorage.getItem('rosethorn_blocked_tags')??'[]').map(normal))}catch{}
-        }
-      }
-      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!blockedCreators.has(c.authorId)&&!c.tags.some(t=>blocked.has(tagKey(t).replace(/[-_\s]/gu,'')))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      const normal=t=>tagKey(t).replace(/[-_\s]/gu,'');
+      const blockedUsers=!mine&&uid?db('blocked_users?select=blocked_id&user_id=eq.'+uuid(uid)).catch(()=>[]):Promise.resolve([]);
+      const blockedTags=!mine&&uid?route('/me/blocked-tags','GET',{},new URLSearchParams()).then(({tags})=>tags).catch(()=>{
+        try{return JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+uid)??localStorage.getItem('rosethorn_blocked_tags')??'[]')}catch{return []}
+      }):Promise.resolve([]);
+      const [rows,future,blockedRows,tagRows]=await Promise.all([
+        allRows(select+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id'),
+        includeScheduled?rpc('rt_upcoming_cards',{author:null}).catch(()=>[]):Promise.resolve([]),
+        blockedUsers,blockedTags
+      ]);
+      const cards=includeScheduled?mergeUpcoming(rows,future):rows;
+      const blocked=new Set((Array.isArray(tagRows)?tagRows:[]).map(normal)),blockedCreators=new Set(blockedRows.map(row=>row.blocked_id));
+      const items=cards.map(card).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!blockedCreators.has(c.authorId)&&!c.tags.some(t=>blocked.has(normal(t)))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      if(summary)for(const item of items)if(item.status==='public')item.catalogPreview=true;
+      return activity(items,'character');
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
     if(match||path==='/characters'){
@@ -2692,7 +2756,7 @@
       ? db('post_comment_likes','POST',{comment_id:uuid(id)})
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,characterPageSize,characterPages,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,characterPageSize,characterPages,catalogCards,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:async()=>{
       await ready;if(!session||preview)fail(403);
       return db('notifications?user_id=eq.'+uuid(session.id)+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});

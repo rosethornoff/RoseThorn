@@ -271,6 +271,7 @@ async function fetchCharactersFromDB({ tab, period, sort, query }) {
     period,
     sort,
     q: query || '',
+    catalog: 'summary',
     ...(tab === 'new'
       ? {
           maxMessages: String(NEW_BOT_MAX_MESSAGES),
@@ -321,7 +322,7 @@ async function fetchAuthorPreviewFromDB(authorHandle) {
   }
 
   const allByAuthor = authorPublicBots(characters.filter(c=>String(c.author||'').toLowerCase()===String(authorHandle).toLowerCase()));
-  const topBots = rankAuthorBots(allByAuthor);
+  const topBots = (await RT.catalogCards(rankAuthorBots(allByAuthor))).filter(Boolean);
   const totalMessages = allByAuthor.reduce((sum,b)=>sum+(Number(b.messagesCount)||0),0);
 
   return {
@@ -469,7 +470,7 @@ function clearRenderedCards() {
 const feedCards=new Map();
 function feedCard(char){
   const cached=feedCards.get(char.id);
-  if(cached?.data===char&&cached.liked===favoriteIds.has(char.id)){
+  if(cached&&cached.liked===favoriteIds.has(char.id)&&['updatedAt','name','author','cardColor','status','messagesCount','bioHtml','avatarUrl'].every(key=>cached.data[key]===char[key])&&JSON.stringify(cached.data.tags)===JSON.stringify(char.tags)){
 
     return cached.element;
   }
@@ -842,11 +843,12 @@ function renderSpotlight(list) {
     navigateToBotPage(featured);
   };
 }
-let feedPage=1,feedFilters='',feedPageSize=0;
+let feedPage=1,feedFilters='',feedPageSize=0,feedRenderVersion=0,renderedFeedKey='';
 const feedPages=document.createElement('nav');
 feedPages.hidden=true;
 botsGrid.after(feedPages);
-function renderFeed() {
+async function renderFeed() {
+  const version=++feedRenderVersion;
   const query = searchInput.value.trim().toLocaleLowerCase('en');
   const cfg = TAB_CONFIG[activeTab];
 
@@ -903,14 +905,33 @@ function renderFeed() {
   feedFilters=filters;
   feedPageSize=size;
   if(activeTab==='favorites')toolbarInfo.textContent='♥ '+new Intl.NumberFormat('en-US').format(list.length)+' saved character'+(list.length===1?'':'s');
-  feedPage=RT.characterPages(feedPages,list.length,feedPage,size,n=>{feedPage=n;renderFeed();botsHeading.scrollIntoView({block:'center'});});
-  const next=list.slice((feedPage-1)*size,feedPage*size).map(feedCard);
-  const old=botsGrid.querySelectorAll('.bot-card,.skeleton-card');
-  if(old.length!==next.length||next.some((el,i)=>el!==old[i])){
-    clearRenderedCards();
-    emptyState.before(...next);
+  feedPage=Math.max(1,Math.min(feedPage,Math.max(1,Math.ceil(list.length/size))));
+  const wanted=list.slice((feedPage-1)*size,feedPage*size),featured=pickCharacterOfTheWeek(characters);
+  const renderKey=JSON.stringify([filters,feedPage,size,list.length,...wanted.map(c=>[c.id,c.updatedAt,c.messagesCount,favoriteIds.has(c.id)])]);
+  const request=featured&&!wanted.some(c=>c.id===featured.id)?[...wanted,featured]:wanted;
+  if(renderKey!==renderedFeedKey){showSkeletons(5);feedPages.hidden=true;renderedFeedKey='';}
+  try{
+    // Do not display a partial catalogue: wait for all selected cards, never for other pages.
+    const loaded=await RT.catalogCards(request);
+    if(version!==feedRenderVersion)return;
+    const byId=new Map(loaded.filter(Boolean).map(c=>[c.id,c]));
+    const next=wanted.map(c=>byId.get(c.id)).filter(Boolean).map(feedCard);
+    feedPage=RT.characterPages(feedPages,list.length,feedPage,size,n=>{feedPage=n;renderFeed();botsHeading.scrollIntoView({block:'center'});});
+    const old=botsGrid.querySelectorAll('.bot-card,.skeleton-card');
+    if(old.length!==next.length||next.some((el,i)=>el!==old[i])){
+      clearRenderedCards();
+      emptyState.before(...next);
+    }
+    const featuredCard=featured&&byId.get(featured.id);
+    renderSpotlight(featuredCard?[featuredCard]:[]);
+    emptyState.style.display=next.length?'none':'block';
+    errorState.style.display='none';
+    renderedFeedKey=renderKey;
+  }catch(err){
+    if(version!==feedRenderVersion)return;
+    console.error('Could not load catalogue page',err);
+    clearRenderedCards();feedPages.hidden=true;emptyState.style.display='none';errorState.style.display='block';renderedFeedKey='';
   }
-  emptyState.style.display = list.length ? 'none' : 'block';
 }
 
 window.addEventListener('resize',()=>{if(feedPageSize&&RT.characterPageSize(botsGrid)!==feedPageSize)renderFeed();});
@@ -963,17 +984,16 @@ async function loadCharacters() {
     for(const c of characters)if(typeof c.liked==='boolean')c.liked?favoriteIds.add(c.id):favoriteIds.delete(c.id);
     characters.forEach(c => { if (Array.isArray(c.tags)) mergeDbTagsIntoIndex(c.tags); });
     if(linkedTag){for(const [key,info] of selectedHomeTags)if(siteDbTagsIndex.has(key))selectedHomeTags.set(key,siteDbTagsIndex.get(key));renderHomeSelectedTags();}
-    renderSpotlight(characters);
     updateCounters();
     renderSubTabs();
-    renderFeed();
+    await renderFeed();
   } catch (err) {
     console.error('Database load error:', err);
     if(!characters.length){clearRenderedCards();feedPages.hidden=true;errorState.style.display='block';}
   }finally{loadingFeed=false;}
 }
 function refreshVisibleFeed(){
-  if(!document.hidden&&Date.now()-lastFeed>5000){loadCharacters();refreshFollowedAuthors();}
+  if(!document.hidden&&Date.now()-lastFeed>30000){loadCharacters();refreshFollowedAuthors();}
 }
 document.addEventListener('visibilitychange',refreshVisibleFeed);
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshVisibleFeed();});

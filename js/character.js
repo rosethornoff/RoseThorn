@@ -2205,6 +2205,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
 }
 
 async function loadSessionAndPersonasFromDB() {
+  const personas=window.RosethornChats.personas().catch(()=>[]);
   try {
     const res = await fetch(DB_CONFIG.meUrl, { headers: DB_CONFIG.headers, credentials: 'include' });
     if (res.ok) {
@@ -2220,16 +2221,20 @@ async function loadSessionAndPersonasFromDB() {
     console.info('Auth DB endpoint not connected yet:', err);
   }
 
-  PERSONAS = await window.RosethornChats.personas();
+  PERSONAS = await personas;
   activePersonaId = PERSONAS.find(p => p.isDefault)?.id || '';
 }
 
 async function loadCharacterFromDB() {
-  await loadSessionAndPersonasFromDB();
-
   const params = new URLSearchParams(window.location.search);
   const requestedId = params.get('id');
   const requestedDraftId = params.get('draft');
+  // Run independent reads together; keep the existing complete-page reveal.
+  const sessionTask=loadSessionAndPersonasFromDB();
+  const commentsTask=requestedId&&!requestedDraftId?fetch(API.endpoints.characterComments(requestedId),{
+    headers:DB_CONFIG.headers,credentials:'include'
+  }).then(async res=>{if(!res.ok)return null;const data=await res.json();return Array.isArray(data)?data:(data.comments||data.data||[]);}).catch(()=>null):Promise.resolve(null);
+  const followingTask=window.RosethornFollowing.list().catch(()=>[]);
   let loaded = false;
 
   if (requestedDraftId) {
@@ -2269,18 +2274,9 @@ async function loadCharacterFromDB() {
     } catch (_) {}
   }
 
-  if (requestedId && loaded) {
-    try {
-      const cRes = await fetch(API.endpoints.characterComments(requestedId), {
-        headers: DB_CONFIG.headers,
-        credentials: 'include'
-      });
-      if (cRes.ok) {
-        const cData = await cRes.json();
-        comments = Array.isArray(cData) ? cData : (cData.comments || cData.data || []);
-      }
-    } catch (_) {}
-  }
+  const [,loadedComments,authors]=await Promise.all([sessionTask,commentsTask,followingTask,loaded?refreshContinueChat():Promise.resolve()]);
+  if(requestedId&&loaded&&Array.isArray(loadedComments))comments=loadedComments;
+  if(loaded&&BOT_DATA.author)isFollowingCreator=authors.includes(window.RosethornFollowing.normalize(BOT_DATA.author));
 
   if (!loaded) {
     BOT_DATA = createEmptyBotData();
@@ -2304,16 +2300,11 @@ async function loadCharacterFromDB() {
   setInterval(refreshCounts,30000);
   renderBioAndDefinition();
   renderSoundtrack();
-  if(loaded)refreshContinueChat();
   renderLorebook();
   renderPersonas();
   renderComments();
   syncSettingsUI();
   if (loaded && BOT_DATA.author) {
-    try {
-      const authors = await window.RosethornFollowing.list();
-      isFollowingCreator = authors.includes(window.RosethornFollowing.normalize(BOT_DATA.author));
-    } catch (_) { /* The mutation still handles unauthenticated visitors. */ }
     renderCreatorFollow();
     creatorFollowButton.disabled = false;
   }
