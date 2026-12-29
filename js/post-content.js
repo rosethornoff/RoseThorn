@@ -41,6 +41,8 @@ function syncPostTableFrame(table){
 function sanitizeRichHtml(dirty) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(dirty || '', 'text/html');
+  // Editor-only buttons, navigation and menus must never enter the saved post.
+  doc.querySelectorAll('[data-rt-gallery-ui]').forEach(node=>node.remove());
   for(const n of doc.querySelectorAll('span[data-rt-emoji]'))n.replaceWith(doc.createTextNode(n.textContent));
   const allowed = new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','SPAN','FONT','A','IMG','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','CAPTION']);
   const walker = (node) => {
@@ -64,9 +66,11 @@ function sanitizeRichHtml(dirty) {
         const src=postImageUrl(child.getAttribute('src')),alt=String(child.getAttribute('alt')||'').slice(0,200);
         const width=child.style.width||child.getAttribute('width')||'';
         const left=child.style.marginLeft,right=child.style.marginRight;
+        const spoiler=child.getAttribute('data-rt-spoiler')==='true';
         if(!src){child.remove();return}
         for(const attr of [...child.attributes])child.removeAttribute(attr.name);
         child.src=src;child.alt=alt;child.loading='lazy';child.referrerPolicy='no-referrer';
+        if(spoiler)child.dataset.rtSpoiler='true';
         if(/^\d{1,3}%$/.test(width))child.style.width=Math.max(10,Math.min(100,parseInt(width)))+'%';
         else if(width==='auto')child.style.width='auto';
         else if(/^\d{1,4}(?:px)?$/.test(width))child.style.width=Math.max(10,Math.min(1600,parseInt(width)))+'px';
@@ -97,8 +101,12 @@ function sanitizeRichHtml(dirty) {
       const vertical = child.style.verticalAlign;
       const colspan = Number(child.getAttribute('colspan'));
       const rowspan = Number(child.getAttribute('rowspan'));
+      const galleryMode=['DIV','SPAN'].includes(child.tagName)&&['collage','carousel'].includes(child.dataset.rtPostGallery)?child.dataset.rtPostGallery:'';
+      const galleryTrack=['DIV','SPAN'].includes(child.tagName)&&child.dataset.rtGalleryTrack==='1'&&child.parentElement?.hasAttribute('data-rt-post-gallery');
 
       for (const attr of [...child.attributes]) child.removeAttribute(attr.name);
+      if(galleryMode)child.dataset.rtPostGallery=galleryMode;
+      if(galleryTrack)child.dataset.rtGalleryTrack='1';
       if (child.tagName === 'A' && /^https?:\/\/[^\s"'<>]+$/i.test(href || '')) {child.href=href;child.target='_blank';child.rel='noopener noreferrer';}
       if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color)) child.style.color = color;
       if (['left','center','right','justify'].includes(align)) child.style.textAlign = align;
@@ -215,112 +223,258 @@ window.RosethornPostTags = (() => {
 
 /* Shared published-post image carousel and long-post collapse, independent of source HTML. */
 window.RTPostPresentation=(()=>{
-  const measurements=new WeakMap();const observer=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries){if(!target.isConnected){observer.unobserve(target);measurements.delete(target);}else measurements.get(target)?.();}}):null;
-  const controls=new WeakMap();
-  const galleryIcon='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11M3 16l4-4 3 3 2-2 5 5"/><circle cx="12" cy="10" r="1"/></svg>';
-  const imagesIn=el=>el?[...el.querySelectorAll('img[src]')].filter(img=>!img.closest('[data-rt-emoji]')):[];
-  function gallery(images,{preview=false,onRemove,onAdd,selected=0}={}){
-    const shell=document.createElement('div');shell.className='rt-post-carousel'+(preview?' rt-gallery-preview':'');
-    const track=document.createElement('div');track.className='rt-post-carousel-track';track.setAttribute('aria-label',preview?'Gallery preview':'Post images');track.tabIndex=0;
-    const nav=document.createElement('div');nav.className='rt-post-carousel-nav';
-    const previous=document.createElement('button'),next=document.createElement('button'),counter=document.createElement('span');
-    const thumbList=document.createElement('div');thumbList.className='rt-gallery-thumbs';thumbList.setAttribute('aria-label','Image thumbnails');
-    previous.type=next.type='button';previous.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';next.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';previous.setAttribute('aria-label','Previous image');next.setAttribute('aria-label','Next image');
-    let active=Math.max(0,Math.min(images.length-1,selected));
-    const thumbs=[];
-    function sync(){
-      if(track.clientWidth)active=Math.max(0,Math.min(images.length-1,Math.round(track.scrollLeft/track.clientWidth)));
-      counter.textContent=images.length?(active+1)+' / '+images.length:'0 / 0';
-      previous.disabled=active===0;next.disabled=active>=images.length-1;
-      thumbs.forEach((b,i)=>b.setAttribute('aria-current',String(i===active)));
-    }
-    const go=(i,behavior='smooth')=>{if(!images.length)return;active=Math.max(0,Math.min(images.length-1,i));track.scrollTo({left:track.clientWidth*active,behavior});if(behavior==='auto')sync();};
-    function cloneImage(img){const copy=document.createElement('img');copy.src=img.src;copy.alt=img.alt||'Post image';copy.decoding='async';copy.draggable=false;return copy;}
-    images.forEach((img,i)=>{
-      const slide=document.createElement('div');slide.className='rt-post-carousel-slide';slide.setAttribute('aria-label','Image '+(i+1)+' of '+images.length);
-      if(preview)slide.append(cloneImage(img));
-      else{
-        const wrapper=img.closest('.post-attachment');
-        const node=wrapper||(img.parentElement?.tagName==='A'&&img.parentElement.textContent.trim()===''?img.parentElement:img);
-        const gifControls=node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
-        img.style.width='';img.style.maxWidth='';img.style.height='';img.style.float='';img.style.margin='';
-        slide.append(node);if(gifControls)slide.append(gifControls);
+  const groupSelector='[data-rt-post-gallery]';
+  const groupStates=new WeakMap(),editorStates=new WeakMap(),measurements=new WeakMap();
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries){if(!target.isConnected){observer.unobserve(target);measurements.delete(target);}else measurements.get(target)?.();}}):null;
+  const paths={
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+    gallery:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M2 7v10M22 7v10"/>',
+    collage:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M13 3v18M13 12h8"/>',
+    previous:'<path d="m15 6-6 6 6 6"/>',next:'<path d="m9 6 6 6-6 6"/>',
+    replace:'<path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 4M19 16a7 7 0 0 1-12 3l-3-4"/>',
+    paste:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 16l3-3 2 2 3-3"/>',
+    edit:'<path d="M4 8h13a3 3 0 0 1 3 3v9M8 4v13a3 3 0 0 0 3 3h9M4 8h4M8 4v4"/>',
+    spoiler:'<path d="M3 3l18 18M10 10a3 3 0 0 0 4 4M2 12s4-6 10-6a12 12 0 0 1 10 6s-1 2-3 4M6 17c-2-2-4-5-4-5"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7M10 10v7m4-7v7"/>'
+  };
+  const svg=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
+  function iconButton(icon,label,fn){
+    const b=document.createElement('button');b.type='button';b.innerHTML=svg(icon);b.title=label;b.setAttribute('aria-label',label);
+    b.addEventListener('pointerdown',e=>e.preventDefault());
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();fn?.(e);};return b;
+  }
+  const imagesIn=el=>el?[...el.querySelectorAll('img[src]')].filter(img=>!img.closest('[data-rt-emoji],[data-rt-gallery-ui]')):[];
+  function nodeFor(img){
+    const anchor=img.parentElement?.tagName==='A'&&img.parentElement.textContent.trim()===''&&img.parentElement.querySelectorAll('img').length===1?img.parentElement:img;
+    return img.closest('.post-attachment')||anchor;
+  }
+  function createGroup(mode){
+    const group=document.createElement('span');group.dataset.rtPostGallery=mode;
+    const track=document.createElement('span');track.dataset.rtGalleryTrack='1';group.append(track);return {group,track};
+  }
+  function addToTrack(track,img,published=false){
+    const node=nodeFor(img);
+    const gif=published&&node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
+    if(gif){const tile=document.createElement('span');tile.className='rt-gallery-tile';tile.append(node,gif);track.append(tile);}
+    else track.append(node);
+  }
+  function initGroup(group,editing=false,layout=()=>{}){
+    let state=groupStates.get(group);
+    if(!state){
+      let track=group.querySelector(':scope > [data-rt-gallery-track]');
+      if(!track){track=document.createElement('span');track.dataset.rtGalleryTrack='1';const imgs=imagesIn(group);group.append(track);imgs.forEach(img=>addToTrack(track,img,!editing));}
+      // GIF actions are part of the selected tile, not another gallery slide.
+      if(!editing)for(const img of imagesIn(track)){
+        const node=nodeFor(img);
+        const gif=node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
+        if(gif&&node.parentElement===track){const tile=document.createElement('span');tile.className='rt-gallery-tile';node.before(tile);tile.append(node,gif);}
       }
-      track.append(slide);
-      const thumb=document.createElement('button');thumb.type='button';thumb.setAttribute('aria-label','View image '+(i+1));const pic=cloneImage(img);pic.loading='lazy';pic.alt='';thumb.append(pic);thumb.onclick=()=>go(i);thumbs.push(thumb);thumbList.append(thumb);
-    });
-    previous.onclick=()=>go(active-1);next.onclick=()=>go(active+1);track.addEventListener('scroll',sync,{passive:true});
-    track.addEventListener('keydown',e=>{if(e.target!==track)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(active+(e.key==='ArrowRight'?1:-1));}});
-    if(images.length){nav.append(previous,counter,next);shell.append(track,nav);if(images.length>1)shell.append(thumbList);}
-    if(preview){
-      const toolbar=document.createElement('div');toolbar.className='rt-gallery-preview-actions';
-      const add=document.createElement('button');add.type='button';add.className='tool-button';add.textContent='+ Add images';add.onclick=onAdd;toolbar.append(add);
-      if(images.length){
-        const remove=document.createElement('button');remove.type='button';remove.className='tool-button';remove.textContent='Remove image';remove.onclick=()=>onRemove?.(images[active],active);toolbar.append(remove);
-      }else{const hint=document.createElement('span');hint.textContent='Add at least two images to create a gallery.';toolbar.prepend(hint);}
-      shell.append(toolbar);
+      group.querySelectorAll(':scope > [data-rt-gallery-ui]').forEach(n=>n.remove());
+      const nav=document.createElement('span');nav.className='rt-inline-gallery-nav';nav.dataset.rtGalleryUi='1';nav.contentEditable='false';
+      const dots=document.createElement('span');dots.className='rt-inline-gallery-dots';
+      const index=()=>Math.min(Math.max(0,imagesIn(track).length-1),Math.max(0,Math.round(track.scrollLeft/Math.max(1,track.clientWidth))));
+      const go=(i,behavior='smooth')=>track.scrollTo({left:track.clientWidth*Math.max(0,Math.min(imagesIn(track).length-1,i)),behavior});
+      const previous=iconButton('previous','Previous image',()=>go(index()-1)),next=iconButton('next','Next image',()=>go(index()+1));
+      previous.className='rt-gallery-previous';next.className='rt-gallery-next';nav.append(previous,next,dots);group.append(nav);
+      function sync(){const i=index(),n=imagesIn(track).length;previous.disabled=i<=0;next.disabled=i>=n-1;[...dots.children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));layout();}
+      track.addEventListener('scroll',sync,{passive:true});
+      state={track,nav,dots,sync,go,lastCount:-1,lastMode:'',layout};groupStates.set(group,state);
     }
-    requestAnimationFrame(()=>{go(active,'auto');sync()});
-    return {shell,index:()=>active};
+    const count=imagesIn(state.track).length,mode=group.dataset.rtPostGallery;
+    if(editing&&group.getAttribute('contenteditable')!=='false')group.contentEditable='false';
+    if(group.dataset.rtGalleryCount!==String(count))group.dataset.rtGalleryCount=String(count);
+    if(state.lastCount!==count||state.lastMode!==mode){
+      const changedMode=state.lastMode!==mode;state.lastCount=count;state.lastMode=mode;
+      state.nav.hidden=mode!=='carousel'||count<2;
+      state.dots.replaceChildren(...Array.from({length:count},(_,i)=>{
+        const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','View image '+(i+1));b.onclick=e=>{e.preventDefault();e.stopPropagation();state.go(i);};return b;
+      }));
+      if(changedMode)state.go(0,'auto');
+      state.sync();
+    }
+    return state;
+  }
+  function toolbarIcons(root){
+    root.querySelectorAll('[data-post-table],[data-post-link],[data-post-image],#postTagsToggleBtn,[data-inline-tags-toggle]').forEach(b=>{
+      if(!b.hasAttribute('aria-label'))b.setAttribute('aria-label',b.title||b.textContent.trim());
+      for(const node of [...b.childNodes]){
+        if(node.nodeType===3&&/^(?:table|link|image|tags)\s*$/i.test(node.textContent.trim()))node.remove();
+        if(node.nodeType===1&&node.tagName==='SPAN'&&/^(?:table|link|image|tags)$/i.test(node.textContent.trim()))node.remove();
+      }
+      b.classList.add('rt-post-tool-icon');
+    });
   }
   function control(container,checked=false){
     const root=container.closest('#postComposer,[data-inline-editor]')||container;
-    const existing=root.querySelector('.rt-post-carousel-toggle');if(existing)return existing;
-    const field=root.querySelector('#postEditor,.inline-rich-editor');
+    if(editorStates.has(root))return editorStates.get(root);
+    toolbarIcons(root);
+    const field=root.querySelector('#postEditor,.inline-rich-editor');if(!field)return;
     const tray=root.querySelector('#attachmentTray,[data-edit-attachments]');
-    const imageButton=root.querySelector('[data-post-image]');
-    const button=document.createElement('button');button.type='button';button.className='rt-post-carousel-toggle tool-button';button.setAttribute('aria-pressed',String(checked));button.title='Switch between individual images and a swipeable image gallery';button.innerHTML=galleryIcon+'<span>Gallery</span>';
-    if(imageButton)imageButton.after(button);else container.append(button);
-    if(!field)return button;
-    const preview=document.createElement('div');preview.className='rt-gallery-draft';preview.hidden=true;field.after(preview);
-    let last=[],lastSources=[],lastEnabled=null,current=null,frame=0,selected=0;
-    const onAdd=()=>{
-      const fileInput=root.querySelector('#postFiles');
-      if(fileInput){fileInput.click();}else imageButton?.click();
-    };
-    const onRemove=(img,i)=>{
-      selected=i;
-      if(field.contains(img)){
-        window.RosethornPostImages?.clear();
-        const wrapper=img.parentElement?.tagName==='A'&&img.parentElement.textContent.trim()===''?img.parentElement:img;wrapper.remove();
-        field.dispatchEvent(new Event('input',{bubbles:true}));
-      }else img.closest('[data-file-id],[data-keep-attachment]')?.querySelector('button')?.click();
-    };
-    function repaint(){
-      frame=0;const isEnabled=enabled(root);
-      const images=isEnabled?[...imagesIn(field),...imagesIn(tray)]:[];
-      const sources=images.map(img=>img.getAttribute('src')+'|'+img.alt);
-      if(lastEnabled===isEnabled&&images.length===last.length&&images.every((img,i)=>img===last[i]&&sources[i]===lastSources[i]))return;
-      selected=current?.index()??selected;
-      last=images;lastSources=sources;lastEnabled=isEnabled;
-      root.classList.toggle('rt-gallery-mode',isEnabled&&images.length>0);
-      preview.hidden=!isEnabled;
-      if(!isEnabled){preview.replaceChildren();current=null;selected=0;return;}
-      current=gallery(images,{preview:true,onRemove,onAdd,selected});
-      preview.replaceChildren(current.shell);
+    root.classList.add('rt-gallery-editor-host');
+    root.querySelector('.rt-post-carousel-toggle')?.remove();
+    field.querySelectorAll('[data-rt-gallery-ui]').forEach(n=>n.remove());
+    const overlay=document.createElement('div');overlay.className='rt-gallery-controls-layer';
+    overlay.contentEditable='false';root.append(overlay);
+    let frame=0,legacy=checked,menu=null,observed=new Set();
+    const controls=new Map(),resizer=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+    function changed(){field.dispatchEvent(new Event('input',{bubbles:true}));queue();}
+    function closeMenu(){menu?.remove();menu=null;}
+    function makeImage(src){const img=document.createElement('img');img.src=src;img.alt=/^data:image\/gif;|\.gif(?:[?#]|$)/i.test(src)?'GIF':'';img.referrerPolicy='no-referrer';img.style.width='100%';img.style.maxWidth='100%';img.style.height='auto';return img;}
+    function replaceImage(img,paste=false){
+      closeMenu();window.RosethornPostImages?.clear();
+      const dlg=window.RTEditorMedia?.pickImage({approvedOnly:true,apply:src=>{if(!field.contains(img))return;img.src=src;img.alt=makeImage(src).alt;changed();}});
+      if(paste)dlg?.querySelector('[data-media-paste]')?.click();
     }
-    function queue(){if(!frame)frame=requestAnimationFrame(repaint);}
-    const watch=new MutationObserver(queue);watch.observe(field,{childList:true,subtree:true,attributes:true,attributeFilter:['src','alt']});if(tray)watch.observe(tray,{childList:true,subtree:true,attributes:true,attributeFilter:['src','alt']});
+    async function editImage(img){
+      closeMenu();if(!field.contains(img))return;
+      if(window.RTImageCrop&&!/^GIF/i.test(img.alt)&&!/^data:image\/gif;|\.gif(?:[?#]|$)/i.test(img.src)){
+        try{
+          const r=await fetch(img.src,{credentials:'omit'});if(!r.ok)throw Error();
+          const blob=await r.blob();if(!/^image\/(?:png|jpeg|webp)$/.test(blob.type)||blob.size>5*1024*1024)throw Error();
+          const file=new File([blob],'post-image',{type:blob.type}),cropped=await window.RTImageCrop(file);
+          if(cropped&&cropped!==file&&field.contains(img)){const src=await RT.prepareImage(cropped,1600);if(postImageUrl(src)){img.src=src;changed();}}
+          return;
+        }catch{}
+      }
+      window.RosethornPostImages?.select(field,img);
+    }
+    function normalize(group){
+      if(!group?.isConnected)return;
+      const imgs=imagesIn(group);
+      if(imgs.length>1){initGroup(group,true,queue);return;}
+      if(imgs.length===1){const node=nodeFor(imgs[0]);group.before(node);}
+      group.remove();
+    }
+    function removeImage(img){
+      closeMenu();window.RosethornPostImages?.clear();
+      const group=img.closest(groupSelector);nodeFor(img).remove();normalize(group);changed();
+    }
+    function addImage(target){
+      closeMenu();window.RosethornPostImages?.clear();
+      window.RTEditorMedia?.pickImage({approvedOnly:true,apply:src=>{
+        if(!field.contains(target))return;
+        let group=target.matches(groupSelector)?target:target.closest(groupSelector),track;
+        if(!group){
+          const {group:g,track:t}=createGroup('collage');group=g;track=t;
+          nodeFor(target).before(group);addToTrack(track,target);if(!group.nextSibling)group.after(document.createElement('br'));
+        }else track=initGroup(group,true,queue).track;
+        track.append(makeImage(src));legacy=false;
+        initGroup(group,true,queue);changed();
+      }});
+    }
+    function toggleGroup(group){
+      closeMenu();group.dataset.rtPostGallery=group.dataset.rtPostGallery==='collage'?'carousel':'collage';
+      initGroup(group,true,queue);changed();
+    }
+    function showMenu(img,anchor){
+      if(menu){const same=menu.dataset.anchor===anchor.dataset.key;closeMenu();if(same)return;}
+      menu=document.createElement('div');menu.className='rt-gallery-image-menu';menu.dataset.anchor=anchor.dataset.key;
+      const options=[['replace','Replace image',()=>replaceImage(img)],['paste','Paste from clipboard',()=>replaceImage(img,true)],['edit','Edit image',()=>editImage(img)],['spoiler',img.dataset.rtSpoiler==='true'?'Remove spoiler':'Hide under spoiler',()=>{closeMenu();if(img.dataset.rtSpoiler==='true')delete img.dataset.rtSpoiler;else img.dataset.rtSpoiler='true';changed();}],['trash','Delete image',()=>removeImage(img)]];
+      for(const [icon,label,action] of options){const btn=iconButton(icon,label,action);btn.append(document.createTextNode(label));if(icon==='trash')btn.classList.add('rt-gallery-delete');menu.append(btn);}
+      overlay.append(menu);
+      const rect=root.getBoundingClientRect(),ar=anchor.getBoundingClientRect();
+      menu.style.left=Math.max(4,Math.min(ar.left-rect.left,rect.width-menu.offsetWidth-5))+'px';
+      const room=Math.min(rect.bottom,window.innerHeight)-ar.bottom;menu.style.top=Math.max(4,room<menu.offsetHeight+4&&ar.top-rect.top>menu.offsetHeight?ar.top-rect.top-menu.offsetHeight-4:ar.bottom-rect.top+4)+'px';
+    }
+    function elementControls(target,kind){
+      let entry=controls.get(target);if(!entry){entry={};controls.set(target,entry);}
+      if(entry[kind])return entry[kind];
+      const box=document.createElement('span');box.className='rt-gallery-image-controls';box.dataset.key=String(++control.serial);
+      if(kind==='image'){
+        const more=iconButton('more','Image options',()=>showMenu(target,box));box.append(more);
+      }else{
+        if(target.matches(groupSelector)){
+          const modeButton=iconButton('gallery','Switch to carousel',()=>toggleGroup(target));modeButton.dataset.modeButton='1';box.append(modeButton);
+        }
+        box.append(iconButton('plus','Add image to collage',()=>addImage(target)));
+      }
+      overlay.append(box);entry[kind]=box;return box;
+    }
+    function position(box,target,side,clip){
+      const r=target.getBoundingClientRect(),rr=root.getBoundingClientRect(),f=field.getBoundingClientRect();
+      const top=Math.max(r.top,f.top,clip?.top??-Infinity),left=Math.max(r.left,f.left,clip?.left??-Infinity),right=Math.min(r.right,f.right,clip?.right??Infinity),bottom=Math.min(r.bottom,f.bottom,clip?.bottom??Infinity);
+      box.hidden=right-left<24||bottom-top<22||!root.getClientRects().length;
+      if(box.hidden)return;
+      box.style.top=(top-rr.top+5)+'px';
+      box.style.left=(side==='right'?Math.max(left+2,right-box.offsetWidth-5):left+5)-rr.left+'px';
+    }
+    function queue(){if(!frame)frame=requestAnimationFrame(refresh);}
+    function refresh(){
+      frame=0;
+      if(!root.isConnected){watch.disconnect();resizer?.disconnect();document.removeEventListener('scroll',queue,true);document.removeEventListener('pointerdown',onOutside,true);window.removeEventListener('resize',queue);return;}
+      const imgs=imagesIn(field),groups=[...field.querySelectorAll(groupSelector)],live=new Set([...imgs,...groups]);
+      for(const [node,entry] of controls)if(!live.has(node)){Object.values(entry).forEach(box=>box.remove());controls.delete(node);closeMenu();}
+      if(resizer){
+        const next=new Set([field,root,...imgs,...groups]);
+        for(const node of observed)if(!next.has(node))resizer.unobserve(node);
+        for(const node of next)if(!observed.has(node))resizer.observe(node);
+        observed=next;
+      }
+      for(const group of groups){
+        if(imagesIn(group).length<2){normalize(group);queue();continue;}
+        const state=initGroup(group,true,queue);
+        const right=elementControls(group,'add'),btn=right.querySelector('[data-mode-button]');
+        const carousel=group.dataset.rtPostGallery==='carousel',label=carousel?'Switch to collage':'Switch to carousel';
+        if(btn.title!==label){btn.innerHTML=svg(carousel?'collage':'gallery');btn.title=label;btn.setAttribute('aria-label',label);}
+        position(right,group,'right');
+        const clip=state.track.getBoundingClientRect();
+        for(const img of imagesIn(group))position(elementControls(img,'image'),img,'left',clip);
+      }
+      for(const img of imgs){
+        if(!img.isConnected)continue;
+        if(img.closest(groupSelector)){
+          controls.get(img)?.add?.remove();if(controls.get(img))delete controls.get(img).add;
+          continue;
+        }
+        position(elementControls(img,'image'),img,'left');position(elementControls(img,'add'),img,'right');
+      }
+    }
+    const watch=new MutationObserver(queue);watch.observe(field,{childList:true,subtree:true,attributes:true,attributeFilter:['src','alt','style','data-rt-post-gallery','data-rt-spoiler']});
+    document.addEventListener('scroll',queue,true);window.addEventListener('resize',queue);
     field.addEventListener('input',queue);
-    button.onclick=()=>{window.RosethornPostImages?.clear();button.setAttribute('aria-pressed',String(!enabled(root)));repaint();};
-    controls.set(button,repaint);repaint();return button;
+    const onOutside=e=>{if(!overlay.contains(e.target))closeMenu();};document.addEventListener('pointerdown',onOutside,true);
+    root.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
+    // Existing editor image selection handles individual image sizing and alignment.
+    // Avoid opening it over gallery controls when tapping a tile.
+    field.addEventListener('click',e=>{const img=e.target.closest?.('img');if(img?.closest(groupSelector)){e.preventDefault();e.stopPropagation();}},true);
+    editorStates.set(root,{legacy:()=>legacy,reset:()=>{legacy=false;closeMenu();queue();}});
+    if(checked)queueMicrotask(()=>{const imgs=imagesIn(field);if(!field.querySelector(groupSelector)&&imgs.length>1&&!imagesIn(tray).length){const {group,track}=createGroup('carousel');nodeFor(imgs[0]).before(group);imgs.forEach(img=>addToTrack(track,img));if(!group.nextSibling)group.after(document.createElement('br'));legacy=false;changed();}});
+    queue();return editorStates.get(root);
   }
-  function enabled(container){return container?.querySelector('.rt-post-carousel-toggle')?.getAttribute('aria-pressed')==='true';}
-  function reset(container){const b=container?.querySelector('.rt-post-carousel-toggle');if(b){b.setAttribute('aria-pressed','false');controls.get(b)?.();}}
+  control.serial=0;
+  function enabled(container){const state=container&&editorStates.get(container);return !!state?.legacy()&&!container.querySelector(groupSelector);}
+  function reset(container){editorStates.get(container)?.reset();}
   function decorate(body,attachmentRoot,carousel){
     if(!body||body.dataset.rtPresentation)return;
     body.dataset.rtPresentation='1';
-    if(carousel){
+    const groups=[...body.querySelectorAll(groupSelector)];
+    for(const group of groups){const imgs=imagesIn(group);if(imgs.length>1)initGroup(group);else{if(imgs.length===1)group.before(nodeFor(imgs[0]));group.remove();}}
+    // Compatibility for posts created with the former all-post carousel checkbox.
+    // Keep that gallery inside the editable post body, not as a separate block.
+    if(carousel&&!groups.length){
       const imgs=[...imagesIn(body),...(attachmentRoot?[...attachmentRoot.querySelectorAll(':scope > .post-attachment img, :scope > img')]:[])];
-      if(imgs.length>1)body.after(gallery(imgs).shell);
+      if(imgs.length>1){
+        const {group,track}=createGroup('carousel');
+        const first=imgs.find(img=>body.contains(img));if(first)nodeFor(first).before(group);else body.append(group);
+        imgs.forEach(img=>addToTrack(track,img,true));initGroup(group);
+      }
     }
+    for(const img of body.querySelectorAll('img[data-rt-spoiler="true"]')){img.tabIndex=0;img.setAttribute('aria-label','Spoiler image — select to reveal');}
     const more=document.createElement('button');more.type='button';more.className='rt-post-read-more';more.textContent='Read more';more.setAttribute('aria-expanded','false');more.hidden=true;
     body.after(more);let expanded=false;
-    const measure=()=>{if(!body.isConnected)return;const long=body.scrollHeight>380;if(!long&&!expanded){more.hidden=true;body.classList.remove('rt-post-folded');return;}more.hidden=false;body.classList.toggle('rt-post-folded',!expanded);};
+    const measure=()=>{if(!body.isConnected)return;const galleryHeight=[...body.querySelectorAll(groupSelector)].reduce((sum,g)=>sum+g.offsetHeight,0);const long=body.scrollHeight-galleryHeight>380;if(!long&&!expanded){more.hidden=true;body.classList.remove('rt-post-folded');return;}more.hidden=false;body.classList.toggle('rt-post-folded',!expanded);};
     more.onclick=()=>{expanded=!expanded;more.textContent=expanded?'Show less':'Read more';more.setAttribute('aria-expanded',String(expanded));body.classList.toggle('rt-post-folded',!expanded);};
     requestAnimationFrame(measure);
     for(const image of body.querySelectorAll('img'))image.addEventListener('load',measure,{once:true});
     if(observer){measurements.set(body,measure);observer.observe(body);}
   }
+  document.addEventListener('click',e=>{
+    const img=e.target.closest?.('img[data-rt-spoiler="true"]');
+    if(!img||img.closest('#postEditor,.inline-rich-editor')||img.dataset.rtSpoilerRevealed==='true')return;
+    if(!img.closest('.post-body,.rt-post-content'))return;
+    e.preventDefault();e.stopImmediatePropagation();img.dataset.rtSpoilerRevealed='true';img.removeAttribute('aria-label');
+  },true);
+  document.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.matches?.('img[data-rt-spoiler="true"]:not([data-rt-spoiler-revealed])')){e.preventDefault();e.target.click();}});
   return {control,enabled,reset,decorate};
 })();
