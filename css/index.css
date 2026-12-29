@@ -1254,3 +1254,24 @@ body:has(#loginModal.open) .site-header{filter:blur(7px);pointer-events:none}
 .rt-notification-comment{display:block;margin-top:3px;color:#e3c2d0;font-size:12px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;}
 
 .author-avatar{position:relative;width:64px;height:64px;flex:0 0 64px;aspect-ratio:1;overflow:visible}.author-avatar>img{width:100%;height:100%;max-width:none;aspect-ratio:1;object-fit:cover;border-radius:inherit}.author-id{min-width:0}.author-banner-actions [hidden]{display:none!important}.rt-creator-report{width:min(420px,calc(100% - 24px));background:var(--surface,#10251f);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px}.rt-creator-report::backdrop{background:#0009}.rt-creator-report form{display:grid;gap:12px}.rt-creator-report label{display:grid;gap:6px}.rt-creator-report select,.rt-creator-report textarea{background:#10241d;color:inherit;border:1px solid var(--line);border-radius:8px;padding:9px;width:100%}.rt-creator-report form>div{display:flex;justify-content:flex-end;gap:8px}@media(max-width:600px){.author-avatar{width:52px;height:52px;flex-basis:52px}.author-banner-actions{gap:6px}}
+
+/* Compact creator preview actions: keep all desktop controls beside the identity. */
+.author-banner{flex-wrap:nowrap;gap:12px}
+.author-id{flex:1 1 auto;min-width:0}
+.author-id>div:last-child{min-width:0}
+.author-id h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.author-id>div:last-child>div{overflow-wrap:anywhere}
+.author-banner-actions{flex:0 0 auto;flex-wrap:nowrap;justify-content:flex-end;margin-left:auto;gap:7px}
+.author-banner-actions .author-mod-icon{display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;min-height:36px;padding:0!important;border-radius:50%;line-height:1}
+.author-mod-icon svg{width:18px;height:18px;display:block;flex:none}
+.author-banner-actions #authorModalFollowBtn,.author-banner-actions #goAuthorProfileLink{white-space:nowrap;padding:0 11px!important}
+.author-banner-actions .modal-close{flex:none}
+@media(max-width:620px){
+  .author-banner:has(.author-banner-actions){position:relative;flex-wrap:wrap;gap:10px;padding:14px 16px}
+  .author-banner:has(.author-banner-actions)>.author-id{flex-basis:100%;padding-right:122px}
+  .author-banner-actions{width:100%;justify-content:flex-end}
+  .author-banner-actions .author-mod-icon,.author-banner-actions .modal-close{position:absolute;top:15px}
+  .author-banner-actions #authorModalBlock{right:100px}
+  .author-banner-actions #authorModalReport{right:58px}
+  .author-banner-actions .modal-close{right:16px}
+}
