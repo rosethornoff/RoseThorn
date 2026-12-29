@@ -119,7 +119,7 @@
     dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
   });
   (async()=>{
-    try{await RT.ready;staff=await RT.canAward().catch(()=>false);$('addAward').hidden=!staff;$('addAwardTab').hidden=!staff;await load();}
+    try{await RT.ready;staff=await RT.canAward().catch(()=>false);$('addAward').hidden=!staff;$('addAwardTab').hidden=!staff;await load();const code=new URLSearchParams(location.search).get('award');const award=awards.find(a=>a.code===code);if(award)openDetail(award);}
     catch{status.textContent='Could not load awards. Please refresh the page.';}
   })();
 })();

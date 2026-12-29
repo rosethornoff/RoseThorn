@@ -40,6 +40,7 @@ const API = window.ROSETHORN_API || {
 };
 const profileParams = new URLSearchParams(location.search);
 const requestedUser = profileParams.get('user') || profileParams.get('author');
+let pendingAwardsLink=profileParams.get('awards')==='1'&&!requestedUser&&!profileParams.has('authorPreview');
 let pendingWardrobeLink=profileParams.get('customize')==='cosmetics'&&!requestedUser&&!profileParams.has('authorPreview');
 const PROFILE_ENDPOINT = requestedUser
   ? API.endpoints.profileByUsername(requestedUser)
@@ -185,7 +186,7 @@ function openBadgesShowcase() {
         ? `<img src="${escapeHTML(imgUrl)}" alt="${title}" loading="lazy" />`
         : `<span aria-hidden="true">${escapeHTML(medal.icon || '🏅')}</span>`;
       return `
-        <article class="badge-showcase-card">
+        <article class="badge-showcase-card" ${currentProfile?.isOwner&&medal.code?`data-award-link="${escapeHTML(medal.code)}" tabindex="0" role="link" style="cursor:pointer"`:''}>
           <div class="badge-emblem">${visual}</div>
           <div class="badge-card-meta">
             <div class="badge-card-top">
@@ -232,8 +233,10 @@ async function revokeProfileMedal(id){
 }
 document.getElementById('badgesShowcaseBody').addEventListener('click',event=>{
   const button=event.target.closest('[data-revoke-award]');
-  if(button)revokeProfileMedal(button.dataset.revokeAward);
+  if(button){revokeProfileMedal(button.dataset.revokeAward);return;}
+  const card=event.target.closest('[data-award-link]');if(card)location.href='awards.html?award='+encodeURIComponent(card.dataset.awardLink);
 });
+document.getElementById('badgesShowcaseBody').addEventListener('keydown',event=>{const card=event.target.closest('[data-award-link]');if(card&&event.target===card&&['Enter',' '].includes(event.key)){event.preventDefault();location.href='awards.html?award='+encodeURIComponent(card.dataset.awardLink)}});
 const eventMedalsBoxEl = document.getElementById('eventMedalsBox');
 eventMedalsBoxEl.addEventListener('click', openBadgesShowcase);
 eventMedalsBoxEl.addEventListener('keydown', e => {
@@ -774,7 +777,7 @@ function renderPosts(posts, canInteract = false, restyle=true) {
     return `<article class="post-card" id="post-${postId}" data-post-id="${postId}"><div class="post-head"><div class="post-avatar" data-rt-avatar-owner="${escapeHTML(currentProfile?.id||currentProfile?.username||'')}" data-rt-avatar-shape="round">${avatar}</div><div class="post-head-copy"><div class="post-author"><span data-rt-name-owner="${escapeHTML(currentProfile?.id||currentProfile?.username||'')}">${author}</span><span data-pinned-label>${post.isPinned?' · 📌 Pinned':''}</span></div><div class="post-time">${post.createdAt ? escapeHTML(new Date(post.createdAt).toLocaleString()) : 'Recently'}${post.editedAt ? '<span class="post-edited-label">· edited</span>' : ''}</div></div>${ownerActions}</div>${flairsHtml}<div class="post-content-display"><div class="post-body">${content}</div>${attachments ? `<div class="post-attachments">${attachments}</div>` : ''}</div><div class="post-actions"><button class="post-action ${liked ? 'is-liked' : ''}" type="button" data-post-action="like" aria-pressed="${liked}" ${likeDisabled}>${liked ? '♥' : '♡'} <span data-like-count>${compactNumber(likesCount)}</span> Likes</button><button class="post-action" type="button" data-post-action="comments" data-count="${commentsCount}" ${commentsDisabled}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:inline-block;vertical-align:-2px;flex-shrink:0;"><path d="M7 12H6.60555C6.2107 12 5.82469 12.1169 5.49615 12.3359L3 14V5C3 3.89543 3.89543 3 5 3H12C13.1046 3 14 3.89543 14 5V7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><path d="M12 10H19C20.1046 10 21 10.8954 21 12V21L18.5038 19.3359C18.1753 19.1169 17.7893 19 17.3944 19H12C10.8954 19 10 18.1046 10 17V12C10 10.8954 10.8954 10 12 10Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg> <span data-comment-count>${compactNumber(commentsCount)}</span> Comments</button><button class="post-action" type="button" data-post-action="share"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button></div><div class="comment-thread" data-comment-thread hidden><div class="comment-list" data-comment-list><span class="tag-empty">Open to load comments…</span></div>${commentForm}</div></article>`;
   }).join('');
   if(avatarUrl)feed.querySelectorAll('.post-avatar img').forEach(img=>img.src=avatarUrl);
-  feed.querySelectorAll('.post-card').forEach(card=>decoratePostGifs(card.querySelector('.post-body'),card.dataset.postId));
+  feed.querySelectorAll('.post-card').forEach(card=>{const body=card.querySelector('.post-body');decoratePostGifs(body,card.dataset.postId);const post=visible.find(p=>String(p.id)===card.dataset.postId);RTPostPresentation.decorate(body,card.querySelector('.post-attachments'),!!post?.imageCarousel);});
   feed.querySelectorAll('[data-open-comment-emoji]').forEach(button => {
     button.dataset.emojiClickBound = 'true';
     button.onclick = event => { event.preventDefault(); openCommentEmoji(button); };
@@ -988,6 +991,7 @@ async function loadProfile() {
       throw Error();
     }
     renderProfile(await response.json());
+    if(pendingAwardsLink&&currentProfile?.isOwner){pendingAwardsLink=false;openBadgesShowcase();}
     if(pendingWardrobeLink&&currentProfile?.isOwner){
       pendingWardrobeLink=false;
       if(!currentProfile.frozen){openCustomizeStyle();showProfileWardrobe(true);}
@@ -1057,6 +1061,7 @@ function applyPostTextColor(color) {
 }
 
 function resetPostComposer() {
+  RTPostPresentation.reset(document.getElementById('postComposer'));
   editor.innerHTML = '';
   savedSelection = null;
   pendingPostTags = [];
@@ -1067,6 +1072,7 @@ function resetPostComposer() {
 }
 
 const inlineSavedRanges = new WeakMap();
+const postComposerArea=document.getElementById('postComposer');if(postComposerArea){const area=postComposerArea.querySelector('.composer-footer-actions,.composer-footer')||postComposerArea;RTPostPresentation.control(area);}
 const inlineEditTagsMap = new Map();
 
 function renderInlinePostTags(postCard) {
@@ -1167,7 +1173,7 @@ document.addEventListener('click',event=>{
   if(!img)return;
   const field=img.closest('#postEditor,.inline-rich-editor');
   if(field){event.preventDefault();if(currentProfile?.isOwner)window.RosethornPostImages?.select(field,img);return}
-  if(img.closest('.post-body,.post-attachment')&&!img.closest('a[href]')){event.preventDefault();openPostImage(img.src,img.alt)}
+  if(img.closest('.post-body,.post-attachment,.rt-post-carousel-slide')&&!img.closest('a[href]')){event.preventDefault();openPostImage(img.src,img.alt)}
 });
 function startInlineEditPost(postCard) {
   if (!currentProfile?.isOwner) return;
@@ -1177,12 +1183,13 @@ function startInlineEditPost(postCard) {
   const display = postCard.querySelector('.post-content-display');
   if(!display)return;
   postCard.querySelector('[data-inline-editor]')?.remove();
-  const editableBody=display.querySelector('.post-body').cloneNode(true);editableBody.querySelectorAll('[data-inline-gif]').forEach(node=>node.remove());
+  const postId = String(postCard.dataset.postId || '');
+  const postObj = (currentProfile.posts || []).find(p => String(p.id) === postId);
+  const editableBody=document.createElement('div');editableBody.innerHTML=postObj?.contentHtml?sanitizeRichHtml(postObj.contentHtml):display.querySelector('.post-body').innerHTML;editableBody.querySelectorAll('[data-inline-gif]').forEach(node=>node.remove());
   editableBody.querySelectorAll('[data-rt-emoji]').forEach(node=>node.replaceWith(document.createTextNode(node.textContent)));
   display.insertAdjacentHTML('afterend',renderInlinePostEditor(editableBody.innerHTML));
   const inlineEditor=postCard.querySelector('[data-inline-editor]');
-  const postId = String(postCard.dataset.postId || '');
-  const postObj = (currentProfile.posts || []).find(p => String(p.id) === postId);
+  RTPostPresentation.control(inlineEditor.querySelector('.inline-editor-footer')||inlineEditor,!!postObj?.imageCarousel);
   renderEditAttachments(postCard,postObj?.attachments||[]);
   const PT = window.RosethornPostTags;
   inlineEditTagsMap.set(postId, PT && postObj ? [...PT.extract(postObj)] : []);
@@ -1270,14 +1277,16 @@ async function saveInlinePost(postCard) {
   button.disabled = true; button.textContent = 'Saving…';
   const postTags = [...(inlineEditTagsMap.get(String(postId)) || [])];
   try {
+    const imageCarousel=RTPostPresentation.enabled(postCard.querySelector('[data-inline-editor]'));
     if (currentProfile.isDemo) {
       currentProfile.posts = (currentProfile.posts || []).map(post => String(post.id) === String(postId)
-        ? { ...post, contentHtml, postTags, attachments:(post.attachments||[]).filter((_,i)=>keep.includes(i)), editedAt: new Date().toISOString() } : post);
+        ? { ...post, contentHtml, postTags,imageCarousel, attachments:(post.attachments||[]).filter((_,i)=>keep.includes(i)), editedAt: new Date().toISOString() } : post);
       persistDemoProfile();
     } else {
       const formData = new FormData();
       formData.append('contentHtml', contentHtml);
       formData.append('postTags', JSON.stringify(postTags));
+      formData.append('imageCarousel',String(imageCarousel));
       formData.append('keepAttachmentIndices',JSON.stringify(keep));
       const response = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
         method: 'PATCH', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData
@@ -1336,9 +1345,10 @@ async function publishPost() {
   button.disabled = true; button.textContent = 'Publishing…';
   try {
     const postTags = [...pendingPostTags];
+    const imageCarousel=RTPostPresentation.enabled(document.getElementById('postComposer'));
     if (currentProfile.isDemo) {
       const previewPost = {
-        id: `preview-${Date.now()}`, contentHtml, postTags, createdAt: new Date().toISOString(),
+        id: `preview-${Date.now()}`, contentHtml, postTags,imageCarousel, createdAt: new Date().toISOString(),
         likesCount: 0, commentsCount: 0, likedByViewer: false, comments: [],
         attachments: pendingFiles.map(item => ({ url: item.url, mimeType: item.file.type, fileName: item.file.name }))
       };
@@ -1353,6 +1363,7 @@ async function publishPost() {
     const formData = new FormData();
     formData.append('contentHtml', contentHtml);
     formData.append('postTags', JSON.stringify(postTags));
+    formData.append('imageCarousel',String(imageCarousel));
     pendingFiles.forEach(item => formData.append('attachments', item.file, item.file.name));
     const response = await fetch(POST_ENDPOINT, { method: 'POST', credentials: 'include', headers: { 'Accept': 'application/json' }, body: formData });
     if (!response.ok) throw new Error(`Post request failed: ${response.status}`);
@@ -2768,12 +2779,7 @@ document.getElementById('submitConfirmModAction').addEventListener('click', asyn
         body: JSON.stringify({ username })
       });
       if (!res.ok) throw new Error(`Block HTTP ${res.status}`);
-    } catch (_) {}
-    try {
-      const blocked = new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_users_v1') || '[]'));
-      blocked.add(username);
-      localStorage.setItem('rosethorn_blocked_users_v1', JSON.stringify([...blocked]));
-    } catch (_) {}
+    } catch (_) {showToast('Could not block creator. Try again.');return;}
     showToast(`${action.targetHandle} has been blocked.`);
   }
 });

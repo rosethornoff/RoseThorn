@@ -21,6 +21,7 @@ let currentScript = null;
 let userCharacters = [];
 let activeTestCharId = null;
 let testMessages = [];
+let testUseProxy=false,testBusy=false,testRequest=null,testConnection=null,testConnectionRevision=-1,testConnectionOwner='';
 let hasUnsaved = false;
 
 // Lorebook UI state
@@ -928,7 +929,7 @@ function selectScript(id) {
     activeTestCharId = null;
   }
 
-  testMessages = [];
+  testRequest?.abort();testRequest=null;testBusy=false;testMessages = [];
   syncEditorVisibilityButtons();
   renderSidebar();
   renderRightPanel();
@@ -990,6 +991,7 @@ function renderTestChatView() {
       <div style="font-size:12.5px; color:var(--sage);">
         Testing with <strong style="color:#fff;">${escapeHtml(ch.name)}</strong> · Depth: ${currentScript.depth || 3}
       </div>
+      <label class="rt-test-proxy"><input type="checkbox" id="testUseProxy" role="switch" ${testUseProxy?'checked':''} ${testBusy?'disabled':''}><span></span>Use proxy</label>
       <div class="test-messages" id="testMessagesBox">
         ${testMessages.length ? testMessages.map(m => `
           <div class="test-msg ${m.kind}">
@@ -1000,7 +1002,7 @@ function renderTestChatView() {
       </div>
       <form class="test-form" id="testChatForm">
         <input type="text" id="testMsgInput" class="test-input" placeholder="Send a test message..." autocomplete="off" />
-        <button type="submit" class="btn btn-primary btn-sm">Run</button>
+        <button type="submit" class="btn btn-primary btn-sm" ${testBusy?'disabled':''}>${testBusy?'Running…':'Run'}</button>
       </form>
     </div>
   `;
@@ -1008,11 +1010,17 @@ function renderTestChatView() {
   if (box) box.scrollTop = box.scrollHeight;
 }
 
-function runScriptSandbox(userText) {
-  if (!currentScript) return;
+async function runScriptSandbox(userText) {
+  if (!currentScript||testBusy) return;
+  const script=currentScript;const useProxy=testUseProxy;testBusy=true;
   const ch = currentScript.characters.find(c => String(c.id) === String(activeTestCharId)) || currentScript.characters[0];
   testMessages.push({ kind: 'user', text: userText });
 
+  renderTestChatView();
+  let definition={};
+  const controller=new AbortController();testRequest=controller;
+  if(useProxy&&ch?.id){try{const r=await fetch('/api/characters/'+encodeURIComponent(ch.id),{signal:controller.signal,credentials:'include'});if(r.ok)definition=(await r.json()).definition||{};}catch{}}
+  if(controller.signal.aborted||currentScript!==script)return;
   const userHistory = testMessages.filter(m => m.kind === 'user').map(m => ({ message: m.text }));
   const depth = Math.min(10, Math.max(1, currentScript.depth || 3));
   const recentSlice = userHistory.slice(-depth).reverse();
@@ -1025,20 +1033,21 @@ function runScriptSandbox(userText) {
     },
     character: {
       name: ch?.name || 'Character',
-      personality: ch?.personality || 'Base personality',
-      scenario: ch?.scenario || 'Base scenario'
+      personality: definition.personality || ch?.personality || 'Base personality',
+      scenario: definition.scenario || ch?.scenario || 'Base scenario'
     }
   };
 
+  let matchedContext='';
   if (currentScript.type === 'advanced') {
     try {
       const fn = new Function('context', currentScript.code || '');
       fn(context);
       const diff = [];
-      if (context.character.personality !== (ch?.personality || 'Base personality')) {
+      if (context.character.personality !== (definition.personality || ch?.personality || 'Base personality')) {
         diff.push(`Personality: ${context.character.personality}`);
       }
-      if (context.character.scenario !== (ch?.scenario || 'Base scenario')) {
+      if (context.character.scenario !== (definition.scenario || ch?.scenario || 'Base scenario')) {
         diff.push(`Scenario: ${context.character.scenario}`);
       }
       testMessages.push({
@@ -1070,6 +1079,7 @@ function runScriptSandbox(userText) {
         return hay.includes(needle);
       });
     });
+    matchedContext=matched.map(m=>m.content||'').filter(Boolean).join('\n\n');
     testMessages.push({
       kind: 'result',
       label: `Lorebook Matches (${matched.length})`,
@@ -1079,7 +1089,33 @@ function runScriptSandbox(userText) {
     });
   }
 
-  renderTestChatView();
+  try{
+    if(!useProxy)testMessages.push({kind:'error',label:'Proxy disabled',text:'Enable Use proxy and connect a proxy/model in your chat settings to receive a real character reply.'});
+    else{
+      renderTestChatView();
+      await RT.ready;const owner=RT.owner();if(owner==='guest')throw Error('Sign in and connect your chat proxy.');
+      if(testConnectionOwner!==owner){testConnection=null;testConnectionRevision=-1;testConnectionOwner=owner;}
+      const result=await RT.chatConfig(owner,'options',testConnectionRevision);testConnectionRevision=result.version;
+      if(result.value){const v=result.value;testConnection=Object.fromEntries(['proxyEnabled','endpoint','modelName','provider','apiKey','context','systemPrompt','maxTokens','temperature'].map(k=>[k,v[k]]));}
+      const p=testConnection||{};
+      if(!p.proxyEnabled||!p.endpoint||!p.modelName)throw Error('Connect and save a proxy/model in chat settings first.');
+      const endpoint=new URL(p.endpoint);if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)throw Error('Use a trusted HTTPS proxy endpoint.');
+      if(controller.signal.aborted||script!==currentScript)return;
+      const instructions=[p.systemPrompt||'', 'Respond in character as '+context.character.name+'.',context.character.personality,context.character.scenario,matchedContext].filter(Boolean).join('\n\n');
+      const history=testMessages.filter(m=>m.kind==='user'||m.kind==='assistant').map(m=>({role:m.kind==='assistant'?'assistant':'user',content:m.text}));
+      const maxTokens=Math.min(Math.max(1,Number(p.maxTokens)||2048),4096);
+      const budget=Math.max(1024,Number(p.context)||16384)-maxTokens-Math.ceil(instructions.length/3);
+      if(budget<0)throw Error('Increase the context budget in chat settings.');
+      let used=0;const recent=[];for(const m of history.slice().reverse()){used+=Math.ceil(m.content.length/3)+4;if(used>budget)break;recent.unshift(m);}
+      if(!recent.length)throw Error('The message exceeds the proxy context budget.');
+      const body={model:p.modelName,messages:[{role:'system',content:instructions},...recent],max_tokens:maxTokens,stream:false};
+      if(Number.isFinite(Number(p.temperature)))body.temperature=Number(p.temperature);
+      const headers={'Content-Type':'application/json'};if(p.apiKey)headers.Authorization='Bearer '+p.apiKey;if(p.provider==='Claude')headers['anthropic-dangerous-direct-browser-access']='true';
+      const timeout=setTimeout(()=>controller.abort(),180000);
+      try{const response=await fetch(endpoint.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:controller.signal});if(!response.ok)throw Error('Provider HTTP '+response.status+'. Check your proxy, key and model access.');const data=await response.json();const answer=data.choices?.[0]?.message?.content;if(typeof answer!=='string'||!answer.trim())throw Error('The provider returned an empty reply.');if(script===currentScript&&!controller.signal.aborted)testMessages.push({kind:'assistant',label:context.character.name,text:answer.replace(/^\s*<think>[\s\S]*?<\/think>\s*/i,'')});}finally{clearTimeout(timeout);}
+    }
+  }catch(error){if(script===currentScript&&testRequest===controller)testMessages.push({kind:'error',label:'Proxy error',text:controller.signal.aborted?'Request stopped or timed out.':(/^Provider HTTP |^Connect |^Use |^Sign in |^Increase |^The /.test(error.message)?error.message:'Could not reach the model. Check your saved proxy settings and network.')});}
+  finally{if(testRequest===controller){testRequest=null;testBusy=false;renderTestChatView();}}
 }
 
 function switchRightTab(tab) {
@@ -1111,11 +1147,13 @@ rightCharacterView.addEventListener('click', async e => {
   }
   const card = e.target.closest('[data-pick-test-char]');
   if (card) {
+    if(activeTestCharId!==card.dataset.pickTestChar){testRequest?.abort();testRequest=null;testBusy=false;testMessages=[];}
     activeTestCharId = card.dataset.pickTestChar;
     renderRightPanel();
   }
 });
 
+rightTestView.addEventListener('change',e=>{if(e.target.id==='testUseProxy')testUseProxy=e.target.checked;});
 rightTestView.addEventListener('submit', e => {
   if (e.target.id !== 'testChatForm') return;
   e.preventDefault();

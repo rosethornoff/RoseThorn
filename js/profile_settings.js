@@ -759,9 +759,9 @@
             const target = btn.dataset.unblockUser;
             try {
               if (API.endpoints.blockUser) {
-                await fetch(API.endpoints.blockUser(target), { method: 'DELETE', credentials: 'include' });
+                const response=await fetch(API.endpoints.blockUser(target), { method: 'DELETE', credentials: 'include' });if(!response.ok)throw Error();
               }
-            } catch {}
+            } catch {showToast('Could not unblock creator. Try again.');return;}
             state.blockedCreators = state.blockedCreators.filter(item => {
               const u = typeof item === 'string' ? item : item.username;
               return u !== target;

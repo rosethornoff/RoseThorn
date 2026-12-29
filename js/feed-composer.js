@@ -6,6 +6,7 @@ if(!composer)return;
 const editor=document.getElementById('postEditor'),fileInput=document.getElementById('postFiles'),attachmentTray=document.getElementById('attachmentTray');
 const button=document.getElementById('publishPost'),notice=document.getElementById('feedComposerNotice'),status=document.getElementById('feedComposerStatus');
 let currentProfile=null,pendingFiles=[],pendingPostTags=[],savedSelection=null,publishing=false;
+RTPostPresentation.control(composer.querySelector('.composer-footer-actions')||composer);
 function showToast(message){status.textContent=message;}
 function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);}
 function saveEditorSelection() {
@@ -62,6 +63,7 @@ function applyPostTextColor(color) {
 }
 
 function resetPostComposer() {
+  RTPostPresentation.reset(composer);
   editor.innerHTML = '';
   savedSelection = null;
   pendingPostTags = [];
@@ -131,6 +133,7 @@ async function publishPost(){
     const formData=new FormData();
     formData.append('contentHtml',contentHtml);
     formData.append('postTags',JSON.stringify(pendingPostTags));
+    formData.append('imageCarousel',String(RTPostPresentation.enabled(composer)));
     pendingFiles.forEach(item=>formData.append('attachments',item.file,item.file.name));
     const response=await fetch(window.ROSETHORN_API.endpoints.myPosts(),{method:'POST',credentials:'include',headers:{Accept:'application/json'},body:formData});
     if(!response.ok)throw Error('Post request failed: '+response.status);

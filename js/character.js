@@ -334,10 +334,10 @@ function renderBioAndDefinition() {
   document.getElementById('metaPublished').textContent = BOT_DATA.publishedAt;
 
   // Definition contents
-  renderPersonality(BOT_DATA.definition.scenario,'defScenarioBody');
-  renderPersonality(BOT_DATA.definition.personality);
-  document.getElementById('defExamplesBody').innerHTML = RT.cleanBio(RT.visibleMessage(BOT_DATA.definition.examples || '<p><em>No example dialogs provided.</em></p>'));
-  renderGreetings();
+  if(BOT_DATA.settings.showDefinition||isCurrentUserAuthor()){
+    renderPersonality(BOT_DATA.definition.scenario,'defScenarioBody');renderPersonality(BOT_DATA.definition.personality);
+    document.getElementById('defExamplesBody').innerHTML=RT.cleanBio(RT.visibleMessage(BOT_DATA.definition.examples||'<p><em>No example dialogs provided.</em></p>'));renderGreetings();
+  }else for(const id of ['defScenarioBody','defPersonalityBody','defExamplesBody','greetingSwitcher','defGreetingContent'])document.getElementById(id).replaceChildren();
   updateDefinitionTokenUI();
 }
 
@@ -423,7 +423,7 @@ function renderPersonality(source,id='defPersonalityBody') {
 }
 
 function updateDefinitionTokenUI() {
-  const counts = computeDefinitionTokens(BOT_DATA.definition);
+  const counts = BOT_DATA.tokenCounts || computeDefinitionTokens(BOT_DATA.definition);
   document.getElementById('defTotalHeading').textContent =
     `~${counts.total.toLocaleString()} total tokens · ~${counts.permanent.toLocaleString()} permanent`;
   document.getElementById('defScenarioTokens').textContent = `~${counts.scenario.toLocaleString()} tokens`;
@@ -577,7 +577,8 @@ function syncSettingsUI() {
   const defLocked = document.getElementById('defLockedNotice');
   const defBadge = document.getElementById('defVisibilityBadge');
   const canSeeDef = s.showDefinition || authorAccess;
-  defList.style.display = canSeeDef ? 'flex' : 'none';
+  defList.style.display = 'flex';
+  defList.querySelectorAll('[data-acc]').forEach(item=>{const btn=item.querySelector('.acc-trigger');btn.disabled=!canSeeDef;btn.style.cursor=canSeeDef?'':'default';item.querySelector('.acc-chevron').hidden=!canSeeDef;if(!canSeeDef){item.classList.remove('open');btn.setAttribute('aria-expanded','false');}});
   defLocked.classList.toggle('visible', !canSeeDef);
   defBadge.textContent = s.showDefinition ? 'Visible' : (authorAccess ? 'Hidden (Author Preview)' : 'Hidden');
 
@@ -2174,6 +2175,7 @@ function hydrateBotDataFromRecord(record, isLocalDraft = false) {
   if (record.lorebook !== undefined) BOT_DATA.lorebook = record.lorebook;
   BOT_DATA.lorebooks=record.lorebooks;
   if (record.definition) BOT_DATA.definition = { ...BOT_DATA.definition, ...record.definition };
+  BOT_DATA.tokenCounts=record.definitionTokenCounts||null;
   if (record.settings) BOT_DATA.settings = { ...BOT_DATA.settings, ...record.settings };
   for (const key of ['isPublic', 'allowProxy', 'allowPublishedChats']) {
     if (typeof record[key] === 'boolean') BOT_DATA.settings[key] = record[key];

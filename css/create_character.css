@@ -2421,3 +2421,5 @@ html body [data-ui="music-volume-group-min-width"] { min-width:155px; }
 #tagBioFrame #bioLivePreview{--bio-bg:inherit;--bio-fg:inherit;--bio-muted:inherit;--bio-link:inherit;--bio-tag-bg:inherit;--bio-tag-fg:inherit;--bio-divider:inherit;--bio-surface:inherit;background:transparent;min-height:0;}
 #fsBioContent[data-rt-tag-bio-colored]{background:var(--bio-bg);color:var(--bio-fg);}
 #fsBioContent[data-rt-tag-bio-colored] :is(h1,h2,h3,h4){color:inherit;}
+
+.rt-tag-save-row{display:inline-flex;align-items:center;gap:3px;min-width:0}.rt-save-tag{border:0;background:transparent;color:var(--pink);font-size:17px;line-height:1;padding:2px 3px;cursor:pointer}.rt-save-tag:disabled{opacity:.45;cursor:default}.tag-pill .rt-save-tag{color:inherit;font-size:15px;opacity:.85}

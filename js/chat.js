@@ -31,6 +31,8 @@
   const draft = get('draft');
   const send = get('send');
   const sendStatus = get('sendStatus');
+  const formatRow=document.createElement('div');formatRow.className='rt-mobile-format';formatRow.setAttribute('aria-label','Message formatting');
+  for(const [mark,label] of [['"','Quotation marks'],['*','Asterisks']]){const button=document.createElement('button');button.type='button';button.textContent=mark+mark;button.setAttribute('aria-label',label);button.addEventListener('pointerdown',e=>e.preventDefault());button.addEventListener('click',()=>{if(draft.disabled||draft.readOnly)return;const start=draft.selectionStart,end=draft.selectionEnd,selected=draft.value.slice(start,end);draft.focus();draft.setRangeText(mark+selected+mark,start,end,'end');draft.setSelectionRange(start+1,end+1);draft.dispatchEvent(new Event('input',{bubbles:true}));});formatRow.append(button);}composer.append(formatRow);
   const providerAlert=(message,level='warning')=>window.dispatchEvent(new CustomEvent('rt-provider-notice',{detail:{level,message}}));
   let characterName,accountAvatar='';
   const providerBanner=document.createElement('aside');

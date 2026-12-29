@@ -11,7 +11,7 @@ const API = window.ROSETHORN_API || {
       }
     };
 
-    const RECENT_LIMIT = 15;
+
     const SETTINGS_KEY = ('rosethorn_chat_settings:' + window.RT.owner());
     const FOLDERS_KEY = ('rosethorn_chat_folders:' + window.RT.owner());
 
@@ -138,7 +138,7 @@ const API = window.ROSETHORN_API || {
 
     function updateCounts() {
       document.getElementById('countAll').textContent = allChats.length;
-      document.getElementById('countRecent').textContent = Math.min(allChats.length, RECENT_LIMIT);
+      document.getElementById('countRecent').textContent = allChats.length;
     }
 
     function renderFoldersSidebar() {
@@ -343,21 +343,19 @@ const API = window.ROSETHORN_API || {
     }
 
     function renderRecentChatsView() {
-      const latest15 = [...allChats]
-        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
-        .slice(0, RECENT_LIMIT);
-      const visible = latest15.filter(matchesSearch);
+      const latest = [...allChats].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt));
+      const visible = latest.filter(matchesSearch);
 
       panelTitle.textContent = 'Recent Chats';
-      panelSub.textContent = `Showing latest ${latest15.length} of ${RECENT_LIMIT} most recent chats`;
+      panelSub.textContent = `${latest.length} chats · newest first`;
       panelToolbar.style.display = 'flex';
       chatSortSelect.style.display = 'none';
 
-      if (!latest15.length) {
+      if (!latest.length) {
         panelBody.innerHTML = `
           <div class="empty-state">
             <h3>No recent chats</h3>
-            <p>Your 15 most recently active chats will appear here automatically.</p>
+            <p>All your chats will appear here, newest first.</p>
             <a class="btn btn-primary" href="index.html">Explore Characters</a>
           </div>
         `;

@@ -43,6 +43,17 @@ const CORE_TAGS = window.ROSETHORN_CORE_TAGS;
 
 // Site-wide additional custom tags loaded dynamically from the database (GET /api/tags)
 let siteCustomTags = [];
+let savedCustomTags=[], savedTagsRevision=0, savedTagsReady=false,savedTagsBusy=false;
+const equivalentTag=value=>RosethornTagVisual.key(value).replace(/[-_\s]/gu,'');
+async function loadSavedCustomTags(){
+  try{await RT.ready;const owner=RT.owner();if(owner==='guest')return;const r=await RT.chatConfig(owner,'character_tags',-1);savedTagsRevision=r.version;savedCustomTags=Array.isArray(r.value?.tags)?r.value.tags.filter(t=>typeof t==='string'):[];savedTagsReady=true;if(tagsControlWrap.classList.contains('is-open'))renderTagsDropdown();renderTags();}catch{showToast('Saved tags unavailable. Reload to try again.',true);}
+}
+async function toggleSavedTag(tag){
+  if(!savedTagsReady||savedTagsBusy)return;const owner=RT.owner();if(owner==='guest')return;
+  savedTagsBusy=true;const key=equivalentTag(tag),remove=savedCustomTags.some(t=>equivalentTag(t)===key);
+  try{const update=async()=>{const next=remove?savedCustomTags.filter(t=>equivalentTag(t)!==key):[...savedCustomTags.filter(t=>equivalentTag(t)!==key),tag];if(next.length>500)throw Error('Maximum saved tags reached');const r=await RT.chatConfig(owner,'character_tags',savedTagsRevision,{tags:next});savedCustomTags=next;savedTagsRevision=r.version;};try{await update();}catch{const r=await RT.chatConfig(owner,'character_tags',-1);savedTagsRevision=r.version;savedCustomTags=Array.isArray(r.value?.tags)?r.value.tags:[];await update();}showToast(remove?'Tag removed from saved tags':'Tag saved');}catch{showToast('Could not save tag. Try again.',true);}finally{savedTagsBusy=false;renderTags();if(tagsControlWrap.classList.contains('is-open'))renderTagsDropdown();}
+}
+function savedTagButton(tag){const button=document.createElement('button');button.type='button';button.className='rt-save-tag';const starred=savedCustomTags.some(t=>equivalentTag(t)===equivalentTag(tag));button.textContent=starred?'★':'☆';button.setAttribute('aria-label',(starred?'Unsave ':'Save ')+'#'+tag);button.title=button.getAttribute('aria-label');button.setAttribute('aria-pressed',String(starred));button.disabled=!savedTagsReady||savedTagsBusy;button.onclick=e=>{e.preventDefault();e.stopPropagation();toggleSavedTag(tag)};return button;}
 let currentUser = null;
 let existingRecordStatus = 'draft';
 let existingRecordIsPublic = false;
@@ -687,27 +698,27 @@ async function loadSiteTagsFromDB() {
 }
 
 function findCoreTag(rawName) {
-  const lower = RosethornTagVisual.key(rawName);
+  const lower = equivalentTag(rawName);
   return CORE_TAGS.find(t =>
-    RosethornTagVisual.key(t.name) === lower || (t.aliases && t.aliases.some(a=>RosethornTagVisual.key(a)===lower))
+    equivalentTag(t.name) === lower || (t.aliases && t.aliases.some(a=>equivalentTag(a)===lower))
   ) || null;
 }
 
 function findExistingSiteTag(rawName) {
-  const lower = RosethornTagVisual.key(rawName);
-  return siteCustomTags.find(t => RosethornTagVisual.key(t.name) === lower) || (tagBioRules.some(r=>r.tag===lower)?{name:lower,count:0}:null);
+  const lower = equivalentTag(rawName);
+  return siteCustomTags.find(t => equivalentTag(t.name) === lower) || (tagBioRules.find(r=>equivalentTag(r.tag)===lower)?{name:tagBioRules.find(r=>equivalentTag(r.tag)===lower).tag,count:0}:null);
 }
 
 function getCoreTagIndex(tagName) {
-  const lower = RosethornTagVisual.key(tagName);
+  const lower = equivalentTag(tagName);
   return CORE_TAGS.findIndex(t =>
-    RosethornTagVisual.key(t.name) === lower || (t.aliases && t.aliases.some(a=>RosethornTagVisual.key(a)===lower))
+    equivalentTag(t.name) === lower || (t.aliases && t.aliases.some(a=>equivalentTag(a)===lower))
   );
 }
 
 function getOrderedTags() {
   state.tags=[...new Set(state.tags.map(t=>/^#?music(ofthorns)?$/i.test(t)?'MusicOfThorns':t))];
-  return [...new Map(state.tags.map(tag=>{const name=findCoreTag(tag)?.name||RosethornTagVisual.normalize(tag);return [RosethornTagVisual.key(name),name]})).values()];
+  return [...new Map(state.tags.map(tag=>{const name=findCoreTag(tag)?.name||findExistingSiteTag(tag)?.name||RosethornTagVisual.normalize(tag);return [equivalentTag(name),name]})).values()];
 }
 
 function formatTagDisplay(tag) {
@@ -739,9 +750,11 @@ function renderTagsDropdown() {
   const matchedCore = CORE_TAGS.filter(matchCore);
   const styledKeys=new Set(tagBioRules.map(r=>r.tag));
   const combinedSite=[...siteCustomTags,...tagBioRules.filter(r=>!siteCustomTags.some(t=>RosethornTagVisual.key(t.name)===r.tag)&&getCoreTagIndex(r.tag)===-1).map(r=>({name:r.tag,count:0}))];
-  const matchedSite = combinedSite.filter(item => (query||styledKeys.has(RosethornTagVisual.key(item.name))) && RosethornTagVisual.key(item.name).includes(query));
+  const needle=equivalentTag(query);const matchedSite = [...new Map(combinedSite.map(item=>[equivalentTag(item.name),item])).values()].filter(item => (query||styledKeys.has(RosethornTagVisual.key(item.name))) && equivalentTag(item.name).includes(needle));
 
   tagsDropdownContent.innerHTML = '';
+  const savedMatches=[...new Map(savedCustomTags.map(t=>{const name=findExistingSiteTag(t)?.name||t;return [equivalentTag(name),name]})).values()].filter(t=>equivalentTag(t).includes(needle));
+  if(savedMatches.length){const label=document.createElement('div');label.className='tags-dropdown-group';label.textContent='Saved tags';tagsDropdownContent.append(label);const grid=document.createElement('div');grid.className='tags-dropdown-grid';for(const tag of savedMatches){const wrap=document.createElement('span');wrap.className='rt-tag-save-row';const btn=document.createElement('button');btn.type='button';btn.className='tags-option-btn'+(state.tags.some(t=>equivalentTag(t)===equivalentTag(tag))?' selected':'');btn.textContent='#'+tag;btn.onclick=e=>{e.stopPropagation();toggleTagSelection(tag);tagInput.value='';renderTagsDropdown();tagInput.focus()};wrap.append(btn,savedTagButton(tag));grid.append(wrap);}tagsDropdownContent.append(grid);}
 
   if (matchedCore.length) {
     const label = document.createElement('div');
@@ -793,7 +806,7 @@ function renderTagsDropdown() {
         renderTagsDropdown();
         tagInput.focus();
       });
-      grid.appendChild(btn);
+      const wrap=document.createElement('span');wrap.className='rt-tag-save-row';wrap.append(btn,savedTagButton(item.name));grid.appendChild(wrap);
     });
     tagsDropdownContent.appendChild(grid);
   }
@@ -802,9 +815,9 @@ function renderTagsDropdown() {
   const cleanedCustom = sanitizeTagName(tagInput.value);
   const exactCore = findCoreTag(cleanedCustom);
   const exactSite = findExistingSiteTag(cleanedCustom);
-  const alreadyAdded = state.tags.some(t => t.toLowerCase() === cleanedCustom.toLowerCase());
+  const alreadyAdded = state.tags.some(t => equivalentTag(t) === equivalentTag(cleanedCustom));
 
-  if (cleanedCustom.length >= 2 && !exactCore && !exactSite && !alreadyAdded) {
+  if (cleanedCustom.length >= 2 && equivalentTag(cleanedCustom).length >= 2 && !exactCore && !exactSite && !alreadyAdded) {
     const customBtn = document.createElement('button');
     customBtn.type = 'button';
     customBtn.className = 'tags-custom-create';
@@ -855,6 +868,7 @@ function renderTags() {
       if (tagsControlWrap.classList.contains('is-open')) renderTagsDropdown();
       saveDraft();
     });
+    if(!isCore)pill.append(savedTagButton(tag));
     tagsBox.insertBefore(pill, tagInput);
   });
 
@@ -877,7 +891,7 @@ function toggleTagSelection(tagName) {
   const core = findCoreTag(tagName);
   const site = findExistingSiteTag(tagName);
   const canonical = core ? core.name : (site ? site.name : sanitizeTagName(tagName));
-  const existing = state.tags.find(t => t.toLowerCase() === canonical.toLowerCase());
+  const existing = state.tags.find(t => equivalentTag(t) === equivalentTag(canonical));
   if (existing) {
     state.tags = state.tags.filter(t => t !== existing);
     renderTags();
@@ -891,11 +905,11 @@ function addTag(raw, isNewCustom = false) {
   const core = findCoreTag(raw);
   const site = findExistingSiteTag(raw);
   const clean = core ? core.name : (site ? site.name : sanitizeTagName(raw));
-  if (clean.length < 2 || clean.length > 26) {
+  if (equivalentTag(clean).length < 2 || clean.length > 26) {
     showToast('Tag must be 2–26 characters', true);
     return;
   }
-  if (state.tags.some(t => t.toLowerCase() === clean.toLowerCase())) {
+  if (state.tags.some(t => equivalentTag(t) === equivalentTag(clean))) {
     showToast(`${formatTagDisplay(clean)} is already added`);
     return;
   }
@@ -2085,7 +2099,7 @@ document.getElementById('createCharBtn').addEventListener('click', async () => {
 
   if(tagInput.value.trim()){
     const raw=tagInput.value.trim(),tag=findCoreTag(raw)?.name||findExistingSiteTag(raw)?.name||sanitizeTagName(raw);
-    if(!state.tags.some(t=>t.toLowerCase()===tag.toLowerCase())){
+    if(!state.tags.some(t=>equivalentTag(t)===equivalentTag(tag))){
       const before=state.tags.length;addTag(raw);
       if(before===state.tags.length)return;
     }
@@ -2343,7 +2357,8 @@ loadSiteTagsLocal();
   }finally{if(form)form.inert=false;}
 })();
 loadFavoriteColorsFromDB();
-loadSiteTagsFromDB();
+loadSiteTagsFromDB().then(()=>{renderTags();if(tagsControlWrap.classList.contains('is-open'))renderTagsDropdown();});
+loadSavedCustomTags();
 loadCurrentUserFromDB();
 
 

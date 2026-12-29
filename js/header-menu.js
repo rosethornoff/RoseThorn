@@ -261,6 +261,7 @@
         btn.addEventListener('click', async () => {
           const item=row._rtNoticeItem;
           if(item.id)await RT.read(item.id).catch(()=>{});
+          if(item.targetAwards){location.href='profile.html?awards=1';return;}
           if(item.targetCosmetics){location.href='profile.html?customize=cosmetics';return;}
           if(item.targetShop){
             item.unread=false;renderNotifications();closeAllPopovers();

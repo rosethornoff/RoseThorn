@@ -68,6 +68,7 @@ function renderFeedPost(author, post, authorAvatar) {
       media.setAttribute('aria-label', attachment.fileName || 'Post video');
     }
   }
+  RTPostPresentation.decorate(content,card,!!post.imageCarousel);
   const actions=document.createElement('div');
   actions.className='feed-actions';
   actions.innerHTML='<button type="button"></button><button type="button"></button><button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path fill-rule="evenodd" d="M21 11V20C21 21.10457 20.10457 22 19 22H5C3.89543 22 3 21.10457 3 20V11H5V20H19V11Z M13 5.414214V16H11V5.414214L7.707107 8.707107 6.292893 7.292893 12 1.585786 17.707107 7.292893 16.292893 8.707107Z"/></svg> Share</button><span role="status"></span>';

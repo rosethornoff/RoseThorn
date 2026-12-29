@@ -1123,3 +1123,5 @@ body.no-message-containers .message.user .message-body:not(.turn-input) {
   .chat-pattern-options{grid-template-columns:repeat(3,minmax(0,1fr));}
   #saveChatTheme{padding-inline:7px;font-size:12px;}
 }
+
+.rt-mobile-format{display:none}@media(max-width:760px),(pointer:coarse){.rt-mobile-format{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.rt-mobile-format button{min-width:42px;height:34px;border-radius:12px;background:var(--chat-user-bg,var(--surface,#173127));border:1px solid var(--line,#ffffff28);color:var(--chat-text-color,var(--text,#fff));font-size:20px;font-weight:700;line-height:1;cursor:pointer}}

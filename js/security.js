@@ -1124,7 +1124,7 @@
   function profilePost(t){
     const items=Array.isArray(t.attachments)?t.attachments.filter(Boolean):[];
     return {id:t.id,isPinned:!!t.is_pinned,isOwner:t.user_id===session?.id,title:t.title,contentHtml:sanitizeRichHtml(t.content),createdAt:t.created_at,
-      postTags:items.find(a=>a.kind==='tags')?.values||[],
+      postTags:items.find(a=>a.kind==='tags')?.values||[],imageCarousel:items.some(a=>a.kind==='carousel'),
       attachments:items.filter(a=>image(a.url))};
   }
   // Back up legacy browser-only records before a successful list request can replace them.
@@ -1294,6 +1294,22 @@
       if(!uid||method!=='DELETE'||b.confirmation!=='DELETE')fail(403);
       return {id:await rpc('rt_request_closure',{confirmation:b.confirmation})};
     }
+    if(path==='/me/blocks'&&method==='GET'){
+      if(!uid)fail(401);
+      const rows=await allRows('blocked_users?select=profiles!blocked_users_blocked_id_fkey(username,display_name,avatar_display)&user_id=eq.'+uuid(uid)+'&order=created_at.desc');
+      return rows.map(({profiles:p})=>p&&({username:p.username,displayName:p.display_name,avatarUrl:image(p.avatar_display)})).filter(Boolean);
+    }
+    const blockMatch=path.match(/^\/users\/([^/]+)\/block$/);
+    if(blockMatch){
+      if(!uid)fail(401);
+      const target=first(await db('profiles?select=id&'+byHandle(blockMatch[1])));
+      if(target.id===uid)fail(400);
+      const filter='blocked_users?user_id=eq.'+uuid(uid)+'&blocked_id=eq.'+uuid(target.id);
+      if(method==='POST'){if(!(await db(filter+'&select=blocked_id')).length)await db('blocked_users','POST',{user_id:uid,blocked_id:target.id});}
+      else if(method==='DELETE')await db(filter,'DELETE');
+      else fail(405);
+      return {blocked:method==='POST'};
+    }
     if(path==='/me/blocked-tags'){
       if(!uid)fail(401);
       const key='rosethorn_blocked_tags:'+uid;
@@ -1354,7 +1370,7 @@
       }
       const [bots,people]=await Promise.all([pictures('characters','id',list.map(n=>n.payload.characterId)),pictures('profiles','username',list.map(actor))]);
       return list.map(n=>({id:n.id,targetCharId:n.payload.characterId,targetAuthor:n.payload.author,postId:n.payload.postId,pollId:n.payload.pollId,
-        targetShop:n.kind==='shop_collection',targetCosmetics:n.kind==='shop_gift',shopProductId:n.kind==='shop_collection'?n.payload.shopProductId:null,notificationOwner:actor(n),
+        targetAwards:n.kind==='award',targetShop:n.kind==='shop_collection',targetCosmetics:n.kind==='shop_gift',shopProductId:n.kind==='shop_collection'?n.payload.shopProductId:null,notificationOwner:actor(n),
         avatar:image(n.payload.medal)||(n.kind==='shop_collection'?image(n.payload.shopImage):'')||bots.get(n.payload.characterId)||people.get(actor(n)),avatarOwner:!n.payload.characterId&&!image(n.payload.medal)?actor(n):null,text:n.payload.message,commentExcerpt:typeof n.payload.commentExcerpt==='string'?n.payload.commentExcerpt.slice(0,280):'',time:new Date(n.created_at).toLocaleString(),unread:!n.read_at}));
     }
     if(['/me/favorite-colors','/me/script-theme-colors'].includes(path)){
@@ -1467,6 +1483,7 @@
       const authors=new Map(follows.filter(f=>f.profiles).map(f=>[uuid(f.creator_id),{username:f.profiles.username,avatar:image(f.profiles.avatar_display)}]));
       const own=ownRows[0];
       if(own)authors.set(uuid(uid),{username:own.username,avatar:image(own.avatar_display)});
+      for(const row of await db('blocked_users?select=blocked_id&user_id=eq.'+uuid(uid)).catch(()=>[]))authors.delete(row.blocked_id);
       const ids=[...authors.keys()],chunks=[];
       for(let i=0;i<ids.length;i+=75){
         chunks.push(allRows('posts?is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id&user_id=in.('+ids.slice(i,i+75).join(',')+')'));
@@ -1585,7 +1602,8 @@
       if(!creating&&method==='DELETE')return first(await db(target,'DELETE'));
       if(method!==(creating?'POST':'PATCH'))fail(405);
       const existing=creating?[]:first(await db(target)).attachments;
-      let attachments=Array.isArray(existing)?existing.filter(a=>a?.kind!=='tags'):[];
+      let attachments=Array.isArray(existing)?existing.filter(a=>a?.kind!=='tags'&&(b.imageCarousel===undefined||a?.kind!=='carousel')):[];
+      if(b.imageCarousel==='true')attachments.push({kind:'carousel'});
       if(!creating&&b.keepAttachmentIndices!==undefined){
         const keep=JSON.parse(b.keepAttachmentIndices);
         if(!Array.isArray(keep)||keep.some(i=>!Number.isInteger(i)||i<0))fail(400);
@@ -1627,6 +1645,7 @@
       const profileRow=saved||snap?.profile||db('profiles?select='+columns+'&'+(path==='/profile/me'?'id=eq.'+uuid(uid):byHandle(enc(handle)))).then(first);
       const direct=path==='/profile/me'&&!snap&&method==='GET'&&!query.has('settings');
       const p=direct?{id:uid}:await profileRow;
+      if(uid&&p.id!==uid&&!snap&&(await db('blocked_users?select=blocked_id&user_id=eq.'+uuid(uid)+'&blocked_id=eq.'+uuid(p.id))).length)fail(404);
       if(method==='PATCH'||query.has('settings'))return {id:p.id,displayName:p.display_name,username:p.username,avatarUrl:image(p.avatar_url),bio:p.bio,pronouns:p.pronouns,accountStatus:p.account_status,customization:p.customization,theme:p.theme,isOwner:p.id===uid};
       const own=!!snap||p.id===uid;
       const filter='user_id=eq.'+uuid(p.id)+'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)&order=created_at.desc,id.desc';
@@ -1676,9 +1695,10 @@
       const rows=await allRows((mine?compactCards.replace('id,user_id','avatar_url:avatar_display,id,user_id'):feed)+(mine?'&user_id=eq.'+uuid(uid):'&is_public=eq.true&or=(publish_at.is.null,publish_at.lte.now)')+'&order=created_at.desc,id');
       const includeScheduled=!mine&&query.has('tab');
       const cards=includeScheduled?await upcoming(rows):rows;
-      let blocked=new Set();
+      let blocked=new Set(),blockedCreators=new Set();
       if(!mine&&uid){
-        const normal=tagKey;
+        const normal=t=>tagKey(t).replace(/[-_\s]/gu,'');
+        blockedCreators=new Set((await db('blocked_users?select=blocked_id&user_id=eq.'+uuid(uid)).catch(()=>[])).map(row=>row.blocked_id));
         try{
           const {tags}=await route('/me/blocked-tags','GET',{},new URLSearchParams());
           blocked=new Set(tags.map(normal));
@@ -1686,7 +1706,7 @@
           try{blocked=new Set(JSON.parse(localStorage.getItem('rosethorn_blocked_tags:'+uid)??localStorage.getItem('rosethorn_blocked_tags')??'[]').map(normal))}catch{}
         }
       }
-      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!c.tags.some(t=>blocked.has(tagKey(t)))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
+      return (await activity(cards.map(card),"character")).filter(c=>mine||(c.isPublic||includeScheduled&&c.status==='scheduled')&&!blockedCreators.has(c.authorId)&&!c.tags.some(t=>blocked.has(tagKey(t).replace(/[-_\s]/gu,'')))&&Routes.matches([c.name,c.author,c.authorDisplayName,...c.tags],query.get('q')));
     }
     const match=path.match(/^\/characters\/([^/]+)(\/publish)?$/);
     if(match||path==='/characters'){
@@ -1700,7 +1720,9 @@
         const avatarField=Routes.path.endsWith('/create_character.html')?'avatar_url':'avatar_url:avatar_display';
         const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',banner_url,banner_position_y,soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
         const [record,metrics,lorebooks]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}]),rpc('rt_linked_lorebooks',{cid:id}).catch(()=>null)]);
-        return {...card(first(record)),...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y,lorebooks};
+        const item=card(first(record));
+        const definitionTokenCounts=!item.settings.showDefinition&&!item.definition?.personality?await rpc('rt_definition_token_counts',{cid:id}).catch(()=>null):null;
+        return {...item,...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y,lorebooks,definitionTokenCounts};
       }
       if(!uid)fail(401);
       const filter='characters?id=eq.'+id+'&user_id=eq.'+uuid(uid);
@@ -1878,7 +1900,7 @@
       try{return Response.json(await memberRequest);}
       catch(e){memberRequest=null;return Response.json({}, {status:e.status||503});}
     }
-    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|me\/(account|blocked-tags|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|chat-folders(?:\/[^/]+)?|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
+    if(!/^\/api\/(auth\/me|reports|notifications|tags|(?:profile\/me|profiles\/[^/]+)(?:\/(?:posts|books))?|posts\/[^/]+(?:\/(?:like|comments(?:\/[^/]+)?))?|users\/[^/]+\/block|me\/(account|blocks|blocked-tags|notification-settings|favorite-colors|script-theme-colors|feed|auth-methods|sessions(?:\/(?:others|all))?|chats|chat-folders(?:\/[^/]+)?|characters|following(?:\/[^/]+)?|personas(?:\/[^/]+(?:\/default)?)?|persona-groups(?:\/[^/]+)?|scripts(?:\/[^/]+(?:\/(?:characters|versions|publish))?)?)|chats(?:\/[^/]+(?:\/messages)?)?|characters(?:\/[^/]+(?:\/(?:publish|like|comments(?:\/[^/]+)?))?)?)$/.test(url.pathname)){
       if(preview&&opts.method&&opts.method!=='GET')return Response.json({}, {status:403});
       return send(input,opts);
     }

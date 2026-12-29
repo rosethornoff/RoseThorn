@@ -212,3 +212,51 @@ window.RosethornPostTags = (() => {
   return { CORE, MAX_PER_POST, normalize, extract, toneOf, isCore, matchesCoreFilter };
 })();
 
+
+/* Shared published-post image carousel and long-post collapse, independent of source HTML. */
+window.RTPostPresentation=(()=>{
+  const measurements=new WeakMap();const observer=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries){if(!target.isConnected){observer.unobserve(target);measurements.delete(target);}else measurements.get(target)?.();}}):null;
+  function control(container,checked=false){
+    const button=document.createElement('button');button.type='button';button.className='rt-post-carousel-toggle tool-button';button.setAttribute('aria-pressed',String(checked));button.title='Show images as a swipeable carousel';
+    const paint=()=>{button.textContent='Carousel '+(button.getAttribute('aria-pressed')==='true'?'✓':'');};paint();
+    button.onclick=()=>{button.setAttribute('aria-pressed',String(!enabled(container)));paint();};container.append(button);return button;
+  }
+  function enabled(container){return container?.querySelector('.rt-post-carousel-toggle')?.getAttribute('aria-pressed')==='true';}
+  function reset(container){const b=container?.querySelector('.rt-post-carousel-toggle');if(b){b.setAttribute('aria-pressed','false');b.textContent='Carousel';}}
+  function decorate(body,attachmentRoot,carousel){
+    if(!body||body.dataset.rtPresentation)return;
+    body.dataset.rtPresentation='1';
+    if(carousel){
+      const inBody=[...body.querySelectorAll('img[src]')].filter(i=>!i.closest('[data-rt-emoji]'));
+      const attachments=attachmentRoot?[...attachmentRoot.querySelectorAll(':scope > .post-attachment img, :scope > img')]:[];
+      const imgs=[...inBody,...attachments];
+      if(imgs.length>1){
+        const shell=document.createElement('div');shell.className='rt-post-carousel';
+        const track=document.createElement('div');track.className='rt-post-carousel-track';track.setAttribute('aria-label','Post images');track.tabIndex=0;
+        imgs.forEach((img,i)=>{
+          const slide=document.createElement('div');slide.className='rt-post-carousel-slide';slide.setAttribute('aria-label','Image '+(i+1)+' of '+imgs.length);
+          const wrapper=img.closest('.post-attachment');
+          const node=wrapper||(img.parentElement?.tagName==='A'&&img.parentElement.textContent.trim()===''?img.parentElement:img);
+          const controls=node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
+          img.style.width='';img.style.maxWidth='';img.style.height='';img.style.float='';img.style.margin='';
+          slide.append(node);if(controls)slide.append(controls);track.append(slide);
+        });
+        const nav=document.createElement('div');nav.className='rt-post-carousel-nav';
+        const previous=document.createElement('button'),next=document.createElement('button'),counter=document.createElement('span');
+        previous.type=next.type='button';previous.textContent='‹';next.textContent='›';previous.setAttribute('aria-label','Previous image');next.setAttribute('aria-label','Next image');
+        const index=()=>Math.min(imgs.length-1,Math.max(0,Math.round(track.scrollLeft/Math.max(1,track.clientWidth))));
+        const sync=()=>{const i=index();counter.textContent=(i+1)+' / '+imgs.length;previous.disabled=i===0;next.disabled=i===imgs.length-1;};
+        const go=delta=>track.scrollTo({left:track.clientWidth*Math.max(0,Math.min(imgs.length-1,index()+delta)),behavior:'smooth'});
+        previous.onclick=()=>go(-1);next.onclick=()=>go(1);track.addEventListener('scroll',sync,{passive:true});nav.append(previous,counter,next);shell.append(track,nav);body.after(shell);sync();
+      }
+    }
+    const more=document.createElement('button');more.type='button';more.className='rt-post-read-more';more.textContent='Read more';more.setAttribute('aria-expanded','false');more.hidden=true;
+    body.after(more);let expanded=false;
+    const measure=()=>{if(!body.isConnected)return;const long=body.scrollHeight>380;if(!long&&!expanded){more.hidden=true;body.classList.remove('rt-post-folded');return;}more.hidden=false;body.classList.toggle('rt-post-folded',!expanded);};
+    more.onclick=()=>{expanded=!expanded;more.textContent=expanded?'Show less':'Read more';more.setAttribute('aria-expanded',String(expanded));body.classList.toggle('rt-post-folded',!expanded);};
+    requestAnimationFrame(measure);
+    for(const image of body.querySelectorAll('img'))image.addEventListener('load',measure,{once:true});
+    if(observer){measurements.set(body,measure);observer.observe(body);}
+  }
+  return {control,enabled,reset,decorate};
+})();
