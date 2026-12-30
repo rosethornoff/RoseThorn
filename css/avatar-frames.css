@@ -48,3 +48,6 @@
     margin:7px;
   }
 }
+
+/* Allow the crescent and tall corner art above the avatar on mobile. */
+@media(max-width:600px){#profilePanel:has(#avatarWrap.rt-equipped-avatar-frame){overflow:visible!important}#profilePanel #avatarWrap.rt-equipped-avatar-frame{z-index:5!important;overflow:visible!important;align-self:center;--rt-avatar-frame-inset:-20%}}

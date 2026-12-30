@@ -1831,7 +1831,8 @@ function updateTokenCounts() {
   document.getElementById('firstMsgTokens').textContent = `~${mTok} tokens`;
   document.getElementById('exampleTokens').textContent = `~${eTok} tokens`;
   document.getElementById('totalTokenSummary').textContent = `Total: ~${total} tokens · Permanent: ~${permanent} tokens`;
-  previewTokens.textContent = total > 0 ? `~${total} tokens` : 'Hidden tokens';
+  previewTokens.textContent = RT.characterTokenLabel(permanent);
+  previewTokens.title='Estimated permanent tokens · Personality + Scenario';
 }
 
 personalityInput.addEventListener('input', () => {

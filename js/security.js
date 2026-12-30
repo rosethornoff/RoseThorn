@@ -1084,7 +1084,7 @@
       const stats=counts[row.id];
       if(!stats)continue;
       if(kind==='post')Object.assign(row,stats);
-      else Object.assign(row,{stats,messagesCount:stats.messages,chatsCount:stats.chats,chats7d:stats.chats7d,messages7d:stats.messages7d,likesCount:stats.likes,liked:stats.liked});
+      else Object.assign(row,{stats,messagesCount:stats.messages,chatsCount:stats.chats,chats7d:stats.chats7d,messages7d:stats.messages7d,likesCount:stats.likes,liked:stats.liked,permanentTokens:typeof stats.permanentTokens==='number'?stats.permanentTokens:row.permanentTokens});
     }
     return rows;
   }
@@ -1102,7 +1102,7 @@
     const emojis=Object.fromEntries((c.character_tags||[]).filter(x=>x.tags?.name).map(x=>[x.tags.name,x.tags.emoji||null]));
     const active=c.is_public&&(!c.publish_at||Date.parse(c.publish_at)<=Date.now());
     return {description,emojis,messagesCount:c.scheduled_messages||0,publishedAt:c.publish_at||c.created_at,authorAvatarUrl:image(c.profiles?.avatar_url),authorDisplayName:c.profiles?.display_name,authorAvatar:image(c.profiles?.avatar_url),id:c.id,authorId:c.user_id,author:c.profiles?.username||'creator',name:c.name,chatName:c.chat_name,
-      avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,
+      avatarUrl:image(c.avatar_url),imageUrl:image(c.avatar_url),bioHtml,ratingType:c.rating_type,totalTokens:Number.isFinite(c.total_tokens)?Math.max(0,c.total_tokens):null,permanentTokens:Number.isFinite(c.permanent_tokens)?Math.max(0,c.permanent_tokens):null,
       cardColor:/^#[0-9a-f]{6}$/i.test(c.card_color)?c.card_color:'#122D23',createdAt:c.created_at,updatedAt:c.updated_at,
       isPublic:active,settings:{isPublic:active,allowDownload:!!c.character_definitions?.allow_download,
         showDefinition:!!c.character_definitions?.is_visible},status:active?'public':c.is_public?'scheduled':'private',
@@ -1110,7 +1110,7 @@
       definition:c.character_definitions||{},soundtrack:c.soundtrack,editorLayout:c.editor_layout};
   }
   const cardQuery='characters?select=*,profiles!characters_user_id_fkey(username),character_tags!character_tags_character_id_fkey(position,tags!character_tags_tag_id_fkey(name,emoji,is_core))';
-  const cardFields='id,user_id,name,chat_name,bio_html,rating_type,card_color,created_at,updated_at,is_public,publish_at';
+  const cardFields='id,user_id,name,chat_name,bio_html,rating_type,card_color,created_at,updated_at,is_public,publish_at,total_tokens';
   const compactCards=cardQuery.replace('*,',cardFields+',');
   const first=a=>a?.[0]||fail(404);
   const uuid=s=>/^[a-f0-9-]{36}$/i.test(s)?s:fail(400);
@@ -1782,10 +1782,10 @@
           return card({...snap.character,profiles:snap.author,character_definitions:snap.definition});
         }
         const avatarField=Routes.path.endsWith('/create_character.html')?'avatar_url':'avatar_url:avatar_display';
-        const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',banner_url,banner_position_y,soundtrack,editor_layout,total_tokens,character_definitions(*),id,user_id');
+        const detail=compactCards.replace('(username)','(username,avatar_url:avatar_display)').replace('id,user_id',avatarField+',banner_url,banner_position_y,soundtrack,editor_layout,character_definitions(*),id,user_id');
         const [record,metrics,lorebooks]=await Promise.all([db(detail+'&id=eq.'+id),activity([{id}],'character').catch(()=>[{}]),rpc('rt_linked_lorebooks',{cid:id}).catch(()=>null)]);
         const item=card(first(record));
-        const definitionTokenCounts=!item.settings.showDefinition&&!item.definition?.personality?await rpc('rt_definition_token_counts',{cid:id}).catch(()=>null):null;
+        const definitionTokenCounts=!item.settings.showDefinition?await rpc('rt_definition_token_counts',{cid:id}).catch(()=>null):null;
         return {...item,...metrics[0],bannerUrl:image(record[0].banner_url),bannerPositionY:record[0].banner_position_y,lorebooks,definitionTokenCounts};
       }
       if(!uid)fail(401);
@@ -2488,8 +2488,9 @@
     // A model-independent estimate; count original prompt text, never rendered HTML.
     estimateCharacterTokens(value){
       const text=String(value??'').replace(/\r\n?/g,'\n').trim();
-      return text ? Math.max(1,Math.round(text.length/4)) : 0;
+      return text ? Math.max(1,Math.round(new TextEncoder().encode(text).length/4)) : 0;
     },
+    characterTokenLabel(total){return total==null||!Number.isFinite(Number(total))?'— tokens':'~'+Math.max(0,Number(total)).toLocaleString()+' tokens';},
     notificationDeleteButton(onClick){
       const button=document.createElement('button');
       button.type='button';button.className='rt-notif-delete';
@@ -2828,9 +2829,9 @@ if(Routes.path.endsWith('/index.html')){
 (()=>{
   if(document.getElementById('rtAvatarFramesScript'))return;
   const root=new URL('./',location.href);
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec24-roundfit1',root).href;document.head.append(css);
-  const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec24-pairs1',root).href;document.head.append(script);
-  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec27-notif-stable1',root).href;document.head.append(cosmetics);}
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('css/avatar-frames.css?v=dec30-fit2',root).href;document.head.append(css);
+  const script=document.createElement('script');script.id='rtAvatarFramesScript';script.src=new URL('js/avatar-frames.js?v=dec30-stable2',root).href;document.head.append(script);
+  if(!document.getElementById('rtShopCosmeticsScript')){const cosmetics=document.createElement('script');cosmetics.id='rtShopCosmeticsScript';cosmetics.src=new URL('js/shop-cosmetics.js?v=dec30-stable2',root).href;document.head.append(cosmetics);}
   if(!document.getElementById('rtCharacterTagsScript')){const tags=document.createElement('script');tags.id='rtCharacterTagsScript';tags.src=new URL('js/tag-cosmetics.js?v=dec26-bio-preview2',root).href;document.head.append(tags);}
   if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec28-emoji-layer1',root).href;document.head.append(emoji);}
 })();

@@ -58,9 +58,12 @@
   function removeImage(){
     if(!current)return;
     const {field,image}=current; const range=document.createRange();
-    range.setStartBefore(image);range.collapse(true);
-    clear();image.remove();const selection=getSelection();
-    selection.removeAllRanges();selection.addRange(range);
+    const group=image.closest('[data-rt-post-gallery]'),tile=image.closest('[data-rt-gallery-item]');
+    const link=image.parentElement?.matches('a')&&image.parentElement.textContent.trim()===''?image.parentElement:null;
+    const node=tile||link||image;
+    if(group)range.setStartAfter(group);else range.setStartBefore(node);range.collapse(true);
+    clear();node.remove();const selection=getSelection();
+    if(selection&&document.activeElement===field){selection.removeAllRanges();selection.addRange(range);}
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
   function availableWidth(image,field){
@@ -78,23 +81,26 @@
     const {field,image}=current;
     if(!image.isConnected||!field.contains(image)||!field.getClientRects().length){clear();return}
     const box=image.getBoundingClientRect(),editor=field.getBoundingClientRect(),viewport=window.visualViewport;
-    const screenWidth=viewport?.width||innerWidth,screenHeight=viewport?.height||innerHeight;
-    const visibleLeft=Math.max(0,editor.left,box.left),visibleRight=Math.min(screenWidth,editor.right,box.right);
-    const visibleTop=Math.max(0,editor.top,box.top),visibleBottom=Math.min(screenHeight,editor.bottom,box.bottom);
+    const x=viewport?.offsetLeft||0,y=viewport?.offsetTop||0;
+    const screenWidth=x+(viewport?.width||innerWidth),screenHeight=y+(viewport?.height||innerHeight);
+    const clip=image.closest('[data-rt-gallery-track]')?.getBoundingClientRect();
+    const visibleLeft=Math.max(x,editor.left,box.left,clip?.left??-Infinity),visibleRight=Math.min(screenWidth,editor.right,box.right,clip?.right??Infinity);
+    const visibleTop=Math.max(y,editor.top,box.top,clip?.top??-Infinity),visibleBottom=Math.min(screenHeight,editor.bottom,box.bottom,clip?.bottom??Infinity);
     const visible=visibleLeft<visibleRight&&visibleTop<visibleBottom;
     panel.hidden=!visible;
     if(!visible){handle.hidden=true;return}
     const dim=panel.getBoundingClientRect();
-    const top=box.top-dim.height-7;
+    const top=visibleTop-dim.height-7;
     // Stay beside the selected image, but do not clip the controls on a phone
     // or when a tall image scrolls inside the editor.
-    panel.style.left=clamp((visibleLeft+visibleRight-dim.width)/2,6,Math.max(6,screenWidth-dim.width-6))+'px';
-    panel.style.top=clamp(top>=8?top:Math.max(8,visibleTop+5),8,Math.max(8,screenHeight-dim.height-8))+'px';
+    panel.style.left=clamp((visibleLeft+visibleRight-dim.width)/2,x+6,Math.max(x+6,screenWidth-dim.width-6))+'px';
+    const below=visibleBottom+7;
+    panel.style.top=clamp(top>=y+8?top:below+dim.height<=screenHeight?below:visibleTop+36,y+8,Math.max(y+8,screenHeight-dim.height-8))+'px';
     const rightAligned=alignmentOf(image)==='right',edge=rightAligned?box.left:box.right;
     handle.classList.toggle('is-left',rightAligned);
-    handle.hidden=!drag&&(edge<Math.max(0,editor.left)-1||edge>Math.min(screenWidth,editor.right)+1||box.bottom<Math.max(0,editor.top)||box.bottom>Math.min(editor.bottom,screenHeight)+1);
-    handle.style.left=clamp(edge-16,0,Math.max(0,screenWidth-32))+'px';
-    handle.style.top=clamp(box.bottom-16,0,Math.max(0,screenHeight-32))+'px';
+    handle.hidden=!drag&&(edge<visibleLeft-1||edge>visibleRight+1||box.bottom<visibleTop||box.bottom>visibleBottom+1);
+    handle.style.left=clamp(edge-16,x,Math.max(x,screenWidth-32))+'px';
+    handle.style.top=clamp(box.bottom-16,y,Math.max(y,screenHeight-32))+'px';
   }
   function schedule(){if(current&&!pendingFrame)pendingFrame=requestAnimationFrame(position)}
   function makeButton(label,content,dataset,value){

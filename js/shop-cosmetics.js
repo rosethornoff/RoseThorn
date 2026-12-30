@@ -795,7 +795,8 @@ function renderPreview(el,parts,profile,context){
  if(context==='profile-card'||context==='frame-only'){const page=document.createElement('div');page.className=context==='profile-card'?'rt-cos-profile-page':'rt-cos-frame-preview';const bg=document.createElement('span');bg.className='rt-cos-profile-bg';page.append(bg,card);paintPreviewBackground(page,bg,appearance);if(context==='profile-card')overlay(bg,rows.get('effects'),'effects');el.append(page);}else el.append(card);
 }
 const keyOf=v=>typeof v==='string'&&/^[a-z0-9_-]{1,96}$/i.test(v)?v.toLowerCase():'';
-const cache=new Map(),pendingEquipped=new Map();let timer=0,running=false,again=false;
+const cache=new Map(),pendingEquipped=new Map();let timer=0,retryTimer=0,retryDelay=1500,running=false,again=false;
+function retryEquipped(){if(retryTimer||document.hidden)return;retryTimer=setTimeout(()=>{retryTimer=0;schedule();},retryDelay);retryDelay=Math.min(30000,retryDelay*2);}
 const selector='[data-rt-avatar-owner][data-rt-avatar-shape],[data-rt-profile-owner],[data-rt-name-owner],[data-rt-notification-owner]';
 function targets(root=document){
  const map=new Map();
@@ -839,10 +840,11 @@ async function ensureEquipped(keys){
   const batch=missing.slice(offset,offset+75);
   const request=Promise.resolve().then(async()=>{
    try{
-    const rows=await RT.shopPublicEquipped(batch),found=new Map();
+    const rows=await RT.shopPublicEquipped(batch);if(!Array.isArray(rows))throw Error('Cosmetic data unavailable');
+    retryDelay=1500;const found=new Map();
     for(const row of rows||[])for(const k of [keyOf(row.user_id),keyOf(row.username)].filter(Boolean)){if(!found.has(k))found.set(k,new Map());found.get(k).set(row.category,row);}
     for(const k of batch)cache.set(k,{rows:found.get(k)||new Map(),expires:Date.now()+60000});
-   }catch{for(const k of batch)cache.set(k,{rows:cache.get(k)?.rows||new Map(),expires:Date.now()+10000});}
+   }catch{for(const k of batch)cache.set(k,{rows:cache.get(k)?.rows,expires:Date.now()+retryDelay});retryEquipped();}
    finally{for(const k of batch)pendingEquipped.delete(k);}
   });
   for(const k of batch)pendingEquipped.set(k,request);
@@ -864,7 +866,7 @@ async function scan(){
   if(cache.size>1000){const active=new Set(keys);for(const k of cache.keys())if(!active.has(k))cache.delete(k);}
  }finally{running=false;if(again){again=false;schedule();}}
 }
-function schedule(){clearTimeout(timer);timer=setTimeout(scan,60);}
+function schedule(){if(!timer)timer=setTimeout(()=>{timer=0;scan();},60);}
 function refresh(){for(const entry of cache.values())entry.expires=0;schedule();}
 function start(){
  schedule();
@@ -872,10 +874,11 @@ function start(){
  new MutationObserver(records=>{
   for(const r of records){
    if(r.type==='attributes'){schedule();return;}
+   if(r.target.nodeType===1&&r.target.matches('#profileName,#avatarWrap,.rank-box,.stat-grid,.stat')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===3||n.nodeType===1&&!n.matches('[data-rt-shop-layer],.rt-avatar-frame-layer,.rt-shop-name-host'))){schedule();return;}
    if([...r.addedNodes].some(n=>n.nodeType===1&&(n.matches(selector)||n.matches('.rt-avatar-frame-layer')||n.querySelector(selector)))){schedule();return;}
   }
  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-rt-avatar-owner','data-rt-profile-owner','data-rt-name-owner','data-rt-notification-owner','data-frame-url']});
- window.addEventListener('rt-avatar-frame-changed',refresh);window.addEventListener('rt-shop-equipped-changed',refresh);
+ document.addEventListener('rt-profile-render',schedule);window.addEventListener('rt-avatar-frame-changed',refresh);window.addEventListener('rt-shop-equipped-changed',refresh);
  window.addEventListener('online',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});setInterval(()=>{if(!document.hidden)schedule();},60000);
 }
 

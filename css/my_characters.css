@@ -513,3 +513,5 @@ html body [data-ui="p-margin"] { margin:0; font-size:13px; color:var(--muted); }
 #deleteTargetName { color:var(--text); }
 
 .char-card:is(:hover,:focus-within) .char-card-desc{-webkit-line-clamp:7;overflow-wrap:anywhere}
+
+.rt-card-token-count{margin-top:auto;padding-top:5px;text-align:center;font-size:11px;font-weight:600;line-height:1.35;color:inherit;opacity:.72;font-variant-numeric:tabular-nums;white-space:nowrap}

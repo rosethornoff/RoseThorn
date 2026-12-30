@@ -86,7 +86,10 @@ function normalizeRecord(raw, isLocalDraft = false) {
   const plainDesc = stripHtml(raw.description || raw.bioHtml || raw.customBio || '');
   const chats = Number(raw.stats?.chats ?? raw.stats?.chat ?? raw.chatsCount ?? 0);
   const messages = Number(raw.stats?.messages ?? raw.stats?.message ?? raw.messagesCount ?? 0);
-  const tokens = Number(raw.totalTokens ?? raw.total_tokens ?? 0);
+  const storedTokens=raw.permanentTokens??raw.permanent_tokens;
+  const def=raw.definition||raw;
+  const draftFields=[def.personality,def.scenario];
+  const tokens=storedTokens!=null?Number(storedTokens):isLocalDraft?draftFields.reduce((n,v)=>n+RT.estimateCharacterTokens(v),0):null;
 
   return {
     id: String(raw.id || ''),
@@ -287,7 +290,7 @@ function renderCharacters() {
     card.innerHTML = `
       <div class="char-card-top">
         <span class="privacy-pill ${privClass}">${privLabel}</span>
-        <span class="tokens-pill">${c.tokens ? `${formatCompact(c.tokens)} tokens` : (c.visibility === 'draft' ? 'Draft' : '—')}</span>
+        
       </div>
       <a href="${viewHref}" class="char-card-media" aria-label="Open ${escapeHtml(c.name)}">
         ${mediaHtml}
@@ -298,6 +301,7 @@ function renderCharacters() {
         <a href="${viewHref}"><h3 class="char-card-name">${escapeHtml(c.name)}</h3></a>${c.author?'<div class="rt-tag-author-label">by @'+escapeHtml(c.author)+'</div>':''}
         ${RT.cardBio(c,'char-card-desc')}
         <div class="char-card-tags">${tagsHtml}</div>
+        <div class="rt-card-token-count" title="Estimated permanent tokens · Personality + Scenario">${RT.characterTokenLabel(c.tokens)}</div>
       </div>
       <div class="char-card-actions">
         <a class="card-edit-btn" href="${editHref}">✎ Edit</a>

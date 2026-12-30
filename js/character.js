@@ -423,7 +423,9 @@ function renderPersonality(source,id='defPersonalityBody') {
 }
 
 function updateDefinitionTokenUI() {
-  const counts = BOT_DATA.tokenCounts || computeDefinitionTokens(BOT_DATA.definition);
+  const hidden=!BOT_DATA.settings.showDefinition&&!isCurrentUserAuthor();
+  const counts = hidden?BOT_DATA.tokenCounts:computeDefinitionTokens(BOT_DATA.definition);
+  if(!counts){document.getElementById('defTotalHeading').textContent='Token count unavailable';for(const key of ['Scenario','Personality','Greetings','Examples'])document.getElementById('def'+key+'Tokens').textContent='— tokens';return;}
   document.getElementById('defTotalHeading').textContent =
     `~${counts.total.toLocaleString()} total tokens · ~${counts.permanent.toLocaleString()} permanent`;
   document.getElementById('defScenarioTokens').textContent = `~${counts.scenario.toLocaleString()} tokens`;
@@ -1319,7 +1321,7 @@ const creatorFollowButton = document.getElementById('followCreatorBtn');
 function renderCreatorFollow() {
   creatorFollowButton.style.display=isCurrentUserAuthor()?'none':'';
   creatorFollowButton.classList.toggle('following', isFollowingCreator);
-  creatorFollowButton.textContent = isFollowingCreator ? 'Following' : '+ Follow';
+  creatorFollowButton.textContent = isFollowingCreator ? 'Unfollow' : '+ Follow';
   creatorFollowButton.setAttribute('aria-pressed', String(isFollowingCreator));
 }
 

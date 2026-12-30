@@ -103,10 +103,12 @@ function sanitizeRichHtml(dirty) {
       const rowspan = Number(child.getAttribute('rowspan'));
       const galleryMode=['DIV','SPAN'].includes(child.tagName)&&['collage','carousel'].includes(child.dataset.rtPostGallery)?child.dataset.rtPostGallery:'';
       const galleryTrack=['DIV','SPAN'].includes(child.tagName)&&child.dataset.rtGalleryTrack==='1'&&child.parentElement?.hasAttribute('data-rt-post-gallery');
+      const galleryItem=['DIV','SPAN'].includes(child.tagName)&&child.dataset.rtGalleryItem==='1'&&child.parentElement?.dataset.rtGalleryTrack==='1';
 
       for (const attr of [...child.attributes]) child.removeAttribute(attr.name);
       if(galleryMode)child.dataset.rtPostGallery=galleryMode;
       if(galleryTrack)child.dataset.rtGalleryTrack='1';
+      if(galleryItem)child.dataset.rtGalleryItem='1';
       if (child.tagName === 'A' && /^https?:\/\/[^\s"'<>]+$/i.test(href || '')) {child.href=href;child.target='_blank';child.rel='noopener noreferrer';}
       if (/^#[a-f0-9]{3,8}$|^rgba?\([\d.,%\s]+\)$/i.test(color)) child.style.color = color;
       if (['left','center','right','justify'].includes(align)) child.style.textAlign = align;
@@ -253,23 +255,34 @@ window.RTPostPresentation=(()=>{
     const group=document.createElement('span');group.dataset.rtPostGallery=mode;
     const track=document.createElement('span');track.dataset.rtGalleryTrack='1';group.append(track);return {group,track};
   }
+  function galleryTile(img){return img.closest('[data-rt-gallery-item]');}
+  function makeTile(node){
+    const tile=document.createElement('span');tile.dataset.rtGalleryItem='1';tile.append(node);return tile;
+  }
   function addToTrack(track,img,published=false){
-    const node=nodeFor(img);
+    const node=nodeFor(img),old=galleryTile(img);
     const gif=published&&node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
-    if(gif){const tile=document.createElement('span');tile.className='rt-gallery-tile';tile.append(node,gif);track.append(tile);}
-    else track.append(node);
+    const tile=old||makeTile(node);if(gif)tile.append(gif);track.append(tile);
+  }
+  function ensureTiles(track,editing){
+    for(const img of imagesIn(track)){
+      const node=nodeFor(img);let tile=galleryTile(img);
+      if(!tile||tile.parentElement!==track){
+        const previous=node.parentElement?.matches('.rt-gallery-tile')?node.parentElement:null;
+        const gif=!editing&&node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
+        if(previous){tile=previous;tile.dataset.rtGalleryItem='1';tile.classList.remove('rt-gallery-tile');}
+        else {tile=document.createElement('span');tile.dataset.rtGalleryItem='1';node.before(tile);tile.append(node);}
+        if(gif)tile.append(gif);
+      }
+    }
+    for(const tile of [...track.children])if(tile.matches('[data-rt-gallery-item]')&&!imagesIn(tile).length)tile.remove();
   }
   function initGroup(group,editing=false,layout=()=>{}){
     let state=groupStates.get(group);
     if(!state){
       let track=group.querySelector(':scope > [data-rt-gallery-track]');
       if(!track){track=document.createElement('span');track.dataset.rtGalleryTrack='1';const imgs=imagesIn(group);group.append(track);imgs.forEach(img=>addToTrack(track,img,!editing));}
-      // GIF actions are part of the selected tile, not another gallery slide.
-      if(!editing)for(const img of imagesIn(track)){
-        const node=nodeFor(img);
-        const gif=node.nextElementSibling?.matches('[data-inline-gif],.gif-actions,.rt-gif-buttons,[data-post-gif]')?node.nextElementSibling:null;
-        if(gif&&node.parentElement===track){const tile=document.createElement('span');tile.className='rt-gallery-tile';node.before(tile);tile.append(node,gif);}
-      }
+      ensureTiles(track,editing);
       group.querySelectorAll(':scope > [data-rt-gallery-ui]').forEach(n=>n.remove());
       const nav=document.createElement('span');nav.className='rt-inline-gallery-nav';nav.dataset.rtGalleryUi='1';nav.contentEditable='false';
       const dots=document.createElement('span');dots.className='rt-inline-gallery-dots';
@@ -281,6 +294,7 @@ window.RTPostPresentation=(()=>{
       track.addEventListener('scroll',sync,{passive:true});
       state={track,nav,dots,sync,go,lastCount:-1,lastMode:'',layout};groupStates.set(group,state);
     }
+    ensureTiles(state.track,editing);
     const count=imagesIn(state.track).length,mode=group.dataset.rtPostGallery;
     if(editing&&group.getAttribute('contenteditable')!=='false')group.contentEditable='false';
     if(group.dataset.rtGalleryCount!==String(count))group.dataset.rtGalleryCount=String(count);
@@ -348,7 +362,7 @@ window.RTPostPresentation=(()=>{
     }
     function removeImage(img){
       closeMenu();window.RosethornPostImages?.clear();
-      const group=img.closest(groupSelector);nodeFor(img).remove();normalize(group);changed();
+      const group=img.closest(groupSelector);(galleryTile(img)||nodeFor(img)).remove();normalize(group);changed();
     }
     function addImage(target){
       closeMenu();window.RosethornPostImages?.clear();
@@ -359,7 +373,7 @@ window.RTPostPresentation=(()=>{
           const {group:g,track:t}=createGroup('collage');group=g;track=t;
           nodeFor(target).before(group);addToTrack(track,target);if(!group.nextSibling)group.after(document.createElement('br'));
         }else track=initGroup(group,true,queue).track;
-        track.append(makeImage(src));legacy=false;
+        track.append(makeTile(makeImage(src)));legacy=false;
         initGroup(group,true,queue);changed();
       }});
     }
@@ -394,15 +408,17 @@ window.RTPostPresentation=(()=>{
     function position(box,target,side,clip){
       const r=target.getBoundingClientRect(),rr=root.getBoundingClientRect(),f=field.getBoundingClientRect();
       const top=Math.max(r.top,f.top,clip?.top??-Infinity),left=Math.max(r.left,f.left,clip?.left??-Infinity),right=Math.min(r.right,f.right,clip?.right??Infinity),bottom=Math.min(r.bottom,f.bottom,clip?.bottom??Infinity);
-      box.hidden=right-left<24||bottom-top<22||!root.getClientRects().length;
+      box.hidden=right-left<8||bottom-top<8||!root.getClientRects().length;
       if(box.hidden)return;
-      box.style.top=(top-rr.top+5)+'px';
-      box.style.left=(side==='right'?Math.max(left+2,right-box.offsetWidth-5):left+5)-rr.left+'px';
+      const w=box.offsetWidth;
+      const at=side==='right'?Math.max(left+36,right-w-5):left+3;
+      box.style.top=(Math.min(top+4,f.bottom-box.offsetHeight-2)-rr.top)+'px';
+      box.style.left=(Math.max(f.left+2,Math.min(at,f.right-w-2))-rr.left)+'px';
     }
     function queue(){if(!frame)frame=requestAnimationFrame(refresh);}
     function refresh(){
       frame=0;
-      if(!root.isConnected){watch.disconnect();resizer?.disconnect();document.removeEventListener('scroll',queue,true);document.removeEventListener('pointerdown',onOutside,true);window.removeEventListener('resize',queue);return;}
+      if(!root.isConnected){watch.disconnect();resizer?.disconnect();document.removeEventListener('scroll',queue,true);document.removeEventListener('pointerdown',onOutside,true);window.removeEventListener('resize',queue);window.visualViewport?.removeEventListener('resize',queue);window.visualViewport?.removeEventListener('scroll',queue);return;}
       const imgs=imagesIn(field),groups=[...field.querySelectorAll(groupSelector)],live=new Set([...imgs,...groups]);
       for(const [node,entry] of controls)if(!live.has(node)){Object.values(entry).forEach(box=>box.remove());controls.delete(node);closeMenu();}
       if(resizer){
@@ -419,7 +435,7 @@ window.RTPostPresentation=(()=>{
         if(btn.title!==label){btn.innerHTML=svg(carousel?'collage':'gallery');btn.title=label;btn.setAttribute('aria-label',label);}
         position(right,group,'right');
         const clip=state.track.getBoundingClientRect();
-        for(const img of imagesIn(group))position(elementControls(img,'image'),img,'left',clip);
+        for(const img of imagesIn(group))position(elementControls(img,'image'),galleryTile(img)||img,'left',clip);
       }
       for(const img of imgs){
         if(!img.isConnected)continue;
@@ -427,17 +443,27 @@ window.RTPostPresentation=(()=>{
           controls.get(img)?.add?.remove();if(controls.get(img))delete controls.get(img).add;
           continue;
         }
-        position(elementControls(img,'image'),img,'left');position(elementControls(img,'add'),img,'right');
+        const more=elementControls(img,'image'),add=elementControls(img,'add');
+        position(more,img,'left');position(add,img,'right');
+        if(!more.hidden&&!add.hidden){const a=more.getBoundingClientRect(),b=add.getBoundingClientRect(),f=field.getBoundingClientRect(),rr=root.getBoundingClientRect();if(a.right>b.left&&a.left<b.right)more.style.left=Math.max(f.left+2,b.left-more.offsetWidth-4)-rr.left+'px';}
       }
     }
     const watch=new MutationObserver(queue);watch.observe(field,{childList:true,subtree:true,attributes:true,attributeFilter:['src','alt','style','data-rt-post-gallery','data-rt-spoiler']});
-    document.addEventListener('scroll',queue,true);window.addEventListener('resize',queue);
+    document.addEventListener('scroll',queue,true);window.addEventListener('resize',queue);window.visualViewport?.addEventListener('resize',queue);window.visualViewport?.addEventListener('scroll',queue);
     field.addEventListener('input',queue);
     const onOutside=e=>{if(!overlay.contains(e.target))closeMenu();};document.addEventListener('pointerdown',onOutside,true);
     root.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
     // Existing editor image selection handles individual image sizing and alignment.
     // Avoid opening it over gallery controls when tapping a tile.
-    field.addEventListener('click',e=>{const img=e.target.closest?.('img');if(img?.closest(groupSelector)){e.preventDefault();e.stopPropagation();}},true);
+    const choose=img=>{if(document.activeElement===field)field.blur();window.RosethornPostImages?.select(field,img);};
+    field.addEventListener('click',e=>{const img=e.target.closest?.('img');if(img&&imagesIn(field).includes(img)){e.preventDefault();e.stopPropagation();choose(img);}},true);
+    // On iOS a tap inside contenteditable can open the keyboard before click.
+    // Cancel only a stationary image tap; a horizontal carousel swipe is untouched.
+    let tap=null;
+    field.addEventListener('touchstart',e=>{const img=e.target.closest?.('img');const t=e.touches[0];tap=img&&t&&e.touches.length===1?{img,x:t.clientX,y:t.clientY}:null;},{passive:true});
+    field.addEventListener('touchmove',e=>{const t=e.touches[0];if(tap&&t&&Math.hypot(t.clientX-tap.x,t.clientY-tap.y)>8)tap=null;},{passive:true});
+    field.addEventListener('touchend',e=>{if(!tap)return;const {img}=tap;tap=null;if(!field.contains(img))return;if(e.cancelable)e.preventDefault();e.stopPropagation();choose(img);},{passive:false});
+    field.addEventListener('touchcancel',()=>{tap=null;},{passive:true});
     editorStates.set(root,{legacy:()=>legacy,reset:()=>{legacy=false;closeMenu();queue();}});
     if(checked)queueMicrotask(()=>{const imgs=imagesIn(field);if(!field.querySelector(groupSelector)&&imgs.length>1&&!imagesIn(tray).length){const {group,track}=createGroup('carousel');nodeFor(imgs[0]).before(group);imgs.forEach(img=>addToTrack(track,img));if(!group.nextSibling)group.after(document.createElement('br'));legacy=false;changed();}});
     queue();return editorStates.get(root);
