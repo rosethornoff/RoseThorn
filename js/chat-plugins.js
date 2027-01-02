@@ -522,8 +522,15 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   return w+'x'+h;
  }
  async function image(prompt,{settings=cfg,key=secret,includeReferences=true}={}){
-  const {api,model,ratio}=settings;
-  const url=settings.url?ChatProviders.pluginEndpoint(settings.url,api,model):'';
+  const {model,ratio}=settings;
+  let api=settings.api;
+  let url=settings.url?ChatProviders.pluginEndpoint(settings.url,api,model):'';
+  const imagesRoute=api==='openai'&&/\/v1\/images\/(?:generations|edits)$/i.test(url);
+  // LinkAPI's Gemini adapter reserves the Images route for Imagen.
+  if(imagesRoute&&/(^|\.)linkapi\.ai$/i.test(new URL(url).hostname)&&/(?:gemini|nano[-_ ]?banana)/i.test(model)){
+   api='gemini';
+   url=ChatProviders.pluginEndpoint(url,api,model);
+  }
   if(!api||!url||!model&&api!=='custom')throw Error('Configure the image API endpoint and image model first.');
   if(typeof prompt!=='string'||!prompt.trim())throw Error('Enter an image prompt.');
   const headers={'Content-Type':'application/json'};
@@ -568,7 +575,16 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   let res;
   try{res=await fetch(endpoint,{method:'POST',headers,body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000)});}
   catch(error){throw Error(error.name==='TimeoutError'||error.name==='AbortError'?'Image API timed out.':'Could not reach the image API. Check HTTPS, browser access (CORS) and endpoint.');}
-  if(!res.ok)throw imageError(res.status,await res.json().catch(()=>null),key,prompt);
+  if(!res.ok){
+   const failure=await res.json().catch(()=>null);
+   // Only retry a definitive protocol rejection, never an ambiguous timeout or 5xx.
+   if(imagesRoute&&api==='openai'&&/only imagen models are supported/i.test(JSON.stringify(failure))){
+    const native=ChatProviders.pluginEndpoint(url,'gemini',model);
+    if(new URL(native).origin===new URL(url).origin&&native.endsWith(':generateContent'))
+     return image(prompt,{settings:{...settings,api:'gemini',url:native},key,includeReferences});
+   }
+   throw imageError(res.status,failure,key,prompt);
+  }
   const type=res.headers.get('content-type')||'';
   if(type.startsWith('image/'))return res.blob();
   if(/zip/i.test(type)||api==='novelai'&&!type.includes('json'))return unzip(await res.arrayBuffer());
