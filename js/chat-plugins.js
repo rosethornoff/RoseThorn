@@ -243,8 +243,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   field(p,'Enable images','images','checkbox');
   field(p,'Also use external blocks','link','checkbox');
   field(p,'Generate automatically for new replies','autoImage','checkbox');
-  field(p,'API type','api',[['','Choose API'],['openai','OpenAI-compatible'],['gemini','Gemini-compatible'],['novelai','NovelAI Diffusion'],['custom','Custom (URL)']]);
-  field(p,'Full HTTPS generation endpoint','url');
+  field(p,'API type','api',[['','Choose API'],['openai','Auto · detect image API'],['images','OpenAI Images'],['imageChat','Chat Completions'],['router','OpenRouter-compatible'],['gemini','Gemini-compatible'],['novelai','NovelAI Diffusion'],['custom','Custom (URL)']]);
+  field(p,'HTTPS base URL or full generation endpoint','url');
   field(p,'API key · encrypted on save','secret','password',secret).autocomplete='off';
   field(p,'Model','model');
   connectControls(p,{api:()=>fields.api.value,endpoint:'url',key:'secret',model:'model',slot:'modelIds'});
@@ -314,7 +314,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   }
   if(next.images){
    if(!next.api||!/^https:\/\//i.test(next.url)||!next.model&&next.api!=='custom')throw Error('Choose an API, HTTPS endpoint and model.');
-   next.url=ChatProviders.pluginEndpoint(next.url,next.api,next.api==='gemini'?'':next.model);
+   ChatProviders.imageRoute(next.url,next.api,next.model);
   }
   const accountConfig=normalizeConfig(next),nextReferences=await prepareReferences(false);
   const saved=await RT.chatConfig(account,'plugins',version,{config:accountConfig,secret:key,blockSecret:blockKey,references:nextReferences});version=saved.version;
@@ -523,14 +523,9 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  async function image(prompt,{settings=cfg,key=secret,includeReferences=true}={}){
   const {model,ratio}=settings;
-  let api=settings.api;
-  let url=settings.url?ChatProviders.pluginEndpoint(settings.url,api,model):'';
-  const imagesRoute=api==='openai'&&/\/v1\/images\/(?:generations|edits)$/i.test(url);
-  // LinkAPI's Gemini adapter reserves the Images route for Imagen.
-  if(imagesRoute&&/(^|\.)linkapi\.ai$/i.test(new URL(url).hostname)&&/(?:gemini|nano[-_ ]?banana)/i.test(model)){
-   api='gemini';
-   url=ChatProviders.pluginEndpoint(url,api,model);
-  }
+  const route=settings.url&&settings.api?ChatProviders.imageRoute(settings.url,settings.api,model):{};
+  const {api,url}=route;
+  const imagesRoute=route.auto&&/\/images\/(?:generations|edits)$/i.test(url);
   if(!api||!url||!model&&api!=='custom')throw Error('Configure the image API endpoint and image model first.');
   if(typeof prompt!=='string'||!prompt.trim())throw Error('Enter an image prompt.');
   const headers={'Content-Type':'application/json'};
@@ -544,9 +539,9 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   }else if(api==='novelai'){
    payload={action:'generate',model,input:prompt,parameters:{width:w,height:h,n_samples:1}};
   }else if(api==='custom')payload={model,prompt,...(ratio?{aspect_ratio:ratio}:{})};
-  else if(/\/chat\/completions(?:\?|$)/i.test(url)){
+  else if(route.chat){
    payload={model,messages:[{role:'user',content:prompt}]};
-   if(new URL(url).hostname==='openrouter.ai'){payload.modalities=['image','text'];if(ratio)payload.image_config={aspect_ratio:ratio};}
+   if(route.modalities){payload.modalities=['image','text'];if(ratio)payload.image_config={aspect_ratio:ratio};}
   }
   const partsList=api==='gemini'?payload.contents?.[0]?.parts:null;
   const chatMsg=api==='openai'?payload.messages?.[0]:null;
@@ -578,8 +573,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(!res.ok){
    const failure=await res.json().catch(()=>null);
    // Only retry a definitive protocol rejection, never an ambiguous timeout or 5xx.
-   if(imagesRoute&&api==='openai'&&/only imagen models are supported/i.test(JSON.stringify(failure))){
-    const native=ChatProviders.pluginEndpoint(url,'gemini',model);
+   if(imagesRoute&&[400,422,500].includes(res.status)&&/only imagen models are supported/i.test(JSON.stringify(failure))){
+    const native=ChatProviders.imageRoute(url,'gemini',model).url;
     if(new URL(native).origin===new URL(url).origin&&native.endsWith(':generateContent'))
      return image(prompt,{settings:{...settings,api:'gemini',url:native},key,includeReferences});
    }

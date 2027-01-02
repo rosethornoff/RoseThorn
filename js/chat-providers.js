@@ -64,7 +64,47 @@
     }
     u.pathname=path||'/';return u.href;
   }
+  // Resolve each image request independently. Never change origins or persist
+  // a model-specific route in place of the user's base URL.
+  function imageRoute(raw,mode='openai',model=''){
+    const u=new URL(pluginEndpoint(raw,'custom'));
+    let path=u.pathname.replace(/\/+$/,'');
+    const native=/\/models\/[^/]+:generateContent$/i.test(path);
+    const images=/\/images\/(?:generations|edits)$/i.test(path);
+    const chat=/\/chat\/completions$/i.test(path);
+    const router=u.hostname==='openrouter.ai';
+    const auto=mode==='openai';
+    const base=!path||/\/v\d+(?:beta\d*)?(?:\/models)?$/i.test(path);
+    if(auto){
+      if(native||u.hostname==='generativelanguage.googleapis.com')mode='gemini';
+      else if(router&&(base||chat||images))mode='router';
+      else if(chat)mode='imageChat';
+      else if((base||images&&/(^|\.)linkapi\.ai$/i.test(u.hostname))&&/(?:gemini|nano[-_ ]?banana)/i.test(model)&&!/^imagen/i.test(model))mode='gemini';
+      else mode='images';
+    }
+    if(mode==='custom'||mode==='novelai')return {api:mode,url:u.href};
+    if(mode==='gemini'){
+      if(!native){
+        path=path.replace(/\/(?:images\/(?:generations|edits)|chat\/completions|models)$/i,'');
+        if(auto||images||chat)path=path.replace(/\/v1$/i,'/v1beta');
+        if(!/\/v\d+(?:beta\d*)?$/i.test(path))path+='/v1beta';
+        u.pathname=path;
+      }
+      return {api:'gemini',url:pluginEndpoint(u.href,'gemini',model)};
+    }
+    const useChat=mode==='imageChat'||mode==='router';
+    if(native)path=path.replace(/\/models\/[^/]+:generateContent$/i,'').replace(/\/v1beta$/i,'/v1');
+    if(useChat&&images||!useChat&&chat)path=path.replace(/\/(?:images\/(?:generations|edits)|chat\/completions)$/i,'');
+    path=path.replace(/\/models$/i,'');
+    if(!path)path=router?'/api/v1':'/v1';
+    if(/\/v\d+(?:beta\d*)?$/i.test(path))path+=useChat?'/chat/completions':'/images/generations';
+    u.pathname=path;
+    return {api:'openai',url:u.href,chat:useChat,modalities:mode==='router',auto};
+  }
   async function pluginModels(raw,key,api,signal){
+    if(['openai','images','imageChat','router','gemini'].includes(api)){
+      const route=imageRoute(raw,api);raw=route.url;api=route.api;
+    }
     const u=new URL(pluginEndpoint(raw,api));
     let path=u.pathname.replace(/\/+$/,'');
     if(api==='gemini')path=path.replace(/\/models(?:\/.*)?$/i,'/models');
@@ -88,6 +128,6 @@
     if(!ids.size)throw Error('No models returned; you may enter a model ID manually.');
     return [...ids].sort();
   }
-  window.ChatProviders={names:Object.keys(bases),endpoint,list,pluginEndpoint,pluginModels};
+  window.ChatProviders={names:Object.keys(bases),endpoint,list,pluginEndpoint,pluginModels,imageRoute};
 })();
 
