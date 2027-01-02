@@ -12,13 +12,16 @@
   <meta name="description" content="Rosethorn — Community news and live site statistics." />
   <title>Community &amp; News — Rosethorn</title>
   <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
-  <link rel="stylesheet" href="css/community.css?v=community1">
+  <link rel="stylesheet" href="css/community.css?v=reference2">
   <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/rich.css?v=dec26-scrollpov1">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Montserrat+Alternates:wght@600;700&amp;family=Play:wght@400;700&amp;family=Roboto+Slab:wght@500;700&amp;display=swap" rel="stylesheet" />
 </head>
 <body class="rt-polls rt-community">
   <header class="site-header">
@@ -48,47 +51,225 @@
       </div>
     </div>
   </header>
-  <main class="container polls-page community-page">
-    <section class="community-hero">
-      <h1>Community &amp; News</h1>
-      <p>Discover what's happening across Rosethorn.</p>
-    </section>
-    <section aria-labelledby="statistics-title">
-      <h2 id="statistics-title">Site Statistics</h2>
-      <p id="statisticsStatus" role="status">Loading statistics…</p>
-      <div class="community-stats" id="communityStats" hidden>
-        <div><strong data-stat="members">—</strong><span>Members</span></div>
-        <div><strong data-stat="characters">—</strong><span>Public Characters</span></div>
-        <div><strong data-stat="scripts">—</strong><span>Public Scripts</span></div>
-        <div><strong data-stat="news">—</strong><span>News Posts</span></div>
+  <div class="rt-ambient-bg" aria-hidden="true"></div>
+  <main id="top" class="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-11 space-y-6">
+    <!-- 1. Hero Section -->
+    <section class="rt-hero p-6 sm:p-8">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div class="max-w-2xl">
+          <div class="flex flex-wrap items-center gap-2.5 mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-[0.14em] text-[#7cd4a8]">Platform Pulse</span>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-[#7cd4a8]/25 bg-[#7cd4a8]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#b8efd2]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#7cd4a8] rt-pulse-dot"></span>
+              Live site statistics
+            </span>
+          </div>
+          <h1 class="rt-font-display text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2.5">
+            Statistics &amp; Updates
+          </h1>
+          <p class="text-sm sm:text-[15px] leading-relaxed text-emerald-100/80">
+            Track community growth, newly created characters and release notes from the Rosethorn team.
+          </p>
+        </div>
+
+        <div class="flex flex-col items-start lg:items-end gap-3 shrink-0">
+          <div class="inline-flex items-center gap-2 rounded-full border border-[#7cd4a8]/22 bg-[#08150f]/70 px-3 py-1 text-xs text-emerald-100/75">
+            <svg class="h-3.5 w-3.5 text-[#7cd4a8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 15"></polyline>
+            </svg>
+            <span>Last synced: <strong id="lastSyncedLabel" class="font-semibold text-white">—</strong></span>
+          </div>
+
+          <!-- Timeframe Switcher -->
+          <div
+            class="inline-flex items-center gap-1 rounded-full border border-[#7cd4a8]/20 bg-[#08150f]/80 p-1"
+            role="tablist"
+            aria-label="Statistics timeframe"
+          >
+            <button type="button" role="tab" aria-selected="false" data-range="7d" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">
+              7 days
+            </button>
+            <button type="button" role="tab" aria-selected="true" data-range="30d" class="rt-pill-btn active rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">
+              30 days
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-range="all" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">
+              All time
+            </button>
+          </div>
+        </div>
       </div>
     </section>
-    <section class="community-news" aria-labelledby="news-title">
-      <div class="community-section-heading">
-        <h2 id="news-title">Latest News</h2>
-        <button type="button" class="community-button" id="newNews" hidden>Write News</button>
+
+    <!-- 2. Three Main KPI Cards -->
+    <section aria-label="Key platform metrics" class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <!-- KPI 1: New Members -->
+      <article class="rt-card rt-kpi-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-100/60">New Members</div>
+            <div class="mt-1.5 flex items-baseline gap-2.5">
+              <span id="kpiUsersValue" class="rt-font-display text-3xl sm:text-4xl font-bold text-white">—</span>
+              <span hidden id="kpiUsersTrend" class="inline-flex items-center gap-1 rounded-full border border-[#7cd4a8]/30 bg-[#7cd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#8fe8ba]">—</span>
+            </div>
+          </div>
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#7cd4a8]/25 bg-[#7cd4a8]/10 text-[#7cd4a8]" aria-hidden="true">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 border-t border-white/8 pt-3.5">
+          <div class="inline-flex items-center gap-2 text-xs text-emerald-100/75">
+            <span class="h-2 w-2 rounded-full bg-[#7cd4a8] rt-pulse-dot"></span>
+            <span><strong id="kpiOnlineNow" class="text-white font-semibold">—</strong> total members</span>
+          </div>
+          <svg id="sparkUsers" class="h-7 w-24 overflow-visible" viewBox="0 0 96 28" aria-hidden="true"></svg>
+        </div>
+      </article>
+
+      <!-- KPI 2: Created Bots / Characters -->
+      <article class="rt-card rt-kpi-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-100/60">Created Bots</div>
+            <div class="mt-1.5 flex items-baseline gap-2.5">
+              <span id="kpiBotsValue" class="rt-font-display text-3xl sm:text-4xl font-bold text-white">—</span>
+              <span hidden id="kpiBotsTrend" class="inline-flex items-center gap-1 rounded-full border border-[#7cd4a8]/30 bg-[#7cd4a8]/14 px-2 py-0.5 text-[11px] font-semibold text-[#8fe8ba]">—</span>
+            </div>
+          </div>
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#7cd4a8]/25 bg-[#7cd4a8]/10 text-[#7cd4a8]" aria-hidden="true">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="10" rx="3"></rect>
+              <circle cx="12" cy="5" r="2"></circle>
+              <path d="M12 7v4"></path>
+              <circle cx="8.5" cy="16" r="1"></circle>
+              <circle cx="15.5" cy="16" r="1"></circle>
+            </svg>
+          </span>
+        </div>
+
+        <div class="border-t border-white/8 pt-3.5 space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-emerald-100/75">
+            <span>Public <strong id="kpiPublicPct" class="text-white">—</strong></span>
+            <span>Private <strong id="kpiPrivatePct" class="text-emerald-200/80">—</strong></span>
+          </div>
+          <div class="h-2 w-full overflow-hidden rounded-full bg-white/10 flex">
+            <div id="kpiPublicBar" class="h-full bg-gradient-to-r from-[#4eb889] to-[#7cd4a8] transition-all duration-500" style="width: 0%"></div>
+            <div id="kpiPrivateBar" class="h-full bg-[#245944] transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 3: Site Updates -->
+      <article class="rt-card rt-kpi-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-100/60">Site Updates</div>
+            <div class="mt-1.5 flex items-baseline gap-2.5">
+              <span id="kpiUpdatesValue" class="rt-font-display text-3xl sm:text-4xl font-bold text-white">—</span>
+              <span hidden id="kpiLatestVersion" class="inline-flex items-center rounded-full border border-[#7cd4a8]/35 bg-[#7cd4a8]/12 px-2.5 py-0.5 text-[11px] font-bold text-[#9becc2]">—</span>
+            </div>
+          </div>
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#7cd4a8]/25 bg-[#7cd4a8]/10 text-[#7cd4a8]" aria-hidden="true">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l2.39 4.84L20 7.77l-4 3.9.94 5.51L12 14.58l-4.94 2.6L8 11.67l-4-3.9 5.61-.93L12 2z"></path>
+            </svg>
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 border-t border-white/8 pt-3.5 text-xs text-emerald-100/75">
+          <span id="kpiUpdatesPeriod">—</span>
+          <a href="#updatesSection" class="font-semibold text-[#7cd4a8] hover:text-[#9ef0c6] transition">View notes ↓</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- 3. Interactive Growth Chart (Pure SVG) -->
+    <section class="rt-card p-5 sm:p-6" aria-label="Growth chart">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
+        <div>
+          <h2 class="rt-font-display text-xl font-bold text-white">Growth Overview</h2>
+          <p id="chartSubtitle" class="text-xs sm:text-sm text-emerald-100/65">
+            New members and created bots over the last 30 days
+          </p>
+        </div>
+
+        <!-- Legend Toggles -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="toggleUsersSeries"
+            data-active="true"
+            class="rt-legend-btn inline-flex items-center gap-2 rounded-full border border-[#7cd4a8]/30 bg-[#7cd4a8]/10 px-3 py-1 text-xs font-medium text-[#c8f5de] cursor-pointer transition"
+          >
+            <span class="h-2.5 w-2.5 rounded-full bg-[#7cd4a8]"></span>
+            New Members
+          </button>
+          <button
+            type="button"
+            id="toggleBotsSeries"
+            data-active="true"
+            class="rt-legend-btn inline-flex items-center gap-2 rounded-full border border-[#56a8d4]/30 bg-[#56a8d4]/10 px-3 py-1 text-xs font-medium text-[#bae6fd] cursor-pointer transition"
+          >
+            <span class="h-2.5 w-2.5 rounded-full bg-[#5cc8e6]"></span>
+            Created Bots
+          </button>
+        </div>
       </div>
-      <p id="newsStatus" role="status">Loading news…</p>
-      <div id="newsList"></div>
-      <button type="button" class="community-button" id="moreNews" hidden>Load More</button>
+
+      <div class="relative w-full" id="chartContainer">
+        <svg id="growthChart" class="w-full h-[250px] sm:h-[290px] block overflow-visible" role="img" aria-label="Line chart showing new members and created bots"></svg>
+        <div id="chartTooltip" class="rt-chart-tooltip" role="tooltip"></div>
+      </div>
+    </section>
+
+    <!-- 4. Site Updates Mini-Posts Feed -->
+    <section id="updatesSection" class="space-y-4 pt-2" aria-label="Site updates">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-[0.14em] text-[#7cd4a8] mb-1">Changelog Feed</div>
+          <h2 class="rt-font-display text-2xl sm:text-3xl font-bold text-white">Site Updates</h2>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div class="community-filter-tools"><input id="updatesSearch" type="search" placeholder="Search updates" aria-label="Search updates"><button type="button" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer" id="newNews" hidden>Write News</button><div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter updates by category">
+          <button type="button" data-filter="all" class="rt-pill-btn active rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">All</button>
+          <button type="button" data-filter="features" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Features</button>
+          <button type="button" data-filter="design" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Design</button>
+          <button type="button" data-filter="fixes" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Fixes</button>
+        </div></div>
+      </div>
+
+      <div id="updatesFeed" class="grid grid-cols-1 gap-4 lg:grid-cols-2"></div>
+
+      <p id="updatesEmpty" class="rt-card p-8 text-center text-sm text-emerald-100/70" role="status">Loading updates…</p>
+
+      <div class="flex justify-center pt-2">
+        <button type="button" id="loadMoreBtn" hidden class="rt-btn-outline rounded-full px-6 py-2.5 text-sm font-semibold cursor-pointer">
+          Load more updates
+        </button>
+      </div>
     </section>
   </main>
   <dialog id="newsEditor" class="community-editor" aria-labelledby="newsEditorTitle">
-    <div class="community-section-heading">
-      <h2 id="newsEditorTitle">Write News</h2>
-      <button type="button" id="closeNews" class="community-close" aria-label="Close">×</button>
-    </div>
-    <form id="newsForm">
-      <label>Title<input id="newsTitle" maxlength="160" required></label>
-      <label>Message<textarea id="newsBody" rows="8" maxlength="20000" required></textarea></label>
-      <p id="newsError" role="alert"></p>
-      <button type="submit" class="community-button">Publish News</button>
-    </form>
-  </dialog>
+  <div class="community-section-heading"><h2 id="newsEditorTitle" class="rt-font-display">Write News</h2><button type="button" id="closeNews" class="community-close" aria-label="Close">×</button></div>
+  <form id="newsForm">
+    <label>Title<input id="newsTitle" maxlength="160" required></label>
+    <div class="community-edit-fields"><label>Category<select id="newsCategory"><option value="features">Features</option><option value="design">Design</option><option value="fixes">Fixes</option></select></label><label>Version (optional)<input id="newsVersion" maxlength="32" placeholder="e.g. v2.4.1"></label></div>
+    <label>Message<textarea id="newsBody" rows="8" maxlength="20000" required></textarea></label>
+    <p id="newsError" role="alert"></p>
+    <button type="submit" class="rt-btn-outline community-submit">Publish News</button>
+  </form>
+</dialog>
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=community1"></script>
+  <script src="js/security.js?v=reference2"></script>
   <script src="js/header-menu.js?v=dec29-account-ui2"></script>
-  <script defer src="js/community.js?v=community1"></script>
+  <script defer src="js/community.js?v=reference2"></script>
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">
       <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
