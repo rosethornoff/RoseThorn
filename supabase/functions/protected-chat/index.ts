@@ -139,7 +139,8 @@ async function handler(request){
   const definition=Array.isArray(character.character_definitions)?character.character_definitions[0]:character.character_definitions;
   requireValue(definition,404,"Character definition is unavailable.");
   const expand=value=>String(value??"").replace(/\{\{\s*char\s*\}\}/gi,()=>character.chat_name?.trim()||character.name||"Character").replace(/\{\{\s*user\s*\}\}/gi,()=>chat.persona_name||"User");
-  const fields=[["Character personality",definition.personality],["Scenario",definition.scenario],["Example dialogues",typeof definition.examples==="string"?definition.examples:Array.isArray(definition.examples)?definition.examples.map(x=>typeof x==="string"?x:JSON.stringify(x)).join("\n"):""]].filter(([,v])=>typeof v==="string"&&v.trim()).map(([label,v])=>[label,expand(v)]);
+  const switches=doc.definitionSwitches&&typeof doc.definitionSwitches==="object"?doc.definitionSwitches:{};
+  const fields=[["Character personality",definition.personality,"personality"],["Scenario",definition.scenario,"scenario"],["Example dialogues",typeof definition.examples==="string"?definition.examples:Array.isArray(definition.examples)?definition.examples.map(x=>typeof x==="string"?x:JSON.stringify(x)).join("\n"):"","examples"]].filter(([,v,key])=>switches[key]!==false&&typeof v==="string"&&v.trim()).map(([label,v])=>[label,expand(v)]);
   const messages=normalizedMessages(input.messages);
   const links=await fetch(base+"/rest/v1/rpc/rt_relay_books",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify({chat_ref:chat.id,player_ref:user.id}),redirect:"error",cache:"no-store"});
   requireValue(links.ok,503,"Lorebooks are temporarily unavailable.");
@@ -153,7 +154,7 @@ async function handler(request){
   const items=messages.map((m,i)=>({m,i}));
   const removable=Array.isArray(doc.historyIndices)?[...new Set(doc.historyIndices)].filter(i=>Number.isSafeInteger(i)&&i>=0&&i<messages.length-1&&["user","assistant"].includes(messages[i].role)).sort((a,b)=>a-b):[];
   const budget=Math.min(2000000,Math.max(1,Number(doc.contextBudget)||16384));
-  const cost=m=>Math.ceil(m.content.length/3)+4;
+  const cost=m=>{const t=String(m.content??"").replace(/\r\n?/g,"\n").trim();return (t?Math.max(1,Math.round(new TextEncoder().encode(t).length/4)):0)+4;};
   const output=Number.isFinite(input.max_tokens)&&input.max_tokens>0?Math.min(input.max_tokens,65536):0;
   let total=protectedMessages.reduce((n,m)=>n+cost(m),0)+messages.reduce((n,m)=>n+cost(m),0)+output;
   const remove=new Set();

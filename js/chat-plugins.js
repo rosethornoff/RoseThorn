@@ -13,7 +13,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const hasConfig=value=>!!(value&&typeof value==='object'&&(value.images||value.ext||value.api||value.url||value.model||value.blocks?.length||(Array.isArray(value.sets)&&value.sets.some(set=>set.blocks?.length))||refKeys.some(k=>value[k])));
  function normalizeConfig(value){
   const data=value&&typeof value==='object'&&!Array.isArray(value)?structuredClone(value):{};
-  delete data.secret;delete data.apiKey;
+  delete data.secret;delete data.apiKey;delete data.blockSecret;delete data.resolution;
   const presets=Array.isArray(data.sets)?data.sets.filter(set=>set&&Array.isArray(set.blocks)):[];
   data.sets=presets.length?presets:[{name:'Default',blocks:Array.isArray(data.blocks)?data.blocks:[]}];
   data.current=Math.max(0,Math.min(data.sets.length-1,Number.isInteger(data.current)?data.current:0));
@@ -22,7 +22,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  const legacyCurrent=readJSON(localStorage,prefix);
  let accountCache=readJSON(localStorage,accountPrefix),base=normalizeConfig(accountCache?.config||legacyCurrent),cfg=base;
- let secret='',version=-1,pulling,saving,lastSync=0,legacySource=accountCache?.source||prefix,references={};
+ let secret='',blockSecret='',version=-1,pulling,saving,lastSync=0,legacySource=accountCache?.source||prefix,references={};
  const pendingRefs=new Map(),previewUrls=new Set(),referenceFiles=new Map();
  const setSessionSecret=(key,value)=>writeJSON(sessionStorage,accountPrefix+':secret',{api:value.api||'',url:value.url||'',key});
  function sessionSecret(value){
@@ -52,8 +52,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  function cacheAccount(config,source=accountCache?.source||prefix){
   accountCache={config,source};writeJSON(localStorage,accountPrefix,accountCache);
  }
- function install(config,key){
-  base=normalizeConfig(config);cfg=base;secret=String(key||'');setSessionSecret(secret,base);
+ function install(config,key,blockKey=''){
+  base=normalizeConfig(config);cfg=base;secret=String(key||'');blockSecret=String(blockKey||'');setSessionSecret(secret,base);
  }
  async function pull(initial=false){
   if(pulling)return pulling;
@@ -64,11 +64,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     const config=normalizeConfig(remote.value.config||remote.value);
     const key=typeof remote.value.secret==='string'?remote.value.secret:matchingSecret(config);
     version=remote.version;references=remote.value.references&&typeof remote.value.references==='object'?remote.value.references:{};
-    install(config,key);cacheAccount(base);
+    install(config,key,remote.value.blockSecret);cacheAccount(base);
     if(initial){
      const migrated=await prepareReferences(true);
      if(Object.keys(migrated).length>Object.keys(references).length){
-      try{const changes={config:base,references:migrated};if(typeof remote.value.secret==='string')changes.secret=remote.value.secret;const saved=await RT.chatConfig(account,'plugins',version,changes);version=saved.version;references=migrated;await cacheReferenceLinks();}catch{}
+      try{const changes={config:base,references:migrated};if(typeof remote.value.secret==='string')changes.secret=remote.value.secret;if(typeof remote.value.blockSecret==='string')changes.blockSecret=remote.value.blockSecret;const saved=await RT.chatConfig(account,'plugins',version,changes);version=saved.version;references=migrated;await cacheReferenceLinks();}catch{}
      }
     }
     if(!initial){draw();refresh();}
@@ -84,7 +84,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   })().finally(()=>{pulling=null});
   return pulling;
  }
- const fields={},cache=new Map(),busy=new Set();
+ const fields={},modelLists={},cache=new Map(),busy=new Set();
  const box=(label)=>{const d=el('details');d.open=true;d.append(el('summary',label));panel.append(d);return d};
  function field(parent,label,key,type='text',value=cfg[key]){
   const l=el(Array.isArray(type)?'div':'label',label),n=el(type==='area'?'textarea':Array.isArray(type)?'select':'input');
@@ -167,23 +167,59 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    btn('Import JSON',()=>file.click()),btn('Export preset',()=>download(sets[current].name,snapshot())),
    btn('Delete preset',async()=>{if(await pluginDialog('Delete this preset?','Delete')){sets.splice(current,1);if(!sets.length)sets.push({name:'Default',blocks:[]});current=0;show()}}),btn('+ Add block',()=>add()));a.append(picker,file,bar,list);show()
  }
+ function connectControls(parent,{api,endpoint,key,model,slot}){
+  let controller;const input=fields[model];input.autocomplete='off';input.placeholder='Type or choose a model ID';
+  const actions=el('div');actions.className='rt-preset-actions';
+  const choices=el('div');choices.className='rt-plugin-model-results';choices.hidden=true;choices.setAttribute('role','listbox');
+  const status=el('small');status.setAttribute('role','status');status.textContent='Connect to load models, or enter a model ID manually.';
+  modelLists[slot]=Array.isArray(cfg[slot])?cfg[slot]:[];
+  const render=(all=false)=>{
+   const q=all?'':input.value.trim().toLowerCase();choices.replaceChildren();
+   const ids=modelLists[slot].filter(id=>id.toLowerCase().includes(q)).slice(0,250);
+   for(const id of ids){const option=el('button',id);option.type='button';option.setAttribute('role','option');option.onclick=()=>{input.value=id;choices.hidden=true;};choices.append(option)}
+   if(!ids.length)choices.append(el('small','No matching model. Enter the exact model ID manually.'));
+   choices.hidden=false;
+  };
+  const connect=btn('Connect',async()=>{
+   controller?.abort();controller=new AbortController();const current=controller;
+   status.textContent='Connecting…';choices.hidden=true;
+   try{
+    const type=typeof api==='function'?api():api;
+    const timer=setTimeout(()=>current.abort('timeout'),25000);
+    let ids;try{ids=await ChatProviders.pluginModels(fields[endpoint].value,fields[key].value.trim(),type,current.signal);}finally{clearTimeout(timer);}
+    if(current.signal.aborted||!parent.isConnected)return;
+    modelLists[slot]=ids;status.textContent='Connected · '+ids.length+' models available';if(!input.value.trim())input.value=ids[0];render(true);
+   }catch(e){if((!current.signal.aborted||current.signal.reason==='timeout')&&parent.isConnected){modelLists[slot]=[];status.textContent=(current.signal.reason==='timeout'?'Connection timed out.':e.message==='Failed to fetch'?'Connection failed · check HTTPS, browser access (CORS) and credentials.':e.message)+' You can still enter the model manually.';}}
+  });
+  const browse=btn('Models ▾',()=>choices.hidden?render(true):choices.hidden=true);
+  input.addEventListener('input',()=>{if(modelLists[slot].length)render();});
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'){choices.hidden=true;e.stopPropagation()}if(e.key==='Enter'){e.preventDefault();choices.hidden=true}});
+  for(const fieldKey of [endpoint,key,...(typeof api==='function'?['api']:[])])fields[fieldKey]?.addEventListener('input',()=>{controller?.abort();modelLists[slot]=[];choices.hidden=true;status.textContent='Connect to load models.';});
+  actions.append(connect,browse);parent.append(actions,status,choices);
+ }
  function draw(){
+  for(const k of Object.keys(fields))delete fields[k];
   for(const url of previewUrls)URL.revokeObjectURL(url);previewUrls.clear();
   panel.replaceChildren();
   panel.append(el('small','Plugin settings, presets and references sync across your account. Generated results stay in their own conversation.'));
   const a=box('External blocks');
   field(a,'Enable external blocks','ext','checkbox');
 
-  const profile=field(a,'Block proxy','blockProfile',[['','Use chat proxy']]);
-  if(cfg.blockProfile)profile.add(new Option('Saved profile · unavailable',cfg.blockProfile,true,true));
+  const profile=field(a,'Block proxy','blockProfile',[['','Use chat proxy'],['custom','Custom proxy']]);
+  if(cfg.blockProfile&&cfg.blockProfile!=='custom')profile.add(new Option('Saved profile · unavailable',cfg.blockProfile,true,true));
+  profile.value=cfg.blockProfile||'';
   RosethornProxy.blockProfiles().then(rows=>{
    const selected=profile.value;
-   profile.replaceChildren(new Option('Use chat proxy',''));
+   profile.replaceChildren(new Option('Use chat proxy',''),new Option('Custom proxy','custom'));
    for(const r of rows)profile.add(new Option(r.name+' · '+(r.modelName||'No model'),r.id));
-   if(selected&&!rows.some(r=>r.id===selected))profile.add(new Option('Unavailable profile',selected));
+   if(selected&&selected!=='custom'&&!rows.some(r=>r.id===selected))profile.add(new Option('Unavailable profile',selected));
    profile.value=selected;window.RosethornCustomSelect?.sync(profile);
   }).catch(e=>alertError(e.message));
-  a.append(el('small','Save profiles in Proxy. The selected model receives the block prompt and chat context.'));
+  const custom=el('div');custom.className='rt-plugin-connection';a.append(custom);
+  field(custom,'HTTPS endpoint','blockEndpoint');field(custom,'API key · encrypted on save','blockSecret','password',blockSecret).autocomplete='off';field(custom,'Model','blockModel');
+  connectControls(custom,{api:'chat',endpoint:'blockEndpoint',key:'blockSecret',model:'blockModel',slot:'blockModelIds'});
+  const syncBlock=()=>{custom.hidden=profile.value!=='custom';};profile.addEventListener('change',syncBlock);syncBlock();
+  a.append(el('small','The selected proxy receives the block prompt and actual conversation history. The main chat connection is unchanged.'));
   presets(a);
   const p=box('Image generation');
   field(p,'Enable images','images','checkbox');
@@ -193,9 +229,9 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   field(p,'Full HTTPS generation endpoint','url');
   field(p,'API key · encrypted on save','secret','password',secret).autocomplete='off';
   field(p,'Model','model');
+  connectControls(p,{api:()=>fields.api.value,endpoint:'url',key:'secret',model:'model',slot:'modelIds'});
 
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
-  field(p,'Gemini resolution','resolution',[['','Provider default'],...['1K','2K','4K'].map(v=>[v,v])]);
   const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI'));
   const grid=el('div');grid.className='plugin-refs';refs.append(grid);
   const previews=[];
@@ -241,19 +277,21 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(version<0)throw Error('Plugin settings could not sync. Reload before saving.');
   if(RT.owner()!==account)throw Error('Account changed. Reload before saving.');
   const next=Object.fromEntries(Object.entries(fields).map(([k,n])=>[k,val(n)]));
-  const key=next.secret;delete next.secret;
+  const key=next.secret,blockKey=next.blockSecret;delete next.secret;delete next.blockSecret;
+  Object.assign(next,modelLists);
+  if(next.blockProfile==='custom'&&next.ext){if(!next.blockEndpoint||!next.blockModel)throw Error('Enter the external block proxy endpoint and model.');next.blockEndpoint=ChatProviders.pluginEndpoint(next.blockEndpoint,'chat');}
   next.blocks=snapshot().blocks;next.sets=sets;next.current=current;
   for(const set of sets)for(const b of set.blocks){
    if(!b.name||!b.prompt||b.trigger==='keyword'&&!b.keyword||!Number.isInteger(b.period)||b.period<1||!Number.isInteger(b.count)||b.count<0)throw Error('Check block fields in '+set.name);
   }
   if(next.images){
    if(!next.api||!/^https:\/\//i.test(next.url)||!next.model&&next.api!=='custom')throw Error('Choose an API, HTTPS endpoint and model.');
-   const u=new URL(next.url);if(u.username||u.password)throw Error('Use the key field.');
+   next.url=ChatProviders.pluginEndpoint(next.url,next.api,next.api==='gemini'?'':next.model);
   }
   const accountConfig=normalizeConfig(next),nextReferences=await prepareReferences(false);
-  const saved=await RT.chatConfig(account,'plugins',version,{config:accountConfig,secret:key,references:nextReferences});version=saved.version;
+  const saved=await RT.chatConfig(account,'plugins',version,{config:accountConfig,secret:key,blockSecret:blockKey,references:nextReferences});version=saved.version;
   references=nextReferences;await cacheReferenceLinks();pendingRefs.clear();
-  install(accountConfig,key);cacheAccount(base);lastSync=Date.now();refresh();
+  install(accountConfig,key,blockKey);cacheAccount(base);lastSync=Date.now();refresh();
   })().finally(()=>{saving=null});
   return saving;
  }
@@ -401,7 +439,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  })();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&Date.now()-lastSync>30000)pull().then(()=>{if(!busy.size){cache.clear();refresh();}startMigration();}).catch(()=>{});});
  async function image(prompt){
-  const {api,url,model,ratio,resolution}=cfg;
+  const {api,model,ratio}=cfg;
+  const url=cfg.url?ChatProviders.pluginEndpoint(cfg.url,api,model):'';
   if(!api||!url)throw Error('Configure Image generation first.');
   const headers={'Content-Type':'application/json'};
   if(secret)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?secret:'Bearer '+secret;
@@ -409,7 +448,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   const [w,h]=({'1:1':[1024,1024],'3:4':[768,1024],'4:3':[1024,768],'16:9':[1536,864],'9:16':[864,1536]})[ratio]||[1024,1024];
   let payload={model,prompt,...(ratio?{size:w+'x'+h}:{})};
   if(api==='gemini'){
-   const imageConfig={...(ratio?{aspectRatio:ratio}:{}),...(resolution?{imageSize:resolution}:{})};
+   const imageConfig={...(ratio?{aspectRatio:ratio}:{})};
    payload={contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig}};
   }else if(api==='novelai'){
    payload={action:'generate',model,input:prompt,parameters:{width:w,height:h,n_samples:1}};
@@ -606,14 +645,15 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     if(!cfg.ext)break;
     try{
 
-     const ctx={...await context()},idx=ctx.messages.findIndex(x=>x.id===m.id);
-     ctx.messages=idx>=0?ctx.messages.slice(0,idx+1):[m];
+     const ctx={...await context(m.id)},idx=ctx.messages.findIndex(x=>x.id===m.id);
+     if(idx<0)throw Error('The selected message is no longer in this conversation. Reload the chat.');
+     ctx.messages=ctx.messages.slice(0,idx+1);
      const prompt=v.blocks[b.id]?.prompt||b.prompt;
      const old=b.previous||b.type==='accumulation'||prompt.includes('{{previous}}')?await previous(ctx.messages.slice(0,-1),b):'';
      const fill=str=>expand(str.replace(/\{\{(message|previous|block:([^}]+))\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name)?.id]?.text||'':k.toLowerCase()==='previous'?old:RT.visibleMessage(m.content)));
      ctx.messages=b.count===0?[]:ctx.messages.slice(-(b.count??10));
      const task=[b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
-     let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile);
+     let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile==='custom'?{endpoint:cfg.blockEndpoint,modelName:cfg.blockModel,apiKey:blockSecret}:cfg.blockProfile);
      if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
      if(b.template)text=fill(b.template).replace(/\{\{(?:output|prompt)\}\}/gi,()=>text);
      if(b.type==='accumulation'&&old)text=old+'\n'+text;

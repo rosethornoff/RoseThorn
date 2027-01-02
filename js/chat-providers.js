@@ -42,6 +42,47 @@
     if(!ids.size)throw Error('The provider returned no models.');
     return [...ids].sort();
   }
-  window.ChatProviders={names:Object.keys(bases),endpoint,list};
+  // Accept a provider base URL or the full generation endpoint.
+  function pluginEndpoint(raw,api='chat',model=''){
+    const u=new URL(String(raw).trim());
+    if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Use an HTTPS endpoint without credentials or query parameters.');
+    let path=u.pathname.replace(/\/+$/,'');
+    if(api==='gemini'){
+      if(!path||/^\/v\d+(?:beta\d*)?$/i.test(path))path=(path||'/v1beta')+'/models/{model}:generateContent';
+      u.pathname=path.replace(/\{model\}/g,encodeURIComponent(model||'{model}'));
+      return u.href.replace(/%7Bmodel%7D/gi,'{model}');
+    }
+    if(api==='chat'||api==='openai'){
+      if(!path)path='/v1';
+      path=path.replace(/\/models$/i,'');
+      if(/^\/(?:api\/)?v\d+(?:beta\d*)?$/i.test(path))path+=api==='chat'?'/chat/completions':'/images/generations';
+    }
+    u.pathname=path||'/';return u.href;
+  }
+  async function pluginModels(raw,key,api,signal){
+    const u=new URL(pluginEndpoint(raw,api));
+    let path=u.pathname.replace(/\/+$/,'');
+    if(api==='gemini')path=path.replace(/\/models(?:\/.*)?$/i,'/models');
+    else if(/\/(?:chat\/completions|images\/(?:generations|edits)|completions|generate-image|generate)$/i.test(path))path=path.replace(/\/(?:chat\/completions|images\/(?:generations|edits)|completions|generate-image|generate)$/i,'/models');
+    else if(!path)path='/v1/models';
+    else if(!/\/models$/i.test(path))path+='/models';
+    u.pathname=path;
+    const headers={Accept:'application/json'};
+    if(key)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?key:'Bearer '+key;
+    const ids=new Set(),pages=new Set();
+    while(!pages.has(u.href)&&pages.size<20){
+      pages.add(u.href);
+      const r=await fetch(u,{headers,signal,credentials:'omit',redirect:'error',cache:'no-store'});
+      if(!r.ok)throw Error('Model list: HTTP '+r.status+'. Check endpoint and credentials.');
+      const j=await r.json();const rows=Array.isArray(j)?j:j.data||j.models||j.results||j.items||[];
+      for(const row of rows){let id=typeof row==='string'?row:row?.id||row?.model_id||row?.name||row?.model;if(typeof id==='string'&&id.trim())ids.add(api==='gemini'?id.replace(/^models\//,''):id);}
+      if(j.nextPageToken)u.searchParams.set('pageToken',j.nextPageToken);
+      else if(j.has_more&&(j.last_id||rows.at(-1)?.id))u.searchParams.set('after',j.last_id||rows.at(-1).id);
+      else break;
+    }
+    if(!ids.size)throw Error('No models returned; you may enter a model ID manually.');
+    return [...ids].sort();
+  }
+  window.ChatProviders={names:Object.keys(bases),endpoint,list,pluginEndpoint,pluginModels};
 })();
 

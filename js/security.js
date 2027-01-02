@@ -1471,21 +1471,15 @@
         return rows;
       }
       if(path==='/chats'&&method==='POST'){
-        const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display,character_definitions(greetings)&id=eq.'+uuid(b.character_id)));
+        const c=first(await db('characters?select=id,name,chat_name,avatar_url:avatar_display&id=eq.'+uuid(b.character_id)));
         const persona=/^[a-f0-9-]{36}$/i.test(b.persona_id||'')?(await db('personas?id=eq.'+uuid(b.persona_id)+'&user_id=eq.'+uuid(uid)))[0]||{}:{};
         const localPersonaId=!b.persona_id&&typeof b.settings?.localPersonaId==='string'&&b.settings.localPersonaId.trim()&&typeof b.persona_name==='string'&&b.persona_name.trim()?b.settings.localPersonaId:null;
         if(!persona.id&&!localPersonaId)fail(422);
-        const openings=chatOpenings(c.character_definitions);
-        const chosen=Math.max(0,openings.findIndex(g=>g.index===Number(b.greeting_index||0)));
+        const greetingIndex=Math.max(0,Number.isSafeInteger(Number(b.greeting_index))?Number(b.greeting_index):0);
         const chat=first(await db('chats','POST',{character_id:c.id,character_name:c.chat_name?.trim()||c.name,
           character_avatar:image(c.avatar_url),settings:{localPersonaId:persona.id?null:localPersonaId},persona_id:persona.id||null,persona_name:persona.id?persona.name:b.persona_name.trim(),
-          persona_avatar:image(persona.id?persona.avatar_url:b.persona_avatar),persona_description:(persona.id?persona.description:b.persona_description)||'',greeting_index:openings[chosen]?.index||0}));
-        if(openings.length){
-          const root=first(await db('messages','POST',{chat_id:chat.id,role:'assistant',content:openings[0].content}));
-          await addOpeningSwipes(chat.id,root.id,openings.slice(1).map(g=>g.content),chosen);
-        }
-        chat.settings={...chat.settings,openingAlternatesLoaded:true};
-        await db('chats?id=eq.'+chat.id,'PATCH',{settings:chat.settings});
+          persona_avatar:image(persona.id?persona.avatar_url:b.persona_avatar),persona_description:(persona.id?persona.description:b.persona_description)||'',greeting_index:greetingIndex}));
+        await rpc('rt_initialize_chat_openings',{cid:chat.id});
         return {chat};
       }
       const cid=uuid(path.split('/')[2]);
@@ -1504,6 +1498,11 @@
       }else if(method!=='GET')fail(404);
       const chat=first(await db(filter));
       let page=await rpc('rt_history',{cid,op:'read',args:{}});
+      if(chat.character_id&&!chat.settings?.openingAlternatesLoaded&&!page.head&&!page.messages?.length){
+        await rpc('rt_initialize_chat_openings',{cid});
+        page=await rpc('rt_history',{cid,op:'read',args:{}});
+        chat.settings={...chat.settings,openingAlternatesLoaded:true,openingSeedVersion:1};
+      }
       // Recover legacy chats only if the untouched opening is still the current turn.
       // Do not change established conversations, edited openings, or user-deleted swipes.
       const opening=page.messages?.length===1?page.messages[0]:null;
@@ -1996,10 +1995,7 @@
     const summary=document.createElement('small');summary.textContent='Page '+current+' of '+count;
     nav.append(summary);
   }
-  const characterPageSize=grid=>{
-    const columns=parseInt(getComputedStyle(grid).getPropertyValue('--rt-character-columns'),10);
-    return 6*(Number.isInteger(columns)&&columns>=1&&columns<=5?columns:5);
-  };
+  const characterPageSize=()=>30;
   function jumpToCharacterPage(count,current,go){
     const dialog=document.createElement('dialog');
     dialog.className='rt-character-jump';dialog.setAttribute('aria-labelledby','rt-character-jump-title');

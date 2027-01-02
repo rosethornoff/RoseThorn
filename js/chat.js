@@ -494,7 +494,8 @@
       const navKey=JSON.stringify([message.id===activeChat.head,message.swipes||[],message.parent_id]);
       const name=user?(message.persona_name||'User'):characterName;
       const faceUrl=user?message.persona_avatar:characterAvatar;
-      const signature=[content,transformed!==displayHistory[i].content,personaText(content),name,faceUrl,user,message.num||i+1,JSON.stringify([message.stats?.tokens,message.stats?.ms,message.stats?.note]),RosethornProxy.reasoningVisible()];
+      const originalTokenEstimate=RT.estimateCharacterTokens(message.content);
+      const signature=[content,originalTokenEstimate,transformed!==displayHistory[i].content,personaText(content),name,faceUrl,user,message.num||i+1,JSON.stringify([message.stats?.tokens,message.stats?.ms,message.stats?.note]),RosethornProxy.reasoningVisible()];
       const prior=oldRows.get(String(message.id));
       const revision=message.stats?.rt_context_revision??null;
       if(prior&&prior.rtSignature?.every((value,n)=>value===signature[n])){
@@ -534,11 +535,9 @@
       const badge=(value,title)=>{const chip=document.createElement('span');chip.title=title;chip.textContent=value;metrics.append(chip)};
       badge('#'+(message.num||i+1),'Message number');
       const stats=message.stats;
-      if(!user){
-        const exact=Number.isSafeInteger(stats?.tokens)&&stats.tokens>=0;
-        badge((exact?stats.tokens:'≈'+Math.ceil(message.content.length/3))+' tok',exact?'Output tokens reported by the provider (may include reasoning tokens)':'Estimated tokens from message text; the tokenizer varies by model');
-        if(stats?.ms!=null)badge((stats.ms/1000).toFixed(1)+' s','Generation time');
-      }
+      const exact=!user&&Number.isSafeInteger(stats?.tokens)&&stats.tokens>=0;
+      badge((exact?stats.tokens:'≈'+originalTokenEstimate)+' tok',exact?'Output tokens reported by the provider (may include reasoning tokens)':'Estimated tokens from original message; the tokenizer varies by model');
+      if(!user&&stats?.ms!=null)badge((stats.ms/1000).toFixed(1)+' s','Generation time');
       const copy=document.createElement('div');copy.className='turn-copy';
       const header=document.createElement('div');header.className='turn-head';header.append(side,identity);
       const controls=actions(message,header);
@@ -588,7 +587,7 @@
     try {
       const [chat]=await Promise.all([store.open(chatId),account]);
       activeChat=chat;
-      plugins??=window.createChatPlugins?.({chatId,context:()=>store.context(activeChat),refresh:()=>renderMessages(activeChat.messages||[],true),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
+      plugins??=window.createChatPlugins?.({chatId,context:(target)=>store.context(activeChat,target),refresh:()=>renderMessages(activeChat.messages||[],true),alertError:providerAlert,expand:s=>personaText(s).replace(/\{\{char\}\}/gi,()=>characterName)});
       syncBack(chat);
       await Promise.all([ChatTools.sync(),plugins?.ready]);
       if(store.isLocal(chatId))get('historyBar').prepend('Local draft · this session only');

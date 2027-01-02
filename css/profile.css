@@ -1798,3 +1798,9 @@ img[data-rt-spoiler="true"]:not([data-rt-spoiler-revealed]){filter:blur(16px);cl
 /* Stable token metadata at the bottom of character cards. */
 .rt-card-token-count{margin-top:auto;padding-top:8px;text-align:center;font-size:11px;font-weight:600;line-height:1.35;color:inherit;opacity:.72;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bot-card{display:flex;flex-direction:column}.bot-card .bot-info{display:flex;flex-direction:column;flex:1;min-width:0}
+
+/* 30 character cards per page: 5 × 6 on desktop, 2 × 15 on mobile. */
+.bot-grid{grid-template-columns:repeat(5,minmax(0,1fr));--rt-character-columns:5}
+@media(max-width:767px){.bot-grid{grid-template-columns:repeat(2,minmax(0,1fr));--rt-character-columns:2;min-width:0}}
+
+#customBgImageGroup[hidden]{display:none!important}#customBgStatus:empty{display:none}

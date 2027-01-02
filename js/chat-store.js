@@ -254,11 +254,11 @@ window.RosethornChats = (() => {
     const page=await history(chat.id,'read',{target:target||chat.head||undefined,context:true});
     let messages=page.messages;
     const budget=RosethornProxy.budget();
-    let size=messages.reduce((n,m)=>n+m.content.length,0);
-    while(messages[0]?.parent_id&&(!budget||size<budget*3)){
+    let size=messages.reduce((n,m)=>n+RT.estimateCharacterTokens(m.content)+4,0);
+    while(messages[0]?.parent_id&&(!budget||size<budget)){
       const prev=await history(chat.id,'read',{target:messages[0].parent_id});
       if(!prev.messages.length)break;
-      size+=prev.messages.reduce((n,m)=>n+m.content.length,0);
+      size+=prev.messages.reduce((n,m)=>n+RT.estimateCharacterTokens(m.content)+4,0);
       messages=prev.messages.concat(messages);
     }
     const substitute=text=>String(text??'').replace(/\{\{\s*user\s*\}\}/gi,()=>chat.persona_name||chat.persona?.name||'You');

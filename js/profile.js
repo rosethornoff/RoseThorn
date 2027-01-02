@@ -1780,7 +1780,7 @@ function buildGlassThemeFill(panel, alpha = .68) {
 }
 
 function syncBgImageControlsUI() {
-  const isBgTab = activeColorTab === 'background';
+  const isBgTab = activeColorTab === 'background'||activeColorTab === 'card';
   const bgGroup = document.getElementById('customBgImageGroup');
   if (bgGroup) bgGroup.hidden = !isBgTab;
   const hasImg = Boolean(safeUrl(draftCustomStyle.bgImageUrl));
@@ -2080,7 +2080,7 @@ function applyProfileCustomization(custom = {}) {
     const dim = Number(custom.bgDim ?? 55);
     const op = Number(custom.bgOpacity ?? 100);
     bgLayer.style.background = bgFill || '';
-    bgLayer.style.backgroundImage = `url("${customImg}")`;
+    bgLayer.style.backgroundImage = 'url('+JSON.stringify(customImg)+')';
     bgLayer.style.backgroundSize = 'cover';
     bgLayer.style.backgroundPosition = 'center center';
     bgLayer.style.backgroundRepeat = 'no-repeat';
@@ -2219,7 +2219,8 @@ function openCustomizeStyle() {
     if (window.RosethornCustomSelect) window.RosethornCustomSelect.sync(styleSel);
   }
 
-  document.getElementById('customBgUrlInput').value = draftCustomStyle.bgImageUrl || '';
+  bgInputSequence++;bgPending=null;bgValidationError='';bgStatus('');
+  document.getElementById('customBgUrlInput').value = /^https:\/\//i.test(draftCustomStyle.bgImageUrl||'')?draftCustomStyle.bgImageUrl:'';
   const br = draftCustomStyle.bgBrightness ?? 100;
   const dm = draftCustomStyle.bgDim ?? 55;
   const op = draftCustomStyle.bgOpacity ?? 100;
@@ -2239,6 +2240,7 @@ function openCustomizeStyle() {
 }
 
 function closeCustomizeStyle(revert = false) {
+  if(revert){bgInputSequence++;bgPending=null;bgValidationError='';}
   profilePreviewBar.hidden=true;
   if (revert) applyProfileCustomization(currentProfile?.customization || {});
   customizeStyleBackdrop.classList.remove('open');
@@ -2262,23 +2264,46 @@ document.getElementById('profileEffectIntensitySlider').addEventListener('input'
   updateRangeFill(e.target);
   applyProfileCustomization(draftCustomStyle);
 });
+let bgInputSequence=0,bgPending=null,bgValidationError='';
+function bgStatus(text){const status=document.getElementById('customBgStatus');if(status)status.textContent=text;}
+function validateBackground(src){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();img.referrerPolicy='no-referrer';
+  const timer=setTimeout(()=>{img.onload=img.onerror=null;reject(Error('Image did not load. Use a direct image link or upload the file.'));},15000);
+  img.onload=()=>{clearTimeout(timer);img.naturalWidth?resolve():reject(Error('Invalid image.'));};
+  img.onerror=()=>{clearTimeout(timer);reject(Error('Image did not load. Use a direct HTTPS image link or upload the file.'));};
+  img.src=src;
+ });
+}
 document.getElementById('customBgUrlInput').addEventListener('input', e => {
-  draftCustomStyle.bgImageUrl = e.target.value.trim();
-  syncBgImageControlsUI();
-  applyProfileCustomization(draftCustomStyle);
+  const raw=e.target.value.trim(),seq=++bgInputSequence;
+  bgValidationError='';bgPending=null;
+  if(!raw){draftCustomStyle.bgImageUrl='';bgStatus('');syncBgImageControlsUI();applyProfileCustomization(draftCustomStyle);return;}
+  let url;
+  try{url=new URL(raw);if(url.protocol!=='https:'||url.username||url.password)throw Error();}
+  catch{bgValidationError='Enter a direct HTTPS image URL.';bgStatus(bgValidationError);return;}
+  bgStatus('Loading image…');
+  const current=draftCustomStyle;
+  bgPending=new Promise(resolve=>setTimeout(resolve,300)).then(()=>seq===bgInputSequence?validateBackground(url.href):null).then(()=>{
+   if(seq!==bgInputSequence||draftCustomStyle!==current)return;
+   current.bgImageUrl=url.href;bgStatus('Image loaded. Save style to apply.');syncBgImageControlsUI();applyProfileCustomization(current);
+  }).catch(error=>{if(seq===bgInputSequence){bgValidationError=error.message;bgStatus(bgValidationError);}}).finally(()=>{if(seq===bgInputSequence)bgPending=null;});
 });
 document.getElementById('customBgFileInput').addEventListener('change', async e => {
   const file = e.target.files?.[0];
-  if (!file || !file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+  if(!file)return;
+  if ((!file.type.startsWith('image/')&&!/\.(png|jpe?g|webp|gif|avif|heic)$/i.test(file.name)) || file.size > 5 * 1024 * 1024) {
     showToast('Choose an image under 5 MB.'); return;
   }
-  try { draftCustomStyle.bgImageUrl = await RT.prepareImage(file,1600); }
-  catch { showToast('Choose a valid image up to 5 MB.'); return; }
-  document.getElementById('customBgUrlInput').value = '';
+  const seq=++bgInputSequence,current=draftCustomStyle;bgValidationError='';bgStatus('Preparing image…');
+  bgPending=(async()=>{try{const src=await RT.prepareImage(file,1600);await validateBackground(src);if(seq!==bgInputSequence||draftCustomStyle!==current)return;current.bgImageUrl=src;document.getElementById('customBgUrlInput').value='';bgStatus('Image loaded. Save style to upload.');syncBgImageControlsUI();applyProfileCustomization(current);}catch(error){if(seq===bgInputSequence){bgValidationError='Choose a valid image up to 5 MB.';bgStatus(bgValidationError);}}finally{if(seq===bgInputSequence)bgPending=null;}})();
+  e.target.value='';
+  await bgPending;
   syncBgImageControlsUI();
   applyProfileCustomization(draftCustomStyle);
 });
 document.getElementById('clearBgImageBtn').addEventListener('click', () => {
+  bgInputSequence++;bgPending=null;bgValidationError='';bgStatus('');
   draftCustomStyle.bgImageUrl = '';
   document.getElementById('customBgUrlInput').value = '';
   document.getElementById('customBgFileInput').value = '';
@@ -2304,6 +2329,7 @@ document.getElementById('bgOpacitySlider').addEventListener('input', e => {
   applyProfileCustomization(draftCustomStyle);
 });
 document.getElementById('resetStyleButton').addEventListener('click', () => {
+  bgInputSequence++;bgPending=null;bgValidationError='';bgStatus('');
   draftCustomStyle = {
     profileStyle: 'default',
     cardColors: [], gradientDir: '135deg',
@@ -2334,6 +2360,8 @@ customizeStyleForm.addEventListener('submit', async e => {
   previewSave.disabled=true;previewSave.textContent='Saving…';
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
+    if(bgPending)await bgPending;
+    if(bgValidationError)throw Error(bgValidationError);
     const cleanCustom = JSON.parse(JSON.stringify(draftCustomStyle));
     delete cleanCustom.effect;
     const res = await fetch('/api/profile/me', {
@@ -2348,7 +2376,7 @@ customizeStyleForm.addEventListener('submit', async e => {
     closeCustomizeStyle(false);
   } catch (err) {
     console.error(err);
-    showToast('Could not save profile style.');
+    showToast(bgValidationError||'Could not save profile style. Check the image or try again.');
   } finally {
     btn.disabled = false; btn.textContent = 'Save style';
     previewSave.disabled=false;previewSave.textContent='Save';

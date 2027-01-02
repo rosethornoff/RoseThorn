@@ -1112,9 +1112,9 @@ let activeColorPop = null;
       const raw=JSON.parse(await file.text());
       const prompts=Array.isArray(raw)?raw:raw.prompts;
       if(!Array.isArray(prompts))throw Error();
-      const order=raw.prompt_order?.at(-1)?.order;
-      const ordered=Array.isArray(order)?order.map(item=>({...prompts.find(p=>p.identifier===item.identifier),enabled:item.enabled})):prompts;
-      const blocks=ordered.filter(p=>p && (p.content?.trim() || p.marker)).map(p=>({
+      const order=raw.prompt_order?.find(item=>Number(item.character_id)===100001)?.order||raw.prompt_order?.at(-1)?.order;
+      const ordered=Array.isArray(order)?order.map(item=>{const prompt=prompts.find(p=>p.identifier===item.identifier);return prompt?{...prompt,enabled:item.enabled??prompt.enabled}:null}).filter(Boolean):prompts;
+      const blocks=ordered.filter(p=>p && (p.content?.trim() || p.marker || ['chatHistory','charPersonality','scenario','dialogueExamples','charDescription','personaDescription','worldInfoBefore','worldInfoAfter'].includes(p.identifier))).map(p=>({
         identifier:p.identifier,marker:!!p.marker, trigger:p.trigger||'',position:p.position||(p.injection_position===1?'depth':'relative'),depth:Math.max(0,Number(p.depth??p.injection_depth)||0),
         name:String(p.name||p.identifier||'Instruction'), content:p.content||'', enabled:p.enabled!==false,
         role:['assistant','user'].includes(p.role)?p.role:'system'
@@ -1244,6 +1244,10 @@ function activeLore(books,turns){
 }
   function blockConnection(base,id){
     if(!id)return base;
+    if(typeof id==='object'){
+      if(!id.endpoint||!id.modelName)throw Error('Configure the external block proxy first.');
+      return {...base,provider:'Custom connection',endpoint:ChatProviders.pluginEndpoint(id.endpoint,'chat'),apiKey:id.apiKey||'',modelName:id.modelName,proxyEnabled:true};
+    }
     const profile=base.profiles?.find(x=>x.id===id);
     if(!profile?.endpoint||!profile.modelName||!profile.proxyEnabled)throw Error('Connect and save the selected block profile in Proxy first.');
     const result={...base,proxyEnabled:true};
@@ -1275,7 +1279,7 @@ function activeLore(books,turns){
       const notes=[],started=performance.now(),choiceTokens=[];let tokens;
       const validCount=value=>Number.isSafeInteger(value)&&value>=0;
       const readUsage=(usage,choice)=>{
-        const count=usage?.completion_tokens;
+        const count=usage?.completion_tokens??usage?.output_tokens;
         if(!validCount(count))return;
         if(choice==null)tokens=count;else choiceTokens[choice]=count;
       };
@@ -1328,43 +1332,52 @@ function activeLore(books,turns){
         }
       }
       const definition=protectedContext?{}:availableDefinition;
+      const examples=Array.isArray(definition.examples)?definition.examples.map(v=>typeof v==='string'?v:JSON.stringify(v)).join('\n'):definition.examples;
       const characterFields=[
-        ['Character personality',definition.personality],
-        ['Scenario',definition.scenario],
-        ['Example dialogues',definition.examples]
+        ['Character personality',definition.personality,'charPersonality'],
+        ['Scenario',definition.scenario,'scenario'],
+        ['Example dialogues',examples,'dialogueExamples']
       ];
-      const markerText={scenario:definition.scenario,charPersonality:definition.personality,charDescription:chat.character?.description,dialogueExamples:definition.examples,personaDescription:chat.persona_description,worldInfoBefore:chat.world_info_before,worldInfoAfter:chat.world_info_after};
+      const markerText={scenario:definition.scenario,charPersonality:definition.personality,charDescription:chat.character?.description||chat.character_bio,dialogueExamples:examples,personaDescription:[chat.persona_name,chat.persona_description].filter(Boolean).join(': '),worldInfoBefore:chat.world_info_before,worldInfoAfter:chat.world_info_after};
       const expand=text=>String(text||'').replace(/\{\{char\}\}/gi,()=>character).replace(/\{\{user\}\}/gi,()=>chat.persona_name||'User');
-      const enabled=(preset?.blocks||[]).filter(b=>b.enabled && (!b.trigger||b.trigger===(utility||'reply')));
+      const presetBlocks=p.mode==='preset'?(preset?.blocks||[]):[];
+      const markerKeys=new Set([...Object.keys(markerText),'chatHistory']);
+      const isMarker=b=>b.marker||markerKeys.has(b.identifier);
+      const declared=id=>presetBlocks.some(b=>b.identifier===id&&isMarker(b));
+      const enabled=presetBlocks.filter(b=>b.enabled!==false && (!b.trigger||b.trigger===(utility||'reply')));
+      const markerEnabled=id=>!declared(id)||enabled.some(b=>b.identifier===id&&isMarker(b));
+      const useHistory=!!utility||markerEnabled('chatHistory');
+      const blockText=b=>isMarker(b)&&Object.hasOwn(markerText,b.identifier)?markerText[b.identifier]:b.content;
       const depthBlocks=p.mode==='preset'?enabled.filter(b=>b.position==='depth' && b.identifier!=='chatHistory'):[];
       let instructions=p.mode==='prompt'?(p.systemPrompt?[{role:'system',content:p.systemPrompt}]:[]):
-        enabled.filter(b=>!depthBlocks.includes(b)).map(block=>block.marker && block.identifier==='chatHistory'?{role:'history',content:''}:{role:block.role,content:expand(block.content||markerText[block.identifier])}).filter(m=>m.content||m.role==='history');
+        enabled.filter(b=>!depthBlocks.includes(b)).map(block=>isMarker(block) && block.identifier==='chatHistory'?{role:'history',content:''}:{role:block.role,content:expand(blockText(block))}).filter(m=>m.content||m.role==='history');
       // A custom system prompt supplements the character definition; it must
       // never replace it. A default connection without a preset needs it too.
       // Imported presets keep their explicit marker order and enable switches.
-      if(!utility&&(p.mode==='prompt'||!preset)){
-        const available=characterFields.filter(([,value])=>typeof value==='string'&&value.trim());
+      if(!utility){
+        // Missing imported markers must not silently erase the character; an explicit disabled marker still wins.
+        const available=characterFields.filter(([,value,id])=>!declared(id)&&typeof value==='string'&&value.trim());
         instructions.push(...available.map(([name,value])=>({role:'system',content:name+':\n'+expand(value)})));
-        if(typeof chat.world_info_before==='string'&&chat.world_info_before.trim())instructions.push({role:'system',content:'World information:\n'+expand(chat.world_info_before)});
-        if(typeof chat.world_info_after==='string'&&chat.world_info_after.trim())instructions.push({role:'system',content:'Additional world information:\n'+expand(chat.world_info_after)});
+        if(!declared('worldInfoBefore')&&typeof chat.world_info_before==='string'&&chat.world_info_before.trim())instructions.push({role:'system',content:'World information:\n'+expand(chat.world_info_before)});
+        if(!declared('worldInfoAfter')&&typeof chat.world_info_after==='string'&&chat.world_info_after.trim())instructions.push({role:'system',content:'Additional world information:\n'+expand(chat.world_info_after)});
       }
       if(!utility&&!protectedContext&&!characterFields.some(([,value])=>typeof value==='string'&&value.trim())&&chat.character_id){
         providerNotice('warning','The character definition is unavailable for this chat. The provider will receive only accessible context.');
       }
-      if(utility==='extblock'){instructions=[];depthBlocks.length=0;}
+      if(utility==='extblock'){instructions=[{role:'system',content:'Read the conversation below and perform only the block task. Character: '+character+'. Keep facts consistent with this conversation.'}];depthBlocks.length=0;}
       if(utility==='improve'||utility==='write'){
-        instructions=enabled.filter(b=>b.trigger===utility&&!b.marker).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
+        instructions=enabled.filter(b=>b.trigger===utility&&!isMarker(b)).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
         depthBlocks.length=0;
       }
       const system = utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
       const intro=[{role:'system',content:system},...instructions];
       if(!utility&&window.rtBlockInjections)intro.push(...await window.rtBlockInjections(chat.messages||[]));
       const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
-      if(persona)intro.push({role:'system',content:'Player persona: '+persona});
-      if(chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
+      if(persona&&(utility||(!declared('personaDescription')&&markerEnabled('personaDescription'))))intro.push({role:'system',content:'Player persona: '+persona});
+      if(useHistory&&chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
       if(!utility && p.mode==='prompt' && p.proxyPrompt)intro.push({role:'system',content:p.proxyPrompt});
       if(!utility && p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
-      const history=(chat.messages||[]).map(m=>({role:m.role,content:String(m.content??m.text??'')}));
+      const history=(useHistory?(chat.messages||[]):[]).map(m=>({role:m.role,content:String(m.content??m.text??'')}));
       const tail=[{role:'user',content}];
       const processed=await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
       check();
@@ -1376,9 +1389,9 @@ function activeLore(books,turns){
           intro.push({role:'system',content:'World context: '+expand(text)});
         }
       }
-      const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(b.content||markerText[b.identifier])})).filter(m=>m.content);
+      const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(blockText(b))})).filter(m=>m.content);
       if(history.length){
-        const cost=m=>Math.ceil(m.content.length/3)+4;
+        const cost=m=>RT.estimateCharacterTokens(m.content)+4;
         let remaining=(Number(p.context)||16384)-(utility?Math.min(Number(p.maxTokens)||2048,4096):Number(p.maxTokens||0))-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
         if(remaining<0)throw Error('Increase context budget.');
         let i=history.length;
@@ -1391,7 +1404,8 @@ function activeLore(books,turns){
         history.splice(Math.max(0,turns-item.depth),0,{role:item.role,content:item.content});
       }
       const hasHistoryMarker=intro.some(m=>m.role==='history');
-      const messages=intro.flatMap(m=>m.role==='history'?history:[m]);
+      let historyInserted=false;
+      const messages=intro.flatMap(m=>{if(m.role!=='history')return [m];if(historyInserted)return [];historyInserted=true;return history;});
       if(!hasHistoryMarker)messages.push(...history);
       messages.push(...tail);
       const body={model:p.modelName,messages,temperature:Number(p.temperature)};
@@ -1420,7 +1434,7 @@ function activeLore(books,turns){
       if(checked.protocol!=='https:'||checked.search||checked.hash||checked.username||checked.password)throw Error('Use a trusted HTTPS endpoint.');
       const submit=()=>{
         check();armTimeout();
-        if(protectedContext)return RT.protectedChatReply({chatId:chat.id,endpoint:checked.href,providerKey:p.apiKey||'',request:body,contextBudget:Number(p.context)||16384,historyIndices,mergeSystem:p.mergeSystem==='on'},controller.signal);
+        if(protectedContext)return RT.protectedChatReply({chatId:chat.id,endpoint:checked.href,providerKey:p.apiKey||'',request:body,contextBudget:Number(p.context)||16384,historyIndices,definitionSwitches:{personality:markerEnabled('charPersonality'),scenario:markerEnabled('scenario'),examples:markerEnabled('dialogueExamples')},mergeSystem:p.mergeSystem==='on'},controller.signal);
         return fetch(checked.href,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',redirect:'error',signal:controller.signal});
       };
       let response;

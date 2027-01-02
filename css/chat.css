@@ -1132,3 +1132,5 @@ body.rt-hide-mobile-format .rt-mobile-format{display:none!important}
 @media(max-width:760px),(pointer:coarse){
   #mobileFormatPreference:not([hidden]){display:flex!important;margin:0 0 10px;padding:8px 12px;min-height:42px}
 }
+
+.rt-plugin-connection{display:grid;gap:8px;margin:9px 0}.rt-plugin-connection[hidden],.rt-plugin-model-results[hidden]{display:none!important}.rt-plugin-model-results{max-height:220px;overflow:auto;display:grid;gap:4px;padding:5px;border:1px solid var(--line,#355044);border-radius:11px;background:var(--panel,#10241d)}.rt-plugin-model-results button{width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}.rt-plugin-model-results small{padding:5px}
