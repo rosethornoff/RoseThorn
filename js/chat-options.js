@@ -657,6 +657,7 @@
     el('presetChoice').replaceChildren(new Option('None',''),...editing.library.map(p => new Option(p.name,p.id)));
     el('presetChoice').value=editing.selected;
     renderBlocks();
+    window.ChatTools?.selectDraftPreset(editing.selected);
   }
 
   const TEXT_COLOR_KEYS = ['textColor','italicColor','editedColor','boldColor','codeColor','dialogueColor'];
@@ -1122,14 +1123,15 @@ let activeColorPop = null;
       if(!blocks.length)throw Error();
       if(draft!==editing||!dialog.open)return;
       remember();const id=window.RosethornChats.newId();
+      const regexCount=window.ChatTools.stagePresetRules(raw,id);
       editing.library.push({id,name:raw.name||file.name,blocks}); editing.selected=id;
       for(const k of parameters)el(k).value=raw[k]??'';
       el('temperature').value=raw.temperature??1;
       if(raw.openai_max_context)el('context').value=raw.openai_max_context;
       if(Number.isFinite(raw.temperature))el('temperature').value=raw.temperature;
       if(Number.isInteger(raw.openai_max_tokens))el('maxTokens').value=raw.openai_max_tokens;
-      choices(); el('optionStatus').textContent='Preset imported. Save to apply.';
-    } catch {el('optionStatus').textContent='Choose a JSON preset containing prompt blocks.';}
+      choices(); el('optionStatus').textContent=regexCount?'Preset imported · '+regexCount+' regex rules added. Review in Regex and Save.':'Preset imported. Save to apply.';
+    } catch(error) {el('optionStatus').textContent=error.message||'Choose a JSON preset containing prompt blocks.';} finally {e.target.value='';}
   };
   el('backgroundFile').onchange=e=>{
     const file=e.target.files[0]; if(!file)return;
@@ -1140,7 +1142,8 @@ let activeColorPop = null;
   el('optionsForm').onsubmit=async e=>{
     e.preventDefault();
     if(savingOptions)return;
-    if(section==='settings'&&window.ChatTools.tab()!=='proxy'){
+    const saveImportedRegex=section==='settings'&&['proxy','regex'].includes(window.ChatTools.tab())&&window.ChatTools.hasPresetRules();
+    if(section==='settings'&&window.ChatTools.tab()!=='proxy'&&!saveImportedRegex){
       try{await window.ChatTools.save();closeDrawer()}catch(err){el('optionStatus').textContent=err.message}
       return;
     }
@@ -1184,7 +1187,9 @@ let activeColorPop = null;
       if(profile){delete profile.manualModel;for(const k of connectionFields)profile[k]=editing[k];profile.modelIds=editing.modelIds;profile.proxyEnabled=editing.proxyEnabled;}
       if(localOnly&&!await RT.ask('Sync chat settings?','Saving will sync your connections and encrypted keys across your account.','Save and sync'))return;
       await upload(editing);localOnly=false;
-      saved=structuredClone(editing);apply();closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
+      saved=structuredClone(editing);apply();
+      if(saveImportedRegex)await window.ChatTools.savePresetRules();
+      closeDrawer();document.dispatchEvent(new Event('chat-display-change'));
     } catch(err){
       if(!previewBar.hidden)expandPreview();
       el('optionStatus').textContent=err.message||'Could not save settings.';
@@ -1373,13 +1378,13 @@ function activeLore(books,turns){
       const intro=[{role:'system',content:system},...instructions];
       if(!utility&&window.rtBlockInjections)intro.push(...await window.rtBlockInjections(chat.messages||[]));
       const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
-      if(persona&&(utility||(!declared('personaDescription')&&markerEnabled('personaDescription'))))intro.push({role:'system',content:'Player persona: '+persona});
-      if(useHistory&&chat.summary_text)intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
+      if(persona&&!(utility==='extblock'&&chat.externalBlockContext)&&(utility||(!declared('personaDescription')&&markerEnabled('personaDescription'))))intro.push({role:'system',content:'Player persona: '+persona});
+      if(useHistory&&chat.summary_text&&!(utility==='extblock'&&chat.externalBlockContext))intro.push({role:'system',content:'Conversation summary: '+chat.summary_text});
       if(!utility && p.mode==='prompt' && p.proxyPrompt)intro.push({role:'system',content:p.proxyPrompt});
       if(!utility && p.mode==='prompt' && p.banned)intro.push({role:'system',content:'Avoid these words and phrases: '+p.banned});
       const history=(useHistory?(chat.messages||[]):[]).map(m=>({role:m.role,content:String(m.content??m.text??'')}));
       const tail=[{role:'user',content}];
-      const processed=await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
+      const processed=utility==='extblock'?history.map(m=>m.content):await ChatTools.transform([...history,...(utility?[]:tail)],'prompt');
       check();
       history.forEach((m,i)=>m.content=processed[i]);
       if(!utility)tail[0].content=processed.at(-1);
@@ -1395,6 +1400,7 @@ function activeLore(books,turns){
         const cost=m=>RT.estimateCharacterTokens(m.content)+4;
         let remaining=(Number(p.context)||16384)-(utility==='extblock'?blockOutput:utility?Math.min(Number(p.maxTokens)||2048,4096):Number(p.maxTokens||0))-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
         if(remaining<0)throw Error('Increase context budget.');
+        if(utility==='extblock'&&chat.externalBlockContext&&remaining<history.reduce((n,m)=>n+cost(m),0))throw Error('Increase the context budget or reduce the external block context settings.');
         if(utility==='extblock'&&history.length&&remaining<cost(history.at(-1)))throw Error('Increase the context budget to include the selected character reply.');
         let i=history.length;
         while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
@@ -1522,6 +1528,7 @@ function activeLore(books,turns){
       readUsage(payload.usage);
       return finish((payload.choices||[]).map((choice,i)=>{
         notifyFinish(choice.finish_reason);
+        if(utility==='extblock'&&['content_filter','safety'].includes(choice.finish_reason))throw Error('The provider filtered the external block result.');
         capture(i,choice.message);
         readUsage(choice.usage,i);
         const text=choice.message?.content??choice.text;

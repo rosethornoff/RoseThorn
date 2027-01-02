@@ -100,14 +100,24 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  const types=['generated','accumulation','rewrite','template'];
  function normalize(b){
   if(!b||typeof b!=='object'||Array.isArray(b))throw Error('Invalid block');
-  const type=String(b.type||b.blockType||'generated').toLowerCase().replace('injectable','generated');
+  const type=String(b.type||b.blockType||b.block_type||'generated').toLowerCase().replace('injectable','generated');
   if(!types.includes(type)||b.script)throw Error('Unsupported block type. Scripts cannot run here.');
   const prompt=b.prompt??b.blockPrompt??b.content??'',name=b.name??b.blockName??'';
   if(typeof name!=='string'||typeof prompt!=='string')throw Error('Expected text fields.');
-  return {id:crypto.randomUUID(),type,name,prompt,enabled:b.enabled!==false&&!b.disabled,
-   template:String(b.template||b.blockTemplate||''),trigger:['manual','keyword','periodic'].includes(b.trigger)?b.trigger:'periodic',
-   period:Math.max(1,Math.floor(+b.period||1)),keyword:String(b.keyword||''),hide:!!(b.hide||b.hideFromDisplay),inject:!!b.inject,
-   role:['system','assistant','user'].includes(b.role)?b.role:'system',count:Math.max(0,Math.floor(+(b.count??10)||0)),extra:String(b.extra||''),previous:!!b.previous,regex:!!b.regex}
+  const contexts=Array.isArray(b.context)?normalizeBlockContext(b.context):null;
+  const recent=contexts?.find(c=>c.type==='last_messages'&&!c.disabled);
+  const role=['system','assistant','user'].includes(b.role)?b.role:({0:'system',1:'user',2:'assistant'}[b.injection_role]||'system');
+  return {id:crypto.randomUUID(),sourceId:String(b.sourceId||b.id||''),type,name,prompt,enabled:b.enabled!==false&&!b.disabled,
+   template:String(b.template||b.blockTemplate||''),trigger:['manual','keyword','periodic'].includes(b.trigger)?b.trigger:b.keyword?'keyword':'periodic',
+   period:Math.max(1,Math.floor(+b.period||1)),keyword:String(b.keyword||''),hide:!!(b.hide??b.hideFromDisplay??b.hide_display),inject:!!(b.inject??b.inject_block),
+   role,count:Math.max(0,Math.floor(+(b.count??recent?.messages_count??10)||0)),extra:String(b.extra||''),previous:!!(b.previous??contexts?.some(c=>c.type==='previous_block'&&!c.disabled)),regex:!!(b.regex??b.apply_regex),
+   ...(contexts?{context:contexts}:{}),...(b.char_message===false?{char_message:false}:{}),...(b.user_message===true?{user_message:true}:{}),
+   ...(b.api_preset?{api_preset:String(b.api_preset)}:{}),...(b.generation_order?{generation_order:String(b.generation_order)}:{}),...(Object.hasOwn(b,'generation_pause')?{generation_pause:!!b.generation_pause}:{}),
+   ...(b.keyword_is_regex?{keyword_is_regex:true}:{})}
+ }
+ function normalizeBlockContext(rows){
+  if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('Invalid external block context.');
+  return rows.map(row=>({...structuredClone(row),type:String(row.type||''),role:['system','user','assistant'].includes(row.role)?row.role:'user',disabled:!!row.disabled}));
  }
  function download(name,value){
   const a=el('a');a.download=name+(typeof value==='string'?'.txt':'.json');
@@ -134,17 +144,22 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   f('Inject latest result into next replies','inject','checkbox',false);
   f('Injection role','role',[['system','System'],['user','User'],['assistant','Assistant']],'system');
   for(const k of ['count','extra','previous','regex','hide','inject','role'])advanced.append(inputs[k].parentElement);
-  row.read=()=>({id,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.type==='number'?Number(n.value):val(n)]))});
+  // Preserve imported context and metadata when changing ordinary controls or exporting.
+  const contextField=Array.isArray(b.context)?field(advanced,'Imported context · JSON',null,'area',JSON.stringify(b.context,null,2)):null;
+  if(contextField){contextField.rows=7;inputs.count.parentElement.hidden=true;inputs.previous.parentElement.hidden=true;}
+  const metadata=Object.fromEntries(['sourceId','char_message','user_message','api_preset','generation_order','generation_pause','keyword_is_regex'].filter(k=>Object.hasOwn(b,k)).map(k=>[k,b[k]]));
+  row.read=(validate=false)=>({id,...metadata,...Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.type==='number'?Number(n.value):val(n)])),
+    ...(contextField?{context:validate?normalizeBlockContext(JSON.parse(contextField.value)):b.context}:{})});
   const update=()=>{
    const v=row.read();title.textContent=(v.enabled?'':'Off · ')+(v.name||'New block')+' · '+v.type;
-   for(const [k,show] of Object.entries({period:v.trigger==='periodic',keyword:v.trigger==='keyword',role:v.inject,previous:v.type!=='accumulation',count:v.type!=='template',extra:v.type!=='template'}))inputs[k].parentElement.hidden=!show;
+   for(const [k,show] of Object.entries({period:v.trigger==='periodic',keyword:v.trigger==='keyword',role:v.inject,previous:!contextField&&v.type!=='accumulation',count:!contextField&&v.type!=='template',extra:v.type!=='template'}))inputs[k].parentElement.hidden=!show;
    inputs.prompt.placeholder=v.type==='template'?'{{message}} · {{previous}} · {{block:name}}':'{{char}} · {{user}} · {{message}} · {{previous}} · {{block:name}}'
   };
   row.oninput=update;row.onchange=update;update();
   controls.append(btn('↑',()=>{if(row.previousElementSibling)list.insertBefore(row,row.previousElementSibling)}),btn('↓',()=>{if(row.nextElementSibling)list.insertBefore(row.nextElementSibling,row)}),
-   btn('Export',()=>download(val(inputs.name)||'block',row.read())),btn('Prompt',()=>download(val(inputs.name)||'prompt',val(inputs.prompt))),btn('Remove',async()=>{if(await pluginDialog('Remove this block?','Remove'))row.remove()}))
+   btn('Export',()=>download(val(inputs.name)||'block',row.read(true))),btn('Prompt',()=>download(val(inputs.name)||'prompt',val(inputs.prompt))),btn('Remove',async()=>{if(await pluginDialog('Remove this block?','Remove'))row.remove()}))
  }
- function snapshot(){sets[current].blocks=[...list.children].map(r=>r.read());return sets[current]}
+ function snapshot(){sets[current].blocks=[...list.children].map(r=>r.read(true));return sets[current]}
  function presets(a){
   sets=structuredClone(cfg.sets||[{name:'Default',blocks:cfg.blocks}]);current=cfg.current||0;
   const picker=el('div'),pick=el('select');picker.append(pick);pick.setAttribute('aria-label','Block preset');list=el('div');list.className='rt-block-list';
@@ -159,7 +174,10 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     if(blocks.some(b=>!b.name||!b.prompt))throw Error('Missing block name or prompt.');
     imported.push({set:!!array,name:String(data.name||f.name.replace(/\.json$/i,'')),blocks})
    }
-   snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else sets[current].blocks.push(...x.blocks)}show()
+   snapshot();for(const x of imported){if(x.set){sets.push({name:x.name,blocks:x.blocks});current=sets.length-1}else for(const b of x.blocks){
+     const rows=sets[current].blocks,match=rows.findIndex(old=>b.sourceId&&(old.sourceId===b.sourceId||old.name===b.name&&!old.sourceId));
+     if(match>=0)rows[match]={...b,id:rows[match].id};else rows.push(b);
+    }}show()
   }catch(e){await pluginDialog(e.message,'OK')}finally{file.value=''}};
   const bar=el('div');bar.className='rt-preset-actions';
   bar.append(btn('New preset',async()=>{const name=await pluginDialog('Preset name','Create','');if(name){snapshot();current=sets.push({name,blocks:[]})-1;show()}}),
@@ -411,16 +429,17 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  function placeholder(text){
   const flat=String(text??'').replace(/\s+/g,' ').trim();
-  return !flat||/^(?:\[\s*)?(?:[.\u2026]+|placeholder|your prompt here|image prompt here|output here|n\/a|none)(?:\s*\])?$/i.test(flat);
+  return !flat||/^(?:\[\s*)?(?:[.\u2026]+|placeholder|(?:insert|your|image|output|compiled)(?:[\w\s_-]{0,80})\b(?:here|placeholder)|n\/a|none)(?:\s*\])?$/i.test(flat);
  }
+ const unusableImagePrompt=value=>placeholder(value)||/^(?:sorry[,\s]*|i(?:['’]m| am) sorry[,\s]*)?(?:i (?:cannot|can['’]t|am unable to|won['’]t) (?:assist|help|provide|generate|fulfill|comply|create)|request (?:was )?(?:blocked|refused)|content (?:was )?filtered)\b/i.test(String(value??'').trim());
  function prompts(text){
-  const out=[],add=value=>{const p=promptText(value);if(!placeholder(p)&&p.length<=40000&&!out.includes(p))out.push(p);};
+  const out=[],add=value=>{const p=typeof value==='string'?value.trim():'';if(!unusableImagePrompt(p)&&p.length<=40000&&!out.includes(p))out.push(p);};
   const source=stripBlockReasoning(text);
-  source.replace(/<(image(?:[_-][a-z0-9_-]+)?)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,(_,tag,value)=>{add(value);return _;});
+  source.replace(/<(image(?:[_-][a-z0-9_-]+)?)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,(_,tag,value)=>{add(promptText(value));return _;});
   source.replace(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,tag=>{
     if(/data-iig-instruction/i.test(tag)){
       const tmp=el('template');tmp.innerHTML=tag;
-      try{const p=JSON.parse(tmp.content.firstElementChild.dataset.iigInstruction).prompt;if(typeof p==='string')add(p)}catch{}
+      try{const instruction=JSON.parse(tmp.content.firstElementChild.dataset.iigInstruction);add(instruction.prompt)}catch{}
     }
     return tag;
   });
@@ -432,10 +451,15 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(extracted.length||!imageBlock(b))return extracted;
   // A named image block may return the description directly instead of XML.
   // Never send an empty example, diagnostic, or literal ellipsis as a prompt.
-  const source=stripBlockReasoning(text);
+  const source=stripBlockReasoning(text).replace(/^```(?:json|html|xml)?\s*\n([\s\S]*?)\n?```\s*$/i,'$1').trim();
   if(/<image(?:[_-][a-z0-9_-]+)?\b/i.test(source))return [];
   const plain=promptText(source);
-  return !placeholder(plain)&&plain.length<=40000?[plain]:[];
+  if(/^\s*\{/.test(source))try{const parsed=JSON.parse(source);return typeof parsed.prompt==='string'&&!unusableImagePrompt(parsed.prompt)&&parsed.prompt.length<=40000?[parsed.prompt.trim()]:[];}catch{}
+  return !unusableImagePrompt(plain)&&plain.length<=40000?[plain]:[];
+ }
+ function validBlockResult(b,text){
+  // Instruction-only <img> markup has no visible text, but its JSON prompt is the result.
+  return imageBlock(b)?blockPrompts(b,text).length>0:!placeholder(promptText(text))||prompts(text).length>0;
  }
  function blockResult(b,generated,fill){
   let text=stripBlockReasoning(generated);
@@ -619,17 +643,47 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  ready.then(()=>setTimeout(startMigration,1000));
  const views=new Map(),bodies=new Map();
- function eligible(b,m,n){
-  if(!b.enabled||b.trigger==='manual')return false;
+ async function eligible(b,m,n){
+  if(!b.enabled||b.trigger==='manual'||b.char_message===false)return false;
+  if(b.trigger==='keyword'&&b.keyword_is_regex)return ChatTools.keywordMatches(b.keyword,m.content);
   if(b.trigger==='keyword')return b.keyword.split(',').map(x=>x.trim().toLowerCase()).some(k=>k&&m.content.toLowerCase().includes(k));
   return n%(b.period||1)===0
  }
- async function previous(messages,b){
-  for(let i=messages.length-1;i>=0;i--){
+ async function previousResults(messages,b,count=1){
+  const values=[];
+  for(let i=messages.length-1;i>=0&&values.length<count;i--){
    const item=messages[i];if(item.role!=='assistant'||!item.id)continue;
-   const value=(await state(item)).blocks[b.id]?.text;if(value)return value
+   const value=(await state(item)).blocks[b.id]?.text;if(value&&validBlockResult(b,value))values.unshift(value);
   }
-  return ''
+  return values.join('\n\n');
+ }
+ const previous=(messages,b)=>previousResults(messages,b);
+ function contextText(ctx,value){
+  const raw=ctx.character_context,definition={...(ctx.character?.definition||{}),...(Array.isArray(raw)?raw[0]:raw)};
+  const description=[ctx.character?.description||ctx.character_bio,definition.personality,definition.scenario].filter(v=>typeof v==='string'&&v.trim()).map(v=>RT.visibleMessage(v)).join('\n\n');
+  const replacements={char:ctx.character_name||ctx.character?.name||'Character',user:ctx.persona_name||'User',persona:ctx.persona_description||ctx.persona?.description||'',description};
+  return String(value??'').replace(/\{\{\s*(char|user|persona|description)\s*\}\}/gi,(_,key)=>String(replacements[key.toLowerCase()]??''));
+ }
+ async function importedContext(b,ctx,all,fill){
+  const result=[];
+  for(const row of b.context||[]){
+   if(row.disabled)continue;
+   let content='';
+   if(row.type==='last_messages'){
+    const offset=Math.max(0,Math.floor(Number(row.messages_offset)||0)),count=Math.max(0,Math.floor(Number(row.messages_count??10)||0)),end=Math.max(0,all.length-offset);
+    const separator=({double_newline:'\n\n',newline:'\n',space:' ',none:''})[row.messages_separator]??'\n\n';
+    content=all.slice(Math.max(0,end-count),end).map(item=>{
+     const char=item.role==='assistant',prefix=char?row.char_prefix:row.user_prefix,suffix=char?row.char_suffix:row.user_suffix;
+     return (prefix?fill(prefix):(char?(ctx.character_name||'Character'):(ctx.persona_name||'User'))+': ')+RT.visibleMessage(item.content)+fill(suffix||'');
+    }).join(separator);
+   }else if(row.type==='previous_block'){
+    const target=row.block_name?cfg.blocks.find(x=>x.name===row.block_name):b;
+    if(target)content=await previousResults(all.slice(0,-1),target,Math.max(0,Math.floor(Number(row.block_count??1)||0)));
+   }else if(row.type==='text')content=fill(row.text);
+   else throw Error('Unsupported imported context type: '+row.type);
+   if(content.trim())result.push({role:row.role||'user',content});
+  }
+  return result;
  }
  window.rtBlockInjections=async messages=>{
   await ready;
@@ -656,14 +710,14 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   if(cfg.ext)for(const b of cfg.blocks){
    if(!b.enabled)continue;
    const t=stripBlockReasoning(v.blocks[b.id]?.text||''),picturePrompts=blockPrompts(b,t);
-   const invalid=t&&(placeholder(promptText(t))||imageBlock(b)&&!picturePrompts.length);
+   const invalid=t&&!validBlockResult(b,t);
    const error=v.blockErrors[b.id]||(invalid?'The model returned a placeholder instead of a usable result. Retry the block or check its prompt and model.':'');
    if(b.hide&&!error||!t&&!error)continue;
    if(b.type==='rewrite'&&body&&!invalid&&t&&!b.hide){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageRich(t,{dialogue:true});root.append(replacement);continue}
    const d=el('details');d.append(el('summary',b.name));
    if(error){const notice=el('div');notice.className='rt-block-error';notice.append(el('span',error),btn('Retry block',()=>run(m,[b],[],true)));d.append(notice);}
    if(t&&!invalid&&!b.hide){
-     const output=el('div');if(picturePrompts.length&&imageBlock(b)){output.className='rt-block-prompt';output.textContent=picturePrompts.join('\n\n');}
+     const output=el('div');if(picturePrompts.length){output.className='rt-block-prompt';output.textContent=picturePrompts.join('\n\n');}
      else output.innerHTML=RT.messageRich(t,{dialogue:true});
      d.append(output);
    }
@@ -694,13 +748,16 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
      ctx.messages=ctx.messages.slice(0,idx+1);
      const prompt=v.blocks[b.id]?.prompt||b.prompt;
      const old=b.previous||b.type==='accumulation'||prompt.includes('{{previous}}')?await previous(ctx.messages.slice(0,-1),b):'';
-     const fill=str=>expand(str.replace(/\{\{(message|previous|block:([^}]+))\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name)?.id]?.text||'':k.toLowerCase()==='previous'?old:RT.visibleMessage(m.content)));
-     ctx.messages=b.count===0?[]:ctx.messages.slice(-(b.count??10));
-     const task=[b.count===0?'Current character reply:\n'+RT.visibleMessage(m.content):'',b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
+     const selected=RT.visibleMessage(ctx.messages.at(-1).content);
+     const fill=str=>contextText(ctx,String(str??'').replace(/\{\{\s*(message|previous|block:([^}]+))\s*\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name.trim())?.id]?.text||'':k.toLowerCase()==='previous'?old:selected));
+     const all=ctx.messages;
+     if(Array.isArray(b.context)){ctx.messages=await importedContext(b,ctx,all,fill);ctx.externalBlockContext=true;}
+     else ctx.messages=b.count===0?[]:all.slice(-(b.count??10));
+     const task=[!Array.isArray(b.context)&&b.count===0?'Current character reply:\n'+selected:'',b.extra&&fill(b.extra),!Array.isArray(b.context)&&b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
      let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile==='custom'?{endpoint:cfg.blockEndpoint,modelName:cfg.blockModel,apiKey:blockSecret}:cfg.blockProfile);
      if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
      text=blockResult(b,text,fill);
-     if(placeholder(promptText(text))||imageBlock(b)&&!blockPrompts(b,text).length)throw Error('The model returned an empty or placeholder result. Check the prompt and model, then retry.');
+     if(!validBlockResult(b,text))throw Error('The model returned no usable block result. Check the prompt, output format and model, then retry.');
      if(b.type==='accumulation'&&old)text=old+'\n'+text;
      v.blocks[b.id]={prompt,text};delete v.blockErrors[b.id];await record(m.id,v);repaint(m,v)
     }catch(e){v.blockErrors[b.id]=e.message||'External block failed.';await record(m.id,v).catch(()=>{});repaint(m,v);alertError(b.name+' · '+v.blockErrors[b.id])}
@@ -769,7 +826,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    if(cfg.ext&&cfg.blocks.some(b=>b.period>1)){
     try{const ctx=await context(m.id);n=ctx.messages.filter(x=>x.role==='assistant').length||1}catch(e){alertError(e.message);return}
    }
-   const blocks=cfg.ext?cfg.blocks.filter(b=>eligible(b,m,n)):[];
+   const blocks=cfg.ext?(await Promise.all(cfg.blocks.map(async b=>{try{return await eligible(b,m,n)?b:null}catch(error){alertError(b.name+' · '+error.message);return null;}}))).filter(Boolean):[];
    if(blocks.length||cfg.images&&cfg.autoImage)run(m,blocks,[],true).catch(e=>alertError(e.message))
   }
  }
