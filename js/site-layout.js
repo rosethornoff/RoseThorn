@@ -1,6 +1,9 @@
 // Connect legal and awards pages on both current and legacy footers.
 document.querySelectorAll('.rt-footer nav a,.rt-footer nav span,.rt-footer nav button').forEach(item=>{
   const label=item.textContent.trim();
+  if(item.dataset.footer==='Community'||label==='Community'){
+    const link=document.createElement('a');link.href='community.html';link.textContent='Community&News';item.replaceWith(link);return;
+  }
   const href=label==='Awards'?'awards.html':label==='Privacy'?'privacy.html':null;
   if(!href)return;
   if(item.tagName==='A'){
@@ -26,7 +29,6 @@ const communityLinks = [
   ['DonationAlerts', 'https://www.donationalerts.com/r/rosethorn', 'images/donationalerts.svg']
 ];
 const footerLinks = {
-  Community: communityLinks,
   Support: [
     ...communityLinks.slice(0, 2),
     ['Boosty', 'https://boosty.to/rosethorn.off/donate', 'images/boosty.svg'],

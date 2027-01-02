@@ -1,5 +1,5 @@
 (()=>{
- const pages=new Set('admin awards character chat create_character create_script index my_characters my_chats my_personas polls feed privacy profile profile_settings script script_editor scripts shop'.split(' '));
+ const pages=new Set('admin awards character chat create_character create_script index my_characters my_chats my_personas polls feed privacy profile profile_settings script script_editor scripts shop community'.split(' '));
  const path=location.pathname,actualPage=path.split('/').pop().replace(/\.html$/,'')||'index',page=actualPage==='posts'?'feed':actualPage;
  const root=new URL('./',location.href);
  const slug=s=>String(s||'').trim().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'');

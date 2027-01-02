@@ -2285,6 +2285,18 @@
   }
 
   window.RT={
+    async communityStats(){await ready;return rpc('rt_community_stats');},
+    async communityNews(offset=0,limit=20){
+      await ready;
+      const start=Math.max(0,Math.floor(Number(offset)||0)),size=Math.min(50,Math.max(1,Math.floor(Number(limit)||20)));
+      return db('rt_community_news?select=id,title,body,created_at&order=created_at.desc,id.desc&offset='+start+'&limit='+size);
+    },
+    async publishCommunityNews(title,body){
+      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
+      const t=String(title||'').trim(),b=String(body||'').trim();
+      if(!t||t.length>160||!b||b.length>20000)fail(400);
+      return db('rt_community_news','POST',{title:t,body:b});
+    },
     chatLorebooks:id=>rpc('rt_linked_lorebooks',{cid:uuid(id)}),
     async creatorLibrary(id){
       await ready;

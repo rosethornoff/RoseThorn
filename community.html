@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="js/routes.js?v=community1"></script>
+  <meta name="theme-color" content="#08150f"><style>html{background:#08150f;color-scheme:dark}</style>
+  <link rel="preconnect" href="https://wuebrdrxozateabercxv.supabase.co" crossorigin>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; form-action 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://challenges.cloudflare.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob: data: https:; connect-src 'self' https:">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080F0D" />
+  <meta name="description" content="Rosethorn — Community news and live site statistics." />
+  <title>Community &amp; News — Rosethorn</title>
+  <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
+  <link rel="stylesheet" href="css/community.css?v=community1">
+  <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
+  <script src="js/common.js"></script>
+  <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
+  <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
+  <link rel="stylesheet" href="css/rich.css?v=dec26-scrollpov1">
+</head>
+<body class="rt-polls rt-community">
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Rosethorn — Home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo />
+        </span>
+        <span class="brand-name">Rose<span>thorn</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main navigation">
+        <a class="nav-link hide-mobile" href="./">Home</a>
+        <a class="nav-link" href="create_character.html">Create Character</a>
+        <a class="nav-link" href="feed.html">Feed</a>
+        <a class="nav-link" href="polls.html">Polls</a>
+      </nav>
+
+      <div class="header-search">
+        <span class="header-search-icon">⌕</span>
+        <input id="headerSearch" type="search" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <div class="nav-actions">
+        <div id="rtNotifMount"></div>
+        <div id="rtProfileMenuMount"></div><a class="guest-login" href="./?auth=login">Log In</a>
+      </div>
+    </div>
+  </header>
+  <main class="container polls-page community-page">
+    <section class="community-hero">
+      <h1>Community &amp; News</h1>
+      <p>Discover what's happening across Rosethorn.</p>
+    </section>
+    <section aria-labelledby="statistics-title">
+      <h2 id="statistics-title">Site Statistics</h2>
+      <p id="statisticsStatus" role="status">Loading statistics…</p>
+      <div class="community-stats" id="communityStats" hidden>
+        <div><strong data-stat="members">—</strong><span>Members</span></div>
+        <div><strong data-stat="characters">—</strong><span>Public Characters</span></div>
+        <div><strong data-stat="scripts">—</strong><span>Public Scripts</span></div>
+        <div><strong data-stat="news">—</strong><span>News Posts</span></div>
+      </div>
+    </section>
+    <section class="community-news" aria-labelledby="news-title">
+      <div class="community-section-heading">
+        <h2 id="news-title">Latest News</h2>
+        <button type="button" class="community-button" id="newNews" hidden>Write News</button>
+      </div>
+      <p id="newsStatus" role="status">Loading news…</p>
+      <div id="newsList"></div>
+      <button type="button" class="community-button" id="moreNews" hidden>Load More</button>
+    </section>
+  </main>
+  <dialog id="newsEditor" class="community-editor" aria-labelledby="newsEditorTitle">
+    <div class="community-section-heading">
+      <h2 id="newsEditorTitle">Write News</h2>
+      <button type="button" id="closeNews" class="community-close" aria-label="Close">×</button>
+    </div>
+    <form id="newsForm">
+      <label>Title<input id="newsTitle" maxlength="160" required></label>
+      <label>Message<textarea id="newsBody" rows="8" maxlength="20000" required></textarea></label>
+      <p id="newsError" role="alert"></p>
+      <button type="submit" class="community-button">Publish News</button>
+    </form>
+  </dialog>
+  <script src="js/db-config.js"></script>
+  <script src="js/security.js?v=community1"></script>
+  <script src="js/header-menu.js?v=dec29-account-ui2"></script>
+  <script defer src="js/community.js?v=community1"></script>
+  <footer class="rt-footer">
+    <a class="brand" href="./" aria-label="Rosethorn home">
+      <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
+      <span class="brand-name">Rose<span>thorn</span></span>
+    </a>
+    <nav aria-label="Footer">
+      
+      <a href="awards.html">Awards</a>
+      <a href="community.html" aria-current="page">Community&amp;News</a>
+      <span>Privacy</span>
+      <button data-footer="Support">Support</button>
+    </nav>
+  </footer>
+  <script src="js/site-layout.js?v=community1"></script>
+  <script defer src="js/access.js?v=community1"></script>
+</body>
+</html>
