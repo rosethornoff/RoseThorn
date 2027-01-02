@@ -48,15 +48,19 @@
     if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('Use an HTTPS endpoint without credentials or query parameters.');
     let path=u.pathname.replace(/\/+$/,'');
     if(api==='gemini'){
-      if(!path||/^\/v\d+(?:beta\d*)?$/i.test(path))path=(path||'/v1beta')+'/models/{model}:generateContent';
+      // A saved OpenAI endpoint may remain in the field after switching API type.
+      path=path.replace(/\/v\d+(?:beta\d*)?\/(?:images\/(?:generations|edits)|chat\/completions)$/i,'/v1beta');
+      path=path.replace(/\/models$/i,'');
+      if(!path||/\/v\d+(?:beta\d*)?$/i.test(path))path=(path||'/v1beta')+'/models/{model}:generateContent';
       else path=path.replace(/\/models\/[^/]+:generateContent$/i,'/models/{model}:generateContent');
-      u.pathname=path.replace(/\{model\}/g,encodeURIComponent(model||'{model}'));
+      u.pathname=path.replace(/\{model\}/g,encodeURIComponent(String(model||'{model}').replace(/^models\//,'')));
       return u.href.replace(/%7Bmodel%7D/gi,'{model}');
     }
     if(api==='chat'||api==='openai'){
+      if(api==='openai')path=path.replace(/\/v\d+(?:beta\d*)?\/models\/[^/]+:generateContent$/i,'/v1');
       if(!path)path='/v1';
       path=path.replace(/\/models$/i,'');
-      if(/^\/(?:api\/)?v\d+(?:beta\d*)?$/i.test(path))path+=api==='chat'?'/chat/completions':'/images/generations';
+      if(/\/v\d+(?:beta\d*)?$/i.test(path))path+=api==='chat'?'/chat/completions':'/images/generations';
     }
     u.pathname=path||'/';return u.href;
   }

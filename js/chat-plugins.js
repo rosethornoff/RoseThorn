@@ -206,7 +206,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     const timer=setTimeout(()=>current.abort('timeout'),25000);
     let ids;try{ids=await ChatProviders.pluginModels(fields[endpoint].value,fields[key].value.trim(),type,current.signal);}finally{clearTimeout(timer);}
     if(current.signal.aborted||!parent.isConnected)return;
-    modelLists[slot]=ids;status.textContent='Connected · '+ids.length+' models available';if(!input.value.trim())input.value=ids[0];render(true);
+    modelLists[slot]=ids;status.textContent='Connected · '+ids.length+' models available';if(slot!=='modelIds'&&!input.value.trim())input.value=ids[0];render(true);
    }catch(e){if((!current.signal.aborted||current.signal.reason==='timeout')&&parent.isConnected){modelLists[slot]=[];status.textContent=(current.signal.reason==='timeout'?'Connection timed out.':e.message==='Failed to fetch'?'Connection failed · check HTTPS, browser access (CORS) and credentials.':e.message)+' You can still enter the model manually.';}}
   });
   const browse=btn('Models ▾',()=>choices.hidden?render(true):choices.hidden=true);
@@ -250,6 +250,16 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   connectControls(p,{api:()=>fields.api.value,endpoint:'url',key:'secret',model:'model',slot:'modelIds'});
 
   field(p,'Aspect ratio','ratio',[['','Provider default'],...['1:1','16:9','9:16','3:4','4:3'].map(v=>[v,v])]);
+  const testStatus=el('small');testStatus.setAttribute('role','status');
+  p.append(btn('Test image generation',async()=>{
+   if(!await pluginDialog('Send a small test image request? The provider may charge for generation. No chat or reference images will be sent.','Test'))return;
+   testStatus.textContent='Testing image API…';
+   try{
+    const sample=await image('A red ceramic cup on a plain white table.',{settings:{api:fields.api.value,url:fields.url.value.trim(),model:fields.model.value.trim(),ratio:fields.ratio.value},key:fields.secret.value.trim(),includeReferences:false});
+    if(sample instanceof Blob)await normalizePicture(sample);
+    testStatus.textContent='Success · the provider returned an image.';
+   }catch(error){testStatus.textContent=error.message;throw error;}
+  }),testStatus);
   const refs=el('details');refs.append(el('summary','References · Gemini / OpenAI'));
   const grid=el('div');grid.className='plugin-refs';refs.append(grid);
   const previews=[];
@@ -494,28 +504,49 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   draw();
  })();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&Date.now()-lastSync>30000)pull().then(()=>{if(!busy.size){cache.clear();refresh();}startMigration();}).catch(()=>{});});
- async function image(prompt){
-  const {api,model,ratio}=cfg;
-  const url=cfg.url?ChatProviders.pluginEndpoint(cfg.url,api,model):'';
-  if(!api||!url)throw Error('Configure Image generation first.');
+ function imageError(status,j,key,prompt){
+  const error=j?.error,detail=typeof error==='string'?error:error?.message??j?.message??j?.detail??j?.msg;
+  let safe=typeof detail==='string'?detail:'';
+  if(key)safe=safe.split(key).join('[redacted]');
+  if(prompt)safe=safe.split(prompt).join('[prompt]');
+  safe=safe.replace(/https?:\/\/[^\s]+/gi,'[URL]').replace(/(?:Bearer\s+|(?:api[_ -]?key|token)\s*[:=]\s*)[^\s,;"']+/gi,'[redacted]').replace(/\b(?:sk|AIza)[-_A-Za-z0-9]{12,}\b/g,'[redacted]').replace(/\s+/g,' ').slice(0,350).trim();
+  const hint=({400:'Check the image model, endpoint and request parameters.',401:'Check the API key.',403:'Check model access.',404:'Check the API type, endpoint and model.',402:'Check provider credits.',413:'The request or reference image is too large.',422:'Check the image parameters.',429:'The provider rate limit was reached.',500:'The provider could not process the request. Check the model, API type and references.',502:'The provider gateway failed.',503:'The provider is unavailable.',504:'The provider timed out.'})[status]||'The provider rejected the request.';
+  return Error('Image API'+(status?' · HTTP '+status:'')+' · '+(safe?safe+' · ':'')+hint);
+ }
+ function imageSize(model,ratio,w,h){
+  if(!ratio)return undefined;
+  const id=String(model||'').toLowerCase(),landscape=w>h;
+  if(/(?:^|\/)gpt-image-1(?:[.-]|$)/.test(id))return w===h?'1024x1024':landscape?'1536x1024':'1024x1536';
+  if(/(?:^|\/)dall-e-3(?:[.-]|$)/.test(id))return w===h?'1024x1024':landscape?'1792x1024':'1024x1792';
+  if(/(?:^|\/)dall-e-2(?:[.-]|$)/.test(id))return '1024x1024';
+  return w+'x'+h;
+ }
+ async function image(prompt,{settings=cfg,key=secret,includeReferences=true}={}){
+  const {api,model,ratio}=settings;
+  const url=settings.url?ChatProviders.pluginEndpoint(settings.url,api,model):'';
+  if(!api||!url||!model&&api!=='custom')throw Error('Configure the image API endpoint and image model first.');
+  if(typeof prompt!=='string'||!prompt.trim())throw Error('Enter an image prompt.');
   const headers={'Content-Type':'application/json'};
-  if(secret)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?secret:'Bearer '+secret;
+  if(key)headers[api==='gemini'?'x-goog-api-key':'Authorization']=api==='gemini'?key:'Bearer '+key;
 
   const [w,h]=({'1:1':[1024,1024],'3:4':[768,1024],'4:3':[1024,768],'16:9':[1536,864],'9:16':[864,1536]})[ratio]||[1024,1024];
-  let payload={model,prompt,...(ratio?{size:w+'x'+h}:{})};
+  let payload={model,prompt,...(ratio?{size:imageSize(model,ratio,w,h)}:{})};
   if(api==='gemini'){
    const imageConfig={...(ratio?{aspectRatio:ratio}:{})};
-   payload={contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig}};
+   payload={contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],...(ratio?{imageConfig}:{})}};
   }else if(api==='novelai'){
    payload={action:'generate',model,input:prompt,parameters:{width:w,height:h,n_samples:1}};
   }else if(api==='custom')payload={model,prompt,...(ratio?{aspect_ratio:ratio}:{})};
-  else if(/\/chat\/completions(?:\?|$)/i.test(url))payload={model,messages:[{role:'user',content:prompt}]};
+  else if(/\/chat\/completions(?:\?|$)/i.test(url)){
+   payload={model,messages:[{role:'user',content:prompt}]};
+   if(new URL(url).hostname==='openrouter.ai'){payload.modalities=['image','text'];if(ratio)payload.image_config={aspect_ratio:ratio};}
+  }
   const partsList=api==='gemini'?payload.contents?.[0]?.parts:null;
   const chatMsg=api==='openai'?payload.messages?.[0]:null;
   const files=[];
-  for(let i=0;i<6;i++){
-   const names=(cfg['ref'+i]||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
-   if(!cfg['always'+i]&&!names.some(n=>prompt.toLowerCase().includes(n)))continue;
+  for(let i=0;includeReferences&&i<6;i++){
+   const names=(settings['ref'+i]||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+   if(!settings['always'+i]&&!names.some(n=>prompt.toLowerCase().includes(n)))continue;
    const file=(await referenceRecord('ref'+i))?.file;if(!file)continue;
    if(!partsList&&!chatMsg){files.push(file);continue}
    const src=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(reader.error);reader.readAsDataURL(file)});
@@ -532,17 +563,28 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    for(const [k,v] of Object.entries(payload))body.append(k,v);
    files.forEach(file=>body.append(files.length===1?'image':'image[]',file,file.name));
   }
-  const res=await fetch(endpoint,{method:'POST',headers,body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000)});
-  if(!res.ok)throw Error('Image API · HTTP '+res.status);
+
+  if(api==='openai'&&/\/images\/edits\/?$/i.test(new URL(endpoint).pathname)&&!files.length)throw Error('Images Edits requires a reference image. Select Images Generations for text-to-image.');
+  let res;
+  try{res=await fetch(endpoint,{method:'POST',headers,body,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(180000)});}
+  catch(error){throw Error(error.name==='TimeoutError'||error.name==='AbortError'?'Image API timed out.':'Could not reach the image API. Check HTTPS, browser access (CORS) and endpoint.');}
+  if(!res.ok)throw imageError(res.status,await res.json().catch(()=>null),key,prompt);
   const type=res.headers.get('content-type')||'';
   if(type.startsWith('image/'))return res.blob();
   if(/zip/i.test(type)||api==='novelai'&&!type.includes('json'))return unzip(await res.arrayBuffer());
-  const j=await res.json(),parts=j.candidates?.[0]?.content?.parts||[],msg=j.choices?.[0]?.message;
+  const j=await res.json().catch(()=>{throw Error('Image API returned an invalid response. Check the endpoint.');});
+  if(j?.error)throw imageError(0,j,key,prompt);
+  const parts=(j.candidates||[]).flatMap(c=>c.content?.parts||[]),msg=j.choices?.[0]?.message;
   const inline=parts.map(p=>p.inlineData||p.inline_data).find(p=>p?.data);
-  const src=inline?.data||j.data?.[0]?.b64_json||j.data?.[0]?.url||j.images?.[0]?.url||j.images?.[0]||j.image||j.url||msg?.images?.[0]?.image_url?.url||msg?.content?.find?.(part=>part.image_url)?.image_url?.url||msg?.content?.match?.(/(?:https:\/\/|data:image\/)[^\s)"]+/)?.[0];
-  if(typeof src!=='string'||!src)throw Error('Image API returned no image.');
+  const imgValue=value=>typeof value==='string'?value:value?.b64_json||value?.url||value?.image_url?.url||value?.image_url||value?.data;
+  const src=inline?.data||imgValue(j.data?.[0])||imgValue(j.images?.[0])||imgValue(j.image)||j.url||imgValue(msg?.images?.[0])||imgValue(msg?.content?.find?.(part=>part.image_url)?.image_url)||msg?.content?.match?.(/(?:https:\/\/|data:image\/)[^\s)"]+/)?.[0];
+  if(typeof src!=='string'||!src){
+   const reason=j.promptFeedback?.blockReason||j.prompt_feedback?.block_reason||j.candidates?.[0]?.finishReason||j.choices?.[0]?.finish_reason;
+   throw Error('Image API returned no image.'+(reason?' Provider status: '+String(reason).slice(0,100)+'.':' Check that the selected model generates images.'));
+  }
   if(/^https:\/\//i.test(src))return src;
-  const raw=atob(src.replace(/^data:image\/[\w.+-]+;base64,/,''));return new Blob([Uint8Array.from(raw,x=>x.charCodeAt(0))],{type:inline?.mimeType||'image/png'})
+  try{const mime=src.match(/^data:(image\/[\w.+-]+);base64,/i)?.[1]||inline?.mimeType||inline?.mime_type||'image/png';const raw=atob(src.replace(/^data:image\/[\w.+-]+;base64,/i,''));return new Blob([Uint8Array.from(raw,x=>x.charCodeAt(0))],{type:mime});}
+  catch{throw Error('Image API returned invalid image data.');}
  }
  const imageLimit=5000000;
  async function normalizePicture(raw){
@@ -746,20 +788,21 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
      const ctx={...await context(m.id)},idx=ctx.messages.findIndex(x=>x.id===m.id);
      if(idx<0)throw Error('The selected message is no longer in this conversation. Reload the chat.');
      ctx.messages=ctx.messages.slice(0,idx+1);
-     const prompt=v.blocks[b.id]?.prompt||b.prompt;
+     const prompt=b.prompt;
      const old=b.previous||b.type==='accumulation'||prompt.includes('{{previous}}')?await previous(ctx.messages.slice(0,-1),b):'';
      const selected=RT.visibleMessage(ctx.messages.at(-1).content);
      const fill=str=>contextText(ctx,String(str??'').replace(/\{\{\s*(message|previous|block:([^}]+))\s*\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name.trim())?.id]?.text||'':k.toLowerCase()==='previous'?old:selected));
      const all=ctx.messages;
      if(Array.isArray(b.context)){ctx.messages=await importedContext(b,ctx,all,fill);ctx.externalBlockContext=true;}
      else ctx.messages=b.count===0?[]:all.slice(-(b.count??10));
-     const task=[!Array.isArray(b.context)&&b.count===0?'Current character reply:\n'+selected:'',b.extra&&fill(b.extra),!Array.isArray(b.context)&&b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
+     const template=b.type!=='template'&&!/\{\{(?:output|prompt)\}\}/i.test(b.template||'')?stripBlockReasoning(fill(b.template||'')):'';
+     const task=[!Array.isArray(b.context)&&b.count===0?'Current character reply:\n'+selected:'',b.extra&&fill(b.extra),!Array.isArray(b.context)&&b.previous&&!prompt.includes('{{previous}}')&&old,template?'Output structure (use this as a template, replace example placeholders with real content):\n'+template:'',fill(prompt)].filter(Boolean).join('\n\n');
      let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile==='custom'?{endpoint:cfg.blockEndpoint,modelName:cfg.blockModel,apiKey:blockSecret}:cfg.blockProfile);
      if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
      text=blockResult(b,text,fill);
      if(!validBlockResult(b,text))throw Error('The model returned no usable block result. Check the prompt, output format and model, then retry.');
      if(b.type==='accumulation'&&old)text=old+'\n'+text;
-     v.blocks[b.id]={prompt,text};delete v.blockErrors[b.id];await record(m.id,v);repaint(m,v)
+     v.blocks[b.id]={text};delete v.blockErrors[b.id];await record(m.id,v);repaint(m,v)
     }catch(e){v.blockErrors[b.id]=e.message||'External block failed.';await record(m.id,v).catch(()=>{});repaint(m,v);alertError(b.name+' · '+v.blockErrors[b.id])}
    }
    if(automatic&&cfg.autoImage)pics=sources(m,v).filter(p=>!v.pictures['p:'+p]).slice(0,6);
@@ -789,19 +832,28 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
     const choice=el('select');choice.setAttribute('aria-label','External block');
     for(const b of enabled)choice.add(new Option(b.name,b.id));
     if(enabled.length>1)d.append(choice);
-    const label=el('label'),caption=el('span'),prompt=el('textarea');
-    prompt.rows=10;prompt.setAttribute('aria-label','External block prompt');label.append(caption,prompt);d.append(label);
+    const label=el('label'),caption=el('span'),result=el('textarea');
+    result.rows=14;result.setAttribute('aria-label','Generated external block content');label.append(caption,result);d.append(label);
+    const status=el('small');status.setAttribute('role','status');d.append(status);
     const drafts=new Map();let selected=enabled[0];
-    const runBtn=btn('Run '+selected.name,()=>commit(true));
-    const show=()=>{caption.textContent=selected.name+' · Prompt';prompt.value=drafts.get(selected.id)??v.blocks[selected.id]?.prompt??selected.prompt;runBtn.textContent='Run '+selected.name;};
-    choice.onchange=()=>{drafts.set(selected.id,prompt.value);selected=enabled.find(b=>b.id===choice.value)||enabled[0];show();};
-    async function commit(runBlock){
+    const show=()=>{caption.textContent=selected.name+' · Generated result';result.value=drafts.get(selected.id)??v.blocks[selected.id]?.text??'';result.placeholder='No generated result yet. Run '+selected.name+' to generate it from this message.';runBtn.textContent='Run '+selected.name;status.textContent=v.blockErrors[selected.id]||'';};
+    const runBtn=btn('Run '+selected.name,async()=>{
       if(busy.has(m.id))throw Error('Wait for generation to finish.');
-      drafts.set(selected.id,prompt.value);
-      for(const [id,value] of drafts){const b=enabled.find(b=>b.id===id);if(!b)continue;const prior=v.blocks[id]||{};v.blocks[id]={...prior,prompt:value.trim()||b.prompt};}
-      await record(m.id,v);d.close();repaint(m,v);if(runBlock)await run(m,[selected],[],true);
-    }
-    d.append(runBtn,btn('Save',()=>commit(false)));show();
+      const target=selected;choice.disabled=result.disabled=saveBtn.disabled=true;status.textContent='Generating '+target.name+'…';
+      try{
+       await run(m,[target],[],false);
+       drafts.delete(target.id);show();
+      }finally{choice.disabled=result.disabled=saveBtn.disabled=false;}
+    });
+    choice.onchange=()=>{drafts.set(selected.id,result.value);selected=enabled.find(b=>b.id===choice.value)||enabled[0];show();};
+    const saveBtn=btn('Save',async()=>{
+      if(busy.has(m.id))throw Error('Wait for generation to finish.');
+      drafts.set(selected.id,result.value);
+      for(const [id,value] of drafts){const b=enabled.find(b=>b.id===id);if(!b)continue;const text=value.trim();if(text&&!validBlockResult(b,text))throw Error(b.name+' · Enter a usable result or clear it.');}
+      for(const [id,value] of drafts){const text=value.trim();if(text)v.blocks[id]={text};else delete v.blocks[id];delete v.blockErrors[id];}
+      await record(m.id,v);d.close();repaint(m,v);
+    });
+    d.append(runBtn,saveBtn);show();
    }
   }
   d.append(btn('Close',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal()
