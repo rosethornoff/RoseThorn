@@ -471,7 +471,7 @@ window.RTPostPresentation=(()=>{
   control.serial=0;
   function enabled(container){const state=container&&editorStates.get(container);return !!state?.legacy()&&!container.querySelector(groupSelector);}
   function reset(container){editorStates.get(container)?.reset();}
-  function decorate(body,attachmentRoot,carousel){
+  function decorate(body,attachmentRoot,carousel,includeGalleriesInFold=false){
     if(!body||body.dataset.rtPresentation)return;
     body.dataset.rtPresentation='1';
     const groups=[...body.querySelectorAll(groupSelector)];
@@ -489,7 +489,7 @@ window.RTPostPresentation=(()=>{
     for(const img of body.querySelectorAll('img[data-rt-spoiler="true"]')){img.tabIndex=0;img.setAttribute('aria-label','Spoiler image — select to reveal');}
     const more=document.createElement('button');more.type='button';more.className='rt-post-read-more';more.textContent='Read more';more.setAttribute('aria-expanded','false');more.hidden=true;
     body.after(more);let expanded=false;
-    const measure=()=>{if(!body.isConnected)return;const galleryHeight=[...body.querySelectorAll(groupSelector)].reduce((sum,g)=>sum+g.offsetHeight,0);const long=body.scrollHeight-galleryHeight>380;if(!long&&!expanded){more.hidden=true;body.classList.remove('rt-post-folded');return;}more.hidden=false;body.classList.toggle('rt-post-folded',!expanded);};
+    const measure=()=>{if(!body.isConnected)return;const galleryHeight=[...body.querySelectorAll(groupSelector)].reduce((sum,g)=>sum+g.offsetHeight,0);const long=body.scrollHeight-(includeGalleriesInFold?0:galleryHeight)>380;if(!long&&!expanded){more.hidden=true;body.classList.remove('rt-post-folded');return;}more.hidden=false;body.classList.toggle('rt-post-folded',!expanded);};
     more.onclick=()=>{expanded=!expanded;more.textContent=expanded?'Show less':'Read more';more.setAttribute('aria-expanded',String(expanded));body.classList.toggle('rt-post-folded',!expanded);};
     requestAnimationFrame(measure);
     for(const image of body.querySelectorAll('img'))image.addEventListener('load',measure,{once:true});

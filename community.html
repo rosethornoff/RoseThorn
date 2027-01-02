@@ -12,7 +12,7 @@
   <meta name="description" content="Rosethorn — Community news and live site statistics." />
   <title>Community &amp; News — Rosethorn</title>
   <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
-  <link rel="stylesheet" href="css/community.css?v=home4">
+  <link rel="stylesheet" href="css/community.css?v=news-editor5">
   <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
   <script src="js/common.js"></script>
@@ -22,6 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Montserrat+Alternates:wght@600;700&amp;family=Play:wght@400;700&amp;family=Roboto+Slab:wght@500;700&amp;display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans+Collegiate+One&amp;family=Caveat:wght@400;700&amp;family=Great+Vibes&amp;family=Lobster&amp;family=Marck+Script&amp;family=Montserrat+Alternates:wght@400;700&amp;family=Play:wght@400;700&amp;family=Press+Start+2P&amp;family=Roboto+Slab:wght@400;700&amp;family=Yeseva+One&amp;display=swap" rel="stylesheet">
 </head>
 <body class="rt-polls rt-community">
   <header class="site-header">
@@ -239,13 +240,52 @@
 
       </div>
       <!-- Category Filter Pills -->
-        <div class="community-filter-tools"><input id="updatesSearch" type="search" placeholder="Search updates" aria-label="Search updates"><div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter updates by category">
-          <button type="button" data-filter="all" class="rt-pill-btn active rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">All</button>
-          <button type="button" data-filter="features" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Features</button>
-          <button type="button" data-filter="design" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Design</button>
-          <button type="button" data-filter="fixes" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Fixes</button>
-        </div></div>
+        <div class="community-filter-tools"><input id="updatesSearch" type="search" placeholder="Search updates" aria-label="Search updates"><div id="newsCategoryFilters" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter updates by category"><button type="button" data-filter="all" class="rt-pill-btn active rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">All</button></div></div>
 
+      <section id="newsEditor" class="community-editor" aria-labelledby="newsEditorTitle" hidden>
+        <div class="community-section-heading"><h2 id="newsEditorTitle" class="rt-font-display">Create News Post</h2><button type="button" id="closeNews" class="community-close" aria-label="Close">×</button></div>
+        <form id="newsForm">
+          <label>Title<input id="newsTitle" maxlength="160" required></label>
+          <div class="community-edit-fields">
+            <label>Category<select id="newsCategory" data-native-select="true" required></select></label>
+            <label>Version (optional)<input id="newsVersion" maxlength="32" placeholder="e.g. v2.4.1"></label>
+          </div>
+          <div class="community-category-create">
+            <button type="button" id="newNewsCategory" class="rt-btn-outline community-small-button">+ New Category</button>
+            <div class="community-category-fields" id="newCategoryFields" hidden><label>Category name<input id="newCategoryName" maxlength="40" placeholder="Category name" autocomplete="off"></label><button type="button" id="saveNewsCategory" class="rt-btn-outline community-small-button">Add Category</button></div>
+          </div>
+          <div id="postComposer" class="community-post-composer">
+            <span class="community-field-label" id="newsMessageLabel">Message</span>
+            <div class="rich-toolbar" role="toolbar" aria-label="News formatting">
+          <button class="tool-button" type="button" data-format="bold" title="Bold"><b>B</b></button>
+          <button class="tool-button italic-tool" type="button" data-format="italic" title="Italic">I</button>
+          <button class="tool-button underline-tool" type="button" data-format="underline" title="Underline">U</button>
+          <button class="tool-button strike-tool" type="button" data-format="strikeThrough" title="Strikethrough">S</button>
+          <span class="toolbar-divider"></span>
+          <button type="button" class="tool-button" data-format="justifyLeft" title="Align Left" aria-label="Align Left"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M170.667 181.333h426.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tool-button" data-format="justifyCenter" title="Align Center" aria-label="Align Center"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M298.667 181.333h426.666a32 32 0 0 1 0 64H298.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM298.667 778.667h426.666a32 32 0 0 1 0 64H298.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tool-button" data-format="justifyRight" title="Align Right" aria-label="Align Right"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path transform="translate(1024 0) scale(-1 1)" d="M170.667 181.333h426.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+<button type="button" class="tool-button" data-format="justifyFull" title="Justify" aria-label="Justify"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 1024 1024" fill="currentColor" fill-rule="evenodd"><path  d="M170.667 181.333h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 480h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64ZM170.667 778.667h682.666a32 32 0 0 1 0 64H170.667a32 32 0 0 1 0-64Z"/></svg></button>
+          <select class="post-font" data-native-select="true" aria-label="Text font"><option value="">Font</option></select><label class="color-tool" title="Apply color to selected text">A <input id="postTextColor" type="color" value="#F7E6EE" aria-label="Choose color for selected post text"></label>
+          <button class="tool-button" type="button" data-format="insertUnorderedList" title="Bulleted list">☷</button>
+          <button class="tool-button" type="button" data-format="insertOrderedList" title="Numbered list">1.</button>
+          <span class="toolbar-divider"></span>
+          <div class="rt-toolbar-right">
+<button class="tool-button" type="button" data-post-table title="Insert or edit a table" aria-label="Insert or edit a table"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 10V20M3 15L21 15M3 10H21M6.2 20H17.8C18.9201 20 19.4802 20 19.908 19.782C20.2843 19.5903 20.5903 19.2843 20.782 18.908C21 18.4802 21 17.9201 21 16.8V7.2C21 6.0799 21 5.51984 20.782 5.09202C20.5903 4.71569 20.2843 4.40973 19.908 4.21799C19.4802 4 18.9201 4 17.8 4H6.2C5.0799 4 4.51984 4 4.09202 4.21799C3.71569 4.40973 3.40973 4.71569 3.21799 5.09202C3 5.51984 3 6.07989 3 7.2V16.8C3 17.9201 3 18.4802 3.21799 18.908C3.40973 19.2843 3.71569 19.5903 4.09202 19.782C4.51984 20 5.07989 20 6.2 20Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button type="button" class="tool-button" data-post-link title="Insert or edit a link" aria-label="Insert or edit a link"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/></svg></button>
+<button type="button" class="tool-button" data-post-gif-insert title="Insert GIF" aria-label="Insert GIF">GIF</button>
+
+<button class="tool-button attach-tool" type="button" data-post-image title="Insert an image into the post" aria-label="Insert an image into the post"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9m16-4v7a2 2 0 0 1-2 2h-2m4-9c-6.442 0-9.105 1.985-11.055 4.243M2 13v4a1 1 0 0 0 1 1v0h11M2 13c1.403-.234 2.637-.293 4.945.243M14 18c-1.704-2.768-4.427-4.148-7.055-4.757M6.5 5C6 5 5 5.3 5 6.5S6 8 6.5 8 8 7.7 8 6.5 7 5 6.5 5z M22 6v12a4 4 0 0 1-4 4H6"></path></svg></button>
+</div>
+          
+        </div>
+        
+            <div id="postEditor" class="rich-editor" contenteditable="true" role="textbox" aria-labelledby="newsMessageLabel" aria-multiline="true" data-placeholder="Write your news post…"></div>
+          </div>
+          <p id="newsError" role="alert"></p>
+          <button type="submit" class="rt-btn-outline community-submit">Publish News</button>
+        </form>
+      </section>
       <div id="updatesFeed" class="grid grid-cols-1 gap-4 lg:grid-cols-2"></div>
 
       <p id="updatesEmpty" class="rt-card p-8 text-center text-sm text-emerald-100/70" role="status">Loading updates…</p>
@@ -257,20 +297,18 @@
       </div>
     </section>
   </main>
-  <dialog id="newsEditor" class="community-editor" aria-labelledby="newsEditorTitle">
-  <div class="community-section-heading"><h2 id="newsEditorTitle" class="rt-font-display">Create News Post</h2><button type="button" id="closeNews" class="community-close" aria-label="Close">×</button></div>
-  <form id="newsForm">
-    <label>Title<input id="newsTitle" maxlength="160" required></label>
-    <div class="community-edit-fields"><label>Category<select id="newsCategory"><option value="features">Features</option><option value="design">Design</option><option value="fixes">Fixes</option></select></label><label>Version (optional)<input id="newsVersion" maxlength="32" placeholder="e.g. v2.4.1"></label></div>
-    <label>Message<textarea id="newsBody" rows="8" maxlength="20000" required></textarea></label>
-    <p id="newsError" role="alert"></p>
-    <button type="submit" class="rt-btn-outline community-submit">Publish News</button>
-  </form>
-</dialog>
+  
   <script src="js/db-config.js"></script>
-  <script src="js/security.js?v=reference2"></script>
+  <script src="js/security.js?v=news-editor5"></script>
   <script src="js/header-menu.js?v=dec29-account-ui2"></script>
-  <script defer src="js/community.js?v=home4"></script>
+  <script defer src="js/post-content.js?v=news-editor5"></script>
+  <script defer src="js/editor-tools.js?v=jan02-clipboard1"></script>
+  <script defer src="js/gif-gallery.js?v=dec26-gif-favorites1"></script>
+  <script defer src="js/gif-playback.js?v=dec20-media-favorites-mod1"></script>
+  <script defer src="js/editor-media.js?v=jan02-clipboard1"></script>
+  <script defer src="js/post-tables.js?v=dec20-media-favorites-mod1"></script>
+  <script defer src="js/post-images.js?v=dec30-gallery-permanent1"></script>
+  <script defer src="js/community.js?v=news-editor5"></script>
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">
       <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>

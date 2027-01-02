@@ -62,7 +62,7 @@
     if(currentMediaOwner()!==owner)return value;
     return walkMedia(value,s=>s.replace(mediaRefPattern(),ref=>resolved.get(ref)||mediaCache.get(owner+'\n'+ref)||ref));
   }
-  const mediaFields={characters:['avatar_url','avatar_display','banner_url','bio_html'],profiles:['avatar_url','avatar_display','customization','bio'],chats:['persona_avatar','character_avatar'],personas:['avatar_url'],posts:['content','attachments'],character_comments:['gif_url'],post_comments:['gif_url'],rt_saved_gifs:['src'],scripts:['thumbnail_url','cover_url','about_html','description']};
+  const mediaFields={characters:['avatar_url','avatar_display','banner_url','bio_html'],profiles:['avatar_url','avatar_display','customization','bio'],chats:['persona_avatar','character_avatar'],personas:['avatar_url'],posts:['content','attachments'],rt_community_news:['body_html'],character_comments:['gif_url'],post_comments:['gif_url'],rt_saved_gifs:['src'],scripts:['thumbnail_url','cover_url','about_html','description']};
   async function uploadMedia(src,access,owner){
     if(!access||currentMediaOwner()!==owner)throw Error('Sign in before uploading media.');
     try{
@@ -2287,18 +2287,26 @@
   window.RT={
     async communityStats(){await ready;return rpc('rt_community_stats');},
     async communityGrowth(range='30d'){await ready;return rpc('rt_community_growth',{p_range:['7d','30d','all'].includes(range)?range:'30d'});},
-    async communityNewsAll(){await ready;return allRows('rt_community_news?select=id,title,body,category,version,created_at&order=created_at.desc,id.desc');},
+    async communityNewsAll(){await ready;return allRows('rt_community_news?select=id,title,body,body_html,category,version,created_at&order=created_at.desc,id.desc');},
+    async communityCategories(){await ready;return allRows('rt_community_news_categories?select=id,label,created_at&order=created_at.asc,id.asc');},
+    async createCommunityCategory(label){
+      await ready;if(preview||!session||!await RT.isAdmin())fail(403);
+      const n=String(label||'').trim();if(!n||n.length>40||n.toLowerCase()==='all')fail(400);
+      return db('rt_community_news_categories','POST',{label:n});
+    },
     async communityNews(offset=0,limit=20){
       await ready;
       const start=Math.max(0,Math.floor(Number(offset)||0)),size=Math.min(50,Math.max(1,Math.floor(Number(limit)||20)));
-      return db('rt_community_news?select=id,title,body,created_at&order=created_at.desc,id.desc&offset='+start+'&limit='+size);
+      return db('rt_community_news?select=id,title,body,body_html,category,version,created_at&order=created_at.desc,id.desc&offset='+start+'&limit='+size);
     },
-    async publishCommunityNews(title,body,category='features',version=''){
+    async publishCommunityNews(title,body,category='features',version='',bodyHtml=null){
       await ready;if(preview||!session||!await RT.isAdmin())fail(403);
       const t=String(title||'').trim(),b=String(body||'').trim();
       if(!t||t.length>160||!b||b.length>20000)fail(400);
-      const v=String(version||'').trim();if(!['features','design','fixes'].includes(category)||v.length>32)fail(400);
-      return db('rt_community_news','POST',{title:t,body:b,category,version:v||null});
+      const v=String(version||'').trim();if(typeof category!=='string'||!category.trim()||category.length>40||v.length>32)fail(400);
+      const rich=bodyHtml==null?null:sanitizeRichHtml(String(bodyHtml)).trim();
+      if(rich!==null&&(!rich||rich.length>30000000))fail(400);
+      return db('rt_community_news','POST',{title:t,body:b,category,version:v||null,body_html:rich});
     },
     chatLorebooks:id=>rpc('rt_linked_lorebooks',{cid:uuid(id)}),
     async creatorLibrary(id){
