@@ -2,7 +2,7 @@
   'use strict';
   const base='https://wuebrdrxozateabercxv.supabase.co';
   const apikey='sb_publishable_dKnWb5hA4dqOy-fcjDH1YQ_KPF0w-9r';
-  const callback='https://rosethornoff.github.io/RoseThorn/index.html';
+  const callback=location.hostname==='rosethornoff.com'?'https://rosethornoff.com/index.html':'https://rosethornoff.github.io/RoseThorn/index.html';
   const store='rt-session-v1', verifier='rt-proof-v1';
   const send=window.fetch.bind(window);
   const params=new URLSearchParams(location.search);
