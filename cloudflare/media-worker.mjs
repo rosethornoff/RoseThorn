@@ -1,12 +1,12 @@
 const MIME = {jpg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp'};
 const MAX = 5 * 1024 * 1024;
 const ASSET = /^[a-f0-9]{64}\.(jpg|png|gif|webp)$/;
-const ORIGIN = 'https://rosethornoff.github.io';
+const SITE_ORIGINS = new Set(['https://rosethornoff.github.io','https://rosethornoff.com']);
 const SUPABASE = 'https://wuebrdrxozateabercxv.supabase.co';
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const unhex = s => /^[a-f0-9]{64}$/.test(s)?Uint8Array.from(s.match(/../g),x=>parseInt(x,16)):null;
-const cors = {'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Vary':'Origin','X-Content-Type-Options':'nosniff'};
+const cors = {'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Vary':'Origin','X-Content-Type-Options':'nosniff'};
 const json = (v,status=200) => Response.json(v,{status,headers:{...cors,'Cache-Control':'no-store'}});
 async function hmac(env){return crypto.subtle.importKey('raw',enc.encode(env.MEDIA_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);}
 const signature = async (k,s) => hex(await crypto.subtle.sign('HMAC',k,enc.encode(s)));
@@ -125,9 +125,9 @@ async function grantPluginMedia(env,h,uid,ref){
   const grant=await fetch(SUPABASE+'/rest/v1/rpc/rt_plugin_media_grant',{method:'POST',headers:h,body:JSON.stringify({media_ref:ref,receipt}),redirect:'error'});
   return grant.ok&&await grant.json()===true;
 }
-export default {async fetch(req,env){
+async function handleFetch(req,env){
   const u=new URL(req.url),origin=env.MEDIA_ORIGIN;
-  if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN&&req.headers.get('Origin')!==origin)return json({error:'Origin not allowed'},403);
+  if(req.headers.get('Origin')&&!SITE_ORIGINS.has(req.headers.get('Origin'))&&req.headers.get('Origin')!==origin)return json({error:'Origin not allowed'},403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(u.pathname==='/health'&&req.method==='GET')return json({ok:true,storage:'cloudinary',configured:cloudReady(env),version:3,pluginMedia:!!unhex(env.PLUGIN_MEDIA_GRANT_SECRET||'')});
   if(u.pathname==='/public-upload'&&req.method==='POST')try{return await publicUpload(req,env,u,origin)}catch{return json({error:'Media service unavailable'},503);}
@@ -201,4 +201,12 @@ export default {async fetch(req,env){
     }
     return json({error:'Not found'},404);
   }catch{return json({error:'Media service unavailable'},503);}
+}
+
+export default {async fetch(req,env){
+  const response=await handleFetch(req,env),requestOrigin=req.headers.get('Origin');
+  if(!requestOrigin||(!SITE_ORIGINS.has(requestOrigin)&&requestOrigin!==env.MEDIA_ORIGIN))return response;
+  const headers=new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin',requestOrigin);
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }};
