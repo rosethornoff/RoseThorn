@@ -49,6 +49,7 @@
     let path=u.pathname.replace(/\/+$/,'');
     if(api==='gemini'){
       if(!path||/^\/v\d+(?:beta\d*)?$/i.test(path))path=(path||'/v1beta')+'/models/{model}:generateContent';
+      else path=path.replace(/\/models\/[^/]+:generateContent$/i,'/models/{model}:generateContent');
       u.pathname=path.replace(/\{model\}/g,encodeURIComponent(model||'{model}'));
       return u.href.replace(/%7Bmodel%7D/gi,'{model}');
     }
