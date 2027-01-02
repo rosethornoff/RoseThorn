@@ -20,13 +20,19 @@ footerDialog.querySelector('button').onclick = () => footerDialog.close();
 footerDialog.onclick = event => {
   if (event.target === footerDialog) footerDialog.close();
 };
+const communityLinks = [
+  ['Discord server', 'https://discord.gg/acXgenMG3', 'images/discord.svg'],
+  ['Telegram channel', 'https://t.me/rosethornsite', 'images/telegram.svg'],
+  ['DonationAlerts', 'https://www.donationalerts.com/r/rosethorn', 'images/donationalerts.svg']
+];
 const footerLinks = {
-  Community: [
-    ['Discord server', 'https://discord.gg/acXgenMG3', 'images/discord.svg'],
-    ['Telegram channel', 'https://t.me/rosethornsite', 'images/telegram.svg'],
-    ['DonationAlerts', 'https://www.donationalerts.com/r/rosethorn', 'images/donationalerts.svg']
-  ],
-  Support: [['rosethorn.support@gmail.com', 'mailto:rosethorn.support@gmail.com']]
+  Community: communityLinks,
+  Support: [
+    ...communityLinks.slice(0, 2),
+    ['Boosty', 'https://boosty.to/rosethorn.off/donate', 'images/boosty.svg'],
+    communityLinks[2],
+    ['rosethorn.support@gmail.com', 'mailto:rosethorn.support@gmail.com', 'images/email.svg']
+  ]
 };
 document.querySelector('.rt-footer')?.addEventListener('click', event => {
   const section = event.target.closest('[data-footer]')?.dataset.footer;
@@ -39,15 +45,17 @@ document.querySelector('.rt-footer')?.addEventListener('click', event => {
     const link = document.createElement('a');
     link.textContent = label;
     link.href = url;
-    if (section === 'Community') {
+    if (iconFile) {
       const icon = document.createElement('img');
       icon.src = iconFile;
       icon.alt = '';
       icon.width = icon.height = 20;
       link.prepend(icon);
       link.className = 'community-link';
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      if (!url.startsWith('mailto:')) {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+      }
     }
     content.append(link);
   }
