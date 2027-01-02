@@ -959,6 +959,61 @@
     flushParagraph();flushList();return result.join('');
   }
 
+  // Render model HTML without interpreting ordinary narrative or code as markup.
+  function messageRich(value,options={}){
+    const text=visibleMessage(value);
+    const htmlHint=/<(?:div|p|span|section|article|header|footer|main|aside|table|thead|tbody|tr|td|th|ul|ol|li|blockquote|h[1-6]|strong|em|b|i|u|s|small|font|br|hr|img|a|details|summary|figure|svg|style)\b[^>]*>/i;
+    const blockTags=new Set('DIV P SECTION ARTICLE HEADER FOOTER MAIN ASIDE NAV TABLE THEAD TBODY TR TD TH UL OL LI BLOCKQUOTE H1 H2 H3 H4 H5 H6 HR DETAILS SUMMARY FIGURE FIGCAPTION PRE STYLE SVG CENTER'.split(' '));
+    let serial=0,prefix='RTHTMLSLOT';
+    while(text.includes(prefix))prefix+='X';
+    const wrap=raw=>{
+      const safe=cleanBio(raw);
+      return safe?'<div class="rt-chat-rich-fragment">'+safe+'</div>':'';
+    };
+    function mixed(raw){
+      if(!htmlHint.test(raw))return messageMarkdown(raw,options);
+      const inlineCode=new Map(),inlineHtml=new Map();
+      const token=()=>prefix+(++serial)+'END';
+      // Code written between backticks must remain text, including HTML examples.
+      const source=raw.replace(/\x60[^\x60\n]+\x60/g,part=>{const k=token();inlineCode.set(k,part);return k;});
+      const template=document.createElement('template');template.innerHTML=source;
+      let plain='',html='',out='';
+      const restore=(value,map)=>{for(const [k,v] of map)value=value.split(k).join(v);return value;};
+      const restoreCode=value=>restore(value,inlineCode);
+      const restoreHtmlCode=value=>{for(const [k,v] of inlineCode)value=value.split(k).join('<code>'+v.slice(1,-1).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</code>');return value;};
+      const flushPlain=()=>{if(plain.trim())out+=restore(messageMarkdown(restoreCode(plain),options),inlineHtml);plain='';};
+      const flushHtml=()=>{if(html.trim())out+=wrap(restoreHtmlCode(html));html='';};
+      for(const node of [...template.content.childNodes]){
+        if(node.nodeType===3){
+          const value=node.textContent||'';
+          if(html&& !value.trim()){html+=value;continue;}
+          flushHtml();plain+=value;continue;
+        }
+        if(node.nodeType!==1)continue;
+        const tag=node.tagName.toUpperCase();
+        if(blockTags.has(tag)||node.namespaceURI==='http://www.w3.org/2000/svg'||tag==='SCRIPT'||tag==='IFRAME'||tag==='OBJECT'||tag==='FORM'||tag==='EMBED'||tag==='TEMPLATE'){
+          flushPlain();html+=node.outerHTML;continue;
+        }
+        if(html){html+=node.outerHTML;continue;}
+        const k=token(),safe=cleanBio(restoreHtmlCode(node.outerHTML));
+        if(safe){inlineHtml.set(k,'<span class="rt-chat-rich-inline">'+safe+'</span>');plain+=k;}
+      }
+      flushPlain();flushHtml();return out;
+    }
+    const fences=/^ {0,3}(\x60{3,})([^\n]*)\n/gm;
+    let cursor=0,out='',match;
+    while((match=fences.exec(text))){
+      const end=new RegExp('^ {0,3}\\x60{'+match[1].length+',}[\\t ]*$', 'gm');
+      end.lastIndex=fences.lastIndex;const close=end.exec(text);
+      if(!close)return out+mixed(text.slice(cursor,match.index))+messageMarkdown(text.slice(match.index),options);
+      out+=mixed(text.slice(cursor,match.index));
+      const body=text.slice(fences.lastIndex,close.index),language=match[2].trim().toLowerCase();
+      out+=/^(?:html?|xml)$/.test(language)&&htmlHint.test(body)?wrap(body):messageMarkdown(text.slice(match.index,end.lastIndex),options);
+      cursor=end.lastIndex;fences.lastIndex=cursor;
+    }
+    return out+mixed(text.slice(cursor));
+  }
+
   let questionSequence=0;
   function ask(title,body,accept,cancel='Cancel'){
     return new Promise(resolve=>{
@@ -2753,7 +2808,7 @@
       ? db('post_comment_likes','POST',{comment_id:uuid(id)})
       : db('post_comment_likes?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
     react:(id,emoji)=>emoji?rpc('rt_react',{cid:uuid(id),reaction:emoji}):db('rt_reactions?comment_id=eq.'+uuid(id)+'&user_id=eq.'+uuid(session.id),'DELETE'),
-    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,characterPageSize,characterPages,catalogCards,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
+    watchPublications,resetFormatting,cleanBio,bioSource,visibleMessage,messageMarkdown,messageRich,ask,cardBio,prepareImage,cover,originalAvatar:async id=>image(first(await db("characters?select=avatar_url&id=eq."+uuid(id))).avatar_url),fonts,pages,characterPageSize,characterPages,catalogCards,activity,messageIcon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9bc6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M18 9V7.2Q18 4 14.8 4H7.2Q4 4 4 7.2V18L8 16M20 20L17.8 18.54Q17 18 16 18H11.2Q8 18 8 14.8V12.2Q8 9 11.2 9H16.8Q20 9 20 12.2V20Z"/></svg>',get mailVerified(){return mailVerified},ready,signin,oauth,logout,mod,review:(resource,term,page_no)=>rpc('rt_review_page',{resource,term,page_no}),owner:()=>session?.id||'guest',isAdmin:async()=>{await ready;return !!session&&await rpc('rt_admin');},
     markAll:async()=>{
       await ready;if(!session||preview)fail(403);
       return db('notifications?user_id=eq.'+uuid(session.id)+'&read_at=is.null','PATCH',{read_at:new Date().toISOString()});
@@ -2832,3 +2887,125 @@ if(Routes.path.endsWith('/index.html')){
   if(!document.getElementById('rtEmojiScript')){const emoji=document.createElement('script');emoji.id='rtEmojiScript';emoji.src=new URL('js/emoji.js?v=dec28-emoji-layer1',root).href;document.head.append(emoji);}
 })();
 
+
+
+// A browser's native file picker cannot provide a clipboard choice. Put the
+// choice before it, and feed pasted images through the original file input.
+(()=>{
+  'use strict';
+  const nativeOnce=new WeakSet();
+  const imageTypes={
+    png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',jfif:'image/jpeg',
+    webp:'image/webp',gif:'image/gif',bmp:'image/bmp',avif:'image/avif',
+    heic:'image/heic',heif:'image/heif',tif:'image/tiff',tiff:'image/tiff',svg:'image/svg+xml',ico:'image/x-icon'
+  };
+  const maxBytes=5*1024*1024;
+  let active=null;
+  const tokens=input=>String(input.accept||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+  function isImageInput(input){
+    return input instanceof HTMLInputElement&&input.type==='file'&&!input.disabled&&!input.webkitdirectory&&
+      input.id!=='jsonCard'&&!input.hasAttribute('data-rt-native-picker')&&
+      tokens(input).some(t=>t.startsWith('image/')||t[0]==='.'&&Object.hasOwn(imageTypes,t.slice(1)));
+  }
+  function accepts(input,type){
+    type=String(type||'').toLowerCase();
+    return type.startsWith('image/')&&tokens(input).some(t=>t==='image/*'||t===type||t[0]==='.'&&imageTypes[t.slice(1)]===type);
+  }
+  function extension(type){return Object.keys(imageTypes).find(k=>imageTypes[k]===type)||'png';}
+  function fromTransfer(data,input){
+    const files=[...(data?.files||[])];
+    if(!files.length)for(const item of data?.items||[]){if(item.kind==='file'){const file=item.getAsFile();if(file)files.push(file);}}
+    return files.filter(file=>accepts(input,file.type));
+  }
+  function addStyle(){
+    if(document.getElementById('rt-image-source-style'))return;
+    const style=document.createElement('style');style.id='rt-image-source-style';
+    style.textContent=`
+      dialog.rt-image-source-dialog{box-sizing:border-box;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:20px;margin:auto;border:1px solid var(--line,#355044);border-radius:18px;background:var(--panel,#10241d);color:var(--text,#f7e6ee);box-shadow:0 20px 70px #0008;font:inherit}
+      .rt-image-source-dialog::backdrop{background:#0009}
+      .rt-image-source-dialog h3{margin:0 0 14px;font-size:18px;color:inherit}
+      .rt-image-source-actions{display:grid;gap:8px}
+      .rt-image-source-dialog button{min-height:44px;font:inherit;font-weight:650;cursor:pointer;border:1px solid var(--line,#355044);border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.045);color:inherit}
+      .rt-image-source-dialog button[data-clipboard]{background:var(--profile-btn-bg,rgba(236,53,127,.17));color:var(--filter-ink,var(--blush,#ff9ec5));border-color:color-mix(in srgb,var(--pink,#ec357f) 55%,transparent)}
+      .rt-image-source-dialog button:hover{border-color:var(--pink,#ec357f)}
+      .rt-image-source-dialog button:disabled{opacity:.55;cursor:wait}
+      .rt-image-source-dialog textarea{display:block;box-sizing:border-box;width:100%;margin-top:9px;padding:10px;border:1px dashed var(--line,#466355);border-radius:10px;resize:vertical;min-height:60px;font:inherit;color:inherit;background:rgba(0,0,0,.2)}
+      .rt-image-source-dialog textarea[hidden],.rt-image-source-dialog p[hidden]{display:none!important}
+      .rt-image-source-dialog p{font-size:13px;line-height:1.45;margin:10px 0;color:inherit;opacity:.85}
+      .rt-image-source-dialog .rt-image-source-cancel{display:block;margin:10px 0 0 auto;min-height:36px;font-weight:500}
+    `;
+    document.head.append(style);
+  }
+  function chooseDevice(input){
+    if(!input.isConnected||input.disabled)return;
+    nativeOnce.add(input);
+    try{input.click();}finally{nativeOnce.delete(input);}
+  }
+  function open(input,{clipboard=false}={}){
+    if(!isImageInput(input))return false;
+    if(active?.dialog.open)active.dialog.close();
+    addStyle();
+    const d=document.createElement('dialog');d.className='rt-image-source-dialog';
+    d.setAttribute('aria-label','Choose image source');
+    d.innerHTML='<h3>Choose image source</h3><div class="rt-image-source-actions"><button type="button" data-device>Choose from device</button><button type="button" data-clipboard>Paste from clipboard</button></div><p data-status role="status" hidden></p><textarea data-manual hidden rows="2" placeholder="Press Ctrl+V here to paste an image" aria-label="Paste image from clipboard"></textarea><button type="button" class="rt-image-source-cancel">Cancel</button>';
+    const status=d.querySelector('[data-status]'),manual=d.querySelector('[data-manual]'),pasteButton=d.querySelector('[data-clipboard]');
+    const state={dialog:d,input,fromPaste:null};active=state;
+    const current=()=>active===state&&d.open&&input.isConnected&&!input.disabled;
+    function help(message){
+      if(!current())return;
+      status.textContent=message;status.hidden=false;manual.hidden=false;manual.focus();
+    }
+    function apply(files){
+      if(!current())return;
+      files=files.filter(f=>accepts(input,f.type));
+      if(!files.length){help('No supported image found. Copy the image itself, then press Ctrl+V here.');return;}
+      if(files.some(f=>f.size>maxBytes)){help('An image exceeds the 5 MB upload limit. Copy or choose a smaller image.');return;}
+      try{
+        const transfer=new DataTransfer();
+        for(const file of input.multiple?files:files.slice(0,1))transfer.items.add(file);
+        input.files=transfer.files;
+      }catch{help('The browser could not attach the image. Try choosing it from your device.');return;}
+      d.close();
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    state.fromPaste=data=>apply(fromTransfer(data,input));
+    async function readClipboard(){
+      if(!current()||pasteButton.disabled)return;
+      if(!navigator.clipboard?.read){help('Use Ctrl+V here or the Paste action on your device.');return;}
+      pasteButton.disabled=true;status.hidden=false;status.textContent='Reading clipboard…';
+      try{
+        const items=await navigator.clipboard.read(),files=[];
+        for(const item of items){
+          const type=item.types.find(t=>accepts(input,t));if(!type)continue;
+          const blob=await item.getType(type);
+          files.push(new File([blob],'clipboard-image-'+(files.length+1)+'.'+extension(type),{type}));
+          if(!input.multiple)break;
+        }
+        apply(files);
+      }catch{
+        help('Clipboard access is unavailable or was not allowed. Press Ctrl+V here to paste instead.');
+      }finally{if(current())pasteButton.disabled=false;}
+    }
+    d.querySelector('[data-device]').onclick=()=>{d.close();chooseDevice(input);};
+    pasteButton.onclick=readClipboard;
+    d.querySelector('.rt-image-source-cancel').onclick=()=>d.close();
+    d.addEventListener('close',()=>{if(active===state)active=null;d.remove();},{once:true});
+    document.body.append(d);
+    try{d.showModal();}catch{d.remove();if(active===state)active=null;chooseDevice(input);return true;}
+    if(clipboard)void readClipboard();
+    return true;
+  }
+  // Delegation also covers dynamically-created inputs (shop items, plugin
+  // references, post dialogs) and labels/buttons that call input.click().
+  window.addEventListener('click',e=>{
+    const input=e.target;
+    if(!isImageInput(input)||nativeOnce.has(input)||e.defaultPrevented)return;
+    e.preventDefault();e.stopImmediatePropagation();open(input);
+  },true);
+  window.addEventListener('paste',e=>{
+    if(!active?.dialog.open||!active.dialog.contains(e.target))return;
+    e.preventDefault();e.stopImmediatePropagation();active.fromPaste(e.clipboardData);
+  },true);
+  window.RTImageSource={open};
+})();

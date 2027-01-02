@@ -537,6 +537,7 @@ document.addEventListener('click',async e=>{
  e.preventDefault();
  const input=document.getElementById(button.dataset.rtImagePaste);
  if(!input||!uploadActive(input)||uploadBusy.has(input))return;
+ if(window.RTImageSource?.open(input,{clipboard:true}))return;
  button.disabled=true;
  try{
    if(navigator.clipboard?.read){

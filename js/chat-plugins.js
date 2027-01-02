@@ -391,7 +391,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   const promise=Promise.all([record(m.id).catch(()=>null),readCloudImages(m.id).catch(()=>[]),sourceDigest(source)]).then(([old,remote,hash])=>{
    const same=!!old&&old.source===source;
    const v=same&&(old.revision??null)===revision?old:{source,revision,blocks:{},pictures:same?old.pictures||{}:{},pendingPictures:same?old.pendingPictures||{}:{},...(same&&old.manual?{manual:old.manual}:{})};
-   v.pictures||={};v.pendingPictures||={};
+   v.blocks||={};v.pictures||={};v.pendingPictures||={};v.blockErrors||={};
    for(const row of remote){
     if(row.source_hash!==hash||typeof row.prompt!=='string'||!RT.isPluginMediaRef(row.ref))continue;
     const k='p:'+row.prompt;if(!v.pendingPictures[k])v.pictures[k]=row.ref;
@@ -401,16 +401,48 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   cache.set(m.id,{source,revision,promise});
   return promise;
  }
+ function stripBlockReasoning(text){
+  return String(text??'').replace(/^\s*<(think|reasoning)>[\s\S]*?<\/\1>\s*/i,'').trim();
+ }
+ function promptText(raw){
+  const t=el('template');t.innerHTML=String(raw||'');
+  t.content.querySelectorAll('script,style,template,think,reasoning').forEach(n=>n.remove());
+  return t.content.textContent.trim();
+ }
+ function placeholder(text){
+  const flat=String(text??'').replace(/\s+/g,' ').trim();
+  return !flat||/^(?:\[\s*)?(?:[.\u2026]+|placeholder|your prompt here|image prompt here|output here|n\/a|none)(?:\s*\])?$/i.test(flat);
+ }
  function prompts(text){
-  const out=[];
-  String(text).replace(/<image\b[^>]*>([\s\S]*?)<\/image>|<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,(tag,plain)=>{
-   if(plain?.trim())out.push(plain.trim());
-   else if(/data-iig-instruction/i.test(tag)){
-    const tmp=el('template');tmp.innerHTML=tag;
-    try{const p=JSON.parse(tmp.content.firstElementChild.dataset.iigInstruction).prompt;if(typeof p==='string'&&p.trim())out.push(p.trim())}catch{}
-   }
-   return tag;
-  });return out
+  const out=[],add=value=>{const p=promptText(value);if(!placeholder(p)&&p.length<=40000&&!out.includes(p))out.push(p);};
+  const source=stripBlockReasoning(text);
+  source.replace(/<(image(?:[_-][a-z0-9_-]+)?)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,(_,tag,value)=>{add(value);return _;});
+  source.replace(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,tag=>{
+    if(/data-iig-instruction/i.test(tag)){
+      const tmp=el('template');tmp.innerHTML=tag;
+      try{const p=JSON.parse(tmp.content.firstElementChild.dataset.iigInstruction).prompt;if(typeof p==='string')add(p)}catch{}
+    }
+    return tag;
+  });
+  return out;
+ }
+ const imageBlock=b=>/(?:^|[^a-z])(?:img|image)(?:[^a-z]|$)|изображ|картин/i.test(b.name||'')||/<image(?:[_-][a-z0-9_-]+)?\b/i.test(b.template||'');
+ function blockPrompts(b,text){
+  const extracted=prompts(text);
+  if(extracted.length||!imageBlock(b))return extracted;
+  // A named image block may return the description directly instead of XML.
+  // Never send an empty example, diagnostic, or literal ellipsis as a prompt.
+  const source=stripBlockReasoning(text);
+  if(/<image(?:[_-][a-z0-9_-]+)?\b/i.test(source))return [];
+  const plain=promptText(source);
+  return !placeholder(plain)&&plain.length<=40000?[plain]:[];
+ }
+ function blockResult(b,generated,fill){
+  let text=stripBlockReasoning(generated);
+  // A sample template containing "..." must not erase the actual model output.
+  if(b.template&&/\{\{(?:output|prompt)\}\}/i.test(b.template))
+    text=fill(b.template).replace(/\{\{(?:output|prompt)\}\}/gi,()=>text);
+  return text;
  }
 
  async function unzip(buf){
@@ -609,7 +641,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  function sources(m,v){
   const all=prompts(m.content);
   if(cfg.ext&&cfg.link)for(const b of cfg.blocks)if(b.enabled){
-   const t=v.blocks[b.id]?.text||'',tags=prompts(t);
+   const t=v.blocks[b.id]?.text||'',tags=blockPrompts(b,t);
    all.push(...tags)
   }
   if(v.manual)all.push(v.manual);
@@ -622,9 +654,20 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   root.replaceChildren();
   const body=bodies.get(m.id);if(body)body.hidden=false;
   if(cfg.ext)for(const b of cfg.blocks){
-   const t=v.blocks[b.id]?.text;if(!b.enabled||!t||b.hide)continue;
-   if(b.type==='rewrite'&&body){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageMarkdown(t,{dialogue:true});root.append(replacement);continue}
-   const d=el('details');d.append(el('summary',b.name));const output=el('div');output.innerHTML=RT.cleanBio(t);d.append(output);root.append(d)
+   if(!b.enabled)continue;
+   const t=stripBlockReasoning(v.blocks[b.id]?.text||''),picturePrompts=blockPrompts(b,t);
+   const invalid=t&&(placeholder(promptText(t))||imageBlock(b)&&!picturePrompts.length);
+   const error=v.blockErrors[b.id]||(invalid?'The model returned a placeholder instead of a usable result. Retry the block or check its prompt and model.':'');
+   if(b.hide&&!error||!t&&!error)continue;
+   if(b.type==='rewrite'&&body&&!invalid&&t&&!b.hide){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageRich(t,{dialogue:true});root.append(replacement);continue}
+   const d=el('details');d.append(el('summary',b.name));
+   if(error){const notice=el('div');notice.className='rt-block-error';notice.append(el('span',error),btn('Retry block',()=>run(m,[b],[],true)));d.append(notice);}
+   if(t&&!invalid&&!b.hide){
+     const output=el('div');if(picturePrompts.length&&imageBlock(b)){output.className='rt-block-prompt';output.textContent=picturePrompts.join('\n\n');}
+     else output.innerHTML=RT.messageRich(t,{dialogue:true});
+     d.append(output);
+   }
+   root.append(d)
   }
   const cloudImages=[];
   if(cfg.images)for(const p of sources(m,v)){
@@ -637,6 +680,7 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   root.hidden=!root.childElementCount
  }
  async function run(m,blocks,pics,automatic=false){
+  await ready;
   if(busy.has(m.id))throw Error('Generation already in progress.');
   busy.add(m.id);let v;
   try{
@@ -652,13 +696,14 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
      const old=b.previous||b.type==='accumulation'||prompt.includes('{{previous}}')?await previous(ctx.messages.slice(0,-1),b):'';
      const fill=str=>expand(str.replace(/\{\{(message|previous|block:([^}]+))\}\}/gi,(_,k,name)=>name?v.blocks[cfg.blocks.find(x=>x.name===name)?.id]?.text||'':k.toLowerCase()==='previous'?old:RT.visibleMessage(m.content)));
      ctx.messages=b.count===0?[]:ctx.messages.slice(-(b.count??10));
-     const task=[b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
+     const task=[b.count===0?'Current character reply:\n'+RT.visibleMessage(m.content):'',b.extra&&fill(b.extra),b.previous&&!prompt.includes('{{previous}}')&&old,fill(prompt)].filter(Boolean).join('\n\n');
      let text=b.type==='template'?fill(prompt):await RosethornProxy.reply(ctx,task,'extblock',null,null,cfg.blockProfile==='custom'?{endpoint:cfg.blockEndpoint,modelName:cfg.blockModel,apiKey:blockSecret}:cfg.blockProfile);
      if(b.regex)text=(await ChatTools.transform([{role:'assistant',content:text}],'display'))[0]??text;
-     if(b.template)text=fill(b.template).replace(/\{\{(?:output|prompt)\}\}/gi,()=>text);
+     text=blockResult(b,text,fill);
+     if(placeholder(promptText(text))||imageBlock(b)&&!blockPrompts(b,text).length)throw Error('The model returned an empty or placeholder result. Check the prompt and model, then retry.');
      if(b.type==='accumulation'&&old)text=old+'\n'+text;
-     v.blocks[b.id]={prompt,text};await record(m.id,v);repaint(m,v)
-    }catch(e){alertError(b.name+' · '+e.message)}
+     v.blocks[b.id]={prompt,text};delete v.blockErrors[b.id];await record(m.id,v);repaint(m,v)
+    }catch(e){v.blockErrors[b.id]=e.message||'External block failed.';await record(m.id,v).catch(()=>{});repaint(m,v);alertError(b.name+' · '+v.blockErrors[b.id])}
    }
    if(automatic&&cfg.autoImage)pics=sources(m,v).filter(p=>!v.pictures['p:'+p]).slice(0,6);
    for(const p of pics){
@@ -677,24 +722,30 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  async function edit(m,images=false){
   const v=await state(m),d=el('dialog');d.className='rt-plugin-editor';
   const head=el('h3',images?'Image prompt':'External blocks');d.append(head);
-  const rows=[];
   if(images){
    const input=field(d,'Prompt',null,'area',v.manual||sources(m,v)[0]||'');
    d.append(btn('Generate',async()=>{if(!val(input))throw Error('Enter a prompt.');v.manual=val(input);await record(m.id,v);d.close();await run(m,[],[v.manual])}))
   }else{
-   if(!cfg.blocks.some(b=>b.enabled))d.append(el('p','Add a block in Chat settings → Plugins.'));
-   for(const b of cfg.blocks.filter(b=>b.enabled)){
-    const prompt=field(d,b.name+' · Prompt',null,'area',v.blocks[b.id]?.prompt||b.prompt);
-    const output=field(d,'Result',null,'area',v.blocks[b.id]?.text||'');
-    rows.push({b,prompt,output});
-    d.append(btn('Run '+b.name,()=>commit([b])))
+   const enabled=cfg.blocks.filter(b=>b.enabled);
+   if(!enabled.length)d.append(el('p','Add a block in Chat settings → Plugins.'));
+   else{
+    const choice=el('select');choice.setAttribute('aria-label','External block');
+    for(const b of enabled)choice.add(new Option(b.name,b.id));
+    if(enabled.length>1)d.append(choice);
+    const label=el('label'),caption=el('span'),prompt=el('textarea');
+    prompt.rows=10;prompt.setAttribute('aria-label','External block prompt');label.append(caption,prompt);d.append(label);
+    const drafts=new Map();let selected=enabled[0];
+    const runBtn=btn('Run '+selected.name,()=>commit(true));
+    const show=()=>{caption.textContent=selected.name+' · Prompt';prompt.value=drafts.get(selected.id)??v.blocks[selected.id]?.prompt??selected.prompt;runBtn.textContent='Run '+selected.name;};
+    choice.onchange=()=>{drafts.set(selected.id,prompt.value);selected=enabled.find(b=>b.id===choice.value)||enabled[0];show();};
+    async function commit(runBlock){
+      if(busy.has(m.id))throw Error('Wait for generation to finish.');
+      drafts.set(selected.id,prompt.value);
+      for(const [id,value] of drafts){const b=enabled.find(b=>b.id===id);if(!b)continue;const prior=v.blocks[id]||{};v.blocks[id]={...prior,prompt:value.trim()||b.prompt};}
+      await record(m.id,v);d.close();repaint(m,v);if(runBlock)await run(m,[selected],[],true);
+    }
+    d.append(runBtn,btn('Save',()=>commit(false)));show();
    }
-   async function commit(blocks){
-    if(busy.has(m.id))throw Error('Wait for generation to finish.');
-    for(const {b,prompt,output} of rows)v.blocks[b.id]={prompt:val(prompt)||b.prompt,text:output.value};
-    await record(m.id,v);d.close();repaint(m,v);if(blocks.length)await run(m,blocks,[],true)
-   }
-   if(rows.length)d.append(btn('Save',()=>commit([])))
   }
   d.append(btn('Close',()=>d.close()));d.onclose=()=>d.remove();document.body.append(d);d.showModal()
  }
@@ -712,10 +763,11 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    state(m).then(v=>repaint(m,v)).catch(e=>alertError(e.message))
   },
   async saved(m){
+   await ready;
    if(!m||m.role!=='assistant'||busy.has(m.id))return;
    let n=1;
    if(cfg.ext&&cfg.blocks.some(b=>b.period>1)){
-    try{const ctx=await context();n=ctx.messages.filter(x=>x.role==='assistant').length||1}catch(e){alertError(e.message);return}
+    try{const ctx=await context(m.id);n=ctx.messages.filter(x=>x.role==='assistant').length||1}catch(e){alertError(e.message);return}
    }
    const blocks=cfg.ext?cfg.blocks.filter(b=>eligible(b,m,n)):[];
    if(blocks.length||cfg.images&&cfg.autoImage)run(m,blocks,[],true).catch(e=>alertError(e.message))

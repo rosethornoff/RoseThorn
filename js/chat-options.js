@@ -1369,7 +1369,7 @@ function activeLore(books,turns){
         instructions=enabled.filter(b=>b.trigger===utility&&!isMarker(b)).map(b=>({role:'system',content:expand(b.content)})).filter(b=>b.content);
         depthBlocks.length=0;
       }
-      const system = utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
+      const system = utility==='extblock'?'Perform the external block task using the supplied conversation. Return the actual requested result, not a placeholder or a continuation of the conversation.':utility?'Help the player with the writing task in the final message.':'Respond as '+(chat.character_name||chat.character?.name||'the character')+'.';
       const intro=[{role:'system',content:system},...instructions];
       if(!utility&&window.rtBlockInjections)intro.push(...await window.rtBlockInjections(chat.messages||[]));
       const persona=[chat.persona_name,chat.persona_description].filter(Boolean).join(': ');
@@ -1390,10 +1390,12 @@ function activeLore(books,turns){
         }
       }
       const injections=depthBlocks.map(b=>({depth:b.depth||0,role:b.role,content:expand(blockText(b))})).filter(m=>m.content);
+      const blockOutput=Math.max(256,Math.min(4096,Math.floor((Number(p.context)||16384)/4)));
       if(history.length){
         const cost=m=>RT.estimateCharacterTokens(m.content)+4;
-        let remaining=(Number(p.context)||16384)-(utility?Math.min(Number(p.maxTokens)||2048,4096):Number(p.maxTokens||0))-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
+        let remaining=(Number(p.context)||16384)-(utility==='extblock'?blockOutput:utility?Math.min(Number(p.maxTokens)||2048,4096):Number(p.maxTokens||0))-[...intro,...injections,...tail].reduce((n,m)=>n+cost(m),0);
         if(remaining<0)throw Error('Increase context budget.');
+        if(utility==='extblock'&&history.length&&remaining<cost(history.at(-1)))throw Error('Increase the context budget to include the selected character reply.');
         let i=history.length;
         while(i>0 && remaining>=cost(history[i-1]))remaining-=cost(history[--i]);
         history.splice(0,i);
@@ -1408,10 +1410,17 @@ function activeLore(books,turns){
       const messages=intro.flatMap(m=>{if(m.role!=='history')return [m];if(historyInserted)return [];historyInserted=true;return history;});
       if(!hasHistoryMarker)messages.push(...history);
       messages.push(...tail);
-      const body={model:p.modelName,messages,temperature:Number(p.temperature)};
-      if(p.maxTokens)body.max_tokens=utility?Math.min(Number(p.maxTokens),4096):Number(p.maxTokens);
-      for(const k of Object.keys(tuning))if(!['context','alternatives'].includes(k) && p[k]!==undefined && p[k]!=='' && !(k==='seed'&&Number(p[k])===-1))body[k]=Number(p[k]);
-      for(const k of ['verbosity','reasoning_effort'])if(p[k])body[k]=p[k];
+      const body={model:p.modelName,messages};
+      if(utility==='extblock'){
+        // A block is a separate task, not a continuation of the main model's
+        // reply preset. Do not copy model-specific sampling or stop settings.
+        body.max_tokens=blockOutput;
+      }else{
+        body.temperature=Number(p.temperature);
+        if(p.maxTokens)body.max_tokens=utility?Math.min(Number(p.maxTokens),4096):Number(p.maxTokens);
+        for(const k of Object.keys(tuning))if(!['context','alternatives'].includes(k) && p[k]!==undefined && p[k]!=='' && !(k==='seed'&&Number(p[k])===-1))body[k]=Number(p[k]);
+        for(const k of ['verbosity','reasoning_effort'])if(p[k])body[k]=p[k];
+      }
       const historyIndices=protectedContext?messages.flatMap((m,i)=>historyRows.has(m)?[i]:[]):[];
       if(p.mergeSystem==='on'&&!protectedContext){
         const merged=[];
@@ -1421,7 +1430,7 @@ function activeLore(books,turns){
         }
         body.messages=merged;
       }
-      if(!protectedContext&&p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
+      if(utility!=='extblock'&&!protectedContext&&p.logitBias?.trim())body.logit_bias=JSON.parse(p.logitBias);
       if(!utility && Number(p.alternatives)>1)body.n=Number(p.alternatives);
       if(p.delivery==='stream'&&!utility&&!protectedContext){
         body.stream=true;

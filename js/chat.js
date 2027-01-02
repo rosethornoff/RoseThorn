@@ -516,9 +516,8 @@
       author.textContent = user ? (message.persona_name || 'User') : characterName;
       const body = document.createElement('div');
       body.className = 'message-body';
-      if(transformed!==displayHistory[i].content && /<[a-z][^>]*>/i.test(content)){
-        body.classList.add('rt-regex-body');
-        body.innerHTML=RT.cleanBio(content);
+      if(!user||transformed!==displayHistory[i].content){
+        body.innerHTML=RT.messageRich(content,{dialogue:true});
         for(const img of body.querySelectorAll('img'))img.referrerPolicy='no-referrer';
       }else body.innerHTML=RT.messageMarkdown(content,{dialogue:true});
       // Replace macros after formatting/sanitizing: names are plain text, never HTML.

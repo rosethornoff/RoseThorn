@@ -134,6 +134,7 @@
     d.addEventListener('close',release,{once:true});
     d.addEventListener('paste',e=>{const file=clipboardImage(e),src=clipboardURL(e);if(file||src){e.preventDefault();e.stopPropagation();file?choose(file):chooseURL(src)}});
     d.querySelector('[data-media-paste]').onclick=async()=>{
+      if(window.RTImageSource?.open(input,{clipboard:true}))return;
       try{const items=await navigator.clipboard.read();for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);choose(new File([blob],'Clipboard image',{type}));return}}message('Clipboard contains no image.',true)}
       catch{message('Use Ctrl+V or your device’s Paste action in this window or editor.')}
     };
