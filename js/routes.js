@@ -1,5 +1,5 @@
 (()=>{
- const pages=new Set('admin awards character chat create_character create_script index my_characters my_chats my_personas polls feed privacy profile profile_settings script script_editor scripts'.split(' '));
+ const pages=new Set('admin awards character chat create_character create_script index my_characters my_chats my_personas polls feed privacy profile profile_settings script script_editor scripts shop'.split(' '));
  const path=location.pathname,actualPage=path.split('/').pop().replace(/\.html$/,'')||'index',page=actualPage==='posts'?'feed':actualPage;
  const root=new URL('./',location.href);
  const slug=s=>String(s||'').trim().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'');
@@ -28,6 +28,7 @@
      if(target==='profile')p.set('_rtv','clear3');
      p.delete('page');u.pathname=root.pathname+target+'.html';location.replace(u.href);return
    }
+   if(path.endsWith('/index.html')){u.pathname=root.pathname;history.replaceState(history.state,'',u)}
  }else if(pages.has(page)){
    if(page==='profile')p.delete('_rtv');
    u.pathname=root.pathname;p.set('page',page);history.replaceState(history.state,'',u)
