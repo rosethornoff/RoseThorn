@@ -12,7 +12,7 @@
   <meta name="description" content="Rosethorn — Community news and live site statistics." />
   <title>Community &amp; News — Rosethorn</title>
   <link rel="stylesheet" href="css/polls.css?v=dec21-no-self-vote1">
-  <link rel="stylesheet" href="css/community.css?v=reference2">
+  <link rel="stylesheet" href="css/community.css?v=green3">
   <link rel="stylesheet" href="css/site-layout.css?v=dec26-scrollpov1">
   <link rel="stylesheet" href="css/header-menu.css?v=dec26-ledger-tag1">
   <script src="js/common.js"></script>
@@ -214,9 +214,9 @@
             type="button"
             id="toggleBotsSeries"
             data-active="true"
-            class="rt-legend-btn inline-flex items-center gap-2 rounded-full border border-[#56a8d4]/30 bg-[#56a8d4]/10 px-3 py-1 text-xs font-medium text-[#bae6fd] cursor-pointer transition"
+            class="rt-legend-btn inline-flex items-center gap-2 rounded-full border border-[#9ebe63]/30 bg-[#9ebe63]/10 px-3 py-1 text-xs font-medium text-[#def5b0] cursor-pointer transition"
           >
-            <span class="h-2.5 w-2.5 rounded-full bg-[#5cc8e6]"></span>
+            <span class="h-2.5 w-2.5 rounded-full bg-[#b3d977]"></span>
             Created Bots
           </button>
         </div>
@@ -235,15 +235,16 @@
           <div class="text-xs font-bold uppercase tracking-[0.14em] text-[#7cd4a8] mb-1">Changelog Feed</div>
           <h2 class="rt-font-display text-2xl sm:text-3xl font-bold text-white">Site Updates</h2>
         </div>
+        <button type="button" class="community-create-news" id="newNews" hidden><span aria-hidden="true">+</span> Create News Post</button>
 
-        <!-- Category Filter Pills -->
-        <div class="community-filter-tools"><input id="updatesSearch" type="search" placeholder="Search updates" aria-label="Search updates"><button type="button" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer" id="newNews" hidden>Write News</button><div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter updates by category">
+      </div>
+      <!-- Category Filter Pills -->
+        <div class="community-filter-tools"><input id="updatesSearch" type="search" placeholder="Search updates" aria-label="Search updates"><div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter updates by category">
           <button type="button" data-filter="all" class="rt-pill-btn active rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">All</button>
           <button type="button" data-filter="features" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Features</button>
           <button type="button" data-filter="design" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Design</button>
           <button type="button" data-filter="fixes" class="rt-pill-btn rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer">Fixes</button>
         </div></div>
-      </div>
 
       <div id="updatesFeed" class="grid grid-cols-1 gap-4 lg:grid-cols-2"></div>
 
@@ -257,7 +258,7 @@
     </section>
   </main>
   <dialog id="newsEditor" class="community-editor" aria-labelledby="newsEditorTitle">
-  <div class="community-section-heading"><h2 id="newsEditorTitle" class="rt-font-display">Write News</h2><button type="button" id="closeNews" class="community-close" aria-label="Close">×</button></div>
+  <div class="community-section-heading"><h2 id="newsEditorTitle" class="rt-font-display">Create News Post</h2><button type="button" id="closeNews" class="community-close" aria-label="Close">×</button></div>
   <form id="newsForm">
     <label>Title<input id="newsTitle" maxlength="160" required></label>
     <div class="community-edit-fields"><label>Category<select id="newsCategory"><option value="features">Features</option><option value="design">Design</option><option value="fixes">Fixes</option></select></label><label>Version (optional)<input id="newsVersion" maxlength="32" placeholder="e.g. v2.4.1"></label></div>
@@ -269,7 +270,7 @@
   <script src="js/db-config.js"></script>
   <script src="js/security.js?v=reference2"></script>
   <script src="js/header-menu.js?v=dec29-account-ui2"></script>
-  <script defer src="js/community.js?v=reference2"></script>
+  <script defer src="js/community.js?v=green3"></script>
   <footer class="rt-footer">
     <a class="brand" href="./" aria-label="Rosethorn home">
       <span class="brand-mark" aria-hidden="true"><img src="https://i.postimg.cc/qvBGm0Y6/2.png" alt="Rosethorn" data-logo /></span>
