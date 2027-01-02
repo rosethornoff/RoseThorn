@@ -1,5 +1,5 @@
 // Private-character completion relay. Never expose source definitions or upstream diagnostics.
-const SITE_ORIGIN="https://rosethornoff.github.io";
+const SITE_ORIGINS=new Set(["https://rosethornoff.github.io","https://rosethornoff.com"]);
 const MAX_BODY=2*1024*1024;
 const MAX_RESPONSE=1024*1024;
 const STATIC_ENDPOINTS=new Set([
@@ -13,8 +13,6 @@ const STATIC_ENDPOINTS=new Set([
  "https://api.together.xyz/v1/chat/completions"
 ]);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const cors={"Access-Control-Allow-Origin":SITE_ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin","Cache-Control":"no-store"};
-function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}})}
 class SafeError extends Error{constructor(status,message){super(message);this.status=status;}}
 function requireValue(ok,status,message){if(!ok)throw new SafeError(status,message);}
 function approvedVertex(raw,model){
@@ -102,10 +100,13 @@ function upstreamBody(input,messages,endpoint){
  return body;
 }
 async function handler(request){
+ const origin=request.headers.get("origin");
+ const cors={...(SITE_ORIGINS.has(origin)?{"Access-Control-Allow-Origin":origin}:{}),"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin","Cache-Control":"no-store"};
+ function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}})}
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(request.method!=="POST")return json({error:{message:"Method not allowed."}},405);
  try{
-  requireValue(!request.headers.get("origin")||request.headers.get("origin")===SITE_ORIGIN,403,"Origin not allowed.");
+  requireValue(!origin||SITE_ORIGINS.has(origin),403,"Origin not allowed.");
   const access=request.headers.get("Authorization");
   requireValue(typeof access==="string"&&/^Bearer [A-Za-z0-9._-]+$/.test(access),401,"Sign in to continue.");
   const base=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
