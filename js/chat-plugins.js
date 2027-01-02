@@ -755,34 +755,73 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   for(const key of Object.keys(v.pictures||{}))if(key.startsWith('p:'))all.push(key.slice(2));
   return [...new Set(all)]
  }
+ function renderMessage(body,content){
+  const slots=[],prefix='RTIMG'+crypto.randomUUID().replaceAll('-','')+'X';
+  const marked=content.replace(/<(image(?:[_-][a-z0-9_-]+)?)\b[^>]*>[\s\S]*?<\/\1\s*>|<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi,tag=>{
+   const values=prompts(tag);
+   return values.length?values.map(value=>prefix+(slots.push(value)-1)+'Z').join(''):tag;
+  });
+  body.innerHTML=RT.messageRich(marked,{dialogue:true});
+  if(!slots.length)return;
+  const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT),nodes=[];
+  while(walker.nextNode())if(walker.currentNode.data.includes(prefix))nodes.push(walker.currentNode);
+  for(const node of nodes){
+   const parts=node.data.split(new RegExp(prefix+'(\\d+)Z','g'));
+   node.replaceWith(...parts.map((part,i)=>{
+    if(i%2===0)return part;
+    const slot=el('span');slot.className='rt-image-slot';slot.rtPrompt=slots[Number(part)];return slot;
+   }));
+  }
+ }
+ function clearPictures(container){
+  for(const item of container.querySelectorAll('.rt-inline-picture')){
+   for(const img of item.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
+   item.remove();
+  }
+ }
  function repaint(m,v){
   const root=views.get(m.id);if(!root||(root.rtContextRevision??null)!==(v.revision??null))return;
-  for(const img of root.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
-  root.replaceChildren();
-  const body=bodies.get(m.id);if(body)body.hidden=false;
+  const body=bodies.get(m.id);if(!body)return;
+  const opened=new Map([...root.querySelectorAll('details')].map(d=>[d.rtBlockId,d.open]));
+  clearPictures(root);clearPictures(body);root.replaceChildren();body.hidden=false;
+  const cloudImages=[],placed=new Set();
+  function place(parent,prompt){
+   if(!cfg.images||!prompt)return;
+   placed.add(prompt);
+   const item=el('span');item.className='rt-inline-picture';
+   const src=v.pictures['p:'+prompt];
+   if(src){
+    const img=el('img');img.referrerPolicy='no-referrer';img.alt=prompt;img.loading='lazy';
+    if(RT.isPluginMediaRef(src))cloudImages.push({img,ref:src});
+    else img.src=typeof src==='string'?src:URL.createObjectURL(src);
+    item.append(img);
+   }
+   const action=btn(src?'Regenerate image':'Generate image',()=>run(m,[],[prompt]));
+   action.disabled=busy.has(m.id);item.append(action);parent.append(item);
+  }
+  for(const slot of body.querySelectorAll('.rt-image-slot'))place(slot,slot.rtPrompt);
+  for(const prompt of prompts(m.content))if(!placed.has(prompt))place(body,prompt);
+  // Reserve block-owned pictures even when a block is hidden or unlinked.
+  for(const b of cfg.blocks)for(const prompt of blockPrompts(b,v.blocks[b.id]?.text||''))placed.add(prompt);
   if(cfg.ext)for(const b of cfg.blocks){
    if(!b.enabled)continue;
    const t=stripBlockReasoning(v.blocks[b.id]?.text||''),picturePrompts=blockPrompts(b,t);
    const invalid=t&&!validBlockResult(b,t);
    const error=v.blockErrors[b.id]||(invalid?'The model returned a placeholder instead of a usable result. Retry the block or check its prompt and model.':'');
    if(b.hide&&!error||!t&&!error)continue;
-   if(b.type==='rewrite'&&body&&!invalid&&t&&!b.hide){body.hidden=true;const replacement=el('div');replacement.className='message-body';replacement.innerHTML=RT.messageRich(t,{dialogue:true});root.append(replacement);continue}
-   const d=el('details');d.append(el('summary',b.name));
+   if(b.type==='rewrite'&&body&&!invalid&&t&&!b.hide){body.hidden=true;const replacement=el('div');replacement.className='message-body';renderMessage(replacement,t);if(cfg.link)for(const slot of replacement.querySelectorAll('.rt-image-slot'))place(slot,slot.rtPrompt);root.append(replacement);continue}
+   const d=el('details');d.rtBlockId=b.id;d.open=opened.get(b.id)??picturePrompts.some(p=>!!v.pictures['p:'+p]);d.append(el('summary',b.name));
    if(error){const notice=el('div');notice.className='rt-block-error';notice.append(el('span',error),btn('Retry block',()=>run(m,[b],[],true)));d.append(notice);}
    if(t&&!invalid&&!b.hide){
      const output=el('div');if(picturePrompts.length){output.className='rt-block-prompt';output.textContent=picturePrompts.join('\n\n');}
      else output.innerHTML=RT.messageRich(t,{dialogue:true});
      d.append(output);
+     for(const prompt of picturePrompts)if(cfg.link||v.pictures['p:'+prompt])place(d,prompt);
    }
    root.append(d)
   }
-  const cloudImages=[];
-  if(cfg.images)for(const p of sources(m,v)){
-   const src=v.pictures['p:'+p];
-   if(src){const img=el('img');img.referrerPolicy='no-referrer';img.alt=p;img.loading='lazy';if(RT.isPluginMediaRef(src))cloudImages.push({img,ref:src});else img.src=typeof src==='string'?src:URL.createObjectURL(src);root.append(img)}
-   root.append(btn(src?'Regenerate image':'Generate image',()=>run(m,[],[p])))
-  }
-  if(cloudImages.length)RT.pluginMediaUrls(cloudImages.map(item=>item.ref)).then(urls=>{for(const {img,ref} of cloudImages)if(root.contains(img)&&urls[ref]){img.onerror=()=>{img.onerror=null;RT.pluginMediaUrls([ref]).then(next=>{if(root.contains(img)&&next[ref]&&next[ref]!==img.src)img.src=next[ref];}).catch(()=>{});};img.src=urls[ref];}}).catch(()=>{});
+  if(cfg.images)for(const prompt of sources(m,v))if(!placed.has(prompt))place(body,prompt);
+  if(cloudImages.length)RT.pluginMediaUrls(cloudImages.map(item=>item.ref)).then(urls=>{for(const {img,ref} of cloudImages)if((root.contains(img)||body.contains(img))&&urls[ref]){img.onerror=()=>{img.onerror=null;RT.pluginMediaUrls([ref]).then(next=>{if((root.contains(img)||body.contains(img))&&next[ref]&&next[ref]!==img.src)img.src=next[ref];}).catch(()=>{});};img.src=urls[ref];}}).catch(()=>{});
   if(busy.has(m.id))root.append(el('small','Generating…'));
   root.hidden=!root.childElementCount
  }
@@ -871,7 +910,8 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
  }
  return {
   ready,
-  reset(){for(const r of views.values())for(const img of r.querySelectorAll('img'))if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);views.clear();bodies.clear()},
+  renderMessage,
+  reset(){for(const r of [...views.values(),...bodies.values()])clearPictures(r);views.clear();bodies.clear()},
   mount(m,body,tools){
    if(m.role!=='assistant'||!cfg.ext&&!cfg.images)return;
    if(cfg.ext){

@@ -24,8 +24,8 @@
   <script type="application/json" data-member-src="js/chat-music.js"></script>
   <link rel="stylesheet" href="css/chat-history.css?v=turn48">
   <script type="application/json" data-member-src="js/chat-history.js?v=jan02-ext-context2"></script>
-  <script type="application/json" data-member-src="js/chat-plugins.js?v=jan02-image-routing5"></script>
-  <script type="application/json" data-member-src="js/chat.js?v=jan02-composer-menu1"></script>
+  <script type="application/json" data-member-src="js/chat-plugins.js?v=jan02-inline-pictures6"></script>
+  <script type="application/json" data-member-src="js/chat.js?v=jan02-inline-pictures6"></script>
   <script src="js/common.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="https://i.postimg.cc/tTbjDY1q/rosethorn-favicon-pink-32.png">
   <link rel="stylesheet" href="css/access.css?v=dec26-scrollpov1">
@@ -75,7 +75,9 @@ dialog.rt-chat-question,dialog.rt-plugin-editor:has(>form>h3){width:min(380px,90
 dialog.rt-chat-question button[type=submit]{background:#ad2159}
 dialog.rt-plugin-editor input:focus-visible{outline:2px solid #ff659d;outline-offset:1px}
 .rt-plugin-results{overflow-wrap:anywhere;white-space:pre-wrap}
-.rt-plugin-results>img{display:block;max-width:100%;max-height:65vh;border-radius:12px;margin-top:10px}
+.rt-inline-picture{display:block;max-width:100%;white-space:normal}
+.rt-inline-picture button{padding:7px 10px;background:#351a28;border:1px solid #ff85ab50;color:#ffe7f1;border-radius:9px;margin-top:5px;cursor:pointer}
+.rt-inline-picture>img{display:block;max-width:100%;max-height:65vh;border-radius:12px;margin-top:10px}
 </style><style>#pluginsPanel details>small{display:block;line-height:1.4;margin:8px 0;color:#bdcdc7}
 #pluginsPanel .rt-preset-actions{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
 #pluginsPanel .rt-preset-actions button{margin:0;padding:5px 8px;min-height:31px;font-size:12px;line-height:1.25}

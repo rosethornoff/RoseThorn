@@ -517,7 +517,8 @@
       const body = document.createElement('div');
       body.className = 'message-body';
       if(!user||transformed!==displayHistory[i].content){
-        body.innerHTML=RT.messageRich(content,{dialogue:true});
+        if(!user&&plugins?.renderMessage)plugins.renderMessage(body,content);
+        else body.innerHTML=RT.messageRich(content,{dialogue:true});
         for(const img of body.querySelectorAll('img'))img.referrerPolicy='no-referrer';
       }else body.innerHTML=RT.messageMarkdown(content,{dialogue:true});
       // Replace macros after formatting/sanitizing: names are plain text, never HTML.
