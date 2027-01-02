@@ -640,10 +640,20 @@
   function placeToolsMenu(){
     const menu=get('toolsMenu'),button=get('toolsButton');
     if(!menu.matches(':popover-open'))return;
+    const gap=10;
+    const viewport=window.visualViewport;
+    const viewTop=viewport?.offsetTop??0;
+    const viewLeft=viewport?.offsetLeft??0;
+    const viewRight=viewLeft+(viewport?.width??innerWidth);
+    const viewBottom=viewTop+(viewport?.height??innerHeight);
     const r=button.getBoundingClientRect();
-    menu.style.bottom=Math.max(8,innerHeight-r.top+8)+'px';
-    menu.style.left=r.left+'px';
-    menu.style.maxHeight=Math.max(56,r.top-8)+'px';
+    // Anchor above the entire composer, not the shorter menu button.
+    const bottom=Math.min(composer.getBoundingClientRect().top-gap,viewBottom-gap);
+    menu.style.bottom=(innerHeight-bottom)+'px';
+    menu.style.maxHeight=Math.max(0,bottom-viewTop-gap)+'px';
+    menu.style.maxWidth=Math.max(0,viewRight-viewLeft-gap*2)+'px';
+    const width=menu.getBoundingClientRect().width;
+    menu.style.left=Math.max(viewLeft+gap,Math.min(r.left,viewRight-gap-width))+'px';
   }
   function regenerationTarget(){
     if(!activeChat||submitting||selecting||editingMessage||generation||liveTurn)return null;
@@ -662,6 +672,8 @@
   });
   window.addEventListener('resize',resizeDraft);
   window.visualViewport?.addEventListener('resize',resizeDraft);
+  window.visualViewport?.addEventListener('scroll',placeToolsMenu);
+  if(typeof ResizeObserver==='function')new ResizeObserver(placeToolsMenu).observe(composer);
   draft.addEventListener('input', () => {resizeDraft();if(!generation)send.disabled = submitting || !draft.value.trim(); });
 
   const isTouchDevice = () =>

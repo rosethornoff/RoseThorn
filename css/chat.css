@@ -823,7 +823,8 @@ html body [data-ui="option-font-family-17"] { font-family: Monoton, cursive; }
 #personaConfirm button+button{background:transparent;margin-left:8px}
 #personaConfirm button:disabled{opacity:.6}
 
-#toolsMenu:popover-open {max-height:calc(100dvh - 105px);overflow-y:auto!important}
+#toolsMenu:popover-open {box-sizing:border-box;max-height:calc(100dvh - 105px);overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain}
+#toolsMenu:popover-open button {flex:0 0 auto;box-sizing:border-box;min-width:min(190px,100%)}
 #allChats {width:min(930px,96vw);max-height:88dvh;padding:clamp(12px,2vw,22px);color:#f7e6ee;background:linear-gradient(145deg,#132c23,#0a1914);border:1px solid #ffffff30}
 #allChats[open] {display:flex;flex-direction:column;gap:12px}
 #allChats .historyTop,#historyResults article {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
