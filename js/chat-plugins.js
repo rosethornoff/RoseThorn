@@ -785,18 +785,21 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
   const opened=new Map([...root.querySelectorAll('details')].map(d=>[d.rtBlockId,d.open]));
   clearPictures(root);clearPictures(body);root.replaceChildren();body.hidden=false;
   const cloudImages=[],placed=new Set();
-  function place(parent,prompt){
-   if(!cfg.images||!prompt)return;
+  function place(parent,prompt,linked=true){
+   if(!prompt)return;
    placed.add(prompt);
    const item=el('span');item.className='rt-inline-picture';
    const src=v.pictures['p:'+prompt];
    if(src){
-    const img=el('img');img.referrerPolicy='no-referrer';img.alt=prompt;img.loading='lazy';
+    const img=el('img');img.referrerPolicy='no-referrer';img.alt='Generated image';img.loading='lazy';
     if(RT.isPluginMediaRef(src))cloudImages.push({img,ref:src});
     else img.src=typeof src==='string'?src:URL.createObjectURL(src);
     item.append(img);
    }
-   const action=btn(src?'Regenerate image':'Generate image',()=>run(m,[],[prompt]));
+   const action=btn(src?'Regenerate image':'Generate image',()=>{
+    if(!cfg.images||!linked)return alertError('Enable Image generation'+(!linked?' and Also use external blocks':'')+' in Chat settings → Plugins.');
+    return run(m,[],[prompt]);
+   });
    action.disabled=busy.has(m.id);item.append(action);parent.append(item);
   }
   for(const slot of body.querySelectorAll('.rt-image-slot'))place(slot,slot.rtPrompt);
@@ -810,13 +813,14 @@ window.createChatPlugins=({chatId,context,refresh,alertError,expand})=>{
    const error=v.blockErrors[b.id]||(invalid?'The model returned a placeholder instead of a usable result. Retry the block or check its prompt and model.':'');
    if(b.hide&&!error||!t&&!error)continue;
    if(b.type==='rewrite'&&body&&!invalid&&t&&!b.hide){body.hidden=true;const replacement=el('div');replacement.className='message-body';renderMessage(replacement,t);if(cfg.link)for(const slot of replacement.querySelectorAll('.rt-image-slot'))place(slot,slot.rtPrompt);root.append(replacement);continue}
-   const d=el('details');d.rtBlockId=b.id;d.open=opened.get(b.id)??picturePrompts.some(p=>!!v.pictures['p:'+p]);d.append(el('summary',b.name));
+   const d=el('details');d.rtBlockId=b.id;d.open=opened.get(b.id)??(picturePrompts.length>0);d.append(el('summary',b.name));
    if(error){const notice=el('div');notice.className='rt-block-error';notice.append(el('span',error),btn('Retry block',()=>run(m,[b],[],true)));d.append(notice);}
    if(t&&!invalid&&!b.hide){
-     const output=el('div');if(picturePrompts.length){output.className='rt-block-prompt';output.textContent=picturePrompts.join('\n\n');}
-     else output.innerHTML=RT.messageRich(t,{dialogue:true});
-     d.append(output);
-     for(const prompt of picturePrompts)if(cfg.link||v.pictures['p:'+prompt])place(d,prompt);
+     if(picturePrompts.length){
+      for(const prompt of picturePrompts)place(d,prompt,!!cfg.link);
+     }else{
+      const output=el('div');output.innerHTML=RT.messageRich(t,{dialogue:true});d.append(output);
+     }
    }
    root.append(d)
   }
